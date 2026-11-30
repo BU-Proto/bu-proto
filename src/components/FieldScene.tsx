@@ -4,13 +4,8 @@ import { reducedMotion } from '../lib/useInView'
 import { Field } from './Field'
 import styles from './FieldScene.module.css'
 
-/** What the field says it's doing, in the instrument's status line. */
-const LABELS = {
-  building: FOUNDERS_FEATURE.hud.building,
-  resting: FOUNDERS_FEATURE.hud.resting,
-  shapes: FOUNDERS_FEATURE.hud.shapes,
-  charge: FOUNDERS_FEATURE.hud.charge,
-}
+/** The readout's words: just the charge, while one builds. */
+const LABELS = { charge: FOUNDERS_FEATURE.hud.charge }
 
 /** Whether this browser can draw WebGL at all. */
 function canDraw3d(): boolean {
@@ -32,20 +27,19 @@ interface FieldSceneProps {
 }
 
 /**
- * The field in 3D (see field3d.ts), loaded only when this mounts, framed like an instrument:
- * corner brackets, the field's name and a live light, how many points it has, what it's building,
- * and where the pointer is on it. Until the 3D field has drawn, and for anyone who asked for less
- * motion or whose browser can't draw WebGL, the flat drawing stands in, without the instrument;
- * once the 3D one is up it fades in over the flat one, which then goes.
+ * The field in 3D (see field3d.ts), loaded only when this mounts. Quiet on top of it: where the
+ * pointer is on the field, small at the bottom left, and one line on what you can do, until you've
+ * done something. Until the 3D field has drawn, and for anyone who asked for less motion or whose
+ * browser can't draw WebGL, the flat drawing stands in; once the 3D one is up it fades in over the
+ * flat one, which then goes.
  */
 export function FieldScene({ label, onApply, fill = false }: FieldSceneProps) {
   const host = useRef<HTMLDivElement>(null)
   const readout = useRef<HTMLSpanElement>(null)
-  const status = useRef<HTMLParagraphElement>(null)
   const apply = useRef(onApply)
-  const [points, setPoints] = useState(0)
+  const [live, setLive] = useState(false)
   const [flatGone, setFlatGone] = useState(false)
-  const { hud, hint } = FOUNDERS_FEATURE
+  const { hint } = FOUNDERS_FEATURE
 
   useEffect(() => {
     apply.current = onApply
@@ -59,13 +53,12 @@ export function FieldScene({ label, onApply, fill = false }: FieldSceneProps) {
       .then(({ mountField }) => {
         if (run.gone) return
         run.stop = mountField(node, {
-          onReady: (count) => {
-            setPoints(count)
+          onReady: () => {
+            setLive(true)
             run.timer = window.setTimeout(() => setFlatGone(true), 1200)
           },
           onApply: () => apply.current(),
           readout: readout.current,
-          status: status.current,
           labels: LABELS,
         })
       })
@@ -80,7 +73,7 @@ export function FieldScene({ label, onApply, fill = false }: FieldSceneProps) {
   }, [])
 
   return (
-    <div className={styles.scene} data-live={points > 0 || undefined} data-fill={fill || undefined} role="img" aria-label={label}>
+    <div className={styles.scene} data-live={live || undefined} data-fill={fill || undefined} role="img" aria-label={label}>
       {!flatGone && (
         <div className={styles.flat}>
           <Field />
@@ -89,15 +82,6 @@ export function FieldScene({ label, onApply, fill = false }: FieldSceneProps) {
       <div ref={host} className={styles.canvas} aria-hidden="true" />
 
       <div className={styles.hud} aria-hidden="true">
-        <span className={`${styles.corner} ${styles.topLeft}`} />
-        <span className={`${styles.corner} ${styles.topRight}`} />
-        <span className={`${styles.corner} ${styles.bottomLeft}`} />
-        <span className={`${styles.corner} ${styles.bottomRight}`} />
-        <p className={`${styles.line} ${styles.name}`}>
-          {hud.name} <span className={styles.liveDot} /> {hud.live}
-        </p>
-        <p className={`${styles.line} ${styles.count}`}>{hud.points(points)}</p>
-        <p ref={status} className={`${styles.line} ${styles.status}`} />
         <p className={`${styles.line} ${styles.where}`}>
           <span ref={readout} />
         </p>

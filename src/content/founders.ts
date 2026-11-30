@@ -1,11 +1,10 @@
 // Founders Circle: a small group inside Proto, by application, for founders already building
 // something real. Everything else at Proto stays open to everyone; this is the one part people
-// apply to and earn. The page is built like the site's other inner pages: the intro, then the
-// field (everyone, with the Circle rising at its center), what members get, how it works and the
-// application. "Founders Circle" is a working name: change it here and it changes
-// everywhere.
+// apply to and earn. /founders is the field, full screen (everyone, with the Circle rising at its
+// center), with the name and the status over it; /founders/apply is how it works and the
+// application. "Founders Circle" is a working name: change it here and it changes everywhere.
 
-import type { PageIntro, Sampleable } from './types'
+import type { PageIntro } from './types'
 
 export const CIRCLE_NAME = 'Founders Circle'
 
@@ -15,22 +14,17 @@ export const FOUNDERS_INTRO: PageIntro = {
   lede: 'A small group inside Proto for founders who are already building.',
 }
 
-export const FOUNDERS_HEAD = {
-  badge: 'By application',
-  apply: 'Apply',
-} as const
-
-/** Under the intro, as on the fund's page: the one word, then what it means for everything else. */
+/** Under the name, as on the fund's page: the one word, then what it means for everything else. */
 export const FOUNDERS_STATUS = {
   word: 'By application.',
   text: 'Everything else at Proto stays open to everyone.',
-  link: { label: 'Apply', href: '#apply' },
+  link: { label: 'Apply', href: '/founders/apply' },
 } as const
 
 /**
  * The page's picture: a living field of points that runs to the horizon, everyone at Proto, with a
  * ring of the same points rising at its center and lit mint: the Circle, part of the same ground
- * and standing apart from it. Framed like an instrument.
+ * and standing apart from it.
  */
 export const FOUNDERS_FEATURE = {
   /** For screen readers, in place of the picture. */
@@ -38,47 +32,33 @@ export const FOUNDERS_FEATURE = {
     'A wide field of points rolling to the horizon, with a ring of points rising from its center and lit in mint: the Circle, on the open ground of everything else at Proto.',
   /** The label that follows the pointer on the ring, which opens the application. */
   tip: 'Apply',
-  /** The instrument's readouts, in its corners. */
-  hud: {
-    name: 'Field 001',
-    live: 'Live',
-    points: (count: number) => (count > 0 ? `${count.toLocaleString('en-US')} points` : ''),
-    /** What the field is doing: building one of its shapes, or resting. */
-    building: 'Building',
-    resting: 'Field · at rest',
-    /** By the field's own ids: the four shapes, then the Proto mark. */
-    shapes: ['Sphere', 'Torus', 'Helix', 'Cube', 'Proto'],
-    charge: 'Charge',
-  },
-  /** One quiet line in the corner, gone once someone has moved or clicked in it. */
+  /** The readout at the bottom left, while a charge builds. */
+  hud: { charge: 'Charge' },
+  /** One quiet line at the bottom, gone once someone has moved or clicked in it. */
   hint: {
     pointer: 'Hold to charge · Drag to turn · Click the circle to apply',
     touch: 'Hold to charge · Swipe to turn · Tap the circle to apply',
   },
 } as const
 
-export interface CirclePerk extends Sampleable {
-  title: string
-  text: string
-}
-
-/** What members get, a line each. Nothing here is booked yet, so each is marked as a plan. */
-export const FOUNDERS_GET: { title: string; items: readonly CirclePerk[] } = {
-  title: 'What members get',
-  items: [
-    { title: 'First call on the network', text: 'Introductions to founders, investors and operators.', placeholder: true },
-    { title: 'Opportunities first', text: 'Sponsor introductions, pitch slots and demo night spots.', placeholder: true },
-    { title: 'Closed events', text: 'Small dinners and firesides for members.', placeholder: true },
-    { title: 'A serious room', text: 'A few founders working as hard as you are.', placeholder: true },
-  ],
-}
+/** The application's own page: /founders/apply. */
+export const FOUNDERS_APPLY = {
+  path: '~/proto/founders/apply',
+  /** The small line over the title. */
+  kicker: `${CIRCLE_NAME} · Application`,
+  title: 'Apply',
+  lede: 'For founders past the idea stage, putting real time in every week.',
+  back: { label: `Back to the ${CIRCLE_NAME}`, href: '/founders' },
+  /** Over the form. */
+  formTitle: 'Your application',
+} as const
 
 export interface CircleStep {
   title: string
   text: string
 }
 
-/** How it works: the way in, a line each. */
+/** How it works: the way in, a line each. On the application's page, over the form. */
 export const FOUNDERS_STEPS: { title: string; items: readonly CircleStep[] } = {
   title: 'How it works',
   items: [
@@ -89,11 +69,6 @@ export const FOUNDERS_STEPS: { title: string; items: readonly CircleStep[] } = {
 }
 
 export const FOUNDERS_FORM = {
-  title: 'Apply',
-  /** Who it's for and what happens next, a line each. */
-  lines: ['For founders past the idea stage, putting real time in every week.'],
-  /** The application stays folded away until someone asks for it. */
-  toggle: { open: 'Start your application', close: 'Hide the application' },
   submit: 'Send my application',
   thanks: {
     title: 'Got it, thank you',
@@ -119,7 +94,7 @@ export const FOUNDERS_FORM = {
 export const FOUNDERS_TEASER = {
   badge: 'By application',
   title: CIRCLE_NAME,
-  text: "A small group inside Proto for founders who are already building, with first call on Proto's network.",
+  text: 'A small group inside Proto for founders who are already building.',
   link: { label: 'How to apply', href: '/founders' },
 } as const
 
