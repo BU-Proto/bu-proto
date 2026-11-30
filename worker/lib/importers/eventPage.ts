@@ -297,7 +297,7 @@ function summaryOf(description: string): string {
 const KIND_RULES: [RegExp, EventKind][] = [
   [/\bwhy hackathons?\b|\b(intro|introduction) to hackathons?\b|\bfirst hackathon\b/i, 'Why hackathons'],
   [/\bworkshop\b|\btutorial\b|\bhands-on\b|\bbootcamp\b|\bcrash course\b|\blearn to\b/i, 'Workshop'],
-  [/\bhack ?nights?\b|\bhacknight\b|\bbuild nights?\b|\bco-?working\b|\bhack(ing)? session\b|\b(project|collaboration) night\b|\bhackathon\b/i, 'Hack night'],
+  [/\bhack ?nights?\b|\bhacknight\b|\bbuild nights?\b|\bco-?working\b|\bhack(ing)? session\b|\b(project|collaboration) night\b|\bhackathon\b/i, 'Build night'],
   [/\bdemo(s| day| night)?\b|\bshowcase\b|\bpitch(es| night)?\b|\bshow and tell\b/i, 'Demo night'],
   [/\bprep\b|\binfo session\b|\binterview\b|\brésumé|\bresume\b|\bteam formation\b/i, 'Prep night'],
   [/\bpanel\b|\bfireside\b|\bin conversation\b|\bq ?& ?a\b|\bspeaker series\b|\bdiscussion\b/i, 'Panel'],

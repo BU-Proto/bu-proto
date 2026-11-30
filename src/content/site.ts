@@ -1,6 +1,6 @@
 // Copy shared by every page: the brand, the navigation and hack night's time and place.
 
-import type { Sampleable } from './types'
+import type { Sampleable } from './types.ts'
 
 export const BRAND = {
   /** The name, everywhere: the top bar, the footer, tab titles. */
@@ -78,6 +78,9 @@ export interface ScheduleSlot {
   end: string
   duration: string
 }
+
+/** The group's own night: whose it is, and that everyone is welcome. */
+export const groupInvite = (group: 'Engineering' | 'Business') => `${group} group, everyone welcome`
 
 /** Hack night's room and times aren't booked yet. */
 export const SCHEDULE: { location: string; slots: readonly ScheduleSlot[] } & Sampleable = {

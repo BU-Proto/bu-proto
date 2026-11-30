@@ -1,0 +1,125 @@
+/*
+ * The firesides: a ruled list straight on the page ground, a date to scan by and the title
+ * beside it. Past ones are the same rows, quieter. Each row is one link.
+ */
+.firesides {
+  display: grid;
+  gap: 18px;
+  scroll-margin-top: 96px;
+}
+
+.head {
+  display: grid;
+  gap: 8px;
+}
+
+.lede,
+.empty {
+  max-width: 52ch;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.group {
+  display: grid;
+  gap: 4px;
+}
+
+.groupName {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule-strong);
+}
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 4px 20px;
+  align-items: baseline;
+  padding: 20px 0;
+}
+
+.row + .row {
+  border-top: 1px solid var(--rule);
+}
+
+.date {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.day {
+  color: var(--ink);
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.body {
+  display: grid;
+  gap: 4px;
+}
+
+.title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.place {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 15px;
+}
+
+.row[data-past] .day,
+.row[data-past] .title {
+  color: var(--ink-soft);
+}
+
+@media (max-width: 560px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

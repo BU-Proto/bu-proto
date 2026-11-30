@@ -4,7 +4,7 @@
 export const CONTENT_RESOURCES = ['events', 'hackathons', 'wins', 'board', 'roles'] as const
 export type ContentResource = (typeof CONTENT_RESOURCES)[number]
 
-export const EVENT_KINDS = ['Hack night', 'Why hackathons', 'Prep night', 'Panel', 'Workshop', 'Demo night'] as const
+export const EVENT_KINDS = ['Build night', 'Fireside', 'Social', 'Demo night', 'Workshop', 'Panel', 'Hack night', 'Why hackathons', 'Prep night', 'Pitch night'] as const
 export type EventKind = (typeof EVENT_KINDS)[number]
 
 /** What kind of win it was: a hackathon prize, a pitch competition, a launch, first customers or money raised. */

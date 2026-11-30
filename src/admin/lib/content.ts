@@ -62,7 +62,7 @@ function emptyValue(resource: ContentResource, field: FieldSpec): FormValue {
     case 'number':
       return '0'
     case 'select':
-      return resource === 'events' && field.key === 'kind' ? 'Hack night' : (field.options?.[0] ?? '')
+      return resource === 'events' && field.key === 'kind' ? 'Build night' : (field.options?.[0] ?? '')
     case 'links':
     case 'people':
     case 'images':

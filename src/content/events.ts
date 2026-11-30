@@ -1,20 +1,34 @@
 // Copy for the events page. The events themselves live in D1 and are edited in the portal at
 // /admin; the kinds of event (shared/constants.ts) are from the concept.
 
-import type { EventKind } from '../../shared/constants'
-import type { Hue, PageIntro } from './types'
+import type { EventKind } from '../../shared/constants.ts'
+import type { Hue, PageIntro } from './types.ts'
 
 export const EVENTS_INTRO: PageIntro = {
   path: '~/proto/events',
   title: 'Events',
-  lede: 'Talks, workshops, prep nights and demo nights at BU. Everything is open to every track.',
+  lede: 'Build nights, firesides, workshops and demo nights. Every event is open to everyone, whatever you’re building.',
 }
 
-/** The weekly beat beside the intro. No day or time: hack night's slot isn't booked yet. */
-export const HACK_NIGHT = {
-  title: 'Hack night is every week',
-  text: 'Open to everyone, with food. Bring something you’re building, or find a team there.',
+/** The weekly beat beside the intro. No day or time: build night's slot isn't booked yet. */
+export const BUILD_NIGHT = {
+  title: 'Build night is every week',
+  text: 'Open to everyone, with food. Bring what you’re working on, or nothing at all, and meet whoever’s there.',
   next: 'The next one is',
+} as const
+
+/**
+ * Firesides on the events page: a founder or investor and an hour of questions. The ones in the
+ * calendar so far may be filed as panels with "Fireside" in the title, and count too.
+ */
+export const FIRESIDES = {
+  id: 'firesides',
+  title: 'Firesides',
+  lede: 'A founder or investor talks about how companies get built, then takes questions. Ask one or just listen. You don’t need to be building anything yet.',
+  upcoming: 'Coming up',
+  past: 'Past',
+  empty: 'The next fireside is being booked now. Join Proto and we’ll email you when it is.',
+  join: { label: 'Join Proto', href: '/join' },
 } as const
 
 /** The next event, set large at the top of the page. */
@@ -34,10 +48,14 @@ export const EVENT_LEDGER = {
 } as const
 
 /**
- * Each kind of night in the field's colours, by its size in the rhythm: the weekly hack night
+ * Each kind of night in the field's colours, by its size in the rhythm: the weekly build night
  * sky, the month's one-offs iris (as the hackathon trips are), the semester's demo night rose.
  */
 export const KIND_HUE: Record<EventKind, Hue> = {
+  'Build night': 'sky',
+  Social: 'sky',
+  Fireside: 'iris',
+  'Pitch night': 'iris',
   'Hack night': 'sky',
   'Why hackathons': 'iris',
   'Prep night': 'iris',
@@ -46,10 +64,21 @@ export const KIND_HUE: Record<EventKind, Hue> = {
   'Demo night': 'rose',
 }
 
+/**
+ * The kinds that are a group's own night. Everyone else is welcome too, and the page says so
+ * ("Engineering group, everyone welcome"); every other kind is for the whole community.
+ */
+export const KIND_GROUP: Partial<Record<EventKind, 'Engineering' | 'Business'>> = {
+  'Hack night': 'Engineering',
+  'Why hackathons': 'Engineering',
+  'Prep night': 'Engineering',
+  'Pitch night': 'Business',
+}
+
 /** Nothing scheduled: say what's coming and how to hear about it first. */
 export const EVENTS_EMPTY = {
   title: 'Nothing on the calendar yet',
-  text: 'This semester’s hack nights, talks and demo night are being planned now. Join Proto and we’ll email you before the first one.',
+  text: 'This semester’s build nights, firesides and demo night are being planned now. Join Proto and we’ll email you before the first one.',
   join: { label: 'Join Proto', href: '/join' },
   hackathons: { label: 'See upcoming hackathons', href: '/hackathons' },
 } as const
