@@ -1,86 +1,47 @@
-/*
- * Every page as a light tile in its own colour, ink of the same hue on it, square corners and 10px
- * apart, with a compass tile first. A tile lifts a little under the pointer.
- */
 .links {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  max-width: 980px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 clamp(24px, 4vw, 48px);
+  max-width: 820px;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.compass {
-  display: grid;
-  place-items: center;
-  grid-row: span 2;
-  min-height: 220px;
-  background: var(--tone);
-  color: var(--tone-ink);
-}
-
-.compassPicture {
-  width: 52%;
-  height: auto;
+  text-shadow: var(--on-field-shadow);
 }
 
 .link {
   display: flex;
-  align-items: flex-end;
+  align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  height: 100%;
-  min-height: 105px;
-  padding: 16px 18px;
-  background: var(--tone);
-  color: var(--tone-ink);
+  padding: 14px 0;
+  border-bottom: 1px solid rgb(var(--frost-rgb) / 0.3);
   font-size: 20px;
-  font-weight: var(--display-weight);
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-  text-decoration: none;
-  transition: translate 200ms ease;
+  font-weight: 300;
+  letter-spacing: -0.015em;
 }
 
-.link:hover {
-  translate: 0 -3px;
+.route {
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+.link:hover .label {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
 }
 
 .link:focus-visible {
   outline: 2px solid var(--frost);
-  outline-offset: 3px;
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
-.label {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.arrow {
-  flex: none;
-  font-weight: 500;
-}
-
-@media (max-width: 760px) {
+@media (max-width: 640px) {
   .links {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .compass {
-    grid-column: 1 / -1;
-    grid-row: auto;
-    min-height: 140px;
-  }
-
-  .compassPicture {
-    width: 96px;
-  }
-
-  .link {
-    min-height: 88px;
-    padding: 14px;
-    font-size: 17px;
+    grid-template-columns: minmax(0, 1fr);
   }
 }

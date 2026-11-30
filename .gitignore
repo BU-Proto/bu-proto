@@ -27,10 +27,3 @@ dist-ssr
 .wrangler
 .dev.vars*
 !.dev.vars.example
-
-# The montage: licensed clips and archive files stay out of git; renders go to film/out/
-film/clips/
-film/archive/
-film/out/
-film/.work/
-film/brand/

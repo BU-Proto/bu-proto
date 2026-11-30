@@ -18,7 +18,6 @@ import {
   ASK_STATUSES,
   BOARD_SEATS,
   EVENT_KINDS,
-  FIELDS,
   FOUNDER_COMMITMENTS,
   FOUNDER_STAGES,
   FOUNDER_STATUSES,
@@ -27,7 +26,6 @@ import {
   MAX_ROLE_QUESTIONS,
   SKILLS,
   TRACKS,
-  WIN_KINDS,
   YEARS,
   type ApplicationStatus,
   type AskStatus,
@@ -124,8 +122,6 @@ export const hackathonInput = z.object({
 })
 
 export const winInput = z.object({
-  /** A hackathon prize, a pitch competition, a launch, first customers or money raised. */
-  kind: z.enum(WIN_KINDS).default('Hackathon'),
   project: text(80),
   blurb: optionalText(300),
   event: text(80),
@@ -369,12 +365,11 @@ export const RESOURCE_SPECS: Record<ContentResource, ResourceSpec> = {
     // Newest first; an undated win ('') sorts after every dated one, then the portal's order.
     orderBy: 'date DESC, position ASC, id DESC',
     fields: [
-      { key: 'kind', column: 'kind', label: 'Kind of win', type: 'select', options: WIN_KINDS, hint: 'Hackathon wins show under CS; the rest under Business.' },
       { key: 'project', column: 'project', label: 'Project', type: 'text' },
       { key: 'blurb', column: 'blurb', label: 'One line', type: 'textarea', hint: 'Shown on the card and under the title.' },
-      { key: 'event', column: 'event', label: 'Hackathon or competition', type: 'text', hint: 'e.g. HackMIT, the MIT $100K pitch' },
+      { key: 'event', column: 'event', label: 'Hackathon', type: 'text' },
       { key: 'date', column: 'date', label: 'Date', type: 'date', hint: 'When the hackathon ended. Wins show newest first.' },
-      { key: 'placement', column: 'placement', label: 'Placement', type: 'text', hint: 'e.g. 1st overall, finalist, Best hardware hack' },
+      { key: 'placement', column: 'placement', label: 'Placement', type: 'text', hint: 'e.g. 1st overall, 2nd place, Best hardware hack' },
       { key: 'track', column: 'track', label: 'Track or prize category', type: 'text', hint: 'Optional, e.g. Healthcare track, Best use of AI' },
       { key: 'team', column: 'team', label: 'Team', type: 'people', hint: 'Each name can link to a LinkedIn, personal site or GitHub.' },
       { key: 'photo', column: 'photo', label: 'Cover photo', type: 'image', hint: 'Upload one, or paste a full URL or a path under public/, e.g. /photos/pantry-pal.jpg' },
@@ -479,29 +474,21 @@ const anyEmail = z.string().trim().toLowerCase().pipe(z.email('Enter an email').
 /** Bots fill every field; people never see this one. Must be empty. */
 const honeypot = { website: z.literal('').optional() }
 
-/**
- * POST /api/join → 201 { ok: true }. Joining again with the same email updates the row (200).
- * Anyone in Boston can join: any email, any school or none, any field.
- */
+/** POST /api/join → 201 { ok: true }. Joining again with the same email updates the row (200). */
 export const joinInput = z.object({
   name: text(80),
   email: anyEmail,
-  /** Where they study, or nothing. */
-  school: optionalText(120).default(''),
-  field: z.enum(FIELDS),
   year: z.enum(YEARS),
   track: z.enum(TRACKS),
-  /** What they bring (SKILLS). Optional so a join form cached from before the question still goes through. */
+  /** Optional so a join form cached from before the question still goes through. */
   skill: z.enum(SKILLS).optional(),
-  /** What they're building, or want to. Optional. */
-  building: optionalText(500).default(''),
   ...honeypot,
 })
 
-/** POST /api/fund-interest → 201 { ok: true }. Open to anyone, like joining. */
+/** POST /api/fund-interest → 201 { ok: true } */
 export const fundInterestInput = z.object({
   name: text(80),
-  email: anyEmail,
+  email: buEmail,
   year: z.enum(YEARS),
   target: text(200),
   spend: text(1000),
@@ -799,13 +786,10 @@ export interface Member {
   id: number
   name: string
   email: string
-  school: string
-  field: string
   year: string
   track: string
   /** What they bring (SKILLS), or '' for someone who joined before we asked. */
   skill: string
-  building: string
   notes: string
   unsubscribed: boolean
   createdAt: string

@@ -18,8 +18,8 @@
 .subtitle {
   margin: 0;
   font-size: clamp(28px, 3.2vw, 42px);
-  font-weight: var(--display-weight);
-  letter-spacing: var(--display-tracking);
+  font-weight: 300;
+  letter-spacing: -0.03em;
   line-height: 1.08;
   text-wrap: balance;
 }
@@ -129,12 +129,17 @@
   mask-size: 100% 51%;
 }
 
-/* The stub's barcode: flat bars, stretched to the stub's width. */
+/* The stub's code, in the field's characters: rows set tight enough that the bars run together. */
 .code {
-  display: block;
-  width: 100%;
-  height: 40px;
-  fill: rgb(var(--frost-rgb) / 0.42);
+  overflow: hidden;
+  margin: 0;
+  color: rgb(var(--frost-rgb) / 0.42);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  letter-spacing: -0.34em;
+  line-height: 0.82;
+  white-space: pre;
+  user-select: none;
 }
 
 .caveat {
@@ -150,7 +155,7 @@
   margin-bottom: 6px;
   color: var(--ink);
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 300;
   letter-spacing: -0.02em;
   line-height: 1.2;
 }
@@ -167,7 +172,7 @@
     repeat-y;
 }
 
-/* Where from and where to, with a line between them in the field's colours, ending in an arrow. */
+/* Where from and where to, with the line between them in the field's characters and colours. */
 .leg {
   display: flex;
   align-items: center;
@@ -188,31 +193,29 @@
 }
 
 .rail {
-  position: relative;
   flex: 1;
   min-width: 0;
-  height: 2px;
-  margin-right: 6px;
+  overflow: hidden;
   background: linear-gradient(90deg, var(--sky), var(--iris) 50%, var(--rose));
-}
-
-.rail::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  right: -6px;
-  border-top: 6px solid transparent;
-  border-bottom: 6px solid transparent;
-  border-left: 9px solid var(--rose);
-  translate: 0 -50%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  /* No ligatures: every rail is its own character, as in the field. */
+  font-variant-ligatures: none;
+  line-height: 1;
+  opacity: 0.85;
+  user-select: none;
 }
 
 .headline {
   max-width: 21ch;
   margin: 0;
   font-size: clamp(30px, 3.9vw, 50px);
-  font-weight: var(--display-weight);
-  letter-spacing: var(--display-tracking);
+  font-weight: 300;
+  letter-spacing: -0.035em;
   line-height: 1.08;
   font-variant-numeric: tabular-nums;
   text-wrap: balance;
@@ -260,7 +263,7 @@
   padding-top: clamp(84px, 13vh, 132px);
 }
 
-/* ---- How it'll work: a row of signs on colour tiles ------------------------------------------- */
+/* ---- How it'll work: a row of signs in the field's characters --------------------------------- */
 
 .route {
   display: grid;
@@ -285,27 +288,25 @@
   gap: 8px;
 }
 
-/* A sign: a flat drawing in a tile's ink on its own colour, square corners, after the section
-   tiles on brand.dropbox.com. */
+/* A sign: drawn in glyphs, and coloured from the field's gradient where it stands in the row, so
+   the four read as one sweep of light from sky to rose. */
 .sign {
-  display: grid;
-  place-items: center;
-  width: clamp(96px, 11vw, 132px);
-  aspect-ratio: 1;
-  margin: 0 0 12px;
-  background: var(--tone);
-  color: var(--tone-ink);
-}
-
-.sign svg {
-  width: 54%;
-  height: auto;
+  --figure-size: 5.5px;
+  /* The drawing has a little air round it; pull it back so its strokes start on the text's edge. */
+  margin: 0 0 14px -10px;
+  font-weight: 500;
+  background-image: linear-gradient(90deg, var(--sky), var(--iris) 50%, var(--rose));
+  background-position: calc(var(--col) * 33.333%) 0;
+  background-size: 400% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .stopTitle {
   margin: 0;
   font-size: clamp(20px, 2vw, 24px);
-  font-weight: 600;
+  font-weight: 400;
   letter-spacing: -0.02em;
   line-height: 1.2;
   text-wrap: balance;
@@ -379,8 +380,8 @@
   }
 
   .sign {
+    --figure-size: 3.6px;
     grid-row: 1 / span 2;
-    width: 84px;
     margin: 0;
   }
 

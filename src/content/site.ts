@@ -26,10 +26,6 @@ export interface NavChild {
   line: string
 }
 
-/**
- * Proto is one community with groups inside it. CS is the first group: hackathons and everything
- * that goes with them live under it. Business is the second: pitch nights, customers and funding.
- */
 export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Home', to: '/' },
   {
@@ -37,41 +33,29 @@ export const NAV_ITEMS: readonly NavItem[] = [
     to: '/about',
     inPill: true,
     children: [
-      { label: 'What we offer', to: '/about#offer', line: 'Build nights, firesides and demo night' },
+      { label: 'What we offer', to: '/about#offer', line: 'Build nights, trips and the playbook' },
       { label: 'The board', to: '/board', line: 'Who runs Proto, and the open seats' },
-      { label: 'Roles', to: '/roles', line: 'The seats we\'re filling, and how to apply' },
-    ],
-  },
-  { label: 'Events', to: '/events', inPill: true },
-  {
-    label: 'Groups',
-    to: '/cs',
-    inPill: true,
-    children: [
-      { label: 'CS', to: '/cs', line: 'Building with code, for first-timers too' },
-      { label: 'Business', to: '/business', line: 'Pitching, customers and money, for first-timers too' },
+      { label: 'Roles', to: '/roles', line: 'The seats we’re filling, and how to apply' },
       { label: 'Founders Circle', to: '/founders', line: 'By application, for founders already building' },
     ],
   },
+  { label: 'Hackathons', to: '/hackathons', inPill: true },
+  { label: 'Grants', to: '/grants', inPill: true },
+  { label: 'Wins', to: '/wins', inPill: true },
   {
     label: 'Resources',
     to: '/resources',
     inPill: true,
     children: [
-      { label: 'Around Boston', to: '/resources#boston-wide', line: 'Founder events open to anyone in the city' },
-      { label: 'Spark!', to: '/resources/spark', line: 'BU\'s lab for building things, with mentors' },
+      { label: 'The playbook', to: '/resources/playbook', line: 'Our guides to hackathons, start to finish' },
+      { label: 'Spark!', to: '/resources/spark', line: 'BU’s lab for building things, with mentors' },
       { label: 'Innovate@BU', to: '/resources/innovate', line: 'Funding and mentors to launch a venture' },
     ],
   },
+  { label: 'Events', to: '/events', inPill: true },
   { label: 'Track Record', to: '/track-record' },
   { label: 'Join', to: '/join' },
 ]
-
-/**
- * Every event is open to everyone. A group's own nights say whose they are, and that everyone else
- * is welcome too: "CS group, everyone welcome".
- */
-export const groupInvite = (group: string) => `${group} group, everyone welcome`
 
 /** Whether the page at `pathname` is one of an item's own pages (a child's hash doesn't count). */
 export const navItemHolds = (item: NavItem, pathname: string) =>
@@ -118,7 +102,7 @@ export interface FooterGroup {
 }
 
 export const FOOTER = {
-  line: 'A home in Boston for anyone who wants to build something, from a first idea on. Started at BU, open to everyone.',
+  line: 'Build nights, hackathon trips and demo nights for BU students who make things.',
   note: 'Proto is a working name. Nothing here is official with Spark! or Innovate@BU yet.',
   /** The site, sorted into columns. Legal links come from LEGAL_LINKS, the email from CONTACT_EMAIL. */
   groups: [
@@ -127,18 +111,14 @@ export const FOOTER = {
       links: [
         { label: 'About Proto', to: '/about' },
         { label: 'Events', to: '/events' },
-        { label: 'Wins', to: '/wins' },
-        { label: 'Track record', to: '/track-record' },
+        { label: 'Hackathons', to: '/hackathons' },
       ],
     },
     {
-      title: 'Groups',
+      title: 'Our record',
       links: [
-        { label: 'CS', to: '/cs' },
-        { label: 'Business', to: '/business' },
-        { label: 'Founders Circle', to: '/founders' },
-        { label: 'Hackathons', to: '/hackathons' },
-        { label: 'Pitch competitions', to: '/pitch-competitions' },
+        { label: 'Wins', to: '/wins' },
+        { label: 'Track record', to: '/track-record' },
       ],
     },
     {
@@ -147,6 +127,7 @@ export const FOOTER = {
         { label: 'Join Proto', to: '/join' },
         { label: 'Roles', to: '/roles' },
         { label: 'Grants', to: '/grants' },
+        { label: 'Founders Circle', to: '/founders' },
       ],
     },
   ] satisfies readonly FooterGroup[],
