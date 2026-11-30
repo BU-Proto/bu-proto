@@ -162,8 +162,14 @@ const LIFE_N = 36
 const LIFE_CELL = 0.55
 const LIFE_TIME = 13
 const LIFE_STEP = 0.16
-/** Points kept only for building, hidden in the floor until they lift (fewer on a phone). */
+/** Points kept only for building, hidden in the floor until they lift. */
 const EXTRA_BUILDERS = 6000
+/**
+ * On a phone the field is lighter: a sparser floor that stops nearer the horizon (the fog hides
+ * the rest anyway), fewer building points, a lower drawing resolution and no antialiasing, and a
+ * little larger points so the sparser floor still reads.
+ */
+const PHONE = { step: 0.5, far: -40, extras: 2000, pixelRatio: 1.5, size: 28 }
 
 const VERTEX = /* glsl */ `
   attribute vec4 aSeed;
@@ -912,12 +918,12 @@ function random(seed: number) {
   }
 }
 
-function fieldGeometry(step: number, extras: number): { geometry: THREE.BufferGeometry; count: number } {
+function fieldGeometry(step: number, extras: number, far = FAR): { geometry: THREE.BufferGeometry; count: number } {
   const positions: number[] = []
   const seeds: number[] = []
   const extra: number[] = []
   const next = random(7)
-  for (let z = FAR; z <= NEAR; z += step) {
+  for (let z = far; z <= NEAR; z += step) {
     for (let x = -HALF_WIDTH; x <= HALF_WIDTH; x += step) {
       positions.push(x, 0, z)
       seeds.push(next(), next(), next(), next())
@@ -1187,8 +1193,9 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, label
   const mint = new THREE.Color(css.getPropertyValue('--mint').trim() || '#9df0a8')
   const frost = new THREE.Color(css.getPropertyValue('--frost').trim() || '#ffffff')
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+  const phone = window.innerWidth < 700
+  const renderer = new THREE.WebGLRenderer({ antialias: !phone, powerPreference: 'high-performance' })
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, phone ? PHONE.pixelRatio : 2))
   renderer.setClearColor(0x000000, 1)
   renderer.outputColorSpace = THREE.SRGBColorSpace
   const canvas = renderer.domElement
@@ -1199,9 +1206,7 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, label
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(fov, 1, 0.1, 200)
 
-  // Fewer points on a phone.
-  const phone = window.innerWidth < 700
-  const { geometry, count } = fieldGeometry(phone ? 0.42 : 0.32, phone ? EXTRA_BUILDERS / 2 : EXTRA_BUILDERS)
+  const { geometry, count } = phone ? fieldGeometry(PHONE.step, PHONE.extras, PHONE.far) : fieldGeometry(0.32, EXTRA_BUILDERS)
   const pulses = Array.from({ length: PULSES }, () => new THREE.Vector4(0, 0, -100, 0))
   const chance = random(Date.now() % 100000)
 
@@ -1228,7 +1233,7 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, label
     uniforms: {
       uTime: { value: 0 },
       uPixelRatio: { value: renderer.getPixelRatio() },
-      uSize: { value: 24 },
+      uSize: { value: phone ? PHONE.size : 24 },
       uFog: { value: FOG },
       uBoot: { value: 0 },
       uPointer: { value: new THREE.Vector2(0, 60) },
