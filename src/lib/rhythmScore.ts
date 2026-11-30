@@ -55,8 +55,12 @@ const HEADROOM = 5
 const GAP = 0.012
 const RAMP_TOP = FINE_RAMP.length - 1
 
-/** Seconds the playhead takes over a week, and its rest between runs. */
+/**
+ * Seconds the playhead takes over a week, and its rest between runs. The first run, the one that
+ * builds the score as it comes into view, goes half again as fast, so the semester is up quickly.
+ */
 const SWEEP_WEEK = 0.42
+const FIRST_SWEEP_WEEK = SWEEP_WEEK / 1.5
 const SWEEP_REST = 3.4
 /** At most this many sparks in the air at once. */
 const MAX_SPARKS = 260
@@ -189,6 +193,8 @@ export function createRhythmScore(canvas: HTMLCanvasElement, options: ScoreOptio
     last: 0,
     begun: still,
     sweepStart: -1,
+    /** Seconds a week for the run under way. */
+    sweepWeek: FIRST_SWEEP_WEEK,
     playing: null as number | null,
     hover: null as number | null,
     pointerX: 0,
@@ -280,8 +286,8 @@ export function createRhythmScore(canvas: HTMLCanvasElement, options: ScoreOptio
     // The playhead: a run through the semester, a rest, and again.
     if (state.begun && !still) {
       if (state.sweepStart < 0) state.sweepStart = t
-      const before = (t - dt - state.sweepStart) / SWEEP_WEEK
-      const at = (t - state.sweepStart) / SWEEP_WEEK
+      const before = (t - dt - state.sweepStart) / state.sweepWeek
+      const at = (t - state.sweepStart) / state.sweepWeek
       for (let week = 0; week < count; week++) {
         const centre = week + 0.5
         if (before < centre && at >= centre) {
@@ -296,7 +302,10 @@ export function createRhythmScore(canvas: HTMLCanvasElement, options: ScoreOptio
         state.playing = playing
         options.onPlay?.(playing)
       }
-      if (at > count + SWEEP_REST / SWEEP_WEEK) state.sweepStart = t
+      if (at > count + SWEEP_REST / state.sweepWeek) {
+        state.sweepStart = t
+        state.sweepWeek = SWEEP_WEEK
+      }
     }
 
     // Hits waiting on a ripple.
@@ -378,7 +387,7 @@ export function createRhythmScore(canvas: HTMLCanvasElement, options: ScoreOptio
     const t = state.time
     const { cellW, cellH } = size
     const floor = size.height
-    const sweep = state.begun && !still && state.sweepStart >= 0 ? (t - state.sweepStart) / SWEEP_WEEK : -10
+    const sweep = state.begun && !still && state.sweepStart >= 0 ? (t - state.sweepStart) / state.sweepWeek : -10
     const sweepX = sweep * (size.weekW + size.gap)
     const sweepOn = sweep > -0.5 && sweep < count + 0.5 ? 1 : 0
     const radius = cellH * 3.4
