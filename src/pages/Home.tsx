@@ -5,6 +5,7 @@ import { newestWins } from '../components/accolade'
 import { GlyphEdge } from '../components/GlyphEdge'
 import { AsciiJourney } from '../components/AsciiJourney'
 import { EventLedger } from '../components/EventLedger'
+import { FoundersTeaser } from '../components/FoundersTeaser'
 import { Hero } from '../components/Hero'
 import { ScrubWords } from '../components/motion/ScrubWords'
 import { LogoBand } from '../components/LogoBand'
@@ -187,8 +188,9 @@ function useClosingShape(harborRef: RefObject<HTMLElement | null>) {
 
 export function Home() {
   const { events, hackathons, wins } = useLoaderData<HomeData>()
+  // The next event anyone can come to: invite-only nights stay on the calendar, not up top.
   const nextEvent = events
-    .filter((event) => daysUntil(event.date) >= 0)
+    .filter((event) => daysUntil(event.date) >= 0 && !event.inviteOnly)
     .sort((a, b) => a.date.localeCompare(b.date))[0]
   const deadlines = hackathons
     .filter((hackathon) => daysUntil(hackathon.applyBy) >= 0)
@@ -389,6 +391,9 @@ export function Home() {
             </>
           )}
         </section>
+
+        {/* The one invite-only part: founders already building apply to the Circle. */}
+        <FoundersTeaser />
 
         <LogoBand />
         {/* Harbor fills back up with the field for the last word. */}
