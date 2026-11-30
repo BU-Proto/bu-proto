@@ -10,6 +10,7 @@ import { Board } from './pages/Board'
 import { EventDetail, EventLoadError } from './pages/EventDetail'
 import { Events } from './pages/Events'
 import { Grants } from './pages/Grants'
+import { BusinessGroup, EngineeringGroup } from './pages/GroupPage'
 import { Hackathons } from './pages/Hackathons'
 import { Home } from './pages/Home'
 import { Join } from './pages/Join'
@@ -54,6 +55,9 @@ const router = createBrowserRouter([
       // links land on the list instead of a 404.
       { path: 'hackathons/:id', loader: () => redirect('/hackathons'), HydrateFallback: PageLoading },
       { path: 'grants', Component: Grants },
+      // The groups' pages list their own next nights, so they read the calendar too.
+      { path: 'engineering', Component: EngineeringGroup, loader: ({ request }) => fetchContent('events', request.signal), ...dataRoute },
+      { path: 'business', Component: BusinessGroup, loader: ({ request }) => fetchContent('events', request.signal), ...dataRoute },
       { path: 'wins', Component: Wins, loader: ({ request }) => fetchContent('wins', request.signal), ...dataRoute },
       {
         path: 'wins/:slug',

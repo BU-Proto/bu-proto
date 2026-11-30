@@ -1,7 +1,8 @@
-import { useLoaderData } from 'react-router'
+import { useLoaderData, useSearchParams } from 'react-router'
 import type { Win } from '../../shared/api'
 import { showcaseOrder } from '../components/accolade'
 import { AccoladeFeatures, AccoladePlates } from '../components/Accolades'
+import { GroupTabs } from '../components/GroupTabs'
 import { PageIntro } from '../components/PageIntro'
 import { WinTally } from '../components/WinTally'
 import { WonAtBand } from '../components/WonAtBand'
@@ -13,9 +14,13 @@ import styles from './Wins.module.css'
 export function Wins() {
   const wins = useLoaderData<Win[]>()
   const { featured, rest } = showcaseOrder(wins)
+  // A group's tabs link here filtered by kind, so a filtered page shows the group it came from.
+  const kind = useSearchParams()[0].get('kind')
+  const group = kind === 'hackathons' ? 'engineering' : kind === 'startups' ? 'business' : null
 
   return (
     <div className={ui.page}>
+      {group && <GroupTabs slug={group} />}
       <PageIntro intro={WINS_INTRO} />
       <WinTally wins={wins} />
       <WonAtBand wins={wins} />

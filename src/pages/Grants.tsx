@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import { Field, Form } from '../components/Form'
 import { inputClass } from '../components/formFields'
 import { AsciiFigure } from '../components/motion/AsciiFigure'
+import { GroupTabs } from '../components/GroupTabs'
 import { PageIntro } from '../components/PageIntro'
 import { PrivacyNote } from '../components/PrivacyNote'
 import { Select } from '../components/Select'
@@ -85,6 +86,7 @@ export function Grants() {
 
   return (
     <div className={styles.page}>
+      <GroupTabs slug="engineering" />
       <PageIntro intro={GRANTS_INTRO}>
         {/* Said once, before anything else: there is no money yet. */}
         <p className={styles.status} data-fog-clear>
