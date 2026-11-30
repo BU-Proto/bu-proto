@@ -132,6 +132,11 @@
   mask-image: linear-gradient(transparent, #000 30%, #000 46%, transparent);
 }
 
+/* The Founders Circle's pages keep to black and mint, so no colours are caught under the seam. */
+.shell[data-ground='circle'] .ground::before {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fieldLight,
   .ground {

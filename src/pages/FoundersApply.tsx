@@ -8,7 +8,7 @@ import { useReveal } from '../components/motion/useReveal'
 import { PrivacyNote } from '../components/PrivacyNote'
 import { Select } from '../components/Select'
 import ui from '../components/ui.module.css'
-import { FOUNDERS_APPLY, FOUNDERS_FORM, FOUNDERS_STEPS } from '../content/founders'
+import { CIRCLE_NAME, FOUNDERS_APPLY, FOUNDERS_FORM, FOUNDERS_STEPS } from '../content/founders'
 import { BRAND } from '../content/site'
 import { api } from '../lib/api'
 import { FOUNDER_COMMITMENTS, FOUNDER_STAGES } from '../../shared/constants'
@@ -27,7 +27,7 @@ export function FoundersApply() {
   return (
     <div ref={revealRef} className={motion.reveal}>
       <header className={styles.top}>
-        <title>{`${FOUNDERS_APPLY.title} · ${FOUNDERS_APPLY.kicker} · ${BRAND.name}`}</title>
+        <title>{`${FOUNDERS_APPLY.title} · ${CIRCLE_NAME} · ${BRAND.name}`}</title>
         {/* The site's own background ends at the band's top edge, behind the band. */}
         <span className={styles.groundEnd} data-ground-after="" aria-hidden="true" />
         <div className={styles.band} aria-hidden="true">

@@ -53,12 +53,20 @@
 .topText {
   position: absolute;
   top: calc(var(--bar-clear) + clamp(8px, 4vh, 48px));
-  left: var(--edge);
+  right: 0;
+  left: 0;
   z-index: 1;
   display: grid;
   justify-items: start;
   gap: 12px;
-  max-width: min(560px, calc(100% - 2 * var(--edge)));
+  /* The same column as how it works and the sheet below, like the title on every inner page. The
+     band is full bleed, so the shell's side padding comes off here. */
+  width: min(980px, 100% - 2 * max(16px, env(safe-area-inset-left, 0px)));
+  margin-inline: auto;
+}
+
+.topText > * {
+  max-width: 560px;
 }
 
 .back {
