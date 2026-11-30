@@ -92,8 +92,8 @@ export const RHYTHM_INTRO = {
 export const RHYTHM: readonly Beat[] = [
   { when: 'Weekly', what: 'Build night', detail: 'Open to everyone, with food.', weeks: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], hue: 'sky' },
   { when: 'About monthly', what: 'Hackathon trip', detail: 'We go as a group.', weeks: [4, 8, 12], hue: 'iris' },
-  { when: 'Every few weeks', what: 'Fireside', detail: 'A founder or investor, then your questions.', weeks: [3, 7, 11], hue: 'iris' },
   { when: 'Each semester', what: 'Demo night', detail: 'Anyone can show anything.', weeks: [14], hue: 'rose' },
+  { when: 'Every two weeks', what: 'Fireside', detail: 'A founder or investor talks about how companies get built, then takes questions.', weeks: [2, 4, 6, 8, 10, 12], hue: 'iris' },
   { when: 'Year two', what: 'Our own hackathon', detail: 'A BU hackathon, run by us.', later: true, weeks: [], hue: 'rose' },
 ]
 
