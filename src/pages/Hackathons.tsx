@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState, type CSSProperties } from 'react'
 import { useLoaderData } from 'react-router'
 import type { Hackathon } from '../../shared/api'
 import { PageIntro } from '../components/PageIntro'
@@ -7,13 +7,12 @@ import { Status } from '../components/Status'
 import ui from '../components/ui.module.css'
 import { CARD, HACKATHONS_EMPTY, HACKATHONS_INTRO, MODE_LABEL, TRAVEL_NOTE } from '../content/hackathons'
 import { daysUntil, formatDay, formatMonth, formatRange } from '../lib/dates'
-import { hash } from '../lib/glyphArt'
+import { glyphTexture, hash } from '../lib/glyphArt'
 import { statusOf } from '../lib/hackathons'
 import styles from './Hackathons.module.css'
-import { GroupTabs } from '../components/GroupTabs'
 
-/** The colours a card without a photo can take: a flat tile with ink of its own hue. */
-const TONES = ['sky', 'iris', 'rose', 'amber', 'mint'] as const
+/** Frost, a little brighter than the page texture, so a card without a photo still has a ground. */
+const FALLBACK_INK = 'rgba(246, 251, 255, 0.16)'
 
 /** "hackrpi.com" from its URL, so the card says where it goes. */
 function hostOf(href: string): string {
@@ -30,11 +29,12 @@ function placeLine(hackathon: Hackathon): string[] {
   return [hackathon.location, MODE_LABEL[hackathon.mode]]
 }
 
-function HackathonCard({ hackathon }: { hackathon: Hackathon }) {
+function HackathonCard({ hackathon, texture }: { hackathon: Hackathon; texture: string }) {
   const host = hackathon.href ? hostOf(hackathon.href) : ''
   const [place, mode] = placeLine(hackathon)
-  // Each card without a photo gets one of the tones, so a row of them isn't a row of copies.
-  const tone = TONES[Math.floor(hash(hackathon.id, 3) * TONES.length)]
+  // Each fallback card shows a different stretch of the frozen field, so a row of them isn't a
+  // row of copies.
+  const offset = `${Math.round(hash(hackathon.id, 3) * 595)}px ${Math.round(hash(3, hackathon.id) * 400)}px`
   // MLH renames its images now and then, so an imported link can go dead: fall back, don't break.
   const [failed, setFailed] = useState({ photo: false, logo: false })
   const photo = failed.photo ? null : hackathon.photo
@@ -45,7 +45,7 @@ function HackathonCard({ hackathon }: { hackathon: Hackathon }) {
       <div
         className={styles.art}
         data-photo={photo ? '' : undefined}
-        data-tone={photo ? undefined : tone}
+        style={{ '--texture': texture ? `url(${texture})` : 'none', '--offset': offset } as CSSProperties}
         aria-hidden="true"
       >
         {photo && (
@@ -119,6 +119,7 @@ function HackathonCard({ hackathon }: { hackathon: Hackathon }) {
 /** Upcoming hackathons as cards, grouped by the month they start in. */
 export function Hackathons() {
   const hackathons = useLoaderData<Hackathon[]>()
+  const texture = useMemo(() => glyphTexture(FALLBACK_INK), [])
   const months = new Map<string, Hackathon[]>()
   for (const hackathon of hackathons
     .filter((item) => daysUntil(item.ends) >= 0)
@@ -130,7 +131,6 @@ export function Hackathons() {
   return (
     // The trips are the month's beat, so the page is in iris (see the palette in index.css).
     <div className={ui.page} data-hue="iris">
-      <GroupTabs group="cs" />
       <PageIntro intro={HACKATHONS_INTRO} />
 
       {months.size === 0 && (
@@ -146,7 +146,7 @@ export function Hackathons() {
           </h2>
           <ul className={styles.grid}>
             {items.map((hackathon) => (
-              <HackathonCard key={hackathon.id} hackathon={hackathon} />
+              <HackathonCard key={hackathon.id} hackathon={hackathon} texture={texture} />
             ))}
           </ul>
         </section>
