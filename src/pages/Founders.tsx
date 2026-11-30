@@ -10,8 +10,8 @@ import styles from './Founders.module.css'
 /**
  * The Founders Circle: the one part of Proto people apply to. The whole page is the field, full
  * screen and in 3D where the browser can, with the name resolving out of glyphs over it, the line
- * under it, the status, and an Apply button under that. The button, and the ring in the field, go
- * to the application's own page (FoundersApply).
+ * under it, the status, and Apply under that as a quiet underlined link. The link, and the ring in
+ * the field, go to the application's own page (FoundersApply).
  */
 export function Founders() {
   const navigate = useNavigate()
@@ -37,7 +37,7 @@ export function Founders() {
         <p className={styles.status}>
           <strong className={styles.statusWord}>{FOUNDERS_STATUS.word}</strong> {FOUNDERS_STATUS.text}
         </p>
-        <Link className={`${ui.primary} ${styles.apply}`} to={FOUNDERS_STATUS.link.href}>
+        <Link className={`${ui.textLink} ${styles.apply}`} to={FOUNDERS_STATUS.link.href}>
           {FOUNDERS_STATUS.link.label}
         </Link>
       </div>

@@ -7,10 +7,12 @@
 // comes down from overhead, the field lights outward from the center and the ring rises.
 //
 // The field builds things. Every so often thousands of points near the center lift off, swirl up
-// and assemble into a shape (a sphere, a torus, a double helix, a cube) and flow from one into the
-// next, ending on the Proto mark, turned to face the camera, before they pour back down into the
-// field. The mark is read from /proto-seal.svg; if it can't be, the field ends on the cube. The camera circles slowly on its own and looks up at
-// whatever is being built.
+// and assemble into a shape (Saturn and its ring, a trefoil knot, a spiral galaxy, a double helix,
+// a rocket with a flickering flame) and flow from one into the next, ending on the Proto mark,
+// turned to face the camera, before they pour back down into the field. The flat ones (Saturn's
+// ring, the galaxy) tip toward the camera so they never read edge-on. The mark is read from
+// /proto-seal.svg; if it can't be, the field ends on the rocket. The camera circles slowly on its
+// own and looks up at whatever is being built.
 //
 // It answers the pointer. The points under it rise into a glowing hill. Pressing and holding
 // charges: the points there spiral up into a turning column, and letting go sends a shockwave out
@@ -55,12 +57,15 @@ interface Stage {
   id: number
   hold: number
 }
-const LOGO = 4
+/** The Proto mark's id: past every shape's, so the shader can tell it apart. */
+const LOGO = 9
+/** Saturn, the trefoil knot, the galaxy, the double helix, the rocket (shapeAt in the shader). */
 const SHAPE_STAGES: readonly Stage[] = [
-  { id: 0, hold: 5.5 },
-  { id: 1, hold: 5.5 },
-  { id: 2, hold: 5.5 },
-  { id: 3, hold: 5 },
+  { id: 0, hold: 4.6 },
+  { id: 1, hold: 4.6 },
+  { id: 2, hold: 4.8 },
+  { id: 3, hold: 4.4 },
+  { id: 4, hold: 4.6 },
 ]
 const LOGO_STAGE: Stage = { id: LOGO, hold: 7.5 }
 const REST = 5
@@ -105,33 +110,63 @@ const VERTEX = /* glsl */ `
       + 0.05 * sin(p.x * 1.3 - p.y * 0.9 + t * 1.1);
   }
 
-  // A point's place on one of the shapes, from its own random numbers. Around BUILD_CENTER.
-  vec3 shapeAt(float id, vec4 s) {
+  // A point on the unit sphere's surface, from two random numbers.
+  vec3 onSphere(float a, float b) {
+    float phi = acos(2.0 * b - 1.0);
+    return vec3(sin(phi) * cos(a), cos(phi), sin(phi) * sin(a));
+  }
+
+  // A point's place on one of the shapes, from its own random numbers. Around BUILD_CENTER. Only
+  // points with aSeed.z under 0.55 build the shapes, so z is that share stretched back to 0 to 1:
+  // without it the second strand of the helix got one point in ten.
+  vec3 shapeAt(float id, vec4 s, float t) {
     float u = s.x * TAU;
     float v = s.y;
+    float z = min(s.z / 0.55, 0.999);
     if (id < 0.5) {
-      // A sphere.
-      float phi = acos(2.0 * v - 1.0);
-      return 2.3 * vec3(sin(phi) * cos(u), cos(phi), sin(phi) * sin(u));
+      // Saturn: the planet, and a flat ring with a gap in it (tipped toward the camera in placed).
+      if (z < 0.4) return 1.4 * onSphere(u, v);
+      float rr = 2.15 + 0.95 * v;
+      rr += step(2.7, rr) * 0.16;
+      return vec3(rr * cos(u), (s.w - 0.5) * 0.06, rr * sin(u));
     } else if (id < 1.5) {
-      // A torus: the Circle, lifted into the air.
-      float w = v * TAU;
-      float tube = 2.6 + 0.62 * cos(w);
-      return vec3(tube * cos(u), 0.62 * sin(w), tube * sin(u));
+      // A trefoil knot, a fuzzy tube round its line.
+      vec3 k = vec3(sin(u) + 2.0 * sin(2.0 * u), cos(u) - 2.0 * cos(2.0 * u), -sin(3.0 * u));
+      return k * 0.78 + vec3(0.0, 0.35, 0.0) + 0.24 * onSphere(v * TAU, s.w);
     } else if (id < 2.5) {
+      // A spiral galaxy: a bright bulge and two arms winding out (tipped toward the camera).
+      if (z < 0.2) return onSphere(u, v) * vec3(1.0, 0.5, 1.0) * 0.8 * sqrt(s.w);
+      float rr = 0.5 + 2.8 * v;
+      float arm = floor(s.w * 2.0) * 3.14159;
+      float a = rr * 1.4 + arm + (fract(s.x * 13.7) - 0.5) * (0.45 + 0.25 * v);
+      return vec3(cos(a) * rr, (fract(s.x * 7.1) - 0.5) * 0.16, sin(a) * rr);
+    } else if (id < 3.5) {
       // A double helix.
-      float strand = step(0.5, s.z) * 3.14159;
+      float strand = step(0.5, z) * 3.14159;
       float y = (v - 0.5) * 5.2;
       float a = y * 1.5 + strand;
       float radius = 1.15 + 0.14 * sin(u * 3.0);
       return vec3(cos(a) * radius, y, sin(a) * radius) + 0.1 * vec3(cos(u), 0.0, sin(u));
     }
-    // A cube, its six faces.
-    float face = floor(s.z * 6.0);
-    vec2 q = vec2(s.x, s.y) * 2.0 - 1.0;
-    vec3 c = face < 1.0 ? vec3(1.0, q) : face < 2.0 ? vec3(-1.0, q) : face < 3.0 ? vec3(q.x, 1.0, q.y)
-      : face < 4.0 ? vec3(q.x, -1.0, q.y) : face < 5.0 ? vec3(q, 1.0) : vec3(q, -1.0);
-    return c * 1.7;
+    // A rocket, nose up: the body, a rounded nose, three fins and a flame that flickers.
+    vec3 p;
+    if (z < 0.48) {
+      p = vec3(0.62 * cos(u), -1.5 + 2.5 * v, 0.62 * sin(u));
+    } else if (z < 0.64) {
+      float rr = 0.62 * sqrt(1.0 - v);
+      p = vec3(rr * cos(u), 1.0 + 1.5 * v, rr * sin(u));
+    } else if (z < 0.84) {
+      float fin = floor(s.w * 3.0) * TAU / 3.0 + 0.5;
+      float outward = v;
+      float up = fract(s.x * 5.3);
+      float rr = 0.62 + 0.9 * outward;
+      p = vec3(cos(fin) * rr, -1.7 + outward * 0.3 + up * (1.4 - outward * 1.15), sin(fin) * rr);
+    } else {
+      float flick = 1.0 + 0.3 * sin(t * 13.0 + s.w * 25.0);
+      float rr = 0.48 * (1.0 - v) * sqrt(fract(s.x * 9.1));
+      p = vec3(rr * cos(u), -1.6 - v * 1.35 * flick, rr * sin(u));
+    }
+    return p + vec3(0.0, 0.25, 0.0);
   }
 
   vec3 turnY(vec3 p, float a) {
@@ -140,11 +175,22 @@ const VERTEX = /* glsl */ `
     return vec3(c * p.x - s * p.z, p.y, s * p.x + c * p.z);
   }
 
-  // A shape in place, turning: the geometric ones spin slowly, and the Proto mark (its points'
-  // own aLogo) turns to face the camera wherever it is, so it never reads edge-on or backwards.
+  // Tips a shape about the x axis, so a flat one lying in the floor's plane leans toward +z.
+  vec3 tipX(vec3 p, float a) {
+    float c = cos(a);
+    float s = sin(a);
+    return vec3(p.x, c * p.y - s * p.z, s * p.y + c * p.z);
+  }
+
+  // A shape in place, turning: each spins slowly about its own axis. The flat ones (Saturn's ring,
+  // the galaxy) and the Proto mark (its points' own aLogo) then turn to face the camera wherever
+  // it is, so they never read edge-on or backwards.
   vec3 placed(float id, vec4 s, float t) {
-    if (id > 3.5) return turnY(aLogo, -uCamAngle);
-    return turnY(shapeAt(id, s), t * 0.35 + s.w * 0.04);
+    if (id > ${(LOGO - 0.5).toFixed(1)}) return turnY(aLogo, -uCamAngle);
+    vec3 p = turnY(shapeAt(id, s, t), t * 0.35 + s.w * 0.04);
+    if (id < 0.5) return turnY(tipX(p, 0.6), -uCamAngle);
+    if (id > 1.5 && id < 2.5) return turnY(tipX(p, 1.1), -uCamAngle);
+    return p;
   }
 
   void main() {
@@ -188,7 +234,7 @@ const VERTEX = /* glsl */ `
     // place on the shape, each leaving at its own moment and arcing up on the way. For the Proto
     // mark every point near the center joins in, so it reads solid: the rest rise from the floor
     // as the shape before it turns into the mark.
-    float logo = (uShapeA > 3.5 ? 1.0 - uShapeMix : 0.0) + (uShapeB > 3.5 ? uShapeMix : 0.0);
+    float logo = (uShapeA > ${(LOGO - 0.5).toFixed(1)} ? 1.0 - uShapeMix : 0.0) + (uShapeB > ${(LOGO - 0.5).toFixed(1)} ? uShapeMix : 0.0);
     float shapeBuilder = step(aSeed.z, 0.55) * (1.0 - smoothstep(7.0, 12.0, r));
     float logoBuilder = 1.0 - smoothstep(10.0, 15.0, r);
     float builder = mix(shapeBuilder, logoBuilder, logo) * (1.0 - ring);
@@ -419,7 +465,7 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, label
   scene.add(new THREE.Points(geometry, material))
 
   // The Proto mark joins the run once it has loaded; until then (or if it can't be read) the field
-  // ends on the cube.
+  // ends on the rocket.
   const stages = { list: SHAPE_STAGES }
   void loadLogo(geometry).then((loaded) => {
     if (loaded) stages.list = [...SHAPE_STAGES, LOGO_STAGE]

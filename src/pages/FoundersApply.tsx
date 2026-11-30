@@ -7,7 +7,7 @@ import { useReveal } from '../components/motion/useReveal'
 import { PrivacyNote } from '../components/PrivacyNote'
 import { Select } from '../components/Select'
 import ui from '../components/ui.module.css'
-import { CIRCLE_NAME, FOUNDERS_APPLY, FOUNDERS_FEATURE, FOUNDERS_FORM, FOUNDERS_STEPS } from '../content/founders'
+import { CIRCLE_NAME, FOUNDERS_APPLY, FOUNDERS_FEATURE, FOUNDERS_FORM } from '../content/founders'
 import { BRAND } from '../content/site'
 import { api } from '../lib/api'
 import { FOUNDER_COMMITMENTS, FOUNDER_STAGES } from '../../shared/constants'
@@ -16,9 +16,8 @@ import styles from './FoundersApply.module.css'
 /**
  * The Founders Circle's application, on its own page, in the field's look: a smaller band of the
  * same 3D field as the Circle's page (just the field, the ring not a link here) under the top bar,
- * with "Apply" resolving over it and nothing above the title, as on that page. Then how it works
- * as a track of three steps with the first one lit, and the form on a dark sheet with mono labels
- * and hairline fields.
+ * with "Apply" resolving over it and nothing above the title, as on that page. Then the form, on a
+ * dark sheet rounded like the site's others, in the Circle's black and mint.
  */
 export function FoundersApply() {
   const revealRef = useReveal<HTMLDivElement>()
@@ -43,33 +42,7 @@ export function FoundersApply() {
       </header>
 
       <div className={styles.page}>
-        <section className={styles.how} aria-labelledby="apply-how">
-          <h2 id="apply-how" className={styles.label}>
-            {FOUNDERS_STEPS.title}
-          </h2>
-          <ol className={styles.track}>
-            {FOUNDERS_STEPS.items.map((step, index) => (
-              <li key={step.title} className={styles.step} data-current={index === 0 || undefined} data-reveal="">
-                <span className={styles.marker} aria-hidden="true" />
-                <span className={styles.stepNumber} aria-hidden="true">
-                  {String(index + 1).padStart(2, '0')}
-                </span>
-                <h3 className={styles.stepTitle}>{step.title}</h3>
-                <p className={styles.stepText}>{step.text}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section className={styles.sheet} aria-labelledby="apply-form" data-reveal="">
-          <header className={styles.sheetHead}>
-            <h2 id="apply-form" className={styles.label}>
-              {FOUNDERS_APPLY.formTitle}
-            </h2>
-            <span className={styles.sheetStep} aria-hidden="true">
-              01 / 03
-            </span>
-          </header>
+        <section className={styles.sheet} aria-label={FOUNDERS_APPLY.formTitle} data-reveal="">
           <Form
             className={styles.form}
             submitLabel={FOUNDERS_FORM.submit}
