@@ -31,7 +31,7 @@
   text-wrap: pretty;
 }
 
-/* ---- The intro's status line, as on the fund's page ------------------------------------------- */
+/* ---- The status line over the field, as on the fund's page ---------------------------------- */
 
 .status {
   max-width: 62ch;
@@ -39,7 +39,7 @@
   color: var(--ink);
   font-size: 16px;
   line-height: 1.55;
-  text-shadow: var(--on-field-shadow);
+  text-shadow: 0 1px 12px rgb(var(--harbor-rgb) / 0.9);
 }
 
 .statusWord {
@@ -47,17 +47,51 @@
   font-weight: 500;
 }
 
-/* ---- The field: one line over it, then the picture ------------------------------------------- */
+/* ---- The top: the field, edge to edge, with the name and the status over it ----------------- */
 
-.feature {
-  display: grid;
-  justify-items: center;
-  gap: clamp(8px, 2vw, 20px);
+/* The whole first screen, edge to edge: up under the top bar (which floats over it) and out past
+   the page's side margins, so nothing of the site's own background shows around it. */
+.hero {
+  position: relative;
+  height: clamp(600px, 100svh, 1100px);
+  /* A few pixels past the bar's height, for buttons in it that run a little taller than --bar-h. */
+  margin-top: calc(-1 * (var(--bar-top) + var(--bar-h)) - 6px);
+  margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
+  margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
 }
 
-.featureTitle {
-  max-width: 24ch;
-  text-align: center;
+/* A mark with no size at the field's top edge, where the site's background ends (see Layout). */
+.groundEnd {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+
+/* The words sit over the field's dark sky, near the top left. Only the link takes the pointer, so
+   the field under the rest still answers it. */
+.heroText {
+  position: absolute;
+  top: calc(var(--bar-clear) + clamp(16px, 8vh, 96px));
+  left: max(32px, calc((100% - 1180px) / 2));
+  z-index: 1;
+  display: grid;
+  gap: 14px;
+  max-width: min(640px, calc(100% - 64px));
+  pointer-events: none;
+}
+
+.heroText a {
+  pointer-events: auto;
+}
+
+.heroTitle {
+  text-shadow: 0 2px 30px rgb(var(--harbor-rgb) / 0.8);
+}
+
+.heroLede {
+  text-shadow: 0 1px 12px rgb(var(--harbor-rgb) / 0.9);
 }
 
 /* ---- What members get, and how it works ------------------------------------------------------- */

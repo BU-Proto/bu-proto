@@ -33,7 +33,6 @@ export const FOUNDERS_STATUS = {
  * and standing apart from it. Framed like an instrument.
  */
 export const FOUNDERS_FEATURE = {
-  title: 'Proto is open to everyone. The Circle is the one part that isn’t.',
   /** For screen readers, in place of the picture. */
   description:
     'A wide field of points rolling to the horizon, with a ring of points rising from its center and lit in mint: the Circle, on the open ground of everything else at Proto.',
@@ -47,7 +46,8 @@ export const FOUNDERS_FEATURE = {
     /** What the field is doing: building one of its shapes, or resting. */
     building: 'Building',
     resting: 'Field · at rest',
-    shapes: ['Sphere', 'Torus', 'Helix', 'Cube'],
+    /** By the field's own ids: the four shapes, then the Proto mark. */
+    shapes: ['Sphere', 'Torus', 'Helix', 'Cube', 'Proto'],
     charge: 'Charge',
   },
   /** One quiet line in the corner, gone once someone has moved or clicked in it. */

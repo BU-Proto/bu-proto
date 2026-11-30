@@ -8,6 +8,22 @@
   width: 100%;
   height: clamp(480px, 78vh, 860px);
   overflow: hidden;
+  background: var(--harbor);
+}
+
+/* Filling the top of a page: as tall as its parent, and no fade at the sides (it runs edge to edge).
+   It runs up under the top bar too, so the instrument's frame starts below the bar. */
+.scene[data-fill] {
+  height: 100%;
+}
+
+.scene[data-fill] .hud {
+  top: var(--bar-clear);
+}
+
+.scene[data-fill] .canvas {
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 
 .flat,
@@ -103,7 +119,7 @@
 
 .name {
   top: 6px;
-  left: 28px;
+  right: 28px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -131,7 +147,7 @@
 }
 
 .count {
-  top: 6px;
+  top: 24px;
   right: 28px;
 }
 
@@ -150,7 +166,7 @@
 
 /* What the field is building, under the count. */
 .status {
-  top: 24px;
+  top: 42px;
   right: 28px;
   color: var(--mint);
 }
@@ -179,23 +195,31 @@
   }
 }
 
-/* On a phone the readouts stack: the name, then the count under it. */
+/* On a phone the top belongs to the page's title, so the readouts gather at the bottom left: the
+   name, what it's building, then the hint. No count, and no coordinates on a touch screen. */
 @media (max-width: 640px) {
-  .count {
-    top: 26px;
+  .name {
+    top: auto;
     right: auto;
+    bottom: 64px;
     left: 28px;
   }
 
+  .count,
+  .where {
+    display: none;
+  }
+
   .status {
-    top: 46px;
+    top: auto;
     right: auto;
+    bottom: 46px;
     left: 28px;
   }
 
   .hint {
-    right: auto;
-    bottom: 26px;
+    right: 28px;
+    bottom: 6px;
     left: 28px;
     white-space: normal;
   }
