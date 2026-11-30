@@ -1,4 +1,4 @@
-import type { Win } from '../../shared/api'
+import type { Win } from '../../shared/api.ts'
 
 export interface WinTally {
   wins: number
@@ -21,7 +21,9 @@ export function tallyWins(published: readonly Win[]): WinTally {
   const sample = real.length === 0
   const counted = sample ? published : real
 
-  const hackathons = new Set(counted.map((win) => win.event.trim().toLowerCase()))
+  const hackathons = new Set(
+    counted.filter((win) => win.kind === 'Hackathon').map((win) => win.event.trim().toLowerCase()),
+  )
   // A builder who placed twice counts once. Sample teams are all "Sample Student", so for samples
   // every seat counts, which keeps the preview from reading "1 builder".
   const builders = new Set<string>()

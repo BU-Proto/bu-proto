@@ -64,11 +64,14 @@ export const KIND_HUE: Record<EventKind, Hue> = {
   'Demo night': 'rose',
 }
 
+/** The name a group goes by, in KIND_GROUP, the "everyone welcome" line and the group pages. */
+export type GroupName = 'Engineering' | 'Business'
+
 /**
  * The kinds that are a group's own night. Everyone else is welcome too, and the page says so
  * ("Engineering group, everyone welcome"); every other kind is for the whole community.
  */
-export const KIND_GROUP: Partial<Record<EventKind, 'Engineering' | 'Business'>> = {
+export const KIND_GROUP: Partial<Record<EventKind, GroupName>> = {
   'Hack night': 'Engineering',
   'Why hackathons': 'Engineering',
   'Prep night': 'Engineering',

@@ -1,13 +1,13 @@
 import { Link, useLoaderData } from 'react-router'
 import type { ProtoEvent } from '../../shared/api'
 import { Firesides } from '../components/Firesides'
+import { GroupLine } from '../components/GroupLine'
 import { PageIntro } from '../components/PageIntro'
 import { RsvpButton, RsvpForm } from '../components/Rsvp'
 import { SampleTag } from '../components/SampleTag'
 import ui from '../components/ui.module.css'
 import { coverThumb, EVENT_COVERS, type CoverPhoto } from '../content/covers'
-import { BUILD_NIGHT, EVENTS_EMPTY, EVENTS_INTRO, EVENTS_LATER, KIND_GROUP, KIND_HUE, NEXT_EVENT } from '../content/events'
-import { groupInvite } from '../content/site'
+import { BUILD_NIGHT, EVENTS_EMPTY, EVENTS_INTRO, EVENTS_LATER, KIND_HUE, NEXT_EVENT } from '../content/events'
 import { dateParts, daysUntil, formatMonth } from '../lib/dates'
 import { kindAddsInfo } from '../lib/events'
 import { useRsvp } from '../lib/useRsvp'
@@ -164,7 +164,7 @@ function NextEvent({ event }: { event: ProtoEvent }) {
           <span>{event.time}</span>
           <span className={styles.place}>{event.place}</span>
         </p>
-        <GroupLine event={event} />
+        <GroupLine event={event} className={styles.group} />
         {event.text && <p className={styles.leadText}>{event.text}</p>}
 
         <div className={styles.actions}>
@@ -203,17 +203,6 @@ function Empty() {
   )
 }
 
-/** A group's own night says whose it is, and that everyone else is welcome. Nothing for the rest. */
-function GroupLine({ event }: { event: ProtoEvent }) {
-  const group = KIND_GROUP[event.kind]
-  if (!group) return null
-  return (
-    <p className={styles.group} data-fog-clear>
-      {groupInvite(group)}
-    </p>
-  )
-}
-
 /** One later event: the day to scan by, what and where, and a quiet RSVP. */
 function EventRow({ event }: { event: ProtoEvent }) {
   const rsvp = useRsvp(event)
@@ -244,7 +233,7 @@ function EventRow({ event }: { event: ProtoEvent }) {
           <span>{event.time}</span>
           <span className={styles.place}>{event.place}</span>
         </p>
-        <GroupLine event={event} />
+        <GroupLine event={event} className={styles.group} />
         {event.text && (
           <p className={styles.text} data-fog-clear>
             {event.text}

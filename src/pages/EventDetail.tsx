@@ -3,6 +3,7 @@ import { useLoaderData } from 'react-router'
 import type { ProtoEvent } from '../../shared/api'
 import { BuMark } from '../components/BuMark'
 import { DetailGallery, DetailLoadError, DetailNav, OutLink, type Person } from '../components/DetailPage'
+import { GroupLine } from '../components/GroupLine'
 import { RsvpButton, RsvpForm } from '../components/Rsvp'
 import { SampleTag } from '../components/SampleTag'
 import ui from '../components/ui.module.css'
@@ -138,6 +139,7 @@ function Head({ event, past, rsvp, shape }: { event: ProtoEvent; past: boolean; 
         {event.title}
         <SampleTag show={event.placeholder} />
       </h1>
+      <GroupLine event={event} className={styles.group} />
       {shape === 'flyer' && filled(event.text) && (
         <p className={styles.lede} data-long={event.text.length > LONG_LEDE || undefined} data-fog-clear>
           {event.text}

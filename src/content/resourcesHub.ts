@@ -484,7 +484,7 @@ export const HUB_COPY = {
   boston: { id: 'boston-wide', title: 'Around Boston', line: 'Open to anyone in the city, at a school or not.' },
   schools: { id: 'other-schools', title: 'At other schools', line: 'Each is for that school’s own students. If you’re at one, it’s worth a look.' },
   newTab: '(opens in a new tab)',
-  note: `Spark!, Innovate@BU and everything listed here are run by others, not by us, and nothing is official with any of them yet. Checked against their own pages in ${CHECKED}; dates change, so check theirs before you go.`,
+  note: `Spark!, Innovate@BU and everything listed here are run by others, not by us, and we're not affiliated with any of them; they're just good places to go. Checked against their own pages in ${CHECKED}; dates change, so check theirs before you go.`,
 } as const
 
 /** Copy around a program's page. */

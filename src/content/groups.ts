@@ -2,7 +2,7 @@
 // of its own, and everyone else is welcome at them. Which event kinds are a group's is KIND_GROUP
 // in events.ts; each page lists its group's next nights from the calendar.
 
-import type { EventKind } from '../../shared/constants.ts'
+import type { GroupName } from './events.ts'
 import type { Link } from './types.ts'
 
 export type GroupSlug = 'engineering' | 'business'
@@ -16,16 +16,12 @@ export interface GroupActivity {
 export interface GroupPageContent {
   slug: GroupSlug
   /** The group's name, as KIND_GROUP and the "everyone welcome" line say it. */
-  name: 'Engineering' | 'Business'
-  /** The browser tab's title. */
-  tab: string
+  name: GroupName
   title: string
   lede: string
   /** Said under the lede when the group is just starting. */
   note?: string
   activities: readonly GroupActivity[]
-  /** The kinds of event that are this group's own nights. */
-  kinds: readonly EventKind[]
   empty: string
   help: string
 }
@@ -41,7 +37,6 @@ export const GROUPS: Record<GroupSlug, GroupPageContent> = {
   engineering: {
     slug: 'engineering',
     name: 'Engineering',
-    tab: 'The Engineering group',
     title: 'The Engineering group',
     lede: "For building with code and hardware, from your first project to your tenth hackathon. You don't need to know how to code to come, and Engineering nights are open to everyone, whatever you study.",
     activities: [
@@ -56,14 +51,12 @@ export const GROUPS: Record<GroupSlug, GroupPageContent> = {
       { name: 'Wins', text: 'What our teams built and took home.', link: { label: 'See the wins', href: '/wins?kind=hackathons' } },
       { name: 'Grants', text: 'A travel fund for hackathon trips. Coming soon.', link: { label: 'About the fund', href: '/grants' } },
     ],
-    kinds: ['Hack night', 'Why hackathons', 'Prep night'],
     empty: "No Engineering nights on the calendar yet. Join Proto and we'll email you before the first one.",
     help: 'Want to help run Engineering nights? Write to us.',
   },
   business: {
     slug: 'business',
     name: 'Business',
-    tab: 'The Business group',
     title: 'The Business group',
     lede: "For the company side of building: finding customers, pricing, pitching and raising money. You don't need a business background to come, and Business nights are open to everyone, engineers included.",
     note: 'The Business group is new. Its first nights are being planned now.',
@@ -79,7 +72,6 @@ export const GROUPS: Record<GroupSlug, GroupPageContent> = {
       { name: 'The playbook', text: 'Short guides to pitching, finding customers, finding a co-founder and early fundraising, written for people starting from zero.', link: { label: 'Read the playbook', href: '/business/playbook' } },
       { name: 'Wins', text: 'Pitch competition wins, launches, first customers and money raised.', link: { label: 'See the wins', href: '/wins?kind=startups' } },
     ],
-    kinds: ['Pitch night'],
     empty: "No Business nights on the calendar yet. Join Proto and we'll email you before the first one.",
     help: 'Want to help start the Business group? Write to us.',
   },
