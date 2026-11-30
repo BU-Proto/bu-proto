@@ -49,7 +49,7 @@ export const KIND_HUE: Record<EventKind, Hue> = {
   Social: 'sky',
   Fireside: 'iris',
   'Pitch night': 'iris',
-  'Hack night': 'sky',
+  'CS build night': 'sky',
   'Why hackathons': 'iris',
   'Prep night': 'iris',
   Panel: 'iris',
@@ -62,7 +62,7 @@ export const KIND_HUE: Record<EventKind, Hue> = {
  * ("CS group, everyone welcome"); every other kind is for the whole community.
  */
 export const KIND_GROUP: Partial<Record<EventKind, string>> = {
-  'Hack night': 'CS',
+  'CS build night': 'CS',
   'Why hackathons': 'CS',
   'Prep night': 'CS',
   'Pitch night': 'Business',

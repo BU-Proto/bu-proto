@@ -8,7 +8,7 @@ Proto is a free social home in Boston for people who build and make things: foun
 
 Proto is where people meet, find collaborators and build. It doesn't invest in or coach startups; at BU, Innovate@BU runs the accelerator and competitions ([Innovate@BU](https://www.bu.edu/innovate/)), and Proto sends people there when they want it.
 
-Proto is one community with groups inside it. The CS group comes first and holds what Proto already has for computer science: hackathons and trips, hack nights, wins, the playbook, and the planned travel fund. Business and Engineering groups come later. Investors are where a builder's work can lead once it's real, and Proto brings them in to see that work.
+Proto is one community with groups inside it. The CS group comes first and holds what Proto already has for computer science: hackathons and trips, CS build nights, wins, the playbook, and the planned travel fund. Business and Engineering groups come later. Investors are where a builder's work can lead once it's real, and Proto brings them in to see that work.
 
 Line for the site and social: "Meet the people in Boston who make things, and make things with them."
 
@@ -25,14 +25,14 @@ People whose only goal is to meet investors for a job or an internship. They're 
 
 Everyone events carry no group name: the weekly build night, firesides, and demo night each semester.
 
-Group events belong to one group, and everyone else is invited. Today that means the CS group: CS hack nights, hackathon prep nights, and hackathon trips. Business and Engineering add their own later.
+Group events belong to one group, and everyone else is invited. Today that means the CS group: CS build nights, hackathon prep nights, and hackathon trips. Business and Engineering add their own later.
 
 Promotion rules:
 
-- A group event's title names the group and says everyone is welcome, for example "CS hack night, everyone welcome".
+- A group event's title names the group and says everyone is welcome, for example "CS build night, everyone welcome".
 - Every event goes on one calendar at proto.boston and in the same weekly email. Group events also go to the group's list.
 - Wins, trips and playbook guides post under the CS group's name. Demo night posts carry no group label.
-- The join page still promises everyone a "hack night". It should say build night, and "hack night" should appear only on CS events.
+- Say build night everywhere, never hack night. The CS group's own night is a CS build night.
 
 ## Phases
 
@@ -62,7 +62,7 @@ Main moves:
 
 - Montage on the home page in early January, on social in launch week.
 - First build night in the first week of classes, with food.
-- First CS hack night, everyone welcome, in the second week.
+- First CS build night, everyone welcome, in the second week.
 - A CS group trip to iQuHACK, MIT's quantum hackathon, January 29 to 31, 2027 ([iQuHACK](https://iquhack.mit.edu/)). Check its application rules early.
 - A student ambassador at each nearby school who posts Proto events in their own group chats, recruited through the roles page. Owner: to pick.
 
@@ -176,7 +176,7 @@ Recaps get reused in the weekly email, the next event's announcement, partner ou
 | Jan 4 | New site copy and CS section live. Join form open, if approved. Montage on home page. |
 | Jan 11 | Ambassadors set. Launch events on Luma and the site. |
 | Jan 18 | Classes begin Jan 19. Launch week: montage on social, first build night, email to every list. |
-| Jan 25 | CS hack night, everyone welcome. CS group at iQuHACK, Jan 29 to 31. |
+| Jan 25 | CS build night, everyone welcome. CS group at iQuHACK, Jan 29 to 31. |
 | Feb 1 | First spring fireside with the builder RSVP question. Builder profiles start. |
 | Feb 8 | CS hackathon prep night, everyone welcome, if a trip is set. Event co-hosted with another school. |
 | Feb 15 | Review measures. Pick demo night date and room. Group visit to Venture Café. |

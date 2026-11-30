@@ -51,7 +51,7 @@ export const GROUPS: Record<GroupSlug, GroupPageContent> = {
     title: 'The CS group',
     lede: "For building with code, from your first line to your tenth hackathon. You don't need to know how to code to come, and CS nights are open to everyone, whatever you study.",
     activities: [
-      { name: 'Hack nights', text: 'An evening to build with code. Bring a project, or come with nothing and find one and a team.' },
+      { name: 'CS build nights', text: 'An evening to build with code. Bring a project, or come with nothing and find one and a team.' },
       {
         name: 'Hackathon trips',
         text: "Hackathons are weekend events where teams build something from scratch. We go together, help you find a team, and pair first-timers with someone who's been before.",
@@ -62,7 +62,7 @@ export const GROUPS: Record<GroupSlug, GroupPageContent> = {
       { name: 'Wins', text: 'What CS teams built and took home.', link: { label: 'See the wins', href: '/wins?group=cs' } },
       { name: 'Grants', text: "Microgrants for a first version. Coming soon: they aren't funded yet.", link: { label: 'About the fund', href: '/grants' } },
     ],
-    kinds: ['Hack night', 'Why hackathons', 'Prep night'],
+    kinds: ['CS build night', 'Why hackathons', 'Prep night'],
     empty: "No CS nights on the calendar yet. Join Proto and we'll email you before the first one.",
     help: 'Want to help run CS nights? Write to us.',
   },

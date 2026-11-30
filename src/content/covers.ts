@@ -29,7 +29,7 @@ export const coverThumb = (src: string) => src.replace('/1920px-', '/500px-')
 
 const BASE_COVERS: Record<Exclude<EventKind, 'Fireside' | 'Social' | 'Pitch night'>, CoverPhoto> = {
   'Build night': CDS,
-  'Hack night': CDS,
+  'CS build night': CDS,
   'Demo night': {
     src: commons('6/60', '2023-0323-Boston_University_Center_of_Computing_and_Data_Science.jpg'),
     alt: 'The Center for Computing and Data Sciences seen across the Charles River',

@@ -189,7 +189,7 @@ export const GROUP_TILES: readonly GroupTile[] = [
     name: 'CS',
     tone: 'iris',
     picture: 'prompt',
-    text: 'For building with code: hack nights, hackathon trips, the playbook and the wins. Anyone can come.',
+    text: 'For building with code: CS build nights, hackathon trips, the playbook and the wins. Anyone can come.',
     links: [
       { label: 'The CS group', href: '/cs' },
       { label: 'Hackathons', href: '/hackathons' },
