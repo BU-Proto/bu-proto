@@ -31,7 +31,7 @@ const app = new Hono<AppEnv>()
  * Where a logged thing or a follow-up points: a person, an org and a deal. The org comes from the
  * deal, then the contact's org, when it isn't given, so an org's page sees everything said with
  * its people. An interaction needs at least one of the three; a follow-up can stand alone ("Book
- * the room for hack night").
+ * the room for build night").
  */
 async function resolveLinks(
   db: D1Database,

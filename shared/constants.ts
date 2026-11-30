@@ -4,12 +4,19 @@
 export const CONTENT_RESOURCES = ['events', 'hackathons', 'wins', 'board', 'roles'] as const
 export type ContentResource = (typeof CONTENT_RESOURCES)[number]
 
-export const EVENT_KINDS = ['Hack night', 'Why hackathons', 'Prep night', 'Panel', 'Workshop', 'Demo night'] as const
+export const EVENT_KINDS = ['Build night', 'Why hackathons', 'Prep night', 'Panel', 'Workshop', 'Demo night'] as const
 export type EventKind = (typeof EVENT_KINDS)[number]
 
 export const YEARS = ['First year', 'Second year', 'Third year', 'Fourth year', 'Grad student', 'Other'] as const
 export const TRACKS = ['Start', 'Build', 'Launch', 'Not sure yet'] as const
 export type Track = (typeof TRACKS)[number]
+
+/**
+ * What a member brings to a team, in their own pick on the join form. Asked so people who don't code
+ * see a place for themselves, and so team matching knows who has what.
+ */
+export const SKILLS = ['Code', 'Design', 'Business and ops', 'An idea', 'Just curious'] as const
+export type Skill = (typeof SKILLS)[number]
 
 export const FUND_AMOUNTS = ['$50–$100', '$100–$250', '$250–$500', 'Not sure yet'] as const
 

@@ -66,7 +66,7 @@ export const ROUTE = {
     },
     {
       title: 'Demo what you built',
-      text: 'The one thing we ask back, at a hack night or demo night. It doesn’t have to win, or work.',
+      text: 'The one thing we ask back, at a build night or demo night. It doesn’t have to win, or work.',
     },
   ] satisfies Stop[],
 } as const

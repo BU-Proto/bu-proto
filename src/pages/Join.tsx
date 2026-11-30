@@ -6,7 +6,7 @@ import { Select } from '../components/Select'
 import ui from '../components/ui.module.css'
 import { JOIN_FORM, JOIN_INTRO, JOIN_THANKS, PERKS } from '../content/join'
 import { api } from '../lib/api'
-import { TRACKS, YEARS } from '../../shared/constants'
+import { SKILLS, TRACKS, YEARS } from '../../shared/constants'
 import styles from './Join.module.css'
 
 export function Join() {
@@ -62,6 +62,9 @@ export function Join() {
               </Field>
               <Field label="Track">
                 <Select name="track" options={TRACKS} required />
+              </Field>
+              <Field label={JOIN_FORM.skill} wide>
+                <Select name="skill" options={SKILLS} required />
               </Field>
             </Form>
             <PrivacyNote text={JOIN_FORM.privacy} className={styles.privacy} />

@@ -5,7 +5,7 @@ import { RsvpButton, RsvpForm } from '../components/Rsvp'
 import { SampleTag } from '../components/SampleTag'
 import ui from '../components/ui.module.css'
 import { coverThumb, EVENT_COVERS, type CoverPhoto } from '../content/covers'
-import { EVENTS_EMPTY, EVENTS_INTRO, EVENTS_LATER, HACK_NIGHT, KIND_HUE, NEXT_EVENT } from '../content/events'
+import { EVENTS_EMPTY, EVENTS_INTRO, EVENTS_LATER, BUILD_NIGHT, KIND_HUE, NEXT_EVENT } from '../content/events'
 import { INVITE_ONLY } from '../content/founders'
 import { dateParts, daysUntil, formatMonth } from '../lib/dates'
 import { kindAddsInfo } from '../lib/events'
@@ -13,10 +13,10 @@ import { useRsvp } from '../lib/useRsvp'
 import styles from './Events.module.css'
 import { eventPath } from '../lib/paths'
 
-const HACK_NIGHT_COVER = EVENT_COVERS['Hack night']
+const BUILD_NIGHT_COVER = EVENT_COVERS['Build night']
 
 /** The BU building an event without a photo of its own opens with, matched to its kind. */
-const stockCover = (event: ProtoEvent) => EVENT_COVERS[event.kind] ?? HACK_NIGHT_COVER
+const stockCover = (event: ProtoEvent) => EVENT_COVERS[event.kind] ?? BUILD_NIGHT_COVER
 
 /**
  * What's coming up: the next event set large with its photo, then the rest as one ruled list
@@ -28,7 +28,7 @@ export function Events() {
     .filter((event) => daysUntil(event.date) >= 0)
     .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
   const [next, ...later] = upcoming
-  const nextHackNight = upcoming.find((event) => event.kind === 'Hack night')
+  const nextBuildNight = upcoming.find((event) => event.kind === 'Build night')
 
   const months = new Map<string, ProtoEvent[]>()
   for (const event of later) {
@@ -40,10 +40,10 @@ export function Events() {
 
   return (
     <div className={`${ui.page} ${styles.page}`}>
-      {/* The intro and hack night's note side by side: the ground drains in under both. */}
+      {/* The intro and build night's note side by side: the ground drains in under both. */}
       <div className={styles.head} data-ground-after="">
         <PageIntro intro={EVENTS_INTRO} groundAfter={false} />
-        <HackNight next={nextHackNight} />
+        <BuildNight next={nextBuildNight} />
       </div>
 
       {next ? <NextEvent key={next.id} event={next} /> : <Empty />}
@@ -88,20 +88,20 @@ export function Events() {
   )
 }
 
-/** The weekly beat, beside the intro. It names the next hack night only when one is on the list. */
-function HackNight({ next }: { next: ProtoEvent | undefined }) {
+/** The weekly beat, beside the intro. It names the next build night only when one is on the list. */
+function BuildNight({ next }: { next: ProtoEvent | undefined }) {
   const date = next && dateParts(next.date)
   return (
-    <aside className={styles.rhythm} data-hue={KIND_HUE['Hack night']} aria-label={HACK_NIGHT.title}>
+    <aside className={styles.rhythm} data-hue={KIND_HUE['Build night']} aria-label={BUILD_NIGHT.title}>
       <p className={styles.rhythmTitle} data-fog-clear>
-        {HACK_NIGHT.title}
+        {BUILD_NIGHT.title}
       </p>
       <p className={styles.rhythmText} data-fog-clear>
-        {HACK_NIGHT.text}
+        {BUILD_NIGHT.text}
       </p>
       {next && date && (
         <p className={styles.rhythmText} data-fog-clear>
-          {HACK_NIGHT.next}{' '}
+          {BUILD_NIGHT.next}{' '}
           <Link className={ui.textLink} to={eventPath(next)}>
             {date.weekdayLong}, {date.monthLong} {date.day}
           </Link>
@@ -177,11 +177,11 @@ function NextEvent({ event }: { event: ProtoEvent }) {
   )
 }
 
-/** Nothing scheduled: the same frame as the lead, with hack night's room and a way to hear first. */
+/** Nothing scheduled: the same frame as the lead, with build night's room and a way to hear first. */
 function Empty() {
   return (
     <section className={styles.lead} aria-labelledby="no-events">
-      <Cover src={HACK_NIGHT_COVER.src} alt={HACK_NIGHT_COVER.alt} credit={HACK_NIGHT_COVER} />
+      <Cover src={BUILD_NIGHT_COVER.src} alt={BUILD_NIGHT_COVER.alt} credit={BUILD_NIGHT_COVER} />
       <div className={`${styles.leadBody} ${styles.emptyBody}`}>
         <h2 id="no-events" className={styles.emptyTitle}>
           {EVENTS_EMPTY.title}

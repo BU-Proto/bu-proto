@@ -85,7 +85,7 @@ function EventPage({ event, photoRatio, children }: { event: ProtoEvent; photoRa
   }
 
   // No photo of its own yet: a BU building matched to the kind of event, known to be wide.
-  const cover = EVENT_COVERS[event.kind] ?? EVENT_COVERS['Hack night']
+  const cover = EVENT_COVERS[event.kind] ?? EVENT_COVERS['Build night']
   const flyerRatio = ownRatio ?? UNKNOWN_RATIO
   const shape = event.photo && flyerRatio < BANNER_FROM ? 'flyer' : 'banner'
 

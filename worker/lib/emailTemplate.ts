@@ -460,7 +460,7 @@ ${event ? eventHtml(event, origin) : ''}
 <tr><td class="pe-px" style="padding:26px 40px 0 40px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-top:1px solid ${EDGE};font-size:0;line-height:0">&nbsp;</td></tr></table></td></tr>
 <tr><td class="pe-px" style="padding:22px 40px 0 40px">
 ${brand(origin, 'Proto', 20, `font-size:15px;font-weight:500;line-height:20px;color:${FROST}`)}
-<div style="padding-top:10px;font-family:${FONT};font-size:14px;line-height:21px;color:${INK_SOFT}">Hack nights, hackathon trips and demo nights for BU students who make things.</div>
+<div style="padding-top:10px;font-family:${FONT};font-size:14px;line-height:21px;color:${INK_SOFT}">Build nights, hackathon trips and demo nights for BU students who make things.</div>
 <div style="padding-top:12px;font-family:${FONT};font-size:14px;line-height:21px"><a href="${escapeHtml(origin)}" target="_blank" style="color:${FROST};text-decoration:underline">${escapeHtml(site)}</a>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<a href="${escapeHtml(origin)}/events" target="_blank" style="color:${FROST};text-decoration:underline">Events</a>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<a href="${escapeHtml(origin)}/hackathons" target="_blank" style="color:${FROST};text-decoration:underline">Hackathons</a></div>
 <div style="padding-top:22px;font-family:${FONT};font-size:12px;line-height:19px;color:${MUTED};word-break:break-word">${escapeHtml(why)}${footerLink}</div>
 </td></tr>

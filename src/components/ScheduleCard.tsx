@@ -11,7 +11,7 @@ interface ScheduleCardProps {
   placeholder?: boolean
 }
 
-/** The glass "this week" card: where hack night happens and the next sessions. */
+/** The glass "this week" card: where build night happens and the next sessions. */
 export function ScheduleCard({ location, slots, className, placeholder }: ScheduleCardProps) {
   return (
     <aside className={[styles.card, className].filter(Boolean).join(' ')} aria-label="This week">

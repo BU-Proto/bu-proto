@@ -97,7 +97,7 @@ export const AFTER: GuideDoc = {
         {
           facts: [
             { term: 'Start', detail: 'Beginner workshops, and first-hackathon squads paired with a veteran. For anyone without a project yet.' },
-            { term: 'Build', detail: 'Weekly hack nights with food, team matching and group trips to hackathons. Where a project from the weekend gets its second and third evening.' },
+            { term: 'Build', detail: 'Weekly build nights with food, team matching and group trips to hackathons. Where a project from the weekend gets its second and third evening.' },
             {
               term: 'Launch',
               detail: [
@@ -118,7 +118,7 @@ export const AFTER: GuideDoc = {
         {
           example: {
             win: HEAR_ME_OUT,
-            text: 'The write-up ends with a long list of where the game could go, from starting a round inside the group chat to an event mode where a whole room splits into tables. That kind of list is exactly what to bring to a hack night.',
+            text: 'The write-up ends with a long list of where the game could go, from starting a round inside the group chat to an event mode where a whole room splits into tables. That kind of list is exactly what to bring to a build night.',
           },
         },
         {

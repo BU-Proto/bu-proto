@@ -54,7 +54,7 @@ export function downloadFile(filename: string, contents: string, type = 'text/cs
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-/** "All members", "Build track", "RSVPs for Hack night #3", "Fund list: approved". */
+/** "All members", "Build track", "RSVPs for Build night #3", "Fund list: approved". */
 export function describeAudience(audience: EmailAudience, eventTitles?: ReadonlyMap<number, string>): string {
   switch (audience.type) {
     case 'members':

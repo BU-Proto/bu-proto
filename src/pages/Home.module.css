@@ -95,7 +95,7 @@
   color: rgb(var(--hue-rgb) / 0.66);
 }
 
-/* Each beat in its colour, warmer as the night gets bigger: hack nights a cool sky, the trips
+/* Each beat in its colour, warmer as the night gets bigger: build nights a cool sky, the trips
    iris, demo night the rose of the field's core. The bigger nights glow. */
 .week[data-beat='trip'],
 .week[data-beat='demo'] {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import type { Member, MemberDetail } from '../../../shared/api'
-import { TRACKS, YEARS } from '../../../shared/constants'
+import { SKILLS, TRACKS, YEARS } from '../../../shared/constants'
 import { CONTACT_KINDS, PERSON_KIND_LABELS, type ContactKind, type PersonDetail, type PersonPatch } from '../../../shared/crm'
 import { api } from '../../lib/api'
 import ui from '../admin.module.css'
@@ -340,6 +340,7 @@ interface Draft {
   link: string
   year: string
   track: string
+  skill: string
   unsubscribed: boolean
 }
 
@@ -354,13 +355,14 @@ function draftOf(person: PersonDetail, member: Member | undefined): Draft {
     link: person.link,
     year: member?.year ?? person.year ?? '',
     track: member?.track ?? person.track ?? '',
+    skill: member?.skill ?? '',
     unsubscribed: member?.unsubscribed ?? person.unsubscribed ?? false,
   }
 }
 
 // Members keep the endpoints their old page used for year, track and email; the rest goes
 // through People. Contacts go through People alone.
-const MEMBER_FIELDS = ['year', 'track', 'unsubscribed'] as const
+const MEMBER_FIELDS = ['year', 'track', 'skill', 'unsubscribed'] as const
 const MEMBER_PEOPLE_FIELDS = ['name', 'notes', 'ownerEmail'] as const
 const CONTACT_FIELDS = ['name', 'notes', 'ownerEmail', 'kind', 'orgId', 'title', 'link'] as const
 
@@ -390,6 +392,8 @@ function DetailsPanel({ person, member, onSaved, onDelete }: { person: PersonDet
             <dd>{saved.year || none('Not set')}</dd>
             <dt>Track</dt>
             <dd>{saved.track || none('Not set')}</dd>
+            <dt>Brings</dt>
+            <dd>{saved.skill || none('Not asked')}</dd>
             <dt>List email</dt>
             <dd>{saved.unsubscribed ? 'Unsubscribed' : 'Subscribed'}</dd>
           </>
@@ -553,6 +557,17 @@ function EditPerson({
                 )}
               </Field>
             </div>
+            <Field label="Brings" error={issues.skill}>
+              {(control) => (
+                <select className={ui.input} value={draft.skill} onChange={(event) => set('skill', event.target.value)} {...control}>
+                  {/* Someone who joined before we asked has no answer: blank until a teammate sets one. */}
+                  {!(SKILLS as readonly string[]).includes(draft.skill) && <option value={draft.skill}>{draft.skill || 'Not asked'}</option>}
+                  {SKILLS.map((skill) => (
+                    <option key={skill}>{skill}</option>
+                  ))}
+                </select>
+              )}
+            </Field>
             <label className={ui.switchRow}>
               <input
                 type="checkbox"

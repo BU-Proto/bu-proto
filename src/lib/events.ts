@@ -2,7 +2,7 @@
 
 import { daysUntil } from './dates'
 
-/** The kind only adds something when the title doesn't already say it ("Hack night" vs "Weekly hack night"). */
+/** The kind only adds something when the title doesn't already say it ("Build night" vs "Weekly build night"). */
 export const kindAddsInfo = (kind: string, title: string) => !title.toLowerCase().includes(kind.toLowerCase())
 
 /** Over once the day has gone by; an event tonight is still on. */
