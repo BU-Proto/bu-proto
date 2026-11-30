@@ -35,8 +35,8 @@ npm run dev                      # http://localhost:5173
 | `/` | Home: hero, the three tracks, the rhythm, next event and build night, upcoming deadlines, latest wins, the Founders Circle, join |
 | `/hackathons` | Upcoming hackathons as a departures board |
 | `/grants` | The microgrant fund: coming soon, the plan, and an interest list (not an application) |
-| `/founders` | The Founders Circle: the one part of Proto by application, for founders already building. The whole page is the field, full screen (a living floor of points with the Circle rising as a mint ring at its center, building a sphere, torus, helix, cube and the Proto mark; drawn in 3D with three.js where the browser can, flat otherwise), with the name, a line, the status and an Apply button over it. The button and the ring go to `/founders/apply` |
-| `/founders/apply` | The application: a smaller band of the same 3D field beside the title, how it works as a track of three steps, and the form on a dark sheet. Applications land in the admin portal, where each moves from new to interview to a decision |
+| `/founders` | The Founders Circle: the one part of Proto by application, for founders already building. The whole page is the field, full screen (a living floor of points with the Circle rising as a mint ring at its center, building Saturn, a trefoil knot, a galaxy, a double helix, a rocket and the Proto mark; drawn in 3D with three.js where the browser can, flat otherwise), with the name, a line, the status and an underlined Apply link over it. The link and the ring go to `/founders/apply` |
+| `/founders/apply` | The application: a smaller band of the same 3D field beside the title, and the form on a rounded dark sheet. Applications land in the admin portal, where each moves from new to interview to a decision |
 | `/wins` | Win cards: photo, project, placement, team, Devpost |
 | `/track-record` | Logo walls: where members have worked, sponsors, partners, other wins |
 | `/resources` | The resources hub: a card each for the playbook, Spark! and Innovate@BU |

@@ -44,24 +44,9 @@ export const FOUNDERS_APPLY = {
   path: '~/proto/founders/apply',
   title: 'Apply',
   lede: 'For founders past the idea stage, putting real time in every week.',
-  /** Over the form. */
+  /** What a screen reader hears for the form. */
   formTitle: 'Your application',
 } as const
-
-export interface CircleStep {
-  title: string
-  text: string
-}
-
-/** How it works: the way in, a line each. On the application's page, over the form. */
-export const FOUNDERS_STEPS: { title: string; items: readonly CircleStep[] } = {
-  title: 'How it works',
-  items: [
-    { title: 'Apply', text: "Tell us what you're building and what you've done on it lately." },
-    { title: 'A short call', text: "If it looks like a fit, we'll set up a call to hear more." },
-    { title: 'A decision', text: "After the call, we'll tell you either way." },
-  ],
-}
 
 export const FOUNDERS_FORM = {
   submit: 'Send my application',

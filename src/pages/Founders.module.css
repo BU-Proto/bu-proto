@@ -66,22 +66,9 @@
   font-weight: 500;
 }
 
-/* Apply, under the status: the site's button in the Circle's mint, turning white on hover (the
-   other way round from the site's own). Scoped to the hero so it outranks ui's .primary. */
-.heroText .apply {
+/* Apply, under the status: the site's underlined text link, kept quiet. */
+.apply {
   justify-self: start;
-  margin-top: 6px;
-  padding-inline: 26px;
-  border-color: var(--mint);
-  background: var(--mint);
-  color: #000;
-  text-decoration: none;
-  transition:
-    background-color 160ms ease,
-    border-color 160ms ease;
-}
-
-.heroText .apply:not(:disabled):hover {
-  border-color: var(--frost);
-  background: var(--frost);
+  font-size: 16px;
+  text-shadow: 0 1px 12px rgb(var(--harbor-rgb) / 0.9);
 }
