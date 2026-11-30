@@ -6,6 +6,7 @@ import { GroupsBento } from '../components/GroupsBento'
 import { StartedHereWall } from '../components/StartedHereWall'
 import { FilmSection } from '../components/FilmSection'
 import { Welcome } from '../components/Welcome'
+import { FoundersTeaser } from '../components/FoundersTeaser'
 import { Hero } from '../components/Hero'
 import { ScrubWords } from '../components/motion/ScrubWords'
 import { LogoBand } from '../components/LogoBand'
@@ -178,7 +179,7 @@ export function Home() {
   const { events } = useLoaderData<HomeData>()
   // The next event anyone can come to: invite-only nights stay on the calendar, not at the top.
   const nextEvent = events
-    .filter((event) => daysUntil(event.date) >= 0)
+    .filter((event) => daysUntil(event.date) >= 0 && !event.inviteOnly)
     .sort((a, b) => a.date.localeCompare(b.date))[0]
   const texture = useMemo(() => glyphTexture(GROUND.texture), [])
   const textureMask = useMemo(() => glyphTexture(GROUND.textureMask), [])
@@ -206,6 +207,8 @@ export function Home() {
         <FilmSection />
         {/* One community, with groups inside it: everyone's nights, CS, and the groups to come. */}
         <GroupsBento />
+        {/* The one invite-only part: founders already building apply to the Circle. */}
+        <FoundersTeaser />
       </div>
 
       {/* Harbor still, now with the field frozen into it: the rhythm and what's next on it, then
