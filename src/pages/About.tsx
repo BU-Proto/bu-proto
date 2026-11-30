@@ -90,7 +90,7 @@ export function About() {
                 style={{ '--d': `${(index % 4) * 70}ms` } as CSSProperties}
               >
                 <span className={styles.tilePicture}>
-                  {item.picture === 'circle' ? <FieldMark /> : <Pictogram name={item.picture} />}
+                  {item.picture === 'circle' ? <FieldMark crop /> : <Pictogram name={item.picture} />}
                 </span>
                 {(item.soon || item.circle) && <span className={styles.tileFlag}>{item.soon ?? item.circle}</span>}
                 <h3 className={styles.tileName}>

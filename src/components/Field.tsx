@@ -131,9 +131,18 @@ const MARK_RING = Array.from({ length: 16 }, (_, i) => {
   return <circle key={i} cx={(60 + Math.cos(angle) * 30).toFixed(1)} cy={(74 + Math.sin(angle) * 9).toFixed(1)} r={(2 + (Math.sin(angle) + 1) * 0.6).toFixed(2)} />
 })
 
-export function FieldMark({ className }: { className?: string }) {
+/**
+ * The mark sits in the lower half of its square. `crop` trims the empty sky above it, for a frame
+ * twice as wide as it is tall (the About page's tile).
+ */
+export function FieldMark({ className, crop = false }: { className?: string; crop?: boolean }) {
   return (
-    <svg className={`${styles.mark}${className ? ` ${className}` : ''}`} viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+    <svg
+      className={`${styles.mark}${className ? ` ${className}` : ''}`}
+      viewBox={crop ? '0 52 120 60' : '0 0 120 120'}
+      aria-hidden="true"
+      focusable="false"
+    >
       <g className={styles.markFloor}>{MARK_DOTS}</g>
       <g className={styles.markRing}>{MARK_RING}</g>
     </svg>

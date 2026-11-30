@@ -265,6 +265,11 @@
   color: var(--mint);
 }
 
+/* The field mark is wide and low, so its frame is twice the others' width at the same height. */
+.tile[data-circle] .tilePicture {
+  width: 128px;
+}
+
 /* Each tile is one link: its name, stretched over the tile. */
 .stretch {
   color: inherit;
@@ -398,6 +403,10 @@
   .tilePicture {
     width: 44px;
     height: 44px;
+  }
+
+  .tile[data-circle] .tilePicture {
+    width: 88px;
   }
 
   .tileName {
