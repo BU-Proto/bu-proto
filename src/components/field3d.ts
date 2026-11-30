@@ -341,12 +341,6 @@ function buildAt(time: number, stages: readonly Stage[]) {
 }
 
 export interface FieldLabels {
-  /** The status line while a shape is up: "Building", then the shape's name. */
-  building: string
-  /** The status line while the field is plain. */
-  resting: string
-  /** The shapes' names by their id: the four shapes, then the Proto mark. */
-  shapes: readonly string[]
   /** The readout while a charge builds. */
   charge: string
 }
@@ -358,8 +352,6 @@ export interface FieldOptions {
   onApply: () => void
   /** Where to write the pointer's position on the field, as it moves. */
   readout?: HTMLElement | null
-  /** Where to write what the field is doing. */
-  status?: HTMLElement | null
   labels: FieldLabels
 }
 
@@ -369,7 +361,7 @@ export interface FieldOptions {
  * `data-charging` while a charge is building, and `data-touched` after the first move or press.
  * Returns a function that stops it and frees everything it made.
  */
-export function mountField(host: HTMLElement, { onReady, onApply, readout, status, labels }: FieldOptions): () => void {
+export function mountField(host: HTMLElement, { onReady, onApply, readout, labels }: FieldOptions): () => void {
   const frame = host.parentElement ?? host
   const css = getComputedStyle(host)
   const mint = new THREE.Color(css.getPropertyValue('--mint').trim() || '#9df0a8')
@@ -579,16 +571,17 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, statu
     target.angle = loop.orbit + (progress - 0.5) * 0.6 + pointer.pageX * 0.08 + drag.offset
     target.radius = 13 - progress * 2.6 - build.lift * 1.2
     target.height = 4.4 - progress * 1.2 - pointer.pageY * 0.3 + 0.5 * Math.sin(time * 0.21) + build.lift * 0.6
-    // While something is being built, the camera looks up at it.
-    target.lookY = 0.3 + build.lift * 2.4
+    // While something is being built, the camera looks up at it. On a tall screen (a phone) it
+    // looks higher still, so what's built stands low in the frame, under the page's words.
+    target.lookY = 0.3 + build.lift * 2.4 + (camera.aspect < 0.85 ? 1.6 : 0)
     const ease = follow(boot < 1 ? 1.8 : 3.2)
     current.angle += (target.angle - current.angle) * ease
     current.radius += (target.radius - current.radius) * ease
     current.height += (target.height - current.height) * ease
     current.lookY += (target.lookY - current.lookY) * follow(1.6)
     // On a wide screen the page's words sit at the left, so the camera slides left (along its own
-    // right-hand side) and what's being built stands right of center.
-    loop.pan += ((camera.aspect > 1.25 ? 1.9 : 0) - loop.pan) * follow(2)
+    // right-hand side) and what's being built stands well right of them.
+    loop.pan += ((camera.aspect > 1.25 ? 2.7 : 0) - loop.pan) * follow(2)
     const rightX = Math.cos(current.angle)
     const rightZ = -Math.sin(current.angle)
     camera.position.set(
@@ -629,17 +622,12 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, statu
     const phase = (time % SCAN_EVERY) / SCAN_TIME
     uniforms.uScan!.value = boot >= 1 && phase < 1 ? FAR + (NEAR - FAR) * phase : 999
 
-    // The readouts, a few times a second.
+    // The readout, a few times a second: where the pointer is on the field, and any charge.
     loop.ticks += 1
-    if (loop.ticks % 4 === 0) {
-      if (readout) {
-        readout.textContent = pointer.inside
-          ? `X ${coordinate(pointer.onField.x)}  Z ${coordinate(pointer.onField.y)}${press.charge > 0.05 ? `  ${labels.charge} ${Math.round(press.charge * 100)}%` : ''}`
-          : 'X  —      Z  —'
-      }
-      if (status) {
-        status.textContent = build.shape >= 0 ? `${labels.building} · ${labels.shapes[build.shape] ?? ''}` : labels.resting
-      }
+    if (readout && loop.ticks % 4 === 0) {
+      readout.textContent = pointer.inside
+        ? `X ${coordinate(pointer.onField.x)}  Z ${coordinate(pointer.onField.y)}${press.charge > 0.05 ? `  ${labels.charge} ${Math.round(press.charge * 100)}%` : ''}`
+        : ''
     }
 
     renderer.render(scene, camera)

@@ -1,56 +1,11 @@
 /*
- * The Founders Circle page, built like the site's other inner pages: the intro on the field, then
- * plain harbor with the parts on it, and one navy sheet for the application. Its own touch is the
- * field (components/FieldScene): everyone as a living floor of points, and the Circle as a ring
- * rising at its center in mint, the site's colour for what's yours. Mint means the Circle
- * everywhere on the page.
+ * The Founders Circle page: the field (components/FieldScene), the whole first screen, with the
+ * name, a line and the status over its dark sky at the left. Everyone as a living floor of points,
+ * and the Circle as a ring rising at its center in mint, the site's colour for what's yours.
  */
-.page {
-  display: grid;
-  gap: clamp(72px, 11vh, 128px);
-  width: min(1180px, 100%);
-  margin-inline: auto;
-  padding: clamp(28px, 6vh, 64px) 0 clamp(64px, 10vh, 104px);
-}
 
-.subtitle {
-  margin: 0;
-  font-size: clamp(28px, 3.2vw, 42px);
-  font-weight: 300;
-  letter-spacing: -0.03em;
-  line-height: 1.08;
-  text-wrap: balance;
-}
-
-.lede {
-  max-width: 44ch;
-  margin: 0;
-  color: var(--ink-soft);
-  font-size: 16px;
-  line-height: 1.55;
-  text-wrap: pretty;
-}
-
-/* ---- The status line over the field, as on the fund's page ---------------------------------- */
-
-.status {
-  max-width: 62ch;
-  margin: 4px 0 0;
-  color: var(--ink);
-  font-size: 16px;
-  line-height: 1.55;
-  text-shadow: 0 1px 12px rgb(var(--harbor-rgb) / 0.9);
-}
-
-.statusWord {
-  color: var(--mint);
-  font-weight: 500;
-}
-
-/* ---- The top: the field, edge to edge, with the name and the status over it ----------------- */
-
-/* The whole first screen, edge to edge: up under the top bar (which floats over it) and out past
-   the page's side margins, so nothing of the site's own background shows around it. */
+/* The whole screen, edge to edge: up under the top bar (which floats over it) and out past the
+   page's side margins, so nothing of the site's own background shows around it. */
 .hero {
   position: relative;
   height: clamp(600px, 100svh, 1100px);
@@ -69,16 +24,16 @@
   height: 0;
 }
 
-/* The words sit over the field's dark sky, near the top left. Only the link takes the pointer, so
-   the field under the rest still answers it. */
+/* The words sit over the field's dark sky at the left, lined up with the top bar's name (--edge).
+   Only the link takes the pointer, so the field under the rest still answers it. */
 .heroText {
   position: absolute;
   top: calc(var(--bar-clear) + clamp(16px, 8vh, 96px));
-  left: max(32px, calc((100% - 1180px) / 2));
+  left: var(--edge);
   z-index: 1;
   display: grid;
   gap: 14px;
-  max-width: min(640px, calc(100% - 64px));
+  max-width: min(560px, calc(100% - 2 * var(--edge)));
   pointer-events: none;
 }
 
@@ -94,191 +49,17 @@
   text-shadow: 0 1px 12px rgb(var(--harbor-rgb) / 0.9);
 }
 
-/* ---- What members get, and how it works ------------------------------------------------------- */
-
-.section {
-  display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-  gap: 24px clamp(32px, 5vw, 80px);
-  align-items: start;
-}
-
-.head {
-  display: grid;
-  align-content: start;
-  gap: 14px;
-}
-
-/* A ruled list straight on the ground, as on the join page. */
-.perkList {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--rule-strong);
-  list-style: none;
-}
-
-.perk {
-  display: grid;
-  gap: 4px;
-  padding: 18px 0;
-  border-bottom: 1px solid var(--rule-strong);
-}
-
-.perkTitle {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 4px;
-  margin: 0;
-  font-size: clamp(20px, 2.4vw, 26px);
-  font-weight: 300;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
-}
-
-.perkText {
-  max-width: 52ch;
-  margin: 0;
+/* The status line, as on the fund's page: the one word in mint, then what it means. */
+.status {
+  max-width: 62ch;
+  margin: 4px 0 0;
   color: var(--ink);
-  opacity: 0.88;
-  text-wrap: pretty;
+  font-size: 16px;
+  line-height: 1.55;
+  text-shadow: 0 1px 12px rgb(var(--harbor-rgb) / 0.9);
 }
 
-.steps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0 28px;
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--rule-strong);
-  list-style: none;
-}
-
-.step {
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  padding: 18px 0;
-}
-
-.stepNumber {
+.statusWord {
   color: var(--mint);
-  font-family: var(--font-mono);
-  font-size: 13px;
-}
-
-.stepTitle {
-  margin: 0;
-  font-size: clamp(20px, 2.4vw, 26px);
-  font-weight: 300;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
-}
-
-.stepText {
-  margin: 0;
-  color: var(--ink-soft);
-  line-height: 1.5;
-  text-wrap: pretty;
-}
-
-/* ---- Apply: a navy sheet, the form folded until it's asked for -------------------------------- */
-
-.apply {
-  display: grid;
-  gap: 24px;
-  scroll-margin-top: 80px;
-}
-
-.applyHead {
-  display: grid;
-  justify-items: start;
-  gap: 12px;
-}
-
-.toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 6px;
-}
-
-/* A small chevron that turns as the form opens. */
-.chevron {
-  width: 8px;
-  height: 8px;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  rotate: 45deg;
-  translate: 0 -2px;
-  transition:
-    rotate 220ms ease,
-    translate 220ms ease;
-}
-
-.chevron[data-open] {
-  rotate: -135deg;
-  translate: 0 2px;
-}
-
-.formWrap {
-  display: grid;
-  gap: 18px;
-  padding-top: 24px;
-  border-top: 1px solid var(--rule);
-}
-
-/* Folded away: the class's grid would otherwise override the hidden attribute. */
-.formWrap[hidden] {
-  display: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .formWrap:not([hidden]) {
-    animation: unfold 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-}
-
-@keyframes unfold {
-  from {
-    opacity: 0;
-    translate: 0 -10px;
-  }
-}
-
-.form {
-  gap: 18px 16px;
-}
-
-.privacy {
-  margin: 0;
-}
-
-.formWrap > [role='status'] {
-  justify-items: start;
-  padding: 8px 0 0;
-  text-align: left;
-}
-
-.formWrap:has(> [role='status']) .privacy {
-  display: none;
-}
-
-/* ---- Smaller screens -------------------------------------------------------------------------- */
-
-@media (max-width: 900px) {
-  .section {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 640px) {
-  .steps {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .step + .step {
-    border-top: 1px solid var(--rule);
-  }
+  font-weight: 500;
 }
