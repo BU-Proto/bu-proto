@@ -102,6 +102,11 @@ export const SEMESTER = {
   caption: 'Roughly how a semester runs, week by week',
   weekLabel: 'Week',
   later: 'Not yet: planned for year two',
+  /** Under the score, until a week is picked: how to play it. */
+  hint: {
+    pointer: 'Run the pointer across the weeks, or click one',
+    touch: 'Tap a week, or drag across them',
+  },
 } as const
 
 export const NEXT_UP = {

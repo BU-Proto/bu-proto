@@ -12,6 +12,7 @@ import { LogoBand } from '../components/LogoBand'
 import { RevealWords } from '../components/motion/RevealWords'
 import motion from '../components/motion/motion.module.css'
 import { useReveal } from '../components/motion/useReveal'
+import { RhythmScore } from '../components/RhythmScore'
 import { RsvpButton, RsvpForm } from '../components/Rsvp'
 import { SampleTag } from '../components/SampleTag'
 import lui from '../components/landing.module.css'
@@ -22,13 +23,10 @@ import { WaysIn } from '../components/WaysIn'
 import { WinTally } from '../components/WinTally'
 import type { LayoutOutlet } from '../components/Layout'
 import {
-  FUND_NOTE,
   HOME_EMPTY,
   JOIN_CTA,
   NEXT_UP,
-  RHYTHM,
   RHYTHM_INTRO,
-  SEMESTER,
 } from '../content/home'
 import { KIND_HUE, NEXT_EVENT } from '../content/events'
 import { BRAND } from '../content/site'
@@ -39,48 +37,14 @@ import { dateParts, daysUntil, formatDay } from '../lib/dates'
 import { kindAddsInfo } from '../lib/events'
 import { useWheelEasing } from '../lib/smoothScroll'
 import { useRsvp } from '../lib/useRsvp'
-import { glyphTexture, rhythmColumn } from '../lib/glyphArt'
+import { glyphTexture } from '../lib/glyphArt'
 import { GROUND } from '../lib/pageGround'
 import styles from './Home.module.css'
 import { eventPath } from '../lib/paths'
 
-const WEEKS = Array.from({ length: SEMESTER.weeks }, (_, index) => index + 1)
-
-/**
- * How each beat is drawn in the score, by its row in RHYTHM: the bigger the night, the taller and
- * denser its column. A week shows its biggest beat. Year two has no column: it isn't on yet.
- */
-const BEATS = [
-  { name: 'hack', height: 4, weight: 0.4 },
-  { name: 'trip', height: 8, weight: 0.66 },
-  { name: 'demo', height: 13, weight: 0.94 },
-] as const
-const TRIP_ROW = 1
-const SCORE_ROWS = 14
-const COLUMN_WIDTH = 8
-
-function beatIndex(week: number): number {
-  let index = -1
-  RHYTHM.forEach((beat, row) => {
-    if (!beat.later && row < BEATS.length && beat.weeks.includes(week)) index = Math.max(index, row)
-  })
-  return index
-}
-
-const beatOf = (week: number) => BEATS[beatIndex(week)]?.name
-const hueOf = (week: number) => RHYTHM[beatIndex(week)]?.hue
-
-function weekArt(week: number): string {
-  const beat = BEATS[beatIndex(week)]
-  return rhythmColumn(beat?.height ?? 0, beat?.weight ?? 0, SCORE_ROWS, COLUMN_WIDTH, week).join('\n')
-}
-
 /** The opening lead: the first sentence in full ink, the rest in the softer second voice. */
 const LEAD_BREAK = WHY.text.indexOf('. ') + 1
 const LEAD = { open: WHY.text.slice(0, LEAD_BREAK), rest: WHY.text.slice(LEAD_BREAK + 1) }
-
-/** Step numbers as main shows them: 01, 02. */
-const stepNumber = (index: number) => String(index + 1).padStart(2, '0')
 
 /** Staggers the parts of a block as it settles in. */
 const after = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
@@ -248,63 +212,7 @@ export function Home() {
             </p>
           </header>
 
-          <figure className={styles.score}>
-            <div className={styles.weeks} aria-hidden="true">
-              {WEEKS.map((week) => (
-                // The semester fills in week by week as the score comes into view.
-                <pre
-                  key={week}
-                  className={styles.week}
-                  data-beat={beatOf(week)}
-                  data-hue={hueOf(week)}
-                  data-reveal="column"
-                  style={after((week - 1) * 45)}
-                >
-                  {weekArt(week)}
-                </pre>
-              ))}
-            </div>
-            <div className={styles.axis} aria-hidden="true">
-              {WEEKS.map((week) => (
-                <span key={week}>{week}</span>
-              ))}
-            </div>
-            <figcaption className={styles.caption}>{SEMESTER.caption}</figcaption>
-          </figure>
-
-          {/* Four-up steps, as on main: the number and the beat, when it is, then what happens. */}
-          <ol className={lui.steps}>
-            {RHYTHM.map((beat, row) => (
-              <li
-                key={beat.what}
-                className={`${lui.step} ${styles.beat}`}
-                data-hue={beat.hue}
-                data-later={beat.later || undefined}
-                data-reveal="rise"
-                style={after(row * 90)}
-              >
-                <div className={lui.stepHead}>
-                  <span className={lui.badge} aria-hidden="true">
-                    {stepNumber(row)}
-                  </span>
-                  <h3 className={lui.stepTitle}>{beat.what}</h3>
-                </div>
-                <p className={styles.when}>{beat.later ? SEMESTER.later : beat.when}</p>
-                <p className={lui.stepText}>
-                  {beat.detail}
-                  {row === TRIP_ROW && (
-                    <>
-                      {' '}
-                      {FUND_NOTE.text}{' '}
-                      <Link className={ui.textLink} to={FUND_NOTE.link.href}>
-                        {FUND_NOTE.link.label}
-                      </Link>
-                    </>
-                  )}
-                </p>
-              </li>
-            ))}
-          </ol>
+          <RhythmScore />
 
           {/* The rhythm's next real beat from the calendar, beside the next deadlines to go with it. */}
           <div className={styles.next}>
