@@ -36,6 +36,13 @@ export const FOUNDERS_FEATURE = {
   /** For screen readers, in place of the picture. */
   description:
     'A single dark slab with one edge lit in mint, standing on a wide floor of points that runs to the horizon: the Circle, on the open ground of everything else at Proto.',
+  /** The label that follows the pointer on the slab, which opens the application. */
+  tip: 'Apply',
+  /** One quiet line under the picture, gone once someone has moved or clicked in it. */
+  hint: {
+    pointer: 'Drag to look around · Click the monolith to apply',
+    touch: 'Swipe sideways to look around · Tap the monolith to apply',
+  },
 } as const
 
 export interface CirclePerk extends Sampleable {

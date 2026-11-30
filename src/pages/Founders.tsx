@@ -39,13 +39,16 @@ export function Founders() {
     setApplying(open)
     if (open) setOpened(true)
   }
-  /** The link in the status line: open the application and bring it into view. */
-  const startApplying = (event: MouseEvent) => {
-    event.preventDefault()
+  /** Open the application and bring it into view: from the status line's link, or the monolith. */
+  const openApplication = () => {
     toggle(true)
     requestAnimationFrame(() =>
       document.getElementById('apply')?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }),
     )
+  }
+  const startApplying = (event: MouseEvent) => {
+    event.preventDefault()
+    openApplication()
   }
 
   return (
@@ -71,7 +74,7 @@ export function Founders() {
         <h2 id="circle-feature" className={`${styles.subtitle} ${styles.featureTitle}`} data-reveal="">
           {FOUNDERS_FEATURE.title}
         </h2>
-        <MonolithScene label={FOUNDERS_FEATURE.description} />
+        <MonolithScene label={FOUNDERS_FEATURE.description} onApply={openApplication} />
       </section>
 
       <section className={styles.section} aria-labelledby="circle-get">
