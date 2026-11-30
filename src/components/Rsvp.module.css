@@ -2,9 +2,9 @@
   margin-top: 14px;
 }
 
-/* An invite-only event: a quiet outline in the Circle's card stock, linking to how to get in. */
+/* An invite-only event: a quiet dashed outline in the Circle's mint, linking to how to get in. */
 .inviteOnly {
   border-style: dashed;
-  border-color: rgb(var(--stock-rgb) / 0.55);
-  color: var(--stock);
+  border-color: rgb(var(--mint-rgb) / 0.55);
+  color: var(--mint);
 }

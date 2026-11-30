@@ -1,8 +1,9 @@
 // Founders Circle: a small group inside Proto, by application, for founders already building
 // something real. Everything else at Proto stays open to everyone; this is the one part people
-// apply to and earn. The page is an invitation: a card that comes out of an envelope, then a short
-// letter with the numbers, what members get, how it works and the reply card. "Founders Circle" is
-// a working name: change it here and it changes everywhere.
+// apply to and earn. The page is built like the site's other inner pages: the intro, then the
+// monolith (the Circle, standing apart on the open ground of everything else), what members get,
+// how it works and the application. "Founders Circle" is a working name: change it here and it changes
+// everywhere.
 
 import type { PageIntro, Sampleable } from './types'
 
@@ -19,14 +20,22 @@ export const FOUNDERS_HEAD = {
   apply: 'Apply',
 } as const
 
-/** The numbers, counted live from every real win posted on the site. */
-export const FOUNDERS_NUMBERS = {
-  title: 'The record',
-  wins: 'wins',
-  events: 'events',
-  builders: 'builders',
-  since: (year: string) => `Since ${year}.`,
-  link: { label: 'See every win', href: '/wins' },
+/** Under the intro, as on the fund's page: the one word, then what it means for everything else. */
+export const FOUNDERS_STATUS = {
+  word: 'By application.',
+  text: 'Everything else at Proto stays open to everyone.',
+  link: { label: 'Apply', href: '#apply' },
+} as const
+
+/**
+ * The page's picture: one dark slab standing on a floor of points that runs to the horizon, one
+ * edge lit in mint. The floor is everyone at Proto; the slab is the one part that stands apart.
+ */
+export const FOUNDERS_FEATURE = {
+  title: 'Proto is open to everyone. The Circle is the one part that isn’t.',
+  /** For screen readers, in place of the picture. */
+  description:
+    'A single dark slab with one edge lit in mint, standing on a wide floor of points that runs to the horizon: the Circle, on the open ground of everything else at Proto.',
 } as const
 
 export interface CirclePerk extends Sampleable {
@@ -64,7 +73,6 @@ export const FOUNDERS_FORM = {
   title: 'Apply',
   /** Who it's for and what happens next, a line each. */
   lines: ['For founders past the idea stage, putting real time in every week.'],
-  open: { text: 'Everything else at Proto stays open to everyone.', link: { label: "See what's on", href: '/events' } },
   /** The application stays folded away until someone asks for it. */
   toggle: { open: 'Start your application', close: 'Hide the application' },
   submit: 'Send my application',

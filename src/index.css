@@ -35,15 +35,6 @@
   --coral: #ffb4a8;
   --coral-rgb: 255 180 168;
 
-  /* The Founders Circle's card stock and its ink: the one page on the site printed on paper, so
-     it needs no colour of its own. With them, a serif for its name and numbers, from the system's
-     own book faces. */
-  --stock: #eeeae2;
-  --stock-rgb: 238 234 226;
-  --stock-ink: #181715;
-  --stock-ink-rgb: 24 23 21;
-  --font-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
-
   /*
    * The field's own light, as named colours: read across the field from its cerulean edge,
    * through the lilac, to the raspberry core. They mean one thing everywhere, size: the further
