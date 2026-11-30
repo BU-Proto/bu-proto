@@ -3,8 +3,8 @@
   padding: clamp(32px, 6vh, 64px) 0 clamp(40px, 7vh, 80px);
 }
 
-/* One quiet row between two hairlines: a small monolith, label and name, the sentence, the link.
-   Its lit edge is mint, the Circle's colour on its own page. */
+/* One quiet row between two hairlines: a small field with its mint ring, label and name, the
+   sentence, the link. */
 .teaser {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.4fr) auto;
