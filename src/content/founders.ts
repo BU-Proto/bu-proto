@@ -14,11 +14,14 @@ export const FOUNDERS_INTRO: PageIntro = {
   lede: 'A small group inside Proto for founders who are already building.',
 }
 
-/** Under the name, as on the fund's page: the one word, then what it means for everything else. */
+/**
+ * Under the name, as on the fund's page: the one word, then what it means for everything else.
+ * The word is the way in: it links to the application.
+ */
 export const FOUNDERS_STATUS = {
   word: 'By application.',
   text: 'Everything else at Proto stays open to everyone.',
-  link: { label: 'Apply', href: '/founders/apply' },
+  href: '/founders/apply',
 } as const
 
 /**
@@ -31,7 +34,33 @@ export const FOUNDERS_FEATURE = {
   description:
     'A wide field of points rolling to the horizon, with a ring of points rising from its center and lit in mint: the Circle, on the open ground of everything else at Proto.',
   /** The readout at the bottom left, while a charge builds. */
-  hud: { charge: 'Charge' },
+  hud: { charge: 'Charge', overcharge: 'Overcharge' },
+  /**
+   * What the readout says for a moment when the field builds one of its finds (see FINDS in
+   * components/field3d.ts): how rare it is, then what it is.
+   */
+  finds: {
+    tiers: { uncommon: 'Uncommon', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', seasonal: 'Seasonal' },
+    names: {
+      chip: 'A chip',
+      atom: 'An atom',
+      skyline: 'Boston',
+      kenmore: 'Kenmore Square',
+      blocks: 'Falling blocks',
+      gpu: 'A graphics card',
+      neural: 'A neural network',
+      glider: 'The glider',
+      zakim: 'The Zakim Bridge',
+      stonehenge: 'Stonehenge',
+      eiffel: 'The Eiffel Tower',
+      goldengate: 'The Golden Gate',
+      lorenz: 'The Lorenz attractor',
+      blackhole: 'A black hole',
+      liftoff: 'Liftoff',
+      life: 'The Game of Life',
+      pumpkin: "A jack-o'-lantern",
+    },
+  },
   /** One quiet line at the bottom, gone once someone has moved or clicked in it. */
   hint: {
     pointer: 'Hold to charge · Drag to turn · Click the circle to apply',

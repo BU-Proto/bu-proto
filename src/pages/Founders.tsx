@@ -10,16 +10,16 @@ import styles from './Founders.module.css'
 /**
  * The Founders Circle: the one part of Proto people apply to. The whole page is the field, full
  * screen and in 3D where the browser can, with the name resolving out of glyphs over it, the line
- * under it, the status, and Apply under that as a quiet underlined link. The link, and the ring in
- * the field, go to the application's own page (FoundersApply).
+ * under it and the status, whose "By application." is underlined: it, and the ring in the field, go
+ * to the application's own page (FoundersApply).
  */
 export function Founders() {
   const navigate = useNavigate()
-  const openApplication = useCallback(() => navigate(FOUNDERS_STATUS.link.href), [navigate])
+  const openApplication = useCallback(() => navigate(FOUNDERS_STATUS.href), [navigate])
 
   // Links from before the application had its own page went to /founders#apply: send them on.
   useEffect(() => {
-    if (window.location.hash === '#apply') navigate(FOUNDERS_STATUS.link.href, { replace: true })
+    if (window.location.hash === '#apply') navigate(FOUNDERS_STATUS.href, { replace: true })
   }, [navigate])
 
   return (
@@ -35,11 +35,11 @@ export function Founders() {
         </h1>
         <p className={`${ui.introLede} ${styles.heroLede}`}>{FOUNDERS_INTRO.lede}</p>
         <p className={styles.status}>
-          <strong className={styles.statusWord}>{FOUNDERS_STATUS.word}</strong> {FOUNDERS_STATUS.text}
+          <Link className={`${ui.textLink} ${styles.statusWord}`} to={FOUNDERS_STATUS.href}>
+            {FOUNDERS_STATUS.word}
+          </Link>{' '}
+          {FOUNDERS_STATUS.text}
         </p>
-        <Link className={`${ui.textLink} ${styles.apply}`} to={FOUNDERS_STATUS.link.href}>
-          {FOUNDERS_STATUS.link.label}
-        </Link>
       </div>
     </header>
   )

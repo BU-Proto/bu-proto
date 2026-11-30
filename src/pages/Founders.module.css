@@ -14,7 +14,7 @@
   margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
   margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
   /* Black room under the field before the footer, so the footer never peeks in on the first screen. */
-  margin-bottom: clamp(80px, 14vh, 160px);
+  margin-bottom: clamp(140px, 22vh, 240px);
 }
 
 /* A mark with no size at the field's top edge, where the site's background ends (see Layout). */
@@ -51,7 +51,8 @@
   text-shadow: 0 1px 12px rgb(var(--harbor-rgb) / 0.9);
 }
 
-/* The status line, as on the fund's page: the one word in mint, then what it means. */
+/* The status line, as on the fund's page: the one word in mint, then what it means. The word is
+   underlined, the site's text link: it's the way to the application. */
 .status {
   max-width: 62ch;
   margin: 4px 0 0;
@@ -64,11 +65,4 @@
 .statusWord {
   color: var(--mint);
   font-weight: 500;
-}
-
-/* Apply, under the status: the site's underlined text link, kept quiet. */
-.apply {
-  justify-self: start;
-  font-size: 16px;
-  text-shadow: 0 1px 12px rgb(var(--harbor-rgb) / 0.9);
 }

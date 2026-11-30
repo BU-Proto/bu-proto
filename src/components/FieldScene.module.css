@@ -117,6 +117,46 @@
   }
 }
 
+/* A find, named for a few seconds over the readout: how rare it is in mint, then what it is. The
+   rarest two get a glow. */
+.find {
+  bottom: 28px;
+  left: 28px;
+  display: flex;
+  gap: 12px;
+  color: var(--ink-soft);
+  animation: found 5.5s ease both;
+}
+
+.findTier {
+  color: var(--mint);
+}
+
+.findTier:is([data-tier='epic'], [data-tier='legendary']) {
+  text-shadow: 0 0 10px rgb(var(--mint-rgb) / 0.8);
+}
+
+@keyframes found {
+  0% {
+    opacity: 0;
+    translate: 0 6px;
+  }
+  8%,
+  85% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .find {
+    animation: none;
+  }
+}
+
 /* On a phone: no coordinates on a touch screen, and the hint can wrap. */
 @media (max-width: 640px) {
   .where {
