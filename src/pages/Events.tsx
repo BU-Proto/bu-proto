@@ -1,12 +1,14 @@
 import { Link, useLoaderData } from 'react-router'
 import type { ProtoEvent } from '../../shared/api'
 import { PageIntro } from '../components/PageIntro'
+import { Firesides } from '../components/Firesides'
 import { RsvpButton, RsvpForm } from '../components/Rsvp'
 import { SampleTag } from '../components/SampleTag'
 import ui from '../components/ui.module.css'
 import { coverThumb, EVENT_COVERS, type CoverPhoto } from '../content/covers'
-import { EVENTS_EMPTY, EVENTS_INTRO, EVENTS_LATER, BUILD_NIGHT, KIND_HUE, NEXT_EVENT } from '../content/events'
+import { BUILD_NIGHT, EVENTS_EMPTY, EVENTS_INTRO, EVENTS_LATER, KIND_GROUP, KIND_HUE, NEXT_EVENT } from '../content/events'
 import { INVITE_ONLY } from '../content/founders'
+import { groupInvite } from '../content/site'
 import { dateParts, daysUntil, formatMonth } from '../lib/dates'
 import { kindAddsInfo } from '../lib/events'
 import { useRsvp } from '../lib/useRsvp'
@@ -19,8 +21,9 @@ const BUILD_NIGHT_COVER = EVENT_COVERS['Build night']
 const stockCover = (event: ProtoEvent) => EVENT_COVERS[event.kind] ?? BUILD_NIGHT_COVER
 
 /**
- * What's coming up: the next event set large with its photo, then the rest as one ruled list
- * grouped by month. Past events are left off; each event's own page links to its neighbours.
+ * What's coming up: the next event set large with its photo, the firesides (coming up and past),
+ * then the rest as one ruled list grouped by month. Other past events are left off; each event's
+ * own page links to its neighbours.
  */
 export function Events() {
   const events = useLoaderData<ProtoEvent[]>()
@@ -47,6 +50,8 @@ export function Events() {
       </div>
 
       {next ? <NextEvent key={next.id} event={next} /> : <Empty />}
+
+      <Firesides events={events} />
 
       {months.size > 0 && (
         <section className={styles.later} aria-labelledby="later">
@@ -161,7 +166,7 @@ function NextEvent({ event }: { event: ProtoEvent }) {
           <span>{event.time}</span>
           <span className={styles.place}>{event.place}</span>
         </p>
-        <InviteLine event={event} />
+        <GroupLine event={event} />
         {event.text && <p className={styles.leadText}>{event.text}</p>}
 
         <div className={styles.actions}>
@@ -191,8 +196,8 @@ function Empty() {
           <Link className={ui.primary} to={EVENTS_EMPTY.join.href}>
             {EVENTS_EMPTY.join.label}
           </Link>
-          <Link className={ui.textLink} to={EVENTS_EMPTY.hackathons.href}>
-            {EVENTS_EMPTY.hackathons.label}
+          <Link className={ui.textLink} to={EVENTS_EMPTY.more.href}>
+            {EVENTS_EMPTY.more.label}
           </Link>
         </div>
       </div>
@@ -200,12 +205,23 @@ function Empty() {
   )
 }
 
-/** An invite-only night says who it's for. Nothing for the rest. */
-function InviteLine({ event }: { event: ProtoEvent }) {
-  if (!event.inviteOnly) return null
+/**
+ * A group's own night says whose it is, and that everyone else is welcome; an invite-only night
+ * says who it's for. Nothing for the rest.
+ */
+function GroupLine({ event }: { event: ProtoEvent }) {
+  if (event.inviteOnly) {
+    return (
+      <p className={styles.group} data-fog-clear>
+        {INVITE_ONLY.text}
+      </p>
+    )
+  }
+  const group = KIND_GROUP[event.kind]
+  if (!group) return null
   return (
-    <p className={styles.inviteLine} data-fog-clear>
-      {INVITE_ONLY.text}
+    <p className={styles.group} data-fog-clear>
+      {groupInvite(group)}
     </p>
   )
 }
@@ -240,7 +256,7 @@ function EventRow({ event }: { event: ProtoEvent }) {
           <span>{event.time}</span>
           <span className={styles.place}>{event.place}</span>
         </p>
-        <InviteLine event={event} />
+        <GroupLine event={event} />
         {event.text && (
           <p className={styles.text} data-fog-clear>
             {event.text}

@@ -7,9 +7,9 @@ import { RsvpButton, RsvpForm } from '../components/Rsvp'
 import { SampleTag } from '../components/SampleTag'
 import ui from '../components/ui.module.css'
 import { EVENT_COVERS, type CoverPhoto } from '../content/covers'
-import { EVENT_DETAIL, EVENT_NOT_FOUND, KIND_HUE } from '../content/events'
+import { EVENT_DETAIL, EVENT_NOT_FOUND, KIND_GROUP, KIND_HUE } from '../content/events'
 import { INVITE_ONLY } from '../content/founders'
-import { BRAND } from '../content/site'
+import { BRAND, groupInvite } from '../content/site'
 import { eventToIcs, icsFileName } from '../lib/calendar'
 import type { EventPageData } from '../lib/content'
 import { dateParts, formatDay } from '../lib/dates'
@@ -139,13 +139,18 @@ function Head({ event, past, rsvp, shape }: { event: ProtoEvent; past: boolean; 
         {event.title}
         <SampleTag show={event.placeholder} />
       </h1>
-      {/* An invite-only night says who it's for and how to get in. */}
-      {event.inviteOnly && (
-        <p className={styles.inviteLine} data-fog-clear>
+      {/* An invite-only night says who it's for and how to get in; a group's own night says whose
+          it is, and that everyone else is welcome. */}
+      {event.inviteOnly ? (
+        <p className={styles.group} data-fog-clear>
           {INVITE_ONLY.text}{' '}
           <Link className={ui.textLink} to={INVITE_ONLY.link.href}>
             {INVITE_ONLY.link.label}
           </Link>
+        </p>
+      ) : KIND_GROUP[event.kind] && (
+        <p className={styles.group} data-fog-clear>
+          {groupInvite(KIND_GROUP[event.kind] ?? '')}
         </p>
       )}
       {shape === 'flyer' && filled(event.text) && (
