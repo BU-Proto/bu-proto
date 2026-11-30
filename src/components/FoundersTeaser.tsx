@@ -5,8 +5,8 @@ import ui from './ui.module.css'
 import styles from './FoundersTeaser.module.css'
 
 /**
- * The home page's pointer to the Founders Circle, after the groups. Kept quiet on purpose: one
- * ruled row with the Circle's mark, a small amber label, a sentence and a link.
+ * The home page's pointer to the Founders Circle. Kept quiet on purpose: a small invitation card
+ * on the Circle's stock with its mark, a label, a sentence and a link.
  */
 export function FoundersTeaser() {
   return (

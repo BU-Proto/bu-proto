@@ -3,12 +3,13 @@
   height: auto;
 }
 
+/* The inner ring in full ink, the outer two faint. A page sets both for its own ground. */
 .lit {
-  fill: var(--gold);
+  fill: var(--mark-lit, var(--frost));
 }
 
 .dim {
-  fill: rgb(var(--frost-rgb) / 0.22);
+  fill: var(--mark-dim, rgb(var(--frost-rgb) / 0.22));
 }
 
 @media (prefers-reduced-motion: no-preference) {

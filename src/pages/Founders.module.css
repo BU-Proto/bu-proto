@@ -1,118 +1,483 @@
 /*
- * The Founders Circle page, black tie: black ground, old gold for the mark, rules and buttons, a
- * serif for the name, titles and numbers, and nothing that shouts. The field behind the top is
- * turned to gold and kept low (the 'circle' ground). It says little: the numbers large, a line per
- * benefit, the startups, and the form folded away until it's asked for.
+ * The Founders Circle page, an invitation. No colour of its own: the one page on the site printed
+ * on paper. An off-white card stock with a fine grain, near-black ink, a serif for the name, titles
+ * and numbers, and a double rule round the card. The field behind the top is turned grey and kept
+ * low (the 'circle' ground). Below the card, the rest is a letter on the same stock, folded in
+ * thirds, and the application is a black reply card.
  */
 .page {
-  --rule-gold: rgb(var(--gold-rgb) / 0.28);
-
   width: min(1180px, 100% - 2 * max(16px, env(safe-area-inset-left, 0px)));
   margin-inline: auto;
-  padding: clamp(28px, 6vh, 64px) 0 clamp(64px, 10vh, 104px);
+  padding: clamp(40px, 8vh, 96px) 0 clamp(64px, 10vh, 104px);
 }
 
-/* ---- The top: the mark, a rule-framed label, the name, one line, Apply ------------------------ */
+/*
+ * Anything on the stock. The site's own pieces (links, sample tags, rules) read these tokens, so
+ * on paper they come out in ink without styles of their own.
+ */
+.paper {
+  --ink: var(--stock-ink);
+  --ink-soft: rgb(var(--stock-ink-rgb) / 0.76);
+  --ink-dim: rgb(var(--stock-ink-rgb) / 0.58);
+  --rule: rgb(var(--stock-ink-rgb) / 0.16);
+  --hue: var(--stock-ink);
+  --hue-rgb: var(--stock-ink-rgb);
+  --amber: #8a5300;
+  --amber-rgb: 138 83 0;
+  --on-field-shadow: none;
+  --mark-lit: var(--stock-ink);
+  --mark-dim: rgb(var(--stock-ink-rgb) / 0.16);
+
+  color: var(--ink);
+  background-color: var(--stock);
+  /* A fine grain, so it reads as card and not as a white box. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+
+/* Ink on stock, pressed in: a hairline of light under each letter, as letterpress leaves it. */
+.paper :is(.title, .subtitle, .figureValue, .numeral) {
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.7);
+}
+
+/* The Circle's buttons: ink, with the stock for type. */
+.paper .inkButton {
+  border-color: var(--stock-ink);
+  background: var(--stock-ink);
+  color: var(--stock);
+  transition:
+    translate 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.paper .inkButton:not(:disabled):hover {
+  border-color: var(--stock-ink);
+  background: #000;
+  box-shadow: 0 6px 16px -8px rgb(0 0 0 / 0.6);
+  translate: 0 -1px;
+}
+
+/* ---- The top: an invitation card, out of its envelope ----------------------------------------- */
 
 .hero {
-  position: relative;
-  isolation: isolate;
+  --after: 0.15s;
+
   display: grid;
   justify-items: center;
-  gap: 16px;
-  max-width: 720px;
-  margin-inline: auto;
-  padding-top: clamp(8px, 3vh, 32px);
-  text-align: center;
 }
 
-/* A pool of black behind the words, wider than they are and gone before its edges. */
-.hero::before {
+/* While the envelope plays, everything inside the card waits for it. */
+.hero[data-stage='opening'] {
+  --after: 2.05s;
+}
+
+.stage {
+  position: relative;
+  width: min(600px, 100%);
+  perspective: 1400px;
+}
+
+.card {
+  --tilt-x: 0;
+  --tilt-y: 0;
+
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: clamp(40px, 7vw, 64px) clamp(24px, 6vw, 56px) clamp(40px, 6vw, 56px);
+  border-radius: 3px;
+  box-shadow:
+    calc(var(--tilt-y) * -2.5px) calc(30px + var(--tilt-x) * 2px) 60px -22px rgb(0 0 0 / 0.9),
+    0 2px 6px rgb(0 0 0 / 0.35);
+  text-align: center;
+  transform: rotateX(calc(var(--tilt-x) * 1deg)) rotateY(calc(var(--tilt-y) * 1deg));
+  transition:
+    transform 500ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* While the pointer is over it, the card follows closely; let go and it settles back slowly. */
+.card:hover {
+  transition-duration: 120ms;
+}
+
+/* A double rule set in from the edge, as on printed stock. */
+.card::after {
   content: '';
   position: absolute;
-  z-index: -1;
-  inset: -10% -30%;
-  background: radial-gradient(closest-side, rgb(var(--harbor-rgb) / 0.7), rgb(var(--harbor-rgb) / 0));
+  inset: 12px;
+  border: 1px solid rgb(var(--stock-ink-rgb) / 0.22);
+  outline: 1px solid rgb(var(--stock-ink-rgb) / 0.1);
+  outline-offset: 3px;
+  border-radius: 1px;
   pointer-events: none;
 }
 
-.heroMark {
-  width: clamp(120px, 14vw, 168px);
-  margin-bottom: 6px;
+/* The light on the paper, which follows the pointer. */
+.card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle at var(--light-x, 50%) var(--light-y, 0%),
+    rgb(255 255 255 / 0.75),
+    rgb(255 255 255 / 0) 55%
+  );
+  mix-blend-mode: soft-light;
+  opacity: 0;
+  transition: opacity 400ms ease;
+  pointer-events: none;
 }
 
-/* "By application", between two short gold rules. */
+.card:hover::before {
+  opacity: 1;
+}
+
+.heroMark {
+  width: clamp(96px, 11vw, 128px);
+  margin-bottom: 4px;
+}
+
+/* "By application", between two short rules. */
 .badge {
   display: flex;
   align-items: center;
   gap: 14px;
   margin: 0;
-  color: var(--gold);
+  color: var(--ink-soft);
   font-family: var(--font-label, var(--font-ui));
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.24em;
+  letter-spacing: 0.26em;
   text-transform: uppercase;
 }
 
 .badge::before,
 .badge::after {
   content: '';
-  width: 36px;
+  width: 32px;
   height: 1px;
-  background: rgb(var(--gold-rgb) / 0.7);
+  background: rgb(var(--stock-ink-rgb) / 0.4);
 }
 
 .title {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: clamp(48px, 7vw, 92px);
+  font-size: clamp(44px, 6.4vw, 80px);
   font-weight: 400;
   letter-spacing: -0.015em;
   line-height: 1;
 }
 
 .lede {
-  max-width: 34ch;
+  max-width: 30ch;
   margin: 0;
   color: var(--ink-soft);
-  font-size: clamp(17px, 1.5vw, 20px);
+  font-family: var(--font-serif);
+  font-size: clamp(18px, 1.7vw, 21px);
+  font-style: italic;
   line-height: 1.45;
 }
 
-.headActions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 8px;
+.cardButton {
+  margin-top: 10px;
 }
 
-/* The Circle's buttons: old gold, black ink. */
-.gold {
-  border-color: var(--gold);
-  background: var(--gold);
-  color: #000;
+/* ---- The envelope ------------------------------------------------------------------------------ */
+
+/* Three pieces over the same box, a little bigger than the card: the card sits between the inside
+   and the pocket, and the flap closes over both. */
+.envBack,
+.envFlap,
+.envFront {
+  position: absolute;
+  inset: -3% -4%;
+  pointer-events: none;
 }
 
-.gold:hover {
-  border-color: #e3c68a;
-  background: #e3c68a;
+.envBack svg,
+.envFlap svg,
+.envFront svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 
-/* ---- Sections --------------------------------------------------------------------------------- */
+.envBack {
+  z-index: 0;
+}
+
+.envBack rect {
+  fill: #0c0c0c;
+  stroke: rgb(255 255 255 / 0.08);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.envFront {
+  z-index: 2;
+}
+
+.envFront path {
+  fill: #1b1b1b;
+  stroke: rgb(255 255 255 / 0.1);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.envFront .seam {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.05);
+}
+
+.envFlap {
+  z-index: 3;
+  transform-origin: 50% 0;
+}
+
+.envFlap path {
+  fill: #222;
+  stroke: rgb(255 255 255 / 0.12);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+/* The seal on the flap's point: the Circle's mark, blind-pressed into dark paper. */
+.seal {
+  --mark-lit: #6a6a6a;
+  --mark-dim: #3a3a3a;
+
+  position: absolute;
+  top: 56%;
+  left: 50%;
+  width: 14%;
+  max-width: 76px;
+  translate: -50% -50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The envelope comes up, then drops away once the card is out. */
+  .hero[data-stage='opening'] :is(.envBack, .envFlap, .envFront) {
+    animation:
+      envelopeIn 450ms cubic-bezier(0.2, 0.8, 0.2, 1) both,
+      envelopeAway 620ms 1.7s cubic-bezier(0.55, 0, 0.8, 0.2) forwards;
+  }
+
+  /* The flap opens back over the top, and from halfway it's behind the card. */
+  .hero[data-stage='opening'] .envFlap {
+    animation:
+      envelopeIn 450ms cubic-bezier(0.2, 0.8, 0.2, 1) both,
+      flapOpen 560ms 0.55s cubic-bezier(0.55, 0, 0.35, 1) both,
+      envelopeAway 620ms 1.7s cubic-bezier(0.55, 0, 0.8, 0.2) forwards;
+  }
+
+  .hero[data-stage='opening'] .seal {
+    animation: sealBreak 280ms 0.4s ease-in forwards;
+  }
+
+  /* The card waits in the envelope, rises out of it, then settles where it stays. */
+  .hero[data-stage='opening'] .card {
+    animation: cardOut 2.3s both;
+  }
+
+  /* The whole stage starts low, so the card's rise doesn't run into the top bar. */
+  .hero[data-stage='opening'] .stage {
+    animation: stageSettle 2.3s both;
+  }
+
+  /* Once it's out: the mark presses in a dot at a time, the name comes up in ink, and the line
+     under it writes itself in. */
+  .hero[data-animate] .heroMark circle[r='9'] {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: press 420ms calc(var(--after) + var(--i) * 110ms) cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  }
+
+  .hero[data-animate] .heroMark circle[r='5.5'] {
+    animation: fadeIn 700ms calc(var(--after) + 0.6s + var(--i) * 30ms) ease both;
+  }
+
+  .hero[data-animate] .badge {
+    animation: fadeIn 700ms calc(var(--after) + 0.2s) ease both;
+  }
+
+  .hero[data-animate] .title {
+    animation: inkIn 900ms calc(var(--after) + 0.3s) cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  .hero[data-animate] .lede {
+    animation: writeIn 1.3s calc(var(--after) + 0.75s) cubic-bezier(0.45, 0.05, 0.35, 1) both;
+  }
+
+  .hero[data-animate] .cardButton {
+    animation: fadeIn 600ms calc(var(--after) + 1.4s) ease both;
+  }
+}
+
+@keyframes envelopeIn {
+  from {
+    opacity: 0;
+    translate: 0 28px;
+  }
+}
+
+@keyframes envelopeAway {
+  to {
+    opacity: 0;
+    translate: 0 40%;
+  }
+}
+
+@keyframes flapOpen {
+  0%,
+  50% {
+    z-index: 3;
+  }
+
+  51%,
+  100% {
+    z-index: 0;
+  }
+
+  0% {
+    transform: rotateX(0deg);
+  }
+
+  100% {
+    transform: rotateX(180deg);
+  }
+}
+
+@keyframes sealBreak {
+  to {
+    opacity: 0;
+    scale: 1.3;
+  }
+}
+
+@keyframes cardOut {
+  0%,
+  18% {
+    opacity: 0;
+    translate: 0 0;
+  }
+
+  19%,
+  46% {
+    opacity: 1;
+    translate: 0 0;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+  }
+
+  70%,
+  76% {
+    translate: 0 -40%;
+    animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
+  }
+
+  100% {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes stageSettle {
+  0%,
+  76% {
+    translate: 0 18%;
+    animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
+  }
+
+  100% {
+    translate: 0 0;
+  }
+}
+
+@keyframes press {
+  from {
+    opacity: 0;
+    scale: 1.9;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes inkIn {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+    letter-spacing: 0.02em;
+  }
+}
+
+@keyframes writeIn {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* ---- The letter: the rest of the page, on the same stock, folded in thirds -------------------- */
+
+.letter {
+  width: min(920px, 100%);
+  margin: clamp(56px, 9vh, 104px) auto 0;
+  padding: 0 clamp(22px, 6vw, 72px) clamp(40px, 7vw, 72px);
+  border-radius: 3px;
+  box-shadow:
+    0 30px 70px -30px rgb(0 0 0 / 0.9),
+    0 2px 6px rgb(0 0 0 / 0.3);
+  /* Two creases where it was folded, over the grain. */
+  background-image:
+    linear-gradient(
+      180deg,
+      transparent calc(33.33% - 3px),
+      rgb(0 0 0 / 0.05) calc(33.33% - 1px),
+      rgb(255 255 255 / 0.6) calc(33.33% + 1px),
+      transparent calc(33.33% + 4px),
+      transparent calc(66.67% - 3px),
+      rgb(0 0 0 / 0.05) calc(66.67% - 1px),
+      rgb(255 255 255 / 0.6) calc(66.67% + 1px),
+      transparent calc(66.67% + 4px)
+    ),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+}
 
 .block {
   display: grid;
   gap: 24px;
-  padding-top: clamp(64px, 10vh, 112px);
+  padding-top: clamp(48px, 8vh, 88px);
   scroll-margin-top: 80px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .block {
+    transition:
+      opacity 700ms ease,
+      translate 700ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .block:not([data-shown]) {
+    opacity: 0;
+    translate: 0 18px;
+  }
 }
 
 .subtitle {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: clamp(30px, 3.4vw, 44px);
+  font-size: clamp(30px, 3.4vw, 42px);
   font-weight: 400;
   letter-spacing: -0.01em;
   line-height: 1.05;
@@ -128,9 +493,9 @@
 
 .numbers {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin: 0;
-  border-block: 1px solid var(--rule-gold);
+  border-block: 1px solid var(--rule);
 }
 
 .figure {
@@ -138,29 +503,29 @@
   flex-direction: column-reverse;
   align-items: center;
   gap: 8px;
-  padding: 26px 16px 28px;
+  padding: 24px 12px 26px;
   text-align: center;
 }
 
 .figure + .figure {
-  border-left: 1px solid var(--rule-gold);
+  border-left: 1px solid var(--rule);
 }
 
 .figureValue {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: clamp(52px, 6.4vw, 88px);
+  font-size: clamp(48px, 6vw, 80px);
   font-weight: 400;
   line-height: 0.95;
   font-variant-numeric: lining-nums tabular-nums;
 }
 
 .figureLabel {
-  color: var(--gold);
+  color: var(--ink-dim);
   font-family: var(--font-label, var(--font-ui));
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
 }
 
@@ -168,34 +533,38 @@
   text-align: center;
 }
 
-/* ---- What members get: a numeral and a line each, four across --------------------------------- */
+/* ---- What members get: a numeral and a line each ----------------------------------------------- */
 
 .perks {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--rule-gold);
+  border-top: 1px solid var(--rule);
   list-style: none;
 }
 
 .perk {
   display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
   align-content: start;
-  gap: 8px;
-  padding: 22px 22px 4px 0;
+  gap: 4px 12px;
+  padding: 20px 22px 20px 0;
+  border-bottom: 1px solid var(--rule);
 }
 
-.perk + .perk {
+.perk:nth-child(even) {
   padding-left: 22px;
-  border-left: 1px solid var(--rule-gold);
+  border-left: 1px solid var(--rule);
 }
 
 .numeral {
-  color: var(--gold);
+  grid-row: span 2;
   font-family: var(--font-serif);
-  font-size: 20px;
+  font-size: 22px;
+  font-style: italic;
   letter-spacing: 0.04em;
+  line-height: 1.2;
 }
 
 .perkTitle {
@@ -204,7 +573,7 @@
   align-items: baseline;
   gap: 2px 8px;
   margin: 0;
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -216,74 +585,90 @@
   line-height: 1.45;
 }
 
-/* ---- Our startups: picture, name, prize ------------------------------------------------------- */
+/* ---- How it works: three dots on a line, a step under each ------------------------------------ */
 
-.startups {
+.steps {
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.startup {
+/* The line the steps stand on. It draws itself across when the part comes into view. */
+.steps::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  right: calc((100% - 48px) / 3 - 6px);
+  height: 1px;
+  background: rgb(var(--stock-ink-rgb) / 0.35);
+  transform-origin: left;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .steps::before {
+    transition: scale 1.2s 200ms cubic-bezier(0.45, 0.05, 0.35, 1);
+  }
+
+  .block:not([data-shown]) .steps::before {
+    scale: 0 1;
+  }
+}
+
+.step {
   display: grid;
-  gap: 6px;
-  color: inherit;
-  text-decoration: none;
+  align-content: start;
+  gap: 8px;
 }
 
-.startupPicture {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 16 / 10;
-  overflow: hidden;
-  margin-bottom: 6px;
-  border: 1px solid var(--rule-gold);
-  border-radius: 4px;
-  background: var(--navy);
-  color: var(--ink-dim);
-  font-family: var(--font-serif);
-  font-size: 36px;
-  transition: border-color 200ms ease;
+.stepDot {
+  position: relative;
+  width: 13px;
+  height: 13px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: var(--stock-ink);
+  box-shadow: 0 0 0 5px var(--stock);
 }
 
-.startup:hover .startupPicture {
-  border-color: var(--gold);
+/* The last one is open: the decision isn't made yet. */
+.step:last-child .stepDot {
+  background: var(--stock);
+  box-shadow:
+    inset 0 0 0 1.5px var(--stock-ink),
+    0 0 0 5px var(--stock);
 }
 
-.startupPicture img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.startupName {
+.stepTitle {
+  margin: 0;
   font-family: var(--font-serif);
   font-size: 22px;
+  font-weight: 400;
 }
 
-.startupPrize {
-  color: var(--ink-dim);
-  font-size: 14px;
-  line-height: 1.4;
+.stepText {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 15px;
+  line-height: 1.5;
 }
 
-/* ---- Apply: the title and two lines, then the button that unfolds the form -------------------- */
+/* ---- Apply: the title and a line, then the button that brings out the reply card --------------- */
 
 .apply {
   gap: 28px;
-  padding-top: clamp(72px, 11vh, 120px);
-  border-bottom: 0;
 }
 
 .applyHead {
   display: grid;
   justify-items: center;
   gap: 12px;
-  padding-top: clamp(40px, 6vh, 64px);
-  border-top: 1px solid var(--rule-gold);
+  padding-top: clamp(36px, 6vh, 56px);
+  border-top: 1px solid var(--rule);
   text-align: center;
 }
 
@@ -296,7 +681,7 @@
 }
 
 .applyHead .small {
-  margin-top: 8px;
+  margin-top: 6px;
 }
 
 .toggle {
@@ -306,7 +691,14 @@
   margin-top: 10px;
 }
 
-/* A small chevron that turns as the form opens. */
+/* Once the card is out, the button that put it away goes quiet. */
+.paper .toggle[data-open] {
+  border-color: rgb(var(--stock-ink-rgb) / 0.4);
+  background: transparent;
+  color: var(--stock-ink);
+}
+
+/* A small chevron that turns as the card comes out. */
 .chevron {
   width: 8px;
   height: 8px;
@@ -324,31 +716,59 @@
   translate: 0 2px;
 }
 
-.formWrap {
+/*
+ * The reply card: black, the one dark thing on the letter, with a perforated edge along the top as
+ * if it tore off. The site's own dark tokens come back inside it, so the form reads as everywhere
+ * else.
+ */
+.reply {
+  --ink: var(--frost);
+  --ink-soft: rgb(var(--frost-rgb) / 0.78);
+  --ink-dim: rgb(var(--frost-rgb) / 0.58);
+  --rule: rgb(var(--frost-rgb) / 0.16);
+  --hue: var(--mint);
+  --hue-rgb: var(--mint-rgb);
+  --amber: #ffd38a;
+  --amber-rgb: 255 211 138;
+
+  position: relative;
   display: grid;
   gap: 18px;
   align-content: start;
   justify-self: center;
-  width: min(820px, 100%);
-  border-color: var(--rule-gold);
-  background: #0b0b0b;
+  width: min(760px, 100%);
+  padding: clamp(36px, 5vw, 48px) clamp(18px, 4vw, 40px) clamp(24px, 4vw, 36px);
+  border-radius: 4px;
+  background: #0d0d0d;
+  box-shadow: 0 24px 50px -24px rgb(0 0 0 / 0.8);
+  color: var(--ink);
+}
+
+.reply::before {
+  content: '';
+  position: absolute;
+  top: 16px;
+  left: 18px;
+  right: 18px;
+  border-top: 1.5px dashed rgb(var(--frost-rgb) / 0.22);
 }
 
 /* Folded away: the class's grid would otherwise override the hidden attribute. */
-.formWrap[hidden] {
+.reply[hidden] {
   display: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .formWrap:not([hidden]) {
-    animation: unfold 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  .reply:not([hidden]) {
+    animation: slideOut 520ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 }
 
-@keyframes unfold {
+@keyframes slideOut {
   from {
     opacity: 0;
-    translate: 0 -10px;
+    translate: 0 -16px;
+    rotate: -0.6deg;
   }
 }
 
@@ -357,65 +777,77 @@
 }
 
 .form button[type='submit'] {
-  border-color: var(--gold);
-  background: var(--gold);
-  color: #000;
+  border-color: var(--stock);
+  background: var(--stock);
+  color: var(--stock-ink);
+}
+
+.form button[type='submit']:not(:disabled):hover {
+  border-color: #fff;
+  background: #fff;
 }
 
 .privacy {
   margin: 0;
 }
 
-.formWrap > [role='status'] {
+.reply > [role='status'] {
   justify-items: start;
   padding: 8px 0 0;
   text-align: left;
 }
 
-.formWrap:has(> [role='status']) .privacy {
+.reply:has(> [role='status']) .privacy {
   display: none;
 }
 
 /* ---- Smaller screens -------------------------------------------------------------------------- */
 
-@media (max-width: 1000px) {
-  .numbers,
+@media (max-width: 760px) {
   .perks,
-  .startups {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .figure:nth-child(3),
-  .perk:nth-child(3) {
-    border-left: 0;
-  }
-
-  .perk:nth-child(3) {
-    padding-left: 0;
-  }
-
-  .figure:nth-child(n + 3),
-  .perk:nth-child(n + 3) {
-    border-top: 1px solid var(--rule-gold);
-  }
-}
-
-@media (max-width: 600px) {
-  .perks {
+  .steps {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .perk,
-  .perk + .perk {
-    padding: 16px 0 6px;
+  .perk:nth-child(even) {
+    padding: 16px 0;
     border-left: 0;
   }
 
-  .perk + .perk {
-    border-top: 1px solid var(--rule-gold);
+  /* Stacked, the steps hang off a line down the left instead. */
+  .steps {
+    gap: 22px;
+    padding-left: 30px;
+  }
+
+  .steps::before {
+    top: 6px;
+    bottom: 12px;
+    left: 6px;
+    right: auto;
+    width: 1px;
+    height: auto;
+    transform-origin: top;
+  }
+
+  .block:not([data-shown]) .steps::before {
+    scale: 1 0;
+  }
+
+  .stepDot {
+    position: absolute;
+    left: 0;
+    margin: 0;
+  }
+
+  .step {
+    position: relative;
+    margin-left: -30px;
+    padding-left: 30px;
   }
 
   .figure {
-    padding: 18px 8px 20px;
+    padding: 18px 6px 20px;
   }
 }
