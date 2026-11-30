@@ -1,7 +1,7 @@
 /*
- * The 3D field's frame, set like an instrument's screen: corner brackets, small mono readouts in
- * the corners, and the field filling it. The flat drawing sits underneath until the 3D one has
- * drawn. The sides fade to harbor, so the field never stops at the column's edge.
+ * The 3D field's frame: the field filling it, and two small mono lines at the bottom (where the
+ * pointer is, and what you can do). The flat drawing sits underneath until the 3D one has drawn.
+ * The sides fade to harbor, so the field never stops at the column's edge.
  */
 .scene {
   position: relative;
@@ -55,7 +55,7 @@
   opacity: 1;
 }
 
-/* ---- The instrument: brackets and readouts, only once the 3D field is up ----------------------- */
+/* ---- The readouts, only once the 3D field is up -------------------------------------------- */
 
 .hud {
   position: absolute;
@@ -69,43 +69,6 @@
   opacity: 1;
 }
 
-.corner {
-  position: absolute;
-  width: 18px;
-  height: 18px;
-  border-color: rgb(var(--frost-rgb) / 0.4);
-  border-style: solid;
-  border-width: 0;
-}
-
-.topLeft {
-  top: 0;
-  left: 0;
-  border-top-width: 1px;
-  border-left-width: 1px;
-}
-
-.topRight {
-  top: 0;
-  right: 0;
-  border-top-width: 1px;
-  border-right-width: 1px;
-}
-
-.bottomLeft {
-  bottom: 0;
-  left: 0;
-  border-bottom-width: 1px;
-  border-left-width: 1px;
-}
-
-.bottomRight {
-  right: 0;
-  bottom: 0;
-  border-right-width: 1px;
-  border-bottom-width: 1px;
-}
-
 .line {
   position: absolute;
   margin: 0;
@@ -115,40 +78,6 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   white-space: pre;
-}
-
-.name {
-  top: 6px;
-  right: 28px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--ink-soft);
-}
-
-.liveDot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--mint);
-  box-shadow: 0 0 8px rgb(var(--mint-rgb) / 0.8);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .liveDot {
-    animation: blink 2.4s ease-in-out infinite;
-  }
-}
-
-@keyframes blink {
-  50% {
-    opacity: 0.25;
-  }
-}
-
-.count {
-  top: 24px;
-  right: 28px;
 }
 
 .where {
@@ -161,13 +90,6 @@
 
 /* While a charge is building, the readout turns mint. */
 .scene[data-charging] .where {
-  color: var(--mint);
-}
-
-/* What the field is building, under the count. */
-.status {
-  top: 42px;
-  right: 28px;
   color: var(--mint);
 }
 
@@ -195,31 +117,14 @@
   }
 }
 
-/* On a phone the top belongs to the page's title, so the readouts gather at the bottom left: the
-   name, what it's building, then the hint. No count, and no coordinates on a touch screen. */
+/* On a phone: no coordinates on a touch screen, and the hint can wrap. */
 @media (max-width: 640px) {
-  .name {
-    top: auto;
-    right: auto;
-    bottom: 64px;
-    left: 28px;
-  }
-
-  .count,
   .where {
     display: none;
   }
 
-  .status {
-    top: auto;
-    right: auto;
-    bottom: 46px;
-    left: 28px;
-  }
-
   .hint {
     right: 28px;
-    bottom: 6px;
     left: 28px;
     white-space: normal;
   }

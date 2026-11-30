@@ -10,6 +10,7 @@ import { Board } from './pages/Board'
 import { EventDetail, EventLoadError } from './pages/EventDetail'
 import { Events } from './pages/Events'
 import { Founders } from './pages/Founders'
+import { FoundersApply } from './pages/FoundersApply'
 import { Grants } from './pages/Grants'
 import { Hackathons } from './pages/Hackathons'
 import { Home } from './pages/Home'
@@ -56,6 +57,7 @@ const router = createBrowserRouter([
       { path: 'hackathons/:id', loader: () => redirect('/hackathons'), HydrateFallback: PageLoading },
       { path: 'grants', Component: Grants },
       { path: 'founders', Component: Founders },
+      { path: 'founders/apply', Component: FoundersApply },
       { path: 'wins', Component: Wins, loader: ({ request }) => fetchContent('wins', request.signal), ...dataRoute },
       {
         path: 'wins/:slug',
