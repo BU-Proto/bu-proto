@@ -56,7 +56,7 @@ const GAP = 0.012
 const RAMP_TOP = FINE_RAMP.length - 1
 
 /** Seconds the playhead takes over a week, and its rest between runs. */
-const SWEEP_WEEK = 0.5
+const SWEEP_WEEK = 0.42
 const SWEEP_REST = 3.4
 /** At most this many sparks in the air at once. */
 const MAX_SPARKS = 260
