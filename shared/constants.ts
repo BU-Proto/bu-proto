@@ -7,6 +7,10 @@ export type ContentResource = (typeof CONTENT_RESOURCES)[number]
 export const EVENT_KINDS = ['Hack night', 'Why hackathons', 'Prep night', 'Panel', 'Workshop', 'Demo night'] as const
 export type EventKind = (typeof EVENT_KINDS)[number]
 
+/** What kind of win it was: a hackathon prize, a pitch competition, a launch, first customers or money raised. */
+export const WIN_KINDS = ['Hackathon', 'Pitch competition', 'Launch', 'First customers', 'Funding'] as const
+export type WinKind = (typeof WIN_KINDS)[number]
+
 export const YEARS = ['First year', 'Second year', 'Third year', 'Fourth year', 'Grad student', 'Other'] as const
 export const TRACKS = ['Start', 'Build', 'Launch', 'Not sure yet'] as const
 export type Track = (typeof TRACKS)[number]

@@ -11,7 +11,7 @@
 // interactions, follow-ups, intros, asks and the one-to-one Inbox, triaging sign-ups and board
 // interest, checking people in at an event, and members' notes.
 
-import type { ContentResource } from './constants'
+import type { ContentResource } from './constants.ts'
 
 export const ADMIN_LEVELS = ['admin', 'board', 'team'] as const
 export type AdminLevel = (typeof ADMIN_LEVELS)[number]

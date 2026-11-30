@@ -210,7 +210,7 @@ const CONTENT: readonly { resource: ContentResource; one: string; gate: string; 
     notes: 'Dates are yyyy-mm-dd; `time` is free text like "6:30–8:30 PM". Event pages live at their title, so two events can’t share one.',
   },
   { resource: 'hackathons', one: 'hackathon', gate: 'Needs Community.', notes: 'starts, ends and applyBy are yyyy-mm-dd; ends can’t be before starts.' },
-  { resource: 'wins', one: 'win', gate: 'Needs Scouting.', notes: 'A hackathon result by a BU team. `position` orders the list (lower first). Win pages live at the project name.' },
+  { resource: 'wins', one: 'win', gate: 'Needs Scouting.', notes: 'A win by a Proto team: a hackathon prize, pitch competition, launch, first customers or funding (`kind`, default Hackathon). `position` orders the list (lower first). Win pages live at the project name.' },
   { resource: 'board', one: 'board member', gate: 'Owners and admins only.', notes: '`position` orders the board page (lower first).' },
   {
     resource: 'roles',

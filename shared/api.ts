@@ -11,7 +11,8 @@
 // - Lists come back as { items: T[] }, single records as { item: T }.
 
 import { z } from 'zod'
-import { ADMIN_LEVELS, AREAS, type AccessLevel, type Area } from './access'
+// Local imports carry their .ts extension so `npm test` can load this file straight from Node.
+import { ADMIN_LEVELS, AREAS, type AccessLevel, type Area } from './access.ts'
 import {
   APPLICATION_STATUSES,
   ASK_STATUSES,
@@ -21,16 +22,17 @@ import {
   FUND_STATUSES,
   MAX_ROLE_QUESTIONS,
   TRACKS,
+  WIN_KINDS,
   YEARS,
   type ApplicationStatus,
   type AskStatus,
   type ContentResource,
   type FundStatus,
-} from './constants'
+} from './constants.ts'
 
-export * from './constants'
-export * from './access'
-export * from './crm'
+export * from './constants.ts'
+export * from './access.ts'
+export * from './crm.ts'
 
 // ---- Content the portal edits ---------------------------------------------------------------
 
@@ -111,6 +113,8 @@ export const hackathonInput = z.object({
 })
 
 export const winInput = z.object({
+  /** A hackathon prize, a pitch competition, a launch, first customers or money raised. */
+  kind: z.enum(WIN_KINDS).default('Hackathon'),
   project: text(80),
   blurb: optionalText(300),
   event: text(80),
@@ -347,11 +351,12 @@ export const RESOURCE_SPECS: Record<ContentResource, ResourceSpec> = {
     // Newest first; an undated win ('') sorts after every dated one, then the portal's order.
     orderBy: 'date DESC, position ASC, id DESC',
     fields: [
+      { key: 'kind', column: 'kind', label: 'Kind of win', type: 'select', options: WIN_KINDS, hint: 'Hackathon prizes, pitch competitions, launches, first customers or money raised.' },
       { key: 'project', column: 'project', label: 'Project', type: 'text' },
       { key: 'blurb', column: 'blurb', label: 'One line', type: 'textarea', hint: 'Shown on the card and under the title.' },
-      { key: 'event', column: 'event', label: 'Hackathon', type: 'text' },
+      { key: 'event', column: 'event', label: 'Hackathon or competition', type: 'text', hint: 'e.g. HackMIT, the MIT $100K pitch' },
       { key: 'date', column: 'date', label: 'Date', type: 'date', hint: 'When the hackathon ended. Wins show newest first.' },
-      { key: 'placement', column: 'placement', label: 'Placement', type: 'text', hint: 'e.g. 1st overall, 2nd place, Best hardware hack' },
+      { key: 'placement', column: 'placement', label: 'Placement', type: 'text', hint: 'e.g. 1st overall, finalist, Best hardware hack' },
       { key: 'track', column: 'track', label: 'Track or prize category', type: 'text', hint: 'Optional, e.g. Healthcare track, Best use of AI' },
       { key: 'team', column: 'team', label: 'Team', type: 'people', hint: 'Each name can link to a LinkedIn, personal site or GitHub.' },
       { key: 'photo', column: 'photo', label: 'Cover photo', type: 'image', hint: 'Upload one, or paste a full URL or a path under public/, e.g. /photos/pantry-pal.jpg' },
