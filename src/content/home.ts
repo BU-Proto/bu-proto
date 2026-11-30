@@ -141,3 +141,20 @@ export const JOIN_CTA: {
   footnote: ['* Hack night,', 'every week'],
   cta: { label: 'Join Proto', href: '/join' },
 }
+
+/** The two groups, offered side by side after the semester's journey: a name, one line, a link. */
+export const GROUP_WAYS = {
+  title: 'Two groups to join',
+  ways: [
+    {
+      name: 'Engineering',
+      line: 'Build with code and hardware, from a first project to your tenth hackathon.',
+      link: { label: 'See Engineering', href: '/engineering' },
+    },
+    {
+      name: 'Business',
+      line: 'Pitch, find customers and raise money. No business background needed.',
+      link: { label: 'See Business', href: '/business' },
+    },
+  ],
+} as const

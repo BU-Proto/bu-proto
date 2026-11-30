@@ -33,13 +33,21 @@ export const NAV_ITEMS: readonly NavItem[] = [
     to: '/about',
     inPill: true,
     children: [
-      { label: 'What we offer', to: '/about#offer', line: 'Hack nights, trips and the playbook' },
+      { label: 'What we offer', to: '/about#offer', line: 'Build nights, hackathon trips and firesides' },
       { label: 'The board', to: '/board', line: 'Who runs Proto, and the open seats' },
       { label: 'Roles', to: '/roles', line: 'The seats we’re filling, and how to apply' },
     ],
   },
-  { label: 'Hackathons', to: '/hackathons', inPill: true },
-  { label: 'Grants', to: '/grants', inPill: true },
+  { label: 'Events', to: '/events', inPill: true },
+  {
+    label: 'Groups',
+    to: '/engineering',
+    inPill: true,
+    children: [
+      { label: 'Engineering', to: '/engineering', line: 'Code and hardware, hackathons and hack nights' },
+      { label: 'Business', to: '/business', line: 'Pitching, customers and funding' },
+    ],
+  },
   { label: 'Wins', to: '/wins', inPill: true },
   {
     label: 'Resources',
@@ -47,11 +55,11 @@ export const NAV_ITEMS: readonly NavItem[] = [
     inPill: true,
     children: [
       { label: 'The playbook', to: '/resources/playbook', line: 'Our guides to hackathons, start to finish' },
+      { label: 'Around Boston', to: '/resources#boston-wide', line: 'Events across the city, open to anyone' },
       { label: 'Spark!', to: '/resources/spark', line: 'BU’s lab for building things, with mentors' },
       { label: 'Innovate@BU', to: '/resources/innovate', line: 'Funding and mentors to launch a venture' },
     ],
   },
-  { label: 'Events', to: '/events', inPill: true },
   { label: 'Track Record', to: '/track-record' },
   { label: 'Join', to: '/join' },
 ]
@@ -113,6 +121,8 @@ export const FOOTER = {
       links: [
         { label: 'About Proto', to: '/about' },
         { label: 'Events', to: '/events' },
+        { label: 'Engineering', to: '/engineering' },
+        { label: 'Business', to: '/business' },
         { label: 'Hackathons', to: '/hackathons' },
       ],
     },

@@ -22,6 +22,7 @@ import { WinTally } from '../components/WinTally'
 import type { LayoutOutlet } from '../components/Layout'
 import {
   FUND_NOTE,
+  GROUP_WAYS,
   HOME_EMPTY,
   JOIN_CTA,
   NEXT_UP,
@@ -222,6 +223,25 @@ export function Home() {
         {/* Main's order: the three ways in, how a semester goes, then what's on. */}
         <WaysIn />
         <AsciiJourney />
+        {/* The two groups, side by side: a name, one line and a way to its page. */}
+        <section className={lui.proc} aria-labelledby="groups">
+          <div className={lui.wrap}>
+            <h2 id="groups" className={lui.h2} data-reveal="rise">
+              {GROUP_WAYS.title}
+            </h2>
+            <ul className={lui.pair}>
+              {GROUP_WAYS.ways.map((way, index) => (
+                <li key={way.name} data-reveal="rise" style={after(index * 90)}>
+                  <h3 className={lui.stepTitle}>{way.name}</h3>
+                  <p className={lui.stepText}>{way.line}</p>
+                  <Link className={ui.textLink} to={way.link.href}>
+                    {way.link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
         <EventLedger events={events} />
       </div>
 
