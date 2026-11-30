@@ -20,10 +20,14 @@ function canDraw3d(): boolean {
 interface FieldSceneProps {
   /** What a screen reader hears for the picture. */
   label: string
-  /** Someone clicked the Circle. */
-  onApply: () => void
+  /** Someone clicked the Circle. Leave it out and the ring isn't a link. */
+  onApply?: () => void
   /** Fill its parent's height (the top of a page) instead of keeping its own. */
   fill?: boolean
+  /** Just the field: no readout and no hint (the application page's band). */
+  bare?: boolean
+  /** The camera's field of view in degrees (see field3d); wider draws everything smaller. */
+  fov?: number
 }
 
 /**
@@ -33,7 +37,7 @@ interface FieldSceneProps {
  * browser can't draw WebGL, the flat drawing stands in; once the 3D one is up it fades in over the
  * flat one, which then goes.
  */
-export function FieldScene({ label, onApply, fill = false }: FieldSceneProps) {
+export function FieldScene({ label, onApply, fill = false, bare = false, fov }: FieldSceneProps) {
   const host = useRef<HTMLDivElement>(null)
   const readout = useRef<HTMLSpanElement>(null)
   const apply = useRef(onApply)
@@ -57,9 +61,10 @@ export function FieldScene({ label, onApply, fill = false }: FieldSceneProps) {
             setLive(true)
             run.timer = window.setTimeout(() => setFlatGone(true), 1200)
           },
-          onApply: () => apply.current(),
+          onApply: apply.current ? () => apply.current?.() : undefined,
           readout: readout.current,
           labels: LABELS,
+          fov,
         })
       })
       .catch(() => {
@@ -70,7 +75,8 @@ export function FieldScene({ label, onApply, fill = false }: FieldSceneProps) {
       window.clearTimeout(run.timer)
       run.stop()
     }
-  }, [])
+    // fov is fixed for a page; if it ever changed, the field would be drawn again with the new one.
+  }, [fov])
 
   return (
     <div className={styles.scene} data-live={live || undefined} data-fill={fill || undefined} role="img" aria-label={label}>
@@ -81,19 +87,18 @@ export function FieldScene({ label, onApply, fill = false }: FieldSceneProps) {
       )}
       <div ref={host} className={styles.canvas} aria-hidden="true" />
 
-      <div className={styles.hud} aria-hidden="true">
-        <p className={`${styles.line} ${styles.where}`}>
-          <span ref={readout} />
-        </p>
-        <p className={`${styles.line} ${styles.hint}`}>
-          <span className={styles.hintPointer}>{hint.pointer}</span>
-          <span className={styles.hintTouch}>{hint.touch}</span>
-        </p>
-      </div>
+      {!bare && (
+        <div className={styles.hud} aria-hidden="true">
+          <p className={`${styles.line} ${styles.where}`}>
+            <span ref={readout} />
+          </p>
+          <p className={`${styles.line} ${styles.hint}`}>
+            <span className={styles.hintPointer}>{hint.pointer}</span>
+            <span className={styles.hintTouch}>{hint.touch}</span>
+          </p>
+        </div>
+      )}
 
-      <span className={styles.tip} aria-hidden="true">
-        {FOUNDERS_FEATURE.tip}
-      </span>
     </div>
   )
 }

@@ -1,5 +1,4 @@
-import { Link } from 'react-router'
-import { Field as FlatField } from '../components/Field'
+import { FieldScene } from '../components/FieldScene'
 import { Field, Form } from '../components/Form'
 import { inputClass } from '../components/formFields'
 import { Decrypt } from '../components/motion/Decrypt'
@@ -8,17 +7,18 @@ import { useReveal } from '../components/motion/useReveal'
 import { PrivacyNote } from '../components/PrivacyNote'
 import { Select } from '../components/Select'
 import ui from '../components/ui.module.css'
-import { CIRCLE_NAME, FOUNDERS_APPLY, FOUNDERS_FORM, FOUNDERS_STEPS } from '../content/founders'
+import { CIRCLE_NAME, FOUNDERS_APPLY, FOUNDERS_FEATURE, FOUNDERS_FORM, FOUNDERS_STEPS } from '../content/founders'
 import { BRAND } from '../content/site'
 import { api } from '../lib/api'
 import { FOUNDER_COMMITMENTS, FOUNDER_STAGES } from '../../shared/constants'
 import styles from './FoundersApply.module.css'
 
 /**
- * The Founders Circle's application, on its own page, in the field's look: a band of the field
- * (flat and drifting) under the top bar with "Apply" resolving over it, how it works as a track of
- * three steps with the first one lit, then the form on a dark sheet with mono labels and hairline
- * fields.
+ * The Founders Circle's application, on its own page, in the field's look: a smaller band of the
+ * same 3D field as the Circle's page (just the field, the ring not a link here) under the top bar,
+ * with "Apply" resolving over it and nothing above the title, as on that page. Then how it works
+ * as a track of three steps with the first one lit, and the form on a dark sheet with mono labels
+ * and hairline fields.
  */
 export function FoundersApply() {
   const revealRef = useReveal<HTMLDivElement>()
@@ -31,13 +31,10 @@ export function FoundersApply() {
         {/* The site's own background ends at the band's top edge, behind the band. */}
         <span className={styles.groundEnd} data-ground-after="" aria-hidden="true" />
         <div className={styles.band} aria-hidden="true">
-          <FlatField />
+          {/* A wider view than the Circle's page, so what it builds fits the shorter band. */}
+          <FieldScene label={FOUNDERS_FEATURE.description} fill bare fov={54} />
         </div>
         <div className={styles.topText}>
-          <Link className={styles.back} to={FOUNDERS_APPLY.back.href}>
-            <span aria-hidden="true">←</span> {FOUNDERS_APPLY.back.label}
-          </Link>
-          <p className={styles.kicker}>{FOUNDERS_APPLY.kicker}</p>
           <h1 className={`${ui.introTitle} ${styles.title}`}>
             <Decrypt text={FOUNDERS_APPLY.title} duration={1100} />
           </h1>

@@ -30,8 +30,6 @@ export const FOUNDERS_FEATURE = {
   /** For screen readers, in place of the picture. */
   description:
     'A wide field of points rolling to the horizon, with a ring of points rising from its center and lit in mint: the Circle, on the open ground of everything else at Proto.',
-  /** The label that follows the pointer on the ring, which opens the application. */
-  tip: 'Apply',
   /** The readout at the bottom left, while a charge builds. */
   hud: { charge: 'Charge' },
   /** One quiet line at the bottom, gone once someone has moved or clicked in it. */
@@ -44,11 +42,8 @@ export const FOUNDERS_FEATURE = {
 /** The application's own page: /founders/apply. */
 export const FOUNDERS_APPLY = {
   path: '~/proto/founders/apply',
-  /** The small line over the title. */
-  kicker: `${CIRCLE_NAME} · Application`,
   title: 'Apply',
   lede: 'For founders past the idea stage, putting real time in every week.',
-  back: { label: `Back to the ${CIRCLE_NAME}`, href: '/founders' },
   /** Over the form. */
   formTitle: 'Your application',
 } as const
