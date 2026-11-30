@@ -1,8 +1,8 @@
 // Founders Circle: a small group inside Proto, by application, for founders already building
 // something real. Everything else at Proto stays open to everyone; this is the one part people
-// apply to and earn. The page says as little as it can: the numbers, what members get, a few of
-// our startups and the form. "Founders Circle" is a working name: change it here and it changes
-// everywhere.
+// apply to and earn. The page is an invitation: a card that comes out of an envelope, then a short
+// letter with the numbers, what members get, how it works and the reply card. "Founders Circle" is
+// a working name: change it here and it changes everywhere.
 
 import type { PageIntro, Sampleable } from './types'
 
@@ -25,7 +25,6 @@ export const FOUNDERS_NUMBERS = {
   wins: 'wins',
   events: 'events',
   builders: 'builders',
-  startups: 'startups',
   since: (year: string) => `Since ${year}.`,
   link: { label: 'See every win', href: '/wins' },
 } as const
@@ -46,24 +45,25 @@ export const FOUNDERS_GET: { title: string; items: readonly CirclePerk[] } = {
   ],
 }
 
-/**
- * Our startups: projects from the wins that their teams are taking further. Listed by the win's
- * project name, exactly as it's spelled on the win, so each picks up its picture, prize and page
- * from the live list. A name with no published win is skipped. Only list a project its team calls
- * a startup.
- */
-export const FOUNDERS_STARTUPS = {
-  title: 'Our startups',
-  projects: ['Flowcast', 'PIXX-AR', 'Eyrie', 'noogie'],
-} as const
+export interface CircleStep {
+  title: string
+  text: string
+}
+
+/** How it works: the way in, a line each. */
+export const FOUNDERS_STEPS: { title: string; items: readonly CircleStep[] } = {
+  title: 'How it works',
+  items: [
+    { title: 'Apply', text: "Tell us what you're building and what you've done on it lately." },
+    { title: 'A short call', text: "If it looks like a fit, we'll set up a call to hear more." },
+    { title: 'A decision', text: "After the call, we'll tell you either way." },
+  ],
+}
 
 export const FOUNDERS_FORM = {
   title: 'Apply',
   /** Who it's for and what happens next, a line each. */
-  lines: [
-    'For founders past the idea stage, putting real time in every week.',
-    "If it looks like a fit, we'll set up a short call.",
-  ],
+  lines: ['For founders past the idea stage, putting real time in every week.'],
   open: { text: 'Everything else at Proto stays open to everyone.', link: { label: "See what's on", href: '/events' } },
   /** The application stays folded away until someone asks for it. */
   toggle: { open: 'Start your application', close: 'Hide the application' },
