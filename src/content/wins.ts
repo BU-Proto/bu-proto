@@ -1,15 +1,45 @@
 // Copy for the wins page. The wins themselves live in D1 and are edited in the portal at /admin.
 
-import type { Logo } from './trackRecord'
-import type { PageIntro } from './types'
+import type { WinKind } from '../../shared/constants.ts'
+import type { GroupSlug } from './groups.ts'
+import type { Logo } from './trackRecord.ts'
+import type { PageIntro } from './types.ts'
 
 export const WINS_INTRO: PageIntro = {
   path: '~/proto/wins',
   title: 'Wins',
-  lede: 'Things people built at hackathons, and what they took home.',
+  lede: 'What members built and where it went: hackathon prizes, pitch competition wins, launches, first customers and money raised.',
 }
 
 export const WINS_EMPTY = 'No wins posted yet. The first ones go up after the next hackathon.'
+
+/**
+ * The kinds of win the wins page can be filtered to, by `?kind=`. `group` is the group whose tabs
+ * show above a filtered page; bare /wins belongs to neither.
+ */
+export const WIN_FILTERS: readonly {
+  label: string
+  param: 'hackathons' | 'startups' | null
+  kinds: readonly WinKind[] | null
+  group: GroupSlug | null
+}[] = [
+  { label: 'All wins', param: null, kinds: null, group: null },
+  { label: 'Hackathon prizes', param: 'hackathons', kinds: ['Hackathon'], group: 'engineering' },
+  {
+    label: 'Pitches, launches and funding',
+    param: 'startups',
+    kinds: ['Pitch competition', 'Launch', 'First customers', 'Funding'],
+    group: 'business',
+  },
+]
+
+/** Shown when a filter has no wins yet. */
+export const WINS_EMPTY_KIND = {
+  hackathons: 'No hackathon prizes posted yet. The first ones go up after the next hackathon.',
+  startups: 'No pitch wins, launches or funding posted yet. Won something? Tell us and it goes up here.',
+} as const
+
+export const WINS_FILTER_LABEL = 'Show wins of'
 
 /** Copy for a win's own page, /wins/:id. */
 export const WIN_DETAIL = {

@@ -19,3 +19,46 @@
   line-height: 1;
   text-shadow: var(--on-field-shadow);
 }
+
+/* The kinds of win, as a plain row of links like a group's tabs, the current one underlined. */
+.filters {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.filters::-webkit-scrollbar {
+  display: none;
+}
+
+.filterList {
+  display: flex;
+  gap: 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.filter {
+  display: block;
+  padding: 6px 0;
+  border-bottom: 1px solid transparent;
+  color: var(--ink-soft);
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.filter:hover {
+  color: var(--ink);
+}
+
+.filter[aria-current='page'] {
+  border-bottom-color: var(--ink);
+  color: var(--ink);
+}
+
+.filter:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

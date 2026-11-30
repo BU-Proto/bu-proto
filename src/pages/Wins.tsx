@@ -7,26 +7,46 @@ import { PageIntro } from '../components/PageIntro'
 import { WinTally } from '../components/WinTally'
 import { WonAtBand } from '../components/WonAtBand'
 import ui from '../components/ui.module.css'
-import { WIN_SHOWCASE, WINS_EMPTY, WINS_INTRO } from '../content/wins'
+import { WIN_FILTERS, WIN_SHOWCASE, WINS_EMPTY, WINS_EMPTY_KIND, WINS_FILTER_LABEL, WINS_INTRO } from '../content/wins'
+import { filterWins } from '../lib/winFilter'
+import { Link } from 'react-router'
 import styles from './Wins.module.css'
 
 /** The record, the schools it was won at, then the most recent win across the window's width, then every other prize. */
 export function Wins() {
-  const wins = useLoaderData<Win[]>()
-  const { featured, rest } = showcaseOrder(wins)
+  const all = useLoaderData<Win[]>()
   // A group's tabs link here filtered by kind, so a filtered page shows the group it came from.
-  const kind = useSearchParams()[0].get('kind')
-  const group = kind === 'hackathons' ? 'engineering' : kind === 'startups' ? 'business' : null
+  // An unknown kind, like an old ?group= link, shows every win.
+  const param = useSearchParams()[0].get('kind')
+  const filter = WIN_FILTERS.find((entry) => entry.param !== null && entry.param === param) ?? WIN_FILTERS[0]
+  const wins = filterWins(all, filter.param)
+  const { featured, rest } = showcaseOrder(wins)
+  const group = filter.group
 
   return (
     <div className={ui.page}>
       {group && <GroupTabs slug={group} />}
       <PageIntro intro={WINS_INTRO} />
-      <WinTally wins={wins} />
-      <WonAtBand wins={wins} />
+      <WinTally wins={all} />
+      <WonAtBand wins={all} />
+      <nav className={styles.filters} aria-label={WINS_FILTER_LABEL} data-fog-clear="box">
+        <ul className={styles.filterList}>
+          {WIN_FILTERS.map((entry) => (
+            <li key={entry.label}>
+              <Link
+                to={entry.param ? `/wins?kind=${entry.param}` : '/wins'}
+                className={styles.filter}
+                aria-current={entry === filter ? 'page' : undefined}
+              >
+                {entry.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
       {wins.length === 0 ? (
         <p className={ui.panel} data-fog-clear>
-          {WINS_EMPTY}
+          {filter.param ? WINS_EMPTY_KIND[filter.param] : WINS_EMPTY}
         </p>
       ) : (
         <div className={styles.showcase}>

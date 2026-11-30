@@ -30,6 +30,8 @@ function tagParts(win: Win): string[] {
   const { prize, rank } = accoladeOf(win)
   const size = win.team.filter((person) => person.name.trim()).length
   const parts = [hackathonName(win.event), rank ? `${rank}, ${prize}` : prize]
+  // A hackathon prize is the default; any other kind of win says what it is.
+  if (win.kind !== 'Hackathon') parts.unshift(win.kind)
   if (size > 0) parts.push(WIN_SHEET.teamOf(size))
   return parts
 }

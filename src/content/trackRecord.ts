@@ -5,7 +5,7 @@
 // member has confirmed it (where they've worked, other wins), and we have the right to show it.
 // That's why this file has no `placeholder` entries: an empty wall is fine, a fake one isn't.
 
-import type { PageIntro } from './types'
+import type { PageIntro } from './types.ts'
 
 export const TRACK_RECORD_INTRO: PageIntro = {
   path: '~/proto/track-record',
