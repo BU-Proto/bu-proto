@@ -14,8 +14,9 @@
 //
 // It answers the pointer. The points under it rise into a glowing hill. Pressing and holding
 // charges: the points there spiral up into a turning column, and letting go sends a shockwave out
-// whose size is the charge. A quick click sends a small one. Dragging sideways turns the camera
-// round. Pointing at the ring lifts it and shows "Apply"; clicking it calls `onApply`. Every few
+// whose size is the charge. A quick click sends a small one. Dragging spins the field the way the
+// hand moves and leaves it there; a flick keeps it spinning, slowing to a stop. Given `onApply`, the ring is a way in: pointing at it lifts it and clicking it calls
+// `onApply`; without one it's part of the field like any other point. Every few
 // seconds a scan line sweeps the field from the horizon in. It only draws while it's on screen,
 // and every ease runs on elapsed time, so it moves the same at any frame rate.
 
@@ -39,6 +40,11 @@ const SCAN_EVERY = 9
 const SCAN_TIME = 3.2
 /** The camera's own slow turn round the field, in radians a second. */
 const ORBIT_SPEED = 0.05
+/** How far a drag turns the camera: radians per screen width dragged (about two-thirds of a turn). */
+const DRAG_TURN = 4
+/** How quickly a flick's spin dies away, per second, and the fastest a flick can spin. */
+const SPIN_FRICTION = 2.4
+const SPIN_MAX = 6
 
 /**
  * What the field builds, in order: each shape's id in the shader and how many seconds it holds,
@@ -348,20 +354,22 @@ export interface FieldLabels {
 export interface FieldOptions {
   /** After the first frame, with how many points the field has. */
   onReady: (points: number) => void
-  /** Someone clicked the Circle. */
-  onApply: () => void
+  /** Someone clicked the Circle. Leave it out where the ring shouldn't be a link. */
+  onApply?: () => void
   /** Where to write the pointer's position on the field, as it moves. */
   readout?: HTMLElement | null
   labels: FieldLabels
+  /** The camera's vertical field of view in degrees. Wider draws everything smaller. */
+  fov?: number
 }
 
 /**
- * Draws the field into `host`, sized to it. On the host's parent it sets `data-hover` (with
- * `--tip-x`/`--tip-y`, where to put the "Apply" label) while the pointer is on the Circle,
- * `data-charging` while a charge is building, and `data-touched` after the first move or press.
+ * Draws the field into `host`, sized to it. On the host's parent it sets `data-hover` while the
+ * pointer is on the Circle, `data-charging` while a charge is building, and `data-touched` after
+ * the first move or press.
  * Returns a function that stops it and frees everything it made.
  */
-export function mountField(host: HTMLElement, { onReady, onApply, readout, labels }: FieldOptions): () => void {
+export function mountField(host: HTMLElement, { onReady, onApply, readout, labels, fov = 36 }: FieldOptions): () => void {
   const frame = host.parentElement ?? host
   const css = getComputedStyle(host)
   const mint = new THREE.Color(css.getPropertyValue('--mint').trim() || '#9df0a8')
@@ -377,7 +385,7 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, label
   host.appendChild(canvas)
 
   const scene = new THREE.Scene()
-  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200)
+  const camera = new THREE.PerspectiveCamera(fov, 1, 0.1, 200)
 
   // Fewer points on a phone.
   const { geometry, count } = fieldGeometry(window.innerWidth < 700 ? 0.42 : 0.32)
@@ -433,8 +441,9 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, label
     strength: 0,
     overCircle: false,
   }
-  const press = { down: false, lastX: 0, moved: 0, charge: 0, dragging: false }
-  const drag = { offset: 0, velocity: 0 }
+  const press = { down: false, lastX: 0, lastAt: 0, moved: 0, charge: 0, dragging: false }
+  /** What's left of a flick: radians per second, slowing to a stop. */
+  const spin = { velocity: 0 }
   const raycaster = new THREE.Raycaster()
   const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
   const hit = new THREE.Vector3()
@@ -465,8 +474,6 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, label
     const x = event.clientX - box.left
     const y = event.clientY - box.top
     pointer.ndc.set((x / box.width) * 2 - 1, -(y / box.height) * 2 + 1)
-    frame.style.setProperty('--tip-x', `${x}px`)
-    frame.style.setProperty('--tip-y', `${y}px`)
   }
 
   const onWindowPointer = (event: PointerEvent) => {
@@ -480,15 +487,21 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, label
     toLocal(event)
     if (!press.down) return
     const dx = event.clientX - press.lastX
+    const seconds = Math.max(0.004, (event.timeStamp - press.lastAt) / 1000)
     press.lastX = event.clientX
+    press.lastAt = event.timeStamp
     press.moved += Math.abs(dx)
-    // Past a few pixels sideways, a press is a drag: it turns the camera, and the charge lets go.
-    if (press.moved > 8) {
+    // Past a few pixels sideways (a few more for a finger, so a tap stays a tap), a press is a
+    // drag: it spins the field, and the charge lets go.
+    if (press.moved > (event.pointerType === 'touch' ? 8 : 3)) {
       press.dragging = true
       press.charge = 0
-      drag.offset = Math.max(-1.5, Math.min(1.5, drag.offset + dx * 0.006))
-      // Kept per second, so the drift after letting go doesn't depend on the frame rate.
-      drag.velocity = dx * 0.006 * 60
+      // Grab and pull: the field turns the way the hand moves, the same amount on any screen, and
+      // stays where it's left (the camera's own slow circle carries on from there).
+      const turn = (-dx * DRAG_TURN) / Math.max(1, canvas.clientWidth)
+      loop.orbit += turn
+      // The hand's speed, smoothed over the last few moves, for the spin after letting go.
+      spin.velocity = spin.velocity * 0.5 + (turn / seconds) * 0.5
     }
   }
 
@@ -499,9 +512,12 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, label
     aim()
     press.down = true
     press.lastX = event.clientX
+    press.lastAt = event.timeStamp
     press.moved = 0
     press.charge = 0
     press.dragging = false
+    // Grabbing a spinning field stops it.
+    spin.velocity = 0
     canvas.setPointerCapture(event.pointerId)
   }
 
@@ -509,11 +525,17 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, label
     if (!press.down) return
     press.down = false
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId)
-    if (press.dragging) return
+    if (press.dragging) {
+      press.dragging = false
+      // A flick spins on; a hand that stopped before letting go leaves the field still.
+      const flicked = event.timeStamp - press.lastAt < 80
+      spin.velocity = flicked ? Math.max(-SPIN_MAX, Math.min(SPIN_MAX, spin.velocity)) : 0
+      return
+    }
     toLocal(event)
     const onGround = aim()
     // On the Circle, a press is the way in. Anywhere else it sends a ring out, as big as the charge.
-    if (pointer.overCircle && press.charge < 0.25) onApply()
+    if (onApply && pointer.overCircle && press.charge < 0.25) onApply()
     else if (onGround) pulseAt(pointer.onField.x, pointer.onField.y, 0.7 + press.charge * 1.8)
     press.charge = 0
   }
@@ -525,6 +547,7 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, label
 
   const onCancel = () => {
     press.down = false
+    press.dragging = false
     press.charge = 0
   }
 
@@ -561,21 +584,23 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, label
     const box = host.getBoundingClientRect()
     const progress = clamp01((window.innerHeight - box.top) / (window.innerHeight + box.height))
 
-    if (!press.down) {
-      drag.offset = Math.max(-1.5, Math.min(1.5, drag.offset + drag.velocity * dt))
-      drag.velocity *= Math.exp(-6 * dt)
-      drag.offset *= Math.exp(-0.45 * dt)
+    // A flick's spin, slowing to a stop.
+    if (!press.down && spin.velocity !== 0) {
+      loop.orbit += spin.velocity * dt
+      spin.velocity *= Math.exp(-SPIN_FRICTION * dt)
+      if (Math.abs(spin.velocity) < 0.01) spin.velocity = 0
     }
     // The camera's own slow circle, once it has arrived.
     if (boot >= 1) loop.orbit += ORBIT_SPEED * dt
-    target.angle = loop.orbit + (progress - 0.5) * 0.6 + pointer.pageX * 0.08 + drag.offset
+    target.angle = loop.orbit + (progress - 0.5) * 0.6 + pointer.pageX * 0.08
     target.radius = 13 - progress * 2.6 - build.lift * 1.2
     target.height = 4.4 - progress * 1.2 - pointer.pageY * 0.3 + 0.5 * Math.sin(time * 0.21) + build.lift * 0.6
     // While something is being built, the camera looks up at it. On a tall screen (a phone) it
     // looks higher still, so what's built stands low in the frame, under the page's words.
     target.lookY = 0.3 + build.lift * 2.4 + (camera.aspect < 0.85 ? 1.6 : 0)
     const ease = follow(boot < 1 ? 1.8 : 3.2)
-    current.angle += (target.angle - current.angle) * ease
+    // Held, the field keeps up with the hand; otherwise the camera eases.
+    current.angle += (target.angle - current.angle) * (press.dragging ? follow(18) : ease)
     current.radius += (target.radius - current.radius) * ease
     current.height += (target.height - current.height) * ease
     current.lookY += (target.lookY - current.lookY) * follow(1.6)
@@ -599,12 +624,12 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, label
     pointer.strength += (fieldOn - pointer.strength) * follow(5)
     if (press.down && !press.dragging) press.charge = Math.min(1, press.charge + dt / CHARGE_TIME)
 
-    const hovering = pointer.inside && pointer.overCircle && !press.down
+    const hovering = Boolean(onApply) && pointer.inside && pointer.overCircle && !press.down
     if (hovering) frame.dataset.hover = ''
     else delete frame.dataset.hover
     if (press.charge > 0.05) frame.dataset.charging = ''
     else delete frame.dataset.charging
-    canvas.style.cursor = hovering ? 'pointer' : press.dragging ? 'grabbing' : 'crosshair'
+    canvas.style.cursor = hovering ? 'pointer' : press.dragging ? 'grabbing' : 'grab'
 
     const uniforms = material.uniforms
     uniforms.uTime!.value = time

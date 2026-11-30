@@ -1,7 +1,7 @@
 /*
  * The Founders Circle's application, in the field's look: harbor, frost hairlines, small mono
  * labels, and mint for the one thing that's yours (where you are in the steps, the field in focus,
- * the button). A band of the flat field sits under the top bar with the title over it.
+ * the button). A smaller band of the 3D field sits under the top bar with the title over it.
  */
 
 /* ---- The top: a band of the field, up under the top bar, the title over its sky --------------- */
@@ -26,21 +26,28 @@
   height: 0;
 }
 
-/* The flat field, its floor in the lower half of the band, its sky behind the words. */
+/* The Circle's 3D field, smaller: the band is shorter than a screen, so what it builds is too.
+   The floor fades out before the band's foot. On a wide screen the field takes the right of the
+   band, fading in from its left edge, so what it builds stands clear of the words; on a narrow
+   one the band starts below them. */
 .band {
   position: absolute;
   inset: 0;
-  opacity: 0.85;
+  -webkit-mask-image: linear-gradient(#000 62%, transparent);
+  mask-image: linear-gradient(#000 62%, transparent);
 }
 
 .band > * {
   height: 100%;
 }
 
-/* The field keeps clear of the words: to their right on a wide screen, below them on a narrow one. */
 @media (min-width: 900px) {
   .band {
-    left: 34%;
+    left: 32%;
+    -webkit-mask-image: linear-gradient(#000 62%, transparent), linear-gradient(to right, transparent, #000 26%);
+    -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(#000 62%, transparent), linear-gradient(to right, transparent, #000 26%);
+    mask-composite: intersect;
   }
 }
 
@@ -63,28 +70,14 @@
      band is full bleed, so the shell's side padding comes off here. */
   width: min(980px, 100% - 2 * max(16px, env(safe-area-inset-left, 0px)));
   margin-inline: auto;
+  /* The words let the pointer through to the field under them. */
+  pointer-events: none;
 }
 
 .topText > * {
   max-width: 560px;
 }
 
-.back {
-  margin-bottom: 10px;
-  color: var(--ink-soft);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-decoration: none;
-  text-transform: uppercase;
-  transition: color 160ms ease;
-}
-
-.back:hover {
-  color: var(--mint);
-}
-
-.kicker,
 .label {
   margin: 0;
   color: var(--mint);

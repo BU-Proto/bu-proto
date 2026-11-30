@@ -37,8 +37,8 @@ npm run dev                      # http://localhost:5173
 | `/pitch-competitions` | The Business group's list of Boston pitch competitions, from `src/content/competitions.ts` (check the dates each year) |
 | `/business/playbook` | The Business group's guides (`src/content/businessGuides.ts`); each at `/business/playbook/<slug>` |
 | `/hackathons` | The CS group's upcoming hackathons |
-| `/founders` | The Founders Circle: the one part of Proto by application, for founders already building. The whole page is the field, full screen (a living floor of points with the Circle rising as a mint ring at its center, building a sphere, torus, helix, cube and the Proto mark; drawn in 3D with three.js where the browser can, flat otherwise), with the name, a line and the status over it. Its Apply link and the ring go to `/founders/apply` |
-| `/founders/apply` | The application: a band of the field with the title over it, how it works as a track of three steps, and the form on a dark sheet. Applications land in the admin portal, where each moves from new to interview to a decision |
+| `/founders` | The Founders Circle: the one part of Proto by application, for founders already building. The whole page is the field, full screen (a living floor of points with the Circle rising as a mint ring at its center, building a sphere, torus, helix, cube and the Proto mark; drawn in 3D with three.js where the browser can, flat otherwise), with the name, a line, the status and an Apply button over it. The button and the ring go to `/founders/apply` |
+| `/founders/apply` | The application: a smaller band of the same 3D field beside the title, how it works as a track of three steps, and the form on a dark sheet. Applications land in the admin portal, where each moves from new to interview to a decision |
 | `/grants` | The microgrant fund: coming soon, the plan, and an interest list (not an application) |
 | `/wins` | Win cards: hackathon prizes (CS) and pitch wins, launches, first customers and funding (Business); `?group=cs` or `?group=business` filters |
 | `/track-record` | Logo walls: where members have worked, sponsors, partners, other wins |
