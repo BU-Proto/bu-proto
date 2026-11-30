@@ -20,6 +20,18 @@ weekly hack night open to everyone with food. group hackathon trips about monthl
 
 planned microgrants of $50 to $500 for hackathon travel, registration, API credits or hardware. the only ask is you demo what you built. we're still finding funding, so the site explains the plan and collects interest. the interest list is also how we show sponsors there's demand. no one can apply for money yet.
 
+## founders circle (by application)
+
+The one part of Proto with an application, and it's kept low-key on purpose: no hype, a place people work for, and the record does the talking. It's a small group for founders who are already building something real: a product people use, customers, revenue, a pilot or a working prototype, with real time going into it. Any school or none, any field.
+
+The way in: apply on /founders, a short call if it looks like a fit, then a decision either way. Members get an email invite to every Circle event. The plans for its first semester are invite-only dinners, closed firesides, office hours and warm introductions; none of them is booked yet, so the site marks them as plans.
+
+The page says as little as it can: the numbers (wins, events and builders, counted live from every real win posted on the site, and our startups), what members get in a line each, a few of our startups (picked by project name in FOUNDERS_STARTUPS in src/content/founders.ts; only list a project its team calls a startup) and the form.
+
+Everything else stays open to everyone. Invite-only events show on the public calendar, marked "Invite only" with a link to how to get in, and the site takes no RSVPs for them; admins invite people through the event's guest list. The home page's "Next up" skips them, so the top of the page always points at something anyone can come to.
+
+"Founders Circle" is a working name, set once in src/content/founders.ts.
+
 ## fits with BU
 
 we're the community layer that feeds BU's existing programs (Spark!, Innovate@BU), not a competitor. nothing is official with them yet.

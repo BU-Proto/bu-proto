@@ -32,9 +32,10 @@ npm run dev                      # http://localhost:5173
 
 | Route | Page |
 | --- | --- |
-| `/` | Home: hero, the three tracks, the rhythm, next event and hack night, upcoming deadlines, latest wins, join |
+| `/` | Home: hero, the three tracks, the rhythm, next event and hack night, upcoming deadlines, latest wins, the Founders Circle, join |
 | `/hackathons` | Upcoming hackathons as a departures board |
 | `/grants` | The microgrant fund: coming soon, the plan, and an interest list (not an application) |
+| `/founders` | The Founders Circle: the one part of Proto by application, for founders already building. Kept short: the numbers (counted live from every win posted), what members get, our startups, and the application. Applications land in the admin portal, where each moves from new to interview to a decision |
 | `/wins` | Win cards: photo, project, placement, team, Devpost |
 | `/track-record` | Logo walls: where members have worked, sponsors, partners, other wins |
 | `/resources` | The resources hub: a card each for the playbook, Spark! and Innovate@BU |

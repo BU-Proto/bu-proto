@@ -691,3 +691,11 @@
     transform: translateY(-4px);
   }
 }
+
+/* An invite-only night's line under its title: who it's for, and how to get in. */
+.inviteLine {
+  margin: 10px 0 0;
+  color: var(--ink-dim);
+  font-size: 15px;
+  letter-spacing: 0.01em;
+}
