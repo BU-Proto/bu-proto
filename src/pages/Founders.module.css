@@ -1,8 +1,9 @@
 /*
  * The Founders Circle page, built like the site's other inner pages: the intro on the field, then
  * plain harbor with the parts on it, and one navy sheet for the application. Its own touch is the
- * monolith (components/MonolithScene), one slab standing apart on the open floor, its edge lit in
- * mint, the site's colour for what's yours. Mint means the Circle everywhere on the page.
+ * field (components/FieldScene): everyone as a living floor of points, and the Circle as a ring
+ * rising at its center in mint, the site's colour for what's yours. Mint means the Circle
+ * everywhere on the page.
  */
 .page {
   display: grid;
@@ -46,7 +47,7 @@
   font-weight: 500;
 }
 
-/* ---- The monolith: one line over it, then the picture ---------------------------------------- */
+/* ---- The field: one line over it, then the picture ------------------------------------------- */
 
 .feature {
   display: grid;

@@ -35,7 +35,7 @@ npm run dev                      # http://localhost:5173
 | `/` | Home: hero, the three tracks, the rhythm, next event and hack night, upcoming deadlines, latest wins, the Founders Circle, join |
 | `/hackathons` | Upcoming hackathons as a departures board |
 | `/grants` | The microgrant fund: coming soon, the plan, and an interest list (not an application) |
-| `/founders` | The Founders Circle: the one part of Proto by application, for founders already building. Built like the other inner pages: the intro, then the monolith (a slab standing on an open floor of points, drawn in 3D with three.js where the browser can, flat otherwise), what members get, how it works, and the application on a navy sheet. Applications land in the admin portal, where each moves from new to interview to a decision |
+| `/founders` | The Founders Circle: the one part of Proto by application, for founders already building. Built like the other inner pages: the intro, then the field (a living floor of points with the Circle rising as a mint ring at its center, drawn in 3D with three.js where the browser can and framed like an instrument, flat otherwise), what members get, how it works, and the application on a navy sheet. Applications land in the admin portal, where each moves from new to interview to a decision |
 | `/wins` | Win cards: photo, project, placement, team, Devpost |
 | `/track-record` | Logo walls: where members have worked, sponsors, partners, other wins |
 | `/resources` | The resources hub: a card each for the playbook, Spark! and Innovate@BU |

@@ -1,8 +1,8 @@
 // Founders Circle: a small group inside Proto, by application, for founders already building
 // something real. Everything else at Proto stays open to everyone; this is the one part people
 // apply to and earn. The page is built like the site's other inner pages: the intro, then the
-// monolith (the Circle, standing apart on the open ground of everything else), what members get,
-// how it works and the application. "Founders Circle" is a working name: change it here and it changes
+// field (everyone, with the Circle rising at its center), what members get, how it works and the
+// application. "Founders Circle" is a working name: change it here and it changes
 // everywhere.
 
 import type { PageIntro, Sampleable } from './types'
@@ -28,20 +28,32 @@ export const FOUNDERS_STATUS = {
 } as const
 
 /**
- * The page's picture: one dark slab standing on a floor of points that runs to the horizon, one
- * edge lit in mint. The floor is everyone at Proto; the slab is the one part that stands apart.
+ * The page's picture: a living field of points that runs to the horizon, everyone at Proto, with a
+ * ring of the same points rising at its center and lit mint: the Circle, part of the same ground
+ * and standing apart from it. Framed like an instrument.
  */
 export const FOUNDERS_FEATURE = {
   title: 'Proto is open to everyone. The Circle is the one part that isn’t.',
   /** For screen readers, in place of the picture. */
   description:
-    'A single dark slab with one edge lit in mint, standing on a wide floor of points that runs to the horizon: the Circle, on the open ground of everything else at Proto.',
-  /** The label that follows the pointer on the slab, which opens the application. */
+    'A wide field of points rolling to the horizon, with a ring of points rising from its center and lit in mint: the Circle, on the open ground of everything else at Proto.',
+  /** The label that follows the pointer on the ring, which opens the application. */
   tip: 'Apply',
-  /** One quiet line under the picture, gone once someone has moved or clicked in it. */
+  /** The instrument's readouts, in its corners. */
+  hud: {
+    name: 'Field 001',
+    live: 'Live',
+    points: (count: number) => (count > 0 ? `${count.toLocaleString('en-US')} points` : ''),
+    /** What the field is doing: building one of its shapes, or resting. */
+    building: 'Building',
+    resting: 'Field · at rest',
+    shapes: ['Sphere', 'Torus', 'Helix', 'Cube'],
+    charge: 'Charge',
+  },
+  /** One quiet line in the corner, gone once someone has moved or clicked in it. */
   hint: {
-    pointer: 'Drag to look around · Click the monolith to apply',
-    touch: 'Swipe sideways to look around · Tap the monolith to apply',
+    pointer: 'Hold to charge · Drag to turn · Click the circle to apply',
+    touch: 'Hold to charge · Swipe to turn · Tap the circle to apply',
   },
 } as const
 

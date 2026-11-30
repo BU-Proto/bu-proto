@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type MouseEvent } from 'react'
 import { Field, Form } from '../components/Form'
 import { inputClass } from '../components/formFields'
-import { MonolithScene } from '../components/MonolithScene'
+import { FieldScene } from '../components/FieldScene'
 import { Decrypt } from '../components/motion/Decrypt'
 import motion from '../components/motion/motion.module.css'
 import { useReveal } from '../components/motion/useReveal'
@@ -25,7 +25,7 @@ const stagger = (index: number) => ({ '--d': `${index * 90}ms` }) as CSSProperti
 /**
  * The Founders Circle: the one part of Proto people apply to, built like the site's other inner
  * pages. The intro on the field, its title resolving out of the field's glyphs, with the status
- * under it as on the fund's page; then the monolith, in 3D where the browser can; what members get,
+ * under it as on the fund's page; then the field, in 3D where the browser can; what members get,
  * as a ruled list like the join page's; how it works; and the application on a navy sheet. The
  * lists settle in as they come up the screen. The application stays folded until someone asks for
  * it; once opened it stays mounted when folded again, so nothing typed is lost.
@@ -39,7 +39,7 @@ export function Founders() {
     setApplying(open)
     if (open) setOpened(true)
   }
-  /** Open the application and bring it into view: from the status line's link, or the monolith. */
+  /** Open the application and bring it into view: from the status line's link, or the Circle in the field. */
   const openApplication = () => {
     toggle(true)
     requestAnimationFrame(() =>
@@ -74,7 +74,7 @@ export function Founders() {
         <h2 id="circle-feature" className={`${styles.subtitle} ${styles.featureTitle}`} data-reveal="">
           {FOUNDERS_FEATURE.title}
         </h2>
-        <MonolithScene label={FOUNDERS_FEATURE.description} onApply={openApplication} />
+        <FieldScene label={FOUNDERS_FEATURE.description} onApply={openApplication} />
       </section>
 
       <section className={styles.section} aria-labelledby="circle-get">
