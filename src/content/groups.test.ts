@@ -54,3 +54,12 @@ test('the footer lists the groups, and keeps Hackathons and Grants', () => {
   const footer = FOOTER.groups.flatMap((group) => group.links.map((link) => link.to))
   for (const to of ['/engineering', '/business', '/hackathons', '/grants']) assert.ok(footer.includes(to), to)
 })
+
+test('every link into a section of the resources hub lands on one of its sections', () => {
+  const hub = readFileSync(new URL('./resourcesHub.ts', import.meta.url), 'utf8')
+  const hashes = NAV_ITEMS.flatMap((item) => item.children ?? [])
+    .map((child) => child.to)
+    .filter((to) => to.startsWith('/resources#'))
+  assert.ok(hashes.includes('/resources#boston-wide'))
+  for (const to of hashes) assert.ok(hub.includes(`id: '${to.split('#')[1]}'`), to)
+})

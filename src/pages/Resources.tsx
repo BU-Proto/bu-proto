@@ -2,7 +2,17 @@ import { Link } from 'react-router'
 import { PageIntro } from '../components/PageIntro'
 import ui from '../components/ui.module.css'
 import { GUIDES } from '../content/resources'
-import { HUB_COPY, HUB_INTRO, orgHref, ORGS, PLAYBOOK_CARD, type HubCard } from '../content/resourcesHub'
+import {
+  AT_SCHOOLS,
+  BOSTON_WIDE,
+  HUB_COPY,
+  HUB_INTRO,
+  orgHref,
+  ORGS,
+  PLAYBOOK_CARD,
+  type HubCard,
+  type OutsideLink,
+} from '../content/resourcesHub'
 import styles from './Resources.module.css'
 
 /** The playbook's card wears its lead guide's photo. */
@@ -23,9 +33,38 @@ const CARDS: readonly Card[] = [
   })),
 ]
 
+/** Other people's programs as ruled rows on the ground: the name, whose it is, a line, a way out. */
+function Outside({ id, title, line, items }: { id: string; title: string; line: string; items: readonly OutsideLink[] }) {
+  return (
+    <section id={id} className={styles.outside} aria-labelledby={`${id}-title`}>
+      <h2 id={`${id}-title`} className={`${ui.sectionTitle} ${styles.heading}`} data-fog-clear>
+        {title}
+      </h2>
+      <p className={styles.lede} data-fog-clear>
+        {line}
+      </p>
+      <ul className={styles.rows}>
+        {items.map((item) => (
+          <li key={item.href} className={styles.row} data-fog-clear="box">
+            <h3 className={styles.rowName}>
+              <a className={ui.textLink} href={item.href} target="_blank" rel="noopener noreferrer">
+                {item.name}
+                <span className={ui.srOnly}> {HUB_COPY.newTab}</span>
+              </a>
+            </h3>
+            <p className={styles.who}>{item.who}</p>
+            <p className={styles.rowText}>{item.text}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 /**
  * The resources hub: one card each for the playbook, Spark! and Innovate@BU, set like the
- * playbook's own cards, a picture over each title. Everything else is on their own pages.
+ * playbook's own cards, a picture over each title, with everything else on their own pages. Then
+ * what's open to anyone around Boston, and what other schools run, as plain lists that link out.
  */
 export function Resources() {
   return (
@@ -51,6 +90,9 @@ export function Resources() {
           ))}
         </ul>
       </section>
+
+      <Outside {...HUB_COPY.boston} items={BOSTON_WIDE} />
+      <Outside {...HUB_COPY.schools} items={AT_SCHOOLS} />
 
       <p className={styles.note} data-fog-clear>
         {HUB_COPY.note}

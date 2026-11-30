@@ -1,5 +1,6 @@
 /* The resources hub: three cards on one plain navy sheet, a picture over each title, the way the
-   playbook sets its guides. No glow, no coloured edges: just the sheet and a hairline rule. */
+   playbook sets its guides. No glow, no coloured edges: just the sheet and a hairline rule. Under
+   it, other people's programs (around Boston, at other schools) as ruled rows on the ground. */
 
 .sheet {
   padding: clamp(20px, 3vw, 36px);
@@ -90,6 +91,61 @@ a.card:focus-visible {
   a.card:hover .image img {
     transform: scale(1.03);
   }
+}
+
+/* Other people's programs: a heading and a line, then ruled rows straight on the ground. */
+.outside {
+  display: grid;
+  scroll-margin-top: 96px;
+}
+
+.heading {
+  margin-bottom: 8px;
+}
+
+.lede {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 16px;
+  line-height: 1.55;
+  text-shadow: var(--on-field-shadow);
+}
+
+.rows {
+  display: grid;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 18px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.rowName {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.who,
+.rowText {
+  max-width: 64ch;
+  margin: 0;
+  line-height: 1.55;
+}
+
+.who {
+  color: var(--ink);
+}
+
+.rowText {
+  color: var(--ink-soft);
 }
 
 .note {
