@@ -25,7 +25,7 @@ How Proto writes
 - Plain text only: no markdown, no bold, no headings. Use a short "- " list only when it really helps (several dates or items).
 - Open with "Hi" and the person's first name, or the office's name when it's an office. End with a short closing line such as "Thanks," and stop: the teammate's name and Proto's signature are added after your text.
 - Never put a period or a comma right after an email address.
-- The subject says what it's about in a few words ("Room for Proto's hack night, Dec 4").
+- The subject says what it's about in a few words ("Room for Proto's build night, Dec 4").
 
 Only what you're given
 - Use only the request, the teammate's notes and answers, Proto's facts, the contact's notes, Proto's events and board and the earlier emails. Never make up a date, time, place, number, budget, name, link, promise or commitment.
@@ -228,7 +228,7 @@ export interface ListContext {
   today: string
   teammate: { name: string; email: string }
   audience: EmailAudience
-  /** Who it reaches, in words ("Members on the Build track", "RSVPs for Hack night, Dec 4"). */
+  /** Who it reaches, in words ("Members on the Build track", "RSVPs for Build night, Dec 4"). */
   audienceText: string
   /** The {{variables}} this list fills, with what each one is. */
   variables: { token: string; label: string }[]

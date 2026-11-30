@@ -32,7 +32,7 @@ export const TEAM: GuideDoc = {
         'The best time to form a team is the week before. The second best is the team-forming session at the start, and plenty of good teams come out of it.',
         {
           checklist: [
-            'Come to a Proto hack night before the event. The Build track does team matching, and a team that has eaten pizza together once has a head start.',
+            'Come to a Proto build night before the event. The Build track does team matching, and a team that has eaten pizza together once has a head start.',
             'Post in the event’s Slack or Discord before it starts: what you build, what you want to build, and which prizes you’re looking at.',
             'Look for someone who finishes things. A shipped side project, however small, says more than a long list of languages.',
             'Aim for a mix: someone happy in the interface, someone happy with data and servers, and someone who will talk to judges without being asked.',

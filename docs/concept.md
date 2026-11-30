@@ -2,15 +2,17 @@
 
 Proto (working name). a BU-sponsored home base for anyone who makes things, in any major: first-time builders, hackathon regulars, student founders. not framed as a club, don't use the word "club" anywhere on the site.
 
+open to non-technical students on purpose, especially Questrom students with startup ideas. "making things" includes the business side: the pitch, the users, the market, the design. nobody needs to code to belong. say "build night", never "hack night", and measure people by what they bring (code, design, business, an idea), not by how much they code.
+
 ## three tracks
 
 - Start: any student, any major, no projects yet. beginner workshops, "first hackathon" squads paired with a veteran, project and resume help
-- Build: hackathon regulars and side-project people. weekly hack nights, team matching, group trips (HackMIT, PennApps, etc)
+- Build: hackathon regulars and side-project people. weekly build nights, team matching, group trips (HackMIT, PennApps, etc)
 - Launch: student founders. demo nights, founder talks, a path into BU's startup programs
 
 ## rhythm
 
-weekly hack night open to everyone with food. group hackathon trips about monthly. one demo night each semester where anyone can show anything. year two: run our own BU hackathon.
+weekly build night open to everyone with food. it opens with a quick round: what you're working on and what you need, so "I have an idea and need someone technical" is a normal thing to say. non-code work (a deck, customer interviews, a landing page) is welcome. group hackathon trips about monthly. one demo night each semester where anyone can show anything. year two: run our own BU hackathon.
 
 ## events
 

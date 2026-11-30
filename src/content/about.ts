@@ -8,13 +8,13 @@ export const ABOUT_INTRO = {
   /** The browser tab's title. */
   tab: 'About Proto',
   title: 'BU students who build things together',
-  lede: 'Proto is the home base for building things at BU: a hack night every week, trips to hackathons as a group, and a demo night each semester.',
+  lede: 'Proto is the home base for building things at BU: a build night every week, trips to hackathons as a group, and a demo night each semester.',
 } as const
 
 /** The tracks themselves come from the landing's TRACKS, so the two never disagree. */
 export const WHAT = {
   title: 'What Proto is',
-  text: 'A place for any BU student who wants to make things, wherever they’re starting from. It’s free, with no application and no experience needed.',
+  text: 'A place for any BU student who wants to make things, in any major and wherever they’re starting from. Engineers, designers and business students all have a seat, and you don’t need to code. It’s free, with no application and no experience needed.',
   tracksLead: 'Three tracks, from first-timers to student founders. Pick the one that fits today and move whenever you like.',
 } as const
 
@@ -40,8 +40,8 @@ export const OFFER = {
   lede: 'Each of these has a page of its own. Here’s what it is and where to find it.',
   items: [
     {
-      name: 'Hack nights',
-      text: 'Every week, open to everyone, with food and people to ask.',
+      name: 'Build nights',
+      text: 'Every week, open to everyone, with food. It opens with a quick round of what everyone’s working on and what they need, and a pitch deck or a round of customer calls counts as much as code.',
       where: { label: 'Events', href: '/events' },
       hue: 'sky',
     },
@@ -53,7 +53,7 @@ export const OFFER = {
     },
     {
       name: 'Demo night',
-      text: 'Each semester. Anyone can show anything, finished or not.',
+      text: 'Each semester. Anyone can show anything: a prototype, a startup idea or a pitch, finished or not.',
       where: { label: 'Events', href: '/events' },
       hue: 'rose',
     },

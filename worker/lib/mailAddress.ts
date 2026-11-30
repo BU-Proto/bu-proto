@@ -7,7 +7,7 @@ export function parseReplyAddress(address: string): { id: number; token: string 
   return match ? { id: Number(match[1]), token: match[2].toLowerCase() } : null
 }
 
-/** "Re: Fwd: Room for hack night" → "room for hack night", to match a reply to its thread. */
+/** "Re: Fwd: Room for build night" → "room for build night", to match a reply to its thread. */
 export function normalizeSubject(subject: string): string {
   let rest = subject.trim()
   for (;;) {

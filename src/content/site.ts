@@ -1,4 +1,4 @@
-// Copy shared by every page: the brand, the navigation and hack night's time and place.
+// Copy shared by every page: the brand, the navigation and build night's time and place.
 
 import type { Sampleable } from './types'
 
@@ -33,7 +33,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     to: '/about',
     inPill: true,
     children: [
-      { label: 'What we offer', to: '/about#offer', line: 'Hack nights, trips and the playbook' },
+      { label: 'What we offer', to: '/about#offer', line: 'Build nights, trips and the playbook' },
       { label: 'The board', to: '/board', line: 'Who runs Proto, and the open seats' },
       { label: 'Roles', to: '/roles', line: 'The seats we’re filling, and how to apply' },
       { label: 'Founders Circle', to: '/founders', line: 'By application, for founders already building' },
@@ -80,7 +80,7 @@ export interface ScheduleSlot {
   duration: string
 }
 
-/** Hack night's room and times aren't booked yet. */
+/** Build night's room and times aren't booked yet. */
 export const SCHEDULE: { location: string; slots: readonly ScheduleSlot[] } & Sampleable = {
   placeholder: true,
   location: 'CDS, 665 Commonwealth Ave, Boston',
@@ -102,7 +102,7 @@ export interface FooterGroup {
 }
 
 export const FOOTER = {
-  line: 'Hack nights, hackathon trips and demo nights for BU students who make things.',
+  line: 'Build nights, hackathon trips and demo nights for BU students who make things.',
   note: 'Proto is a working name. Nothing here is official with Spark! or Innovate@BU yet.',
   /** The site, sorted into columns. Legal links come from LEGAL_LINKS, the email from CONTACT_EMAIL. */
   groups: [

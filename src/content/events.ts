@@ -10,10 +10,10 @@ export const EVENTS_INTRO: PageIntro = {
   lede: 'Talks, workshops, prep nights and demo nights at BU. Everything is open to every track.',
 }
 
-/** The weekly beat beside the intro. No day or time: hack night's slot isn't booked yet. */
-export const HACK_NIGHT = {
-  title: 'Hack night is every week',
-  text: 'Open to everyone, with food. Bring something you’re building, or find a team there.',
+/** The weekly beat beside the intro. No day or time: build night's slot isn't booked yet. */
+export const BUILD_NIGHT = {
+  title: 'Build night is every week',
+  text: 'Open to everyone, with food. It starts with a quick round: what you’re working on, and what you need. Bring code, a deck, a design or just an idea.',
   next: 'The next one is',
 } as const
 
@@ -29,16 +29,16 @@ export const EVENTS_LATER = 'Also coming up'
 /** The landing's events section: the giant words behind it, and its heading. */
 export const EVENT_LEDGER = {
   title: 'Events',
-  words: ['Hack', 'Build', 'Ship', 'Demo', 'Repeat'],
+  words: ['Idea', 'Build', 'Pitch', 'Demo', 'Repeat'],
   empty: 'This semester’s nights are being planned now.',
 } as const
 
 /**
- * Each kind of night in the field's colours, by its size in the rhythm: the weekly hack night
+ * Each kind of night in the field's colours, by its size in the rhythm: the weekly build night
  * sky, the month's one-offs iris (as the hackathon trips are), the semester's demo night rose.
  */
 export const KIND_HUE: Record<EventKind, Hue> = {
-  'Hack night': 'sky',
+  'Build night': 'sky',
   'Why hackathons': 'iris',
   'Prep night': 'iris',
   Panel: 'iris',
@@ -49,7 +49,7 @@ export const KIND_HUE: Record<EventKind, Hue> = {
 /** Nothing scheduled: say what's coming and how to hear about it first. */
 export const EVENTS_EMPTY = {
   title: 'Nothing on the calendar yet',
-  text: 'This semester’s hack nights, talks and demo night are being planned now. Join Proto and we’ll email you before the first one.',
+  text: 'This semester’s build nights, talks and demo night are being planned now. Join Proto and we’ll email you before the first one.',
   join: { label: 'Join Proto', href: '/join' },
   hackathons: { label: 'See upcoming hackathons', href: '/hackathons' },
 } as const

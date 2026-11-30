@@ -28,7 +28,7 @@ const CDS: CoverPhoto = {
 export const coverThumb = (src: string) => src.replace('/1920px-', '/500px-')
 
 export const EVENT_COVERS: Record<EventKind, CoverPhoto> = {
-  'Hack night': CDS,
+  'Build night': CDS,
   'Demo night': {
     src: commons('6/60', '2023-0323-Boston_University_Center_of_Computing_and_Data_Science.jpg'),
     alt: 'The Center for Computing and Data Sciences seen across the Charles River',

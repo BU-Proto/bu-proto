@@ -35,6 +35,7 @@ interface MemberRow {
   email: string
   year: string
   track: string
+  skill: string
   notes: string
   unsubscribed: number
   created_at: string
@@ -66,7 +67,7 @@ interface RsvpRow {
 }
 
 // Listed explicitly so unsubscribe_token never leaves the database.
-const MEMBER_COLUMNS = 'id, name, email, year, track, notes, unsubscribed, created_at, updated_at'
+const MEMBER_COLUMNS = 'id, name, email, year, track, skill, notes, unsubscribed, created_at, updated_at'
 const FUND_COLUMNS = 'id, name, email, year, target, spend, amount, status, notes, created_at, updated_at'
 
 const toMember = (row: MemberRow): Member => ({
@@ -75,6 +76,7 @@ const toMember = (row: MemberRow): Member => ({
   email: row.email,
   year: row.year,
   track: row.track,
+  skill: row.skill,
   notes: row.notes,
   unsubscribed: row.unsubscribed === 1,
   createdAt: row.created_at,

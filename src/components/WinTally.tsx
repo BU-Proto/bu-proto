@@ -13,7 +13,7 @@ const plural = (count: number, one: string, many: string) => (count === 1 ? one 
  * The running record, set as one sentence with the numbers large: "12 wins at 9 hackathons, by
  * 31 builders." Counts up the first time it's seen. Renders nothing until there's a win to count.
  * Each count is in the colour of what it counts: wins the peak's rose, hackathons the trips' iris,
- * builders the everyday sky of hack night.
+ * builders the everyday sky of build night.
  */
 export function WinTally({ wins, showLink = false }: { wins: readonly Win[]; showLink?: boolean }) {
   const tally = tallyWins(wins)

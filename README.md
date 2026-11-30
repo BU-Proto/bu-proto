@@ -32,7 +32,7 @@ npm run dev                      # http://localhost:5173
 
 | Route | Page |
 | --- | --- |
-| `/` | Home: hero, the three tracks, the rhythm, next event and hack night, upcoming deadlines, latest wins, the Founders Circle, join |
+| `/` | Home: hero, the three tracks, the rhythm, next event and build night, upcoming deadlines, latest wins, the Founders Circle, join |
 | `/hackathons` | Upcoming hackathons as a departures board |
 | `/grants` | The microgrant fund: coming soon, the plan, and an interest list (not an application) |
 | `/founders` | The Founders Circle: the one part of Proto by application, for founders already building. Built like the other inner pages: the intro, then the field (a living floor of points with the Circle rising as a mint ring at its center, drawn in 3D with three.js where the browser can and framed like an instrument, flat otherwise), what members get, how it works, and the application on a navy sheet. Applications land in the admin portal, where each moves from new to interview to a decision |
@@ -133,7 +133,7 @@ Sends go out in batches of 100 inside the request, which is fine for a few thous
 
 Events, hackathons, wins, the board and roles live in D1 and are edited in the portal at `/admin`. The pages load them from `GET /api/content/<resource>` (published rows only) through route loaders in `src/App.tsx`. Every row has a **Sample content** box: while it's ticked the item renders with a small **sample** tag, so fake hackathons, wins or people can't ship unnoticed. Untick it only once the item is real and checked.
 
-All other copy lives in `src/content/`, one typed file per page plus `site.ts` for the brand, the nav and hack night's time and place. Copy that's made up there carries `placeholder: true` and gets the same tag. `trackRecord.ts` takes real, verified logos only and has no samples on purpose.
+All other copy lives in `src/content/`, one typed file per page plus `site.ts` for the brand, the nav and build night's time and place. Copy that's made up there carries `placeholder: true` and gets the same tag. `trackRecord.ts` takes real, verified logos only and has no samples on purpose.
 
 The forms post to the Worker: `/join` to `POST /api/join`, the `/grants` interest list to `POST /api/fund-interest`, a role's application (the board's open seats included: each seat's button on `/board` goes to its role page) to `POST /api/roles/:id/apply` (a multipart form, since it carries a résumé: a PDF of up to 5 MB, kept in D1 in 1 MB parts because D1 holds at most 2 MB in one value), and RSVPs on `/events` to `POST /api/events/:id/rsvp` (remembered in the browser, so the button stays "going"). The browser validates first; the server's per-field messages show under the matching field. Each form carries a hidden `website` honeypot.
 

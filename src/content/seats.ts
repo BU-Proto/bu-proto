@@ -38,10 +38,10 @@ export const SEATS: Readonly<Record<string, Seat>> = {
   },
   'Head of Community': {
     headline: 'Be the person every builder group at BU knows.',
-    own: ['Hack nights and Proto events', 'Spark!, Innovate@BU, clubs, departments'],
+    own: ['Build nights and Proto events', 'Spark!, Innovate@BU, clubs, departments'],
     get: ['A direct line to the people who run BU’s innovation programs', 'Co-host credit on every joint event'],
     firstMonth: [
-      '1 hack night run end to end',
+      '1 build night run end to end',
       'Intro meetings with Spark! and Innovate@BU',
       '1 co-hosted event on the calendar',
     ],
