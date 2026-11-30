@@ -56,7 +56,7 @@ export const PRIVACY: LegalDoc = {
       id: 'who',
       title: 'Who we are',
       body: [
-        'Proto (a working name) is a student-run home base at Boston University for people who make things: weekly hack nights, group hackathon trips and demo nights. It’s run by students and isn’t an official part of BU, Spark! or Innovate@BU.',
+        'Proto (a working name) is a student-run home base at Boston University for people who make things: weekly build nights, group hackathon trips and demo nights. It’s run by students and isn’t an official part of BU, Spark! or Innovate@BU.',
         ['This policy covers proto.boston. When we say “we” or “us”, we mean the students who run it. Questions go to ', email, '.'],
       ],
     },
@@ -67,7 +67,7 @@ export const PRIVACY: LegalDoc = {
         'Only what you type into a form, plus what any website sees when you visit:',
         {
           list: [
-            [{ strong: 'Joining.' }, ' Your name, email, year and track. If you join again with the same email, we update what we have instead of making a second entry.'],
+            [{ strong: 'Joining.' }, ' Your name, email, school (if you’re at one), field, year, track, what you bring to a team and, if you tell us, what you’re building. If you join again with the same email, we update what we have instead of making a second entry.'],
             [
               { strong: 'The fund interest list.' },
               ' Your name, BU email, year, the hackathon or project you have in mind, what you’d spend the money on and a rough amount.',
@@ -100,7 +100,7 @@ export const PRIVACY: LegalDoc = {
       body: [
         {
           list: [
-            'Member details let us email you about hack nights, trips and events, and help us plan things like team matching and which track needs what.',
+            'Member details let us email you about build nights, trips and events, and help us plan things like team matching, which track needs what and which skills each team is missing.',
             'Fund interest sign-ups tell us how much demand there is, which we show sponsors as totals, and let us email you when the fund opens or changes.',
             'Applications for a role or a board seat are read by the students who run Proto, to decide who takes it on and to write to you about it.',
             'RSVPs let us plan food and space, and email you about that event (a room change, a reminder).',
@@ -261,7 +261,7 @@ export const TERMS: LegalDoc = {
       id: 'what',
       title: 'What this site is',
       body: [
-        'Proto (a working name) is a student-run home base at Boston University for people who make things. This site lists our hack nights, events and hackathon trips, shows what members have built, and has forms to join, RSVP and say you’d use the planned fund.',
+        'Proto (a working name) is a student-run home base at Boston University for people who make things. This site lists our build nights, events and hackathon trips, shows what members have built, and has forms to join, RSVP and say you’d use the planned fund.',
         'It’s run by students. It isn’t an official BU site, and nothing here is official with Spark! or Innovate@BU yet. By using the site you agree to these terms. If you don’t, please don’t use it.',
       ],
     },
@@ -283,7 +283,7 @@ export const TERMS: LegalDoc = {
       id: 'events',
       title: 'Events and trips',
       body: [
-        'Going to a hack night, event or hackathon trip is your own choice, and you’re responsible for yourself while you’re there.',
+        'Going to a build night, event or hackathon trip is your own choice, and you’re responsible for yourself while you’re there.',
         'Every hackathon has its own rules, code of conduct and terms, and so do venues and transport. Follow them: they decide what’s allowed, not us. An RSVP or a seat on a trip doesn’t guarantee you a place at an event that runs its own admissions.',
         'At anything Proto runs, treat people with respect. No harassment, discrimination or making anyone feel unwelcome. We may ask someone to leave, or stop inviting them, if they don’t.',
         'Plans change: times, rooms and trips can move or be cancelled. We’ll tell people who RSVP’d when we can.',

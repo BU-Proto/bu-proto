@@ -13,7 +13,7 @@ export const EVENTS_INTRO: PageIntro = {
 /** The weekly beat beside the intro. No day or time: build night's slot isn't booked yet. */
 export const BUILD_NIGHT = {
   title: 'Build night is every week',
-  text: "Open to everyone, with food. First time? Just show up: bring what you're working on, or nothing at all, and meet whoever's there. You don't need to prepare anything.",
+  text: "Open to everyone, with food. It starts with a quick round: what you're working on, and what you need. Bring code, a deck, a design, an idea or nothing at all.",
   next: 'The next one is',
 } as const
 
@@ -41,7 +41,7 @@ export const NEXT_EVENT = {
 export const EVENTS_LATER = 'Also coming up'
 
 /**
- * Each kind of night in the field's colours, by its size in the rhythm: the weekly hack night
+ * Each kind of night in the field's colours, by its size in the rhythm: the weekly build night
  * sky, the month's one-offs iris (as the hackathon trips are), the semester's demo night rose.
  */
 export const KIND_HUE: Record<EventKind, Hue> = {

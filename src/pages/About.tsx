@@ -4,7 +4,7 @@ import type { Role } from '../../shared/api'
 import { RevealWords } from '../components/motion/RevealWords'
 import motion from '../components/motion/motion.module.css'
 import { useReveal } from '../components/motion/useReveal'
-import { CircleMark } from '../components/CircleMark'
+import { FieldMark } from '../components/Field'
 import { Pictogram } from '../components/Pictogram'
 import ui from '../components/ui.module.css'
 import { TrackPicture } from '../components/WaysIn'
@@ -90,7 +90,7 @@ export function About() {
                 style={{ '--d': `${(index % 4) * 70}ms` } as CSSProperties}
               >
                 <span className={styles.tilePicture}>
-                  {item.picture === 'circle' ? <CircleMark /> : <Pictogram name={item.picture} />}
+                  {item.picture === 'circle' ? <FieldMark /> : <Pictogram name={item.picture} />}
                 </span>
                 {(item.soon || item.circle) && <span className={styles.tileFlag}>{item.soon ?? item.circle}</span>}
                 <h3 className={styles.tileName}>

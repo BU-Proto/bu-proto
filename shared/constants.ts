@@ -24,6 +24,13 @@ export type Field = (typeof FIELDS)[number]
 export const TRACKS = ['Start', 'Build', 'Launch', 'Not sure yet'] as const
 export type Track = (typeof TRACKS)[number]
 
+/**
+ * What a member brings to a team, in their own pick on the join form. Asked so people who don't code
+ * see a place for themselves, and so team matching knows who has what.
+ */
+export const SKILLS = ['Code', 'Design', 'Business and ops', 'An idea', 'Just curious'] as const
+export type Skill = (typeof SKILLS)[number]
+
 export const FUND_AMOUNTS = ['$50–$100', '$100–$250', '$250–$500', 'Not sure yet'] as const
 
 /** The open board seats people can put themselves forward for, plus "Not sure yet". */

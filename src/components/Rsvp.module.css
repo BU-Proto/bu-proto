@@ -2,8 +2,9 @@
   margin-top: 14px;
 }
 
-/* An invite-only event: the Circle's gold, linking to how to get in. */
+/* An invite-only event: a quiet dashed outline in the Circle's mint, linking to how to get in. */
 .inviteOnly {
-  border-color: rgb(var(--gold-rgb) / 0.7);
-  color: var(--gold);
+  border-style: dashed;
+  border-color: rgb(var(--mint-rgb) / 0.55);
+  color: var(--mint);
 }

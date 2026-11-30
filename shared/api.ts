@@ -25,6 +25,7 @@ import {
   FUND_AMOUNTS,
   FUND_STATUSES,
   MAX_ROLE_QUESTIONS,
+  SKILLS,
   TRACKS,
   WIN_KINDS,
   YEARS,
@@ -490,6 +491,8 @@ export const joinInput = z.object({
   field: z.enum(FIELDS),
   year: z.enum(YEARS),
   track: z.enum(TRACKS),
+  /** What they bring (SKILLS). Optional so a join form cached from before the question still goes through. */
+  skill: z.enum(SKILLS).optional(),
   /** What they're building, or want to. Optional. */
   building: optionalText(500).default(''),
   ...honeypot,
@@ -800,6 +803,8 @@ export interface Member {
   field: string
   year: string
   track: string
+  /** What they bring (SKILLS), or '' for someone who joined before we asked. */
+  skill: string
   building: string
   notes: string
   unsubscribed: boolean
@@ -828,6 +833,7 @@ export const memberPatch = z
     name: text(80),
     year: z.enum(YEARS),
     track: z.enum(TRACKS),
+    skill: z.enum(SKILLS),
     notes: optionalText(2000),
     unsubscribed: z.boolean(),
   })

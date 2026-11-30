@@ -104,7 +104,7 @@ export const GUIDES: readonly Guide[] = [
     title: 'Winning projects, broken down',
     line: 'Our ten wins: the angle, the track each one aimed at and what made the demo work.',
     slug: SLUGS.breakdowns,
-    lead: lead(commons(EVENT_COVERS['Hack night'])),
+    lead: lead(commons(EVENT_COVERS['Build night'])),
   },
   { title: 'Starter templates', line: 'Repos that get you from zero to a deployed app in ten minutes.' },
   { title: 'Free credits', line: 'Student credits for cloud, APIs and AI models, and how to claim them.' },

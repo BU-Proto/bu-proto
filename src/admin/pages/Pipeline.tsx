@@ -378,7 +378,7 @@ function NewDealForm({ open, onClose, onMade }: { open: boolean; onClose: () => 
           <input
             {...control}
             className={ui.input}
-            placeholder="Spring hack night sponsor"
+            placeholder="Spring build night sponsor"
             value={title}
             maxLength={160}
             onChange={(event) => setTitle(event.target.value)}

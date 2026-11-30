@@ -167,7 +167,8 @@
 
 /* Eight tiles, four across: each in its own colour with its drawing, its name, one line and the
    page it lives on. The fund (not running yet) is dark with a dashed edge; the Founders Circle is
-   black with its gold mark. The whole tile is the link. */
+   black with its field mark, a floor of points with the Circle's ring in mint. The whole tile is
+   the link. */
 .tiles {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -252,21 +253,16 @@
   color: var(--amber);
 }
 
-/* The Founders Circle: black, with a gold edge, its mark and its label in gold. */
+/* The Founders Circle: black with a hairline edge, its field mark, and its label in mint, the
+   colour the Circle's own page uses for it. */
 .tile[data-circle] {
-  border: 1px solid rgb(var(--gold-rgb) / 0.45);
+  border: 1px solid rgb(var(--frost-rgb) / 0.12);
   background: #050505;
 }
 
 .tile[data-circle] .tileFlag,
 .tile[data-circle] .tileWhere {
-  color: var(--gold);
-}
-
-.tile[data-circle] .tileName {
-  font-family: var(--font-serif);
-  font-weight: 400;
-  letter-spacing: -0.01em;
+  color: var(--mint);
 }
 
 /* Each tile is one link: its name, stretched over the tile. */

@@ -14,9 +14,9 @@ import { owners } from './session'
 /** What each track is for, said back to someone who just picked it. */
 const TRACK_LINES: Record<string, string> = {
   Start: 'You picked Start: workshops and first-hackathon squads, so your first weekend isn’t a solo one.',
-  Build: 'You picked Build: hack nights and teams for the hackathons on our list, aiming to place.',
-  Launch: 'You picked Launch: for projects you want to keep going after the weekend.',
-  'Not sure yet': 'You haven’t picked a track yet, which is fine. Come to a hack night and see what fits.',
+  Build: 'You picked Build: build nights and teams for the hackathons on our list, aiming to place.',
+  Launch: 'You picked Launch: for startup ideas and projects you want to keep going after the weekend, whether you code or not.',
+  'Not sure yet': 'You haven’t picked a track yet, which is fine. Come to a build night and see what fits.',
 }
 
 /** One automatic email before rendering: who it's for, what it says and why they get it. */
@@ -44,11 +44,11 @@ export function welcomeDraft(
 ): Draft {
   const body = [
     'Welcome to Proto, {{name}}',
-    'You’re on the list. We’re BU students who build things and take them to hackathons, and from now on you’ll hear about our hack nights, trips and demo nights here.',
+    'You’re on the list. We’re BU students who make things, from apps to startups, and from now on you’ll hear about our build nights, trips and demo nights here.',
     TRACK_LINES[member.track] ?? TRACK_LINES['Not sure yet'],
     ...(event
       ? [
-          'The next thing on the calendar, no experience needed, just bring a laptop:',
+          'The next thing on the calendar, no experience needed:',
           [event.title, `${formatEventDate(event.date)}, ${event.time}`, event.place].filter((line) => line.trim()).join('\n'),
           `RSVP on the events page: ${origin}/events`,
         ]
@@ -117,7 +117,7 @@ export function boardDraft(person: BoardInterest): Draft {
   const body = [
     'Thanks for throwing your hat in, {{name}}',
     `We've got your note about ${seat}. Andres and Jose read every one, and we'll reach out if it's a fit.`,
-    'In the meantime, the best way to get a feel for Proto is to come to a hack night.',
+    'In the meantime, the best way to get a feel for Proto is to come to a build night.',
     'Anything to add? Just reply to this email.',
   ].join('\n\n')
   return { recipient: person, subject: 'We got your board note', body, reason: { kind: 'board' } }
@@ -158,7 +158,7 @@ export function applicationDraft(person: { name: string; email: string }, roleTi
   const body = [
     'We’ve got your application, {{name}}',
     `Thanks for putting your name down for ${roleTitle}. Everyone who runs Proto is a student doing it around class, so give us a little time: we read every application, and we’ll write to your BU email if it’s a fit.`,
-    'In the meantime, the best way to get a feel for Proto is to come to a hack night.',
+    'In the meantime, the best way to get a feel for Proto is to come to a build night.',
     'Want to send a newer résumé? Send the form again with the same email and we’ll keep the newer one, or just reply to this email.',
   ].join('\n\n')
   return { recipient: person, subject: `We got your application: ${roleTitle}`, body, reason: { kind: 'role' } }

@@ -42,6 +42,7 @@ interface MemberRow {
   field: string
   year: string
   track: string
+  skill: string
   building: string
   notes: string
   unsubscribed: number
@@ -80,7 +81,7 @@ interface NextRow {
   contact_id: number | null
 }
 
-const MEMBER_COLUMNS = 'id, name, email, school, field, year, track, building, notes, unsubscribed, owner_email, created_at'
+const MEMBER_COLUMNS = 'id, name, email, school, field, year, track, skill, building, notes, unsubscribed, owner_email, created_at'
 const CONTACT_SELECT = `SELECT c.id, c.name, c.email, c.kind, c.org_id, o.name AS org_name, c.title, c.notes, c.link,
   c.owner_email, c.created_by, c.created_at FROM contacts c LEFT JOIN orgs o ON o.id = c.org_id`
 
@@ -451,7 +452,7 @@ export async function loadPersonDetail(db: D1Database, ref: PersonRef, index?: P
       kind: 'joined',
       label: 'Joined',
       title: 'Signed up on proto.boston',
-      detail: [member.school, member.field, member.year, member.track].filter(Boolean).join(' · '),
+      detail: [member.school, member.field, member.year, member.track, member.skill].filter(Boolean).join(' · '),
       at: member.created_at,
       href: null,
       by: null,

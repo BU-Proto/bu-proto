@@ -244,7 +244,7 @@ app.post('/api/admin/email/preview', async (c) => {
 // ---- Automatic emails ---------------------------------------------------------------------------
 
 /** Stands in for the event when nothing is on the calendar, so the RSVP preview has something to show. */
-const EXAMPLE_EVENT = { title: 'Hack night', date: '2026-11-12', time: '6:00–9:00 PM', place: 'CDS 1750' }
+const EXAMPLE_EVENT = { title: 'Build night', date: '2026-11-12', time: '6:00–9:00 PM', place: 'CDS 1750' }
 
 const AUTOMATIC_INFO: Record<AutomaticEmailKey, { title: string; when: string }> = {
   welcome: { title: 'Welcome', when: 'Sent when someone joins the list for the first time. Re-joining to update details doesn’t send it again.' },

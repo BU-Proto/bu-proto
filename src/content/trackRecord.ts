@@ -36,7 +36,7 @@ export interface LogoWall {
 
 export const LOGO_WALLS: readonly LogoWall[] = [
   { id: 'worked', title: 'Where members have worked', text: 'Internships and jobs, confirmed by the member.', logos: [] },
-  { id: 'sponsors', title: 'Sponsors', text: 'Companies funding hack nights, trips and the fund.', logos: [] },
+  { id: 'sponsors', title: 'Sponsors', text: 'Companies funding build nights, trips and the fund.', logos: [] },
   {
     id: 'partners',
     title: 'Partners',

@@ -24,6 +24,8 @@ export const JOIN_THANKS = {
 export const JOIN_FORM = {
   perksTitle: 'What you get',
   title: 'Sign up',
+  /** The role question: code is one answer of several, so nobody reads the form as engineers only. */
+  skill: 'What you bring',
   submit: 'Join Proto',
   privacy: 'We use this to email you about build nights, firesides and events.',
   school: { label: 'School', hint: "Leave it blank if you're not at a school.", placeholder: 'BU, Northeastern, MIT, none' },
