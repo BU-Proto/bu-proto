@@ -150,7 +150,7 @@ export const BUSINESS_GUIDES: readonly BusinessGuide[] = [
         blocks: [
           {
             list: [
-              'Start with who you can reach in a day: classmates, coworkers, people in an online group where the problem comes up.',
+              'Start with who you can reach in a day: friends, coworkers, classmates, people in an online group where the problem comes up.',
               'Go where they already are: a shop, a lab, a forum, a professional meetup.',
               'End every conversation by asking who else you should talk to. One good conversation often leads to two more.',
               'Keep the ask small: fifteen minutes, about their work, with no pitch.',
@@ -246,7 +246,7 @@ export const BUSINESS_GUIDES: readonly BusinessGuide[] = [
             list: [
               'Build night, where people bring what they are working on every week.',
               'Engineering group nights and hackathons, where engineers go to build something fast.',
-              'Classes and labs in the field you need: a robotics lab, a design studio, an engineering capstone.',
+              'Places where people in the field you need already work: a makerspace, a lab, a design studio, a local meetup.',
               'Firesides and demo night, where you can see who asks good questions and who shows real work.',
             ],
           },
@@ -295,7 +295,7 @@ export const BUSINESS_GUIDES: readonly BusinessGuide[] = [
           },
           {
             list: [
-              'How much time each of you can give, this semester and after you graduate.',
+              'How much time each of you can give, now and a year from now.',
               "Whether either of you could put in money, and what happens if one can and the other can't.",
               'What happens if one of you wants to stop. Vesting covers the shares; agree on the rest.',
               'That what each of you builds for the company belongs to the company, in writing, when you form it.',

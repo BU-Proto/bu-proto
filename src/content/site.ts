@@ -1,4 +1,4 @@
-// Copy shared by every page: the brand, the navigation and hack night's time and place.
+// Copy shared by every page: the brand, the navigation and build night's time and place.
 
 import type { Sampleable } from './types.ts'
 
@@ -90,7 +90,7 @@ export interface ScheduleSlot {
 /** The group's own night: whose it is, and that everyone is welcome. */
 export const groupInvite = (group: 'Engineering' | 'Business') => `${group} group, everyone welcome`
 
-/** Hack night's room and times aren't booked yet. */
+/** Build night's room and times aren't booked yet. */
 export const SCHEDULE: { location: string; slots: readonly ScheduleSlot[] } & Sampleable = {
   placeholder: true,
   location: 'CDS, 665 Commonwealth Ave, Boston',
@@ -112,7 +112,7 @@ export interface FooterGroup {
 }
 
 export const FOOTER = {
-  line: 'Hack nights, hackathon trips and demo nights for BU students who make things.',
+  line: 'Build nights, hackathon trips and demo nights for anyone in Boston who makes things. Started at BU, open to everyone.',
   note: 'Proto is a working name. Nothing here is official with Spark! or Innovate@BU yet.',
   /** The site, sorted into columns. Legal links come from LEGAL_LINKS, the email from CONTACT_EMAIL. */
   groups: [

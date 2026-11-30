@@ -183,7 +183,7 @@
 }
 
 /* The rhythm's beats carry their colour as a short length of their rule, like the landing's
-   score: hack night sky, the trip iris, demo night rose. */
+   score: build night sky, the trip and the fireside iris, demo night rose. */
 .entry[data-hue]::before {
   content: '';
   position: absolute;

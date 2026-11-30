@@ -23,6 +23,7 @@ import type { LayoutOutlet } from '../components/Layout'
 import {
   FUND_NOTE,
   GROUP_WAYS,
+  HERO_COPY,
   HOME_EMPTY,
   JOIN_CTA,
   NEXT_UP,
@@ -204,7 +205,7 @@ export function Home() {
 
   return (
     <>
-      <title>{`${BRAND.name} · The home base for building things at BU`}</title>
+      <title>{`${BRAND.name} · ${HERO_COPY.tab}`}</title>
       <Hero />
 
       {/* Everything below the hero settles in as it comes up the screen (see motion/useReveal). */}

@@ -133,7 +133,7 @@ export const winInput = z.object({
   stack: z.array(text(40)).max(24),
   github: optionalUrl,
   devpost: optionalUrl,
-  /** Any funding the project got, e.g. a Proto microgrant or a Spark! award. Optional. */
+  /** Any funding the project got, e.g. a Spark! award or a pitch prize. Optional. */
   funding: optionalText(200),
   /** Where the team is taking it next. Optional. */
   nextSteps: optionalText(4000),
@@ -366,7 +366,7 @@ export const RESOURCE_SPECS: Record<ContentResource, ResourceSpec> = {
       { key: 'stack', column: 'stack', label: 'Built with', type: 'list', hint: 'One technology per line, e.g. React, Python, Arduino.' },
       { key: 'github', column: 'github', label: 'GitHub link', type: 'url' },
       { key: 'devpost', column: 'devpost', label: 'Devpost link', type: 'url' },
-      { key: 'funding', column: 'funding', label: 'Funding', type: 'text', hint: 'Optional, e.g. Proto microgrant ($250) or Spark! Ignite award.' },
+      { key: 'funding', column: 'funding', label: 'Funding', type: 'text', hint: 'Optional, e.g. a Spark! Ignite award or a $1,000 pitch prize.' },
       { key: 'nextSteps', column: 'next_steps', label: 'Where it’s going', type: 'textarea', hint: 'Optional: what the team is doing with it next.' },
       { key: 'position', column: 'position', label: 'Order', type: 'number', hint: 'Breaks ties between wins on the same date; lower shows first.' },
       ...FLAG_FIELDS,

@@ -97,11 +97,11 @@ export const AFTER: GuideDoc = {
         {
           facts: [
             { term: 'Start', detail: 'Beginner workshops, and first-hackathon squads paired with a veteran. For anyone without a project yet.' },
-            { term: 'Build', detail: 'Weekly hack nights with food, team matching and group trips to hackathons. Where a project from the weekend gets its second and third evening.' },
+            { term: 'Build', detail: 'Weekly build nights with food, team matching and group trips to hackathons. Where a project from the weekend gets its second and third evening.' },
             {
               term: 'Launch',
               detail: [
-                'Demo nights, founder talks and a path into BU’s startup programs, Spark! and Innovate@BU. For a project that’s turning into something more. ',
+                'Demo nights, firesides with founders and investors, startup programs across Boston, and for BU students a path into Spark! and Innovate@BU. For a project that’s turning into something more. ',
                 { label: 'What each one does', href: '/resources' },
                 '.',
               ],
@@ -118,13 +118,13 @@ export const AFTER: GuideDoc = {
         {
           example: {
             win: HEAR_ME_OUT,
-            text: 'The write-up ends with a long list of where the game could go, from starting a round inside the group chat to an event mode where a whole room splits into tables. That kind of list is exactly what to bring to a hack night.',
+            text: 'The write-up ends with a long list of where the game could go, from starting a round inside the group chat to an event mode where a whole room splits into tables. That kind of list is exactly what to bring to a build night.',
           },
         },
         {
-          label: 'Microgrants, coming soon',
+          label: 'A travel fund, coming soon',
           callout: [
-            'We’re working on small grants, $50 to $500, so money is never the reason someone skips a hackathon: travel, registration, API credits and hardware. The fund isn’t open yet and nobody can apply, but ',
+            'We’re working on small travel grants, $50 to $500, so the cost of getting there is never the reason someone skips a hackathon. The fund isn’t open yet and nobody can apply, but ',
             { label: 'the grants page', href: '/grants' },
             ' explains the plan and lets you tell us you’d use it.',
           ],

@@ -53,7 +53,7 @@ export function Join() {
                   name="email"
                   type="email"
                   autoComplete="email"
-                  placeholder="you@school.edu"
+                  placeholder={JOIN_FORM.emailPlaceholder}
                   required
                 />
               </Field>

@@ -311,7 +311,7 @@ async function audienceWords(db: D1Database, audience: EmailAudience): Promise<s
       return `everyone who RSVP'd to ${event.title} (${event.date})`
     }
     case 'fund':
-      return audience.status ? `people on the microgrant interest list marked ${audience.status}` : 'everyone on the microgrant interest list'
+      return audience.status ? `people on the travel fund interest list marked ${audience.status}` : 'everyone on the travel fund interest list'
   }
 }
 

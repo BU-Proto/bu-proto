@@ -4,7 +4,9 @@
 import type { Hue, Link, TrackName } from './types'
 
 export const HERO_COPY = {
-  headline: 'Proto is the home base for building things at BU',
+  headline: 'Anyone can build anything. Start here.',
+  /** The browser tab's title on the home page, after the name. */
+  tab: 'A home in Boston for people who build things',
 } as const
 
 export type NoteIconName = 'grants' | 'handoff'
@@ -15,7 +17,7 @@ export const FUND_NOTE: { text: string; link: Link } = {
   link: { label: 'About the fund', href: '/grants' },
 }
 
-// The tracks only say what's particular to each one: hack night and demo night are for everyone,
+// The tracks only say what's particular to each one: build night and demo night are for everyone,
 // and the hero and the rhythm already say so.
 export interface Track {
   name: TrackName
@@ -37,7 +39,7 @@ export const TRACKS: readonly Track[] = [
     name: 'Start',
     glyph: '○',
     hue: 'sky',
-    who: 'Any student, any major, no projects yet.',
+    who: 'Anyone, any school or none, no projects yet.',
     offers: [
       'Beginner workshops',
       '"First hackathon" squads paired with a veteran',
@@ -55,8 +57,8 @@ export const TRACKS: readonly Track[] = [
     name: 'Launch',
     glyph: '_',
     hue: 'rose',
-    who: 'Student founders.',
-    offers: ['Founder talks', 'A path into BU’s startup programs, Spark! and Innovate@BU'],
+    who: 'People turning what they built into a company.',
+    offers: ['Firesides with founders and investors', 'For BU students, a path into Spark! and Innovate@BU'],
   },
 ]
 
@@ -75,9 +77,9 @@ export interface Beat {
 /** How a person's time at Proto goes, drawn as the ASCII journey on the landing. */
 export const JOURNEY = {
   title: 'Show up. Team up.\nBuild. Ship.',
-  lede: 'Nobody arrives with a plan. You come to a hack night with half an idea, find people, and by the end of the semester it’s on a stage.',
+  lede: 'Nobody arrives with a plan. You come to a build night with half an idea, find people, and by the end of the semester it’s on a stage.',
   steps: [
-    { name: 'Show up', text: 'Come to a hack night with an idea, or without one. Everyone starts in the same loose crowd.' },
+    { name: 'Show up', text: 'Come to a build night with an idea, or without one. Everyone starts in the same loose crowd.' },
     { name: 'Team up', text: 'Ideas narrow down to one, and strangers turn into a team that’s building it.' },
     { name: 'Build', text: 'Keep what works and cut what doesn’t, week after week, with people around to ask.' },
     { name: 'Ship', text: 'Take it to a hackathon or to demo night, and put it in front of people.' },
@@ -118,7 +120,7 @@ export const WINS_TITLE = 'Latest wins'
 export const HOME_EMPTY = {
   next: {
     title: 'Nothing on the calendar yet',
-    text: 'This semester’s hack nights, talks and demo night are being planned now. Join Proto and we’ll email you before the first one.',
+    text: 'This semester’s build nights, firesides and demo night are being planned now. Join Proto and we’ll email you before the first one.',
     link: { label: 'Join to hear first', href: '/join' },
   },
   deadlines: 'No open deadlines right now.',
@@ -135,10 +137,10 @@ export const JOIN_CTA: {
 } = {
   title: 'Come build with us',
   tag: 'Proto',
-  lede: 'No application and no experience needed. Tell us your track and we’ll see you at hack night.',
+  lede: 'No application and no experience needed. Tell us your track and we’ll see you at build night.',
   hint: 'No application needed',
   aside: ['Nobody arrives ready.', 'We said come anyway.', 'They built something.'],
-  footnote: ['* Hack night,', 'every week'],
+  footnote: ['* Build night,', 'every week'],
   cta: { label: 'Join Proto', href: '/join' },
 }
 

@@ -7,20 +7,20 @@ import type { Hue, Link } from './types'
 export const ABOUT_INTRO = {
   /** The browser tab's title. */
   tab: 'About Proto',
-  title: 'BU students who build things together',
-  lede: 'Proto is the home base for building things at BU: a hack night every week, trips to hackathons as a group, and a demo night each semester.',
+  title: 'A home in Boston for people who build things',
+  lede: 'Free and open to anyone in Boston, at any school or none: a build night every week, trips to hackathons as a group, and a demo night each semester.',
 } as const
 
 /** The tracks themselves come from the landing's TRACKS, so the two never disagree. */
 export const WHAT = {
   title: 'What Proto is',
-  text: 'A place for any BU student who wants to make things, wherever they’re starting from. It’s free, with no application and no experience needed.',
-  tracksLead: 'Three tracks, from first-timers to student founders. Pick the one that fits today and move whenever you like.',
+  text: 'A place for anyone in Boston who wants to make things, wherever they’re starting from. You don’t need an idea, a team or any experience. It’s free, with no application.',
+  tracksLead: 'Three tracks, from first-timers to founders. Pick the one that fits today and move whenever you like.',
 } as const
 
 export const WHY = {
   title: 'Why it exists',
-  text: 'Building something is easier with people to ask. Proto is there so every BU student has somewhere to build each week, a team to take to a hackathon and a night to show what they made.',
+  text: 'Building something is easier with people to ask. Proto is there so anyone in Boston has somewhere to build each week, a team to take to a hackathon and a night to show what they made.',
 } as const
 
 export interface Offer {
@@ -40,8 +40,8 @@ export const OFFER = {
   lede: 'Each of these has a page of its own. Here’s what it is and where to find it.',
   items: [
     {
-      name: 'Hack nights',
-      text: 'Every week, open to everyone, with food and people to ask.',
+      name: 'Build nights',
+      text: 'Every week, open to everyone, with food and people to ask. Bring a project or just come.',
       where: { label: 'Events', href: '/events' },
       hue: 'sky',
     },
@@ -52,10 +52,21 @@ export const OFFER = {
       hue: 'iris',
     },
     {
+      name: 'Firesides',
+      text: 'Every two weeks. A founder or investor on how companies get built, then your questions.',
+      where: { label: 'Firesides', href: '/events#firesides' },
+      hue: 'iris',
+    },
+    {
       name: 'Demo night',
       text: 'Each semester. Anyone can show anything, finished or not.',
       where: { label: 'Events', href: '/events' },
       hue: 'rose',
+    },
+    {
+      name: 'Engineering and Business',
+      text: 'Two groups with nights of their own: code and hardware, or customers, pitching and money. Everyone is welcome at both.',
+      where: { label: 'The groups', href: '/engineering' },
     },
     {
       name: 'The playbook',
@@ -64,12 +75,12 @@ export const OFFER = {
     },
     {
       name: 'Wins and track record',
-      text: 'What people built at hackathons and took home, and where Proto people have worked.',
+      text: 'What people built and took home, from hackathon prizes to pitch competitions, launches and funding, and where Proto people have worked.',
       where: { label: 'Wins', href: '/wins' },
     },
     {
-      name: 'A way into BU’s startup programs',
-      text: 'For student founders on the Launch track: founder talks, and a path into Spark! and Innovate@BU. Nothing is official with either yet.',
+      name: 'Startup programs',
+      text: 'What’s open to people building a company across Boston, and for BU students a path into Spark! and Innovate@BU. Nothing is official with either yet.',
       where: { label: 'What each one does', href: '/resources' },
     },
     {
