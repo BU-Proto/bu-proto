@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { Field, Form } from '../components/Form'
-import { BU_EMAIL_PATTERN, inputClass } from '../components/formFields'
+import { inputClass } from '../components/formFields'
 import { AsciiFigure } from '../components/motion/AsciiFigure'
 import { PageIntro } from '../components/PageIntro'
 import { PrivacyNote } from '../components/PrivacyNote'
@@ -204,8 +204,7 @@ export function Grants() {
                 type="email"
                 autoComplete="email"
                 placeholder={fields.email.placeholder}
-                pattern={BU_EMAIL_PATTERN}
-                title="Use your @bu.edu address"
+                maxLength={254}
                 required
               />
             </Field>

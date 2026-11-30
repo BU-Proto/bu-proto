@@ -18,6 +18,7 @@ import {
   ASK_STATUSES,
   BOARD_SEATS,
   EVENT_KINDS,
+  FIELDS,
   FUND_AMOUNTS,
   FUND_STATUSES,
   MAX_ROLE_QUESTIONS,
@@ -455,25 +456,33 @@ const buEmail = z
   .toLowerCase()
   .regex(/^[^@\s]+@bu\.edu$/, 'Use your @bu.edu address')
 
-/** Any student can join, from BU or not, so joining takes any email. */
+/** Anyone can join, from BU or not, so joining takes any email. */
 const anyEmail = z.string().trim().toLowerCase().pipe(z.email('Enter an email').max(254))
 
 /** Bots fill every field; people never see this one. Must be empty. */
 const honeypot = { website: z.literal('').optional() }
 
-/** POST /api/join → 201 { ok: true }. Joining again with the same email updates the row (200). */
+/**
+ * POST /api/join → 201 { ok: true }. Joining again with the same email updates the row (200).
+ * Anyone in Boston can join: any email, any school or none, any field.
+ */
 export const joinInput = z.object({
   name: text(80),
   email: anyEmail,
+  /** Where they study, or nothing. */
+  school: optionalText(120).default(''),
+  field: z.enum(FIELDS),
   year: z.enum(YEARS),
   track: z.enum(TRACKS),
+  /** What they're building, or want to. Optional. */
+  building: optionalText(500).default(''),
   ...honeypot,
 })
 
-/** POST /api/fund-interest → 201 { ok: true } */
+/** POST /api/fund-interest → 201 { ok: true }. Open to anyone, like joining. */
 export const fundInterestInput = z.object({
   name: text(80),
-  email: buEmail,
+  email: anyEmail,
   year: z.enum(YEARS),
   target: text(200),
   spend: text(1000),
@@ -698,8 +707,11 @@ export interface Member {
   id: number
   name: string
   email: string
+  school: string
+  field: string
   year: string
   track: string
+  building: string
   notes: string
   unsubscribed: boolean
   createdAt: string

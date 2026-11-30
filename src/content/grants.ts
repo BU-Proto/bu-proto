@@ -83,7 +83,7 @@ export const INTEREST = {
     },
     amount: { label: 'Rough amount', placeholder: 'Pick a range' },
     name: { label: 'Name' },
-    email: { label: 'BU email', placeholder: 'you@bu.edu' },
+    email: { label: 'Email', placeholder: 'you@example.com' },
     year: { label: 'Year', placeholder: 'Pick one' },
   },
   submit: 'Add me to the list',

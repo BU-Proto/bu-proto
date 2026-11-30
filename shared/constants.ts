@@ -11,7 +11,12 @@ export type EventKind = (typeof EVENT_KINDS)[number]
 export const WIN_KINDS = ['Hackathon', 'Pitch competition', 'Launch', 'First customers', 'Funding'] as const
 export type WinKind = (typeof WIN_KINDS)[number]
 
-export const YEARS = ['First year', 'Second year', 'Third year', 'Fourth year', 'Grad student', 'Other'] as const
+export const YEARS = ['First year', 'Second year', 'Third year', 'Fourth year', 'Grad student', 'Not a student', 'Other'] as const
+
+/** What a member builds from: the groups Proto has or plans, and the rest. */
+export const FIELDS = ['Business', 'Engineering', 'Computer science', 'Design', 'Science', 'Something else'] as const
+export type Field = (typeof FIELDS)[number]
+
 export const TRACKS = ['Start', 'Build', 'Launch', 'Not sure yet'] as const
 export type Track = (typeof TRACKS)[number]
 

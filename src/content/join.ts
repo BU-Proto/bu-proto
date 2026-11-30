@@ -26,4 +26,8 @@ export const JOIN_FORM = {
   title: 'Sign up',
   submit: 'Join Proto',
   privacy: 'We use this to email you about hack nights, trips and events.',
+  school: { label: 'School', hint: "Leave it blank if you're not at a school.", placeholder: 'BU, Northeastern, MIT, none' },
+  field: 'Field',
+  trackHint: "Where you are today. Start: you have an idea, or not yet. Build: you're making something. Launch: you're turning it into a company. Not sure yet is fine too.",
+  building: { label: 'What are you building, if anything?', hint: "Optional. Leave it blank if you don't have an idea yet.", placeholder: 'An app, a product, a business, nothing yet' },
 } as const

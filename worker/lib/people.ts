@@ -63,6 +63,11 @@ export function matchesQuery(fields: readonly (string | null | undefined)[], que
   return words.every((word) => haystack.includes(word))
 }
 
+/** A member's one-line detail on a timeline: whatever of school, field, year and track they gave. */
+export function memberDetail(member: { school: string; field: string; year: string; track: string }): string {
+  return [member.school, member.field, member.year, member.track].filter(Boolean).join(' · ')
+}
+
 /** The first line of some text, cut to a length that fits a timeline row. */
 export function clip(text: string, max = 90): string {
   const line = text.trim().split(/\r?\n/)[0]?.trim() ?? ''

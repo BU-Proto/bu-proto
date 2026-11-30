@@ -103,6 +103,9 @@ export interface PersonSummary {
   /** Members only. */
   year: string | null
   track: string | null
+  school: string | null
+  field: string | null
+  building: string | null
   ownerEmail: string | null
   /** The latest thing that happened with them, from any source. */
   lastTouch: { label: string; at: string } | null

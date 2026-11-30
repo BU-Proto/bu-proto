@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { atKey, clip, foldContacts, inList, latestTouch, matchesQuery, newestFirst, splitSummary } from './people.ts'
+import { atKey, clip, memberDetail, foldContacts, inList, latestTouch, matchesQuery, newestFirst, splitSummary } from './people.ts'
 
 test('a bare day sorts among that day’s timestamps, not before all of them', () => {
   assert.equal(atKey('2026-11-18'), '2026-11-18 12:00:00')
@@ -89,4 +89,9 @@ test('an interaction’s first sentence is its title, the rest goes underneath',
 test('an empty IN list matches nothing instead of being a syntax error', () => {
   assert.equal(inList([]), '(NULL)')
   assert.equal(inList([1, 2]), '(?, ?)')
+})
+
+test('a member’s detail line skips what they left blank', () => {
+  assert.equal(memberDetail({ school: '', field: '', year: 'First year', track: '' }), 'First year')
+  assert.equal(memberDetail({ school: 'BU', field: 'Design', year: 'Grad student', track: 'Build' }), 'BU · Design · Grad student · Build')
 })
