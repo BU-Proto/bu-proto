@@ -51,7 +51,8 @@
   text-shadow: 0 1px 12px rgb(var(--harbor-rgb) / 0.9);
 }
 
-/* The status line, as on the fund's page: the one word in mint, then what it means. */
+/* The status line, as on the fund's page: the one word in mint, then what it means. The word is
+   underlined, the site's text link: it's the way to the application. */
 .status {
   max-width: 62ch;
   margin: 4px 0 0;
@@ -64,11 +65,4 @@
 .statusWord {
   color: var(--mint);
   font-weight: 500;
-}
-
-/* Apply, under the status: the site's underlined text link, kept quiet. */
-.apply {
-  justify-self: start;
-  font-size: 16px;
-  text-shadow: 0 1px 12px rgb(var(--harbor-rgb) / 0.9);
 }

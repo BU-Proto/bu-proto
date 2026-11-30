@@ -14,11 +14,14 @@ export const FOUNDERS_INTRO: PageIntro = {
   lede: 'A small group inside Proto for founders who are already building.',
 }
 
-/** Under the name, as on the fund's page: the one word, then what it means for everything else. */
+/**
+ * Under the name, as on the fund's page: the one word, then what it means for everything else.
+ * The word is the way in: it links to the application.
+ */
 export const FOUNDERS_STATUS = {
   word: 'By application.',
   text: 'Everything else at Proto stays open to everyone.',
-  link: { label: 'Apply', href: '/founders/apply' },
+  href: '/founders/apply',
 } as const
 
 /**
