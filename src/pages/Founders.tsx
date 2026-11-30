@@ -23,11 +23,11 @@ const arrivedToApply = () => typeof window !== 'undefined' && window.location.ha
 const stagger = (index: number) => ({ '--d': `${index * 90}ms` }) as CSSProperties
 
 /**
- * The Founders Circle: the one part of Proto people apply to, built like the site's other inner
- * pages. The intro on the field, its title resolving out of the field's glyphs, with the status
- * under it as on the fund's page; then the field, in 3D where the browser can; what members get,
- * as a ruled list like the join page's; how it works; and the application on a navy sheet. The
- * lists settle in as they come up the screen. The application stays folded until someone asks for
+ * The Founders Circle: the one part of Proto people apply to. It opens on the field, edge to edge
+ * and in 3D where the browser can, with the name resolving out of glyphs over it, the line under it
+ * and the status, as on the fund's page. Below, it's built like the site's other inner pages: what
+ * members get, as a ruled list like the join page's; how it works; and the application on a navy
+ * sheet. The lists settle in as they come up the screen. The application stays folded until someone asks for
  * it; once opened it stays mounted when folded again, so nothing typed is lost.
  */
 export function Founders() {
@@ -52,30 +52,30 @@ export function Founders() {
   }
 
   return (
-    <div ref={revealRef} className={`${styles.page} ${motion.reveal}`}>
-      {/* The site's page intro, with the title resolving out of the field's glyphs. */}
-      <header className={ui.intro} data-ground-after="">
+    <>
+      {/* The page opens on the field, edge to edge, with the name resolving out of glyphs over it,
+          the line under it and the status. */}
+      <header className={styles.hero}>
         <title>{`${FOUNDERS_INTRO.title} · ${BRAND.name}`}</title>
-        <h1 className={ui.introTitle} data-fog-clear>
-          <Decrypt text={FOUNDERS_INTRO.title} duration={1400} />
-        </h1>
-        <p className={ui.introLede} data-fog-clear>
-          {FOUNDERS_INTRO.lede}
-        </p>
-        <p className={styles.status} data-fog-clear>
-          <strong className={styles.statusWord}>{FOUNDERS_STATUS.word}</strong> {FOUNDERS_STATUS.text}{' '}
-          <a className={ui.textLink} href={FOUNDERS_STATUS.link.href} onClick={startApplying}>
-            {FOUNDERS_STATUS.link.label}
-          </a>
-        </p>
+        {/* The site's own background ends here, at the field's top edge, so its drain into harbor
+            runs behind the field and never shows below it. */}
+        <span className={styles.groundEnd} data-ground-after="" aria-hidden="true" />
+        <FieldScene label={FOUNDERS_FEATURE.description} onApply={openApplication} fill />
+        <div className={styles.heroText}>
+          <h1 className={`${ui.introTitle} ${styles.heroTitle}`}>
+            <Decrypt text={FOUNDERS_INTRO.title} duration={1600} />
+          </h1>
+          <p className={`${ui.introLede} ${styles.heroLede}`}>{FOUNDERS_INTRO.lede}</p>
+          <p className={styles.status}>
+            <strong className={styles.statusWord}>{FOUNDERS_STATUS.word}</strong> {FOUNDERS_STATUS.text}{' '}
+            <a className={ui.textLink} href={FOUNDERS_STATUS.link.href} onClick={startApplying}>
+              {FOUNDERS_STATUS.link.label}
+            </a>
+          </p>
+        </div>
       </header>
 
-      <section className={styles.feature} aria-labelledby="circle-feature">
-        <h2 id="circle-feature" className={`${styles.subtitle} ${styles.featureTitle}`} data-reveal="">
-          {FOUNDERS_FEATURE.title}
-        </h2>
-        <FieldScene label={FOUNDERS_FEATURE.description} onApply={openApplication} />
-      </section>
+    <div ref={revealRef} className={`${styles.page} ${motion.reveal}`}>
 
       <section className={styles.section} aria-labelledby="circle-get">
         <div className={styles.head}>
@@ -193,5 +193,6 @@ export function Founders() {
         )}
       </section>
     </div>
+    </>
   )
 }

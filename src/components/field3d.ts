@@ -7,8 +7,9 @@
 // comes down from overhead, the field lights outward from the center and the ring rises.
 //
 // The field builds things. Every so often thousands of points near the center lift off, swirl up
-// and assemble into a shape (a sphere, a torus, a double helix, a cube), flow from one into the
-// next, then pour back down into the field. The camera circles slowly on its own and looks up at
+// and assemble into a shape (a sphere, a torus, a double helix, a cube) and flow from one into the
+// next, ending on the Proto mark, turned to face the camera, before they pour back down into the
+// field. The mark is read from /proto-seal.svg; if it can't be, the field ends on the cube. The camera circles slowly on its own and looks up at
 // whatever is being built.
 //
 // It answers the pointer. The points under it rise into a glowing hill. Pressing and holding
@@ -40,19 +41,35 @@ const SCAN_TIME = 3.2
 const ORBIT_SPEED = 0.05
 
 /**
- * What the field builds, in order, each shown for HOLD seconds with MORPH seconds between, after
- * REST seconds as a plain field. Then it all pours back down and starts again.
+ * What the field builds, in order: each shape's id in the shader and how many seconds it holds,
+ * with MORPH seconds between, after REST seconds as a plain field. Then it all pours back down and
+ * starts again. The Proto mark (LOGO) closes the run, held longest, once it has loaded.
  */
-const SHAPES = 4
+interface Stage {
+  id: number
+  hold: number
+}
+const LOGO = 4
+const SHAPE_STAGES: readonly Stage[] = [
+  { id: 0, hold: 5.5 },
+  { id: 1, hold: 5.5 },
+  { id: 2, hold: 5.5 },
+  { id: 3, hold: 5 },
+]
+const LOGO_STAGE: Stage = { id: LOGO, hold: 7.5 }
 const REST = 5
 const RISE = 2.2
-const HOLD = 5.5
 const MORPH = 2
 const FALL = 2.6
-const BUILD_CYCLE = REST + RISE + SHAPES * HOLD + (SHAPES - 1) * MORPH + FALL
+/** The Proto mark's file, and its viewBox: x, y, width and height. */
+const LOGO_FILE = '/proto-seal.svg'
+const LOGO_BOX = [-4, -4, 108, 108] as const
+/** How wide the mark is built, in the field's units. */
+const LOGO_SIZE = 5.4
 
 const VERTEX = /* glsl */ `
   attribute vec4 aSeed;
+  attribute vec3 aLogo;
   uniform float uTime;
   uniform float uPixelRatio;
   uniform float uSize;
@@ -67,6 +84,7 @@ const VERTEX = /* glsl */ `
   uniform float uShapeA;
   uniform float uShapeB;
   uniform float uShapeMix;
+  uniform float uCamAngle;
   uniform vec4 uPulses[${PULSES}];
   varying float vAlpha;
   varying float vMint;
@@ -116,6 +134,13 @@ const VERTEX = /* glsl */ `
     return vec3(c * p.x - s * p.z, p.y, s * p.x + c * p.z);
   }
 
+  // A shape in place, turning: the geometric ones spin slowly, and the Proto mark (its points'
+  // own aLogo) turns to face the camera wherever it is, so it never reads edge-on or backwards.
+  vec3 placed(float id, vec4 s, float t) {
+    if (id > 3.5) return turnY(aLogo, -uCamAngle);
+    return turnY(shapeAt(id, s), t * 0.35 + s.w * 0.04);
+  }
+
   void main() {
     vec3 p = position;
     float t = uTime;
@@ -154,12 +179,16 @@ const VERTEX = /* glsl */ `
     p.y = h;
 
     // Building: about half the points near the center (never the ring's) lift off and take their
-    // place on the shape, each leaving at its own moment and arcing up on the way.
-    float builder = step(aSeed.z, 0.55) * (1.0 - smoothstep(7.0, 12.0, r)) * (1.0 - ring);
+    // place on the shape, each leaving at its own moment and arcing up on the way. For the Proto
+    // mark every point near the center joins in, so it reads solid: the rest rise from the floor
+    // as the shape before it turns into the mark.
+    float logo = (uShapeA > 3.5 ? 1.0 - uShapeMix : 0.0) + (uShapeB > 3.5 ? uShapeMix : 0.0);
+    float shapeBuilder = step(aSeed.z, 0.55) * (1.0 - smoothstep(7.0, 12.0, r));
+    float logoBuilder = 1.0 - smoothstep(10.0, 15.0, r);
+    float builder = mix(shapeBuilder, logoBuilder, logo) * (1.0 - ring);
     float lifted = clamp((uBuild - aSeed.w * 0.4) / 0.6, 0.0, 1.0) * builder;
     lifted = lifted * lifted * (3.0 - 2.0 * lifted);
-    vec3 shape = mix(shapeAt(uShapeA, aSeed), shapeAt(uShapeB, aSeed), uShapeMix);
-    shape = turnY(shape, t * 0.35 + aSeed.w * 0.04) + BUILD_CENTER;
+    vec3 shape = mix(placed(uShapeA, aSeed, t), placed(uShapeB, aSeed, t), uShapeMix) + BUILD_CENTER;
     shape += 0.04 * vec3(sin(t * 2.0 + aSeed.x * 40.0), cos(t * 1.7 + aSeed.y * 40.0), sin(t * 1.3 + aSeed.z * 40.0));
     vec3 arc = vec3(0.0, sin(lifted * 3.14159) * 1.6, 0.0);
     p = mix(p, shape, lifted) + arc * builder * step(0.001, lifted) * step(lifted, 0.999);
@@ -172,15 +201,17 @@ const VERTEX = /* glsl */ `
     gl_Position = projectionMatrix * view;
     float depth = -view.z;
     float lift = clamp(ring * uBoot + near + core + wave + lifted * 0.8, 0.0, 1.5);
-    gl_PointSize = uSize * uPixelRatio * (1.0 + lift * 0.6 + scan * 0.6) / depth;
+    float mark = lifted * logo;
+    gl_PointSize = uSize * uPixelRatio * (1.0 + lift * 0.6 + scan * 0.6 + mark * 0.5) / depth;
     float fog = 1.0 - exp(-uFog * uFog * depth * depth);
     // On arrival the field comes on outward from the center.
     float reach = uBoot * 80.0;
     float on = 1.0 - smoothstep(reach - 8.0, reach, r);
     float shimmer = 0.5 + 0.5 * sin(t * 3.0 + aSeed.x * 30.0);
-    vMint = clamp(ring * uBoot * (0.75 + 0.25 * uRingHover) + near * 0.8 + core + wave * 0.9 + lifted * (0.25 + 0.35 * shimmer), 0.0, 1.0);
-    vScan = scan;
-    vAlpha = max(on, lifted) * (1.0 - fog) * (0.42 + 0.58 * clamp(lift + scan * 0.8, 0.0, 1.0));
+    // The Proto mark is drawn white, as it is everywhere else; the other shapes shimmer mint.
+    vMint = clamp(ring * uBoot * (0.75 + 0.25 * uRingHover) + near * 0.8 + core + wave * 0.9 + lifted * (1.0 - logo) * (0.25 + 0.35 * shimmer), 0.0, 1.0);
+    vScan = max(scan, mark * 0.6);
+    vAlpha = max(on, lifted) * (1.0 - fog) * (0.42 + 0.58 * clamp(lift + scan * 0.8 + mark, 0.0, 1.0));
   }
 `
 
@@ -224,7 +255,53 @@ function fieldGeometry(step: number): { geometry: THREE.BufferGeometry; count: n
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
   geometry.setAttribute('aSeed', new THREE.Float32BufferAttribute(seeds, 4))
+  // Each point's place in the Proto mark, filled in once the mark has loaded (see loadLogo).
+  geometry.setAttribute('aLogo', new THREE.Float32BufferAttribute(new Float32Array(positions.length), 3))
   return { geometry, count: positions.length / 3 }
+}
+
+/**
+ * Reads the Proto mark, fills it on a small canvas, and gives every point a random spot inside it,
+ * with a little depth so it reads as solid in 3D. Resolves false if the mark can't be read.
+ */
+async function loadLogo(geometry: THREE.BufferGeometry): Promise<boolean> {
+  try {
+    const response = await fetch(LOGO_FILE)
+    if (!response.ok) return false
+    const svg = new DOMParser().parseFromString(await response.text(), 'image/svg+xml')
+    const shape = svg.querySelector('path')?.getAttribute('d')
+    if (!shape) return false
+
+    const size = 256
+    const canvas = document.createElement('canvas')
+    canvas.width = size
+    canvas.height = size
+    const context = canvas.getContext('2d', { willReadFrequently: true })
+    if (!context) return false
+    const [left, top, width, height] = LOGO_BOX
+    const scale = size / Math.max(width, height)
+    context.setTransform(scale, 0, 0, scale, -left * scale, -top * scale)
+    context.fillStyle = '#fff'
+    context.fill(new Path2D(shape), 'evenodd')
+
+    const pixels = context.getImageData(0, 0, size, size).data
+    const filled: number[] = []
+    for (let i = 0; i < size * size; i++) if (pixels[i * 4 + 3]! > 127) filled.push(i)
+    if (filled.length === 0) return false
+
+    const attribute = geometry.getAttribute('aLogo') as THREE.BufferAttribute
+    const next = random(11)
+    for (let i = 0; i < attribute.count; i++) {
+      const pixel = filled[Math.floor(next() * filled.length)]!
+      const u = ((pixel % size) + next()) / size
+      const v = (Math.floor(pixel / size) + next()) / size
+      attribute.setXYZ(i, (u - 0.5) * LOGO_SIZE, (0.5 - v) * LOGO_SIZE, (next() - 0.5) * 0.32)
+    }
+    attribute.needsUpdate = true
+    return true
+  } catch {
+    return false
+  }
 }
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
@@ -237,18 +314,30 @@ const smooth = (value: number) => {
 const coordinate = (value: number) => `${value < 0 ? '−' : '+'}${Math.abs(value).toFixed(2).padStart(5, '0')}`
 
 /** Where the build stands at `time`: how lifted, which shapes and how far between them. */
-function buildAt(time: number) {
-  const t = time % BUILD_CYCLE
-  if (t < REST) return { lift: 0, a: 0, b: 0, mix: 0, shape: -1 }
-  if (t < REST + RISE) return { lift: smooth((t - REST) / RISE), a: 0, b: 0, mix: 0, shape: 0 }
+function buildAt(time: number, stages: readonly Stage[]) {
+  const first = stages[0]!.id
+  const last = stages[stages.length - 1]!.id
+  const span = stages.reduce((sum, stage) => sum + stage.hold, 0) + (stages.length - 1) * MORPH
+  const t = time % (REST + RISE + span + FALL)
+  if (t < REST) return { lift: 0, a: first, b: first, mix: 0, shape: -1 }
+  if (t < REST + RISE) return { lift: smooth((t - REST) / RISE), a: first, b: first, mix: 0, shape: first }
   const built = t - REST - RISE
-  const span = SHAPES * HOLD + (SHAPES - 1) * MORPH
-  if (built >= span) return { lift: 1 - smooth((built - span) / FALL), a: SHAPES - 1, b: SHAPES - 1, mix: 0, shape: -1 }
-  const index = Math.min(SHAPES - 1, Math.floor(built / (HOLD + MORPH)))
-  const into = built - index * (HOLD + MORPH)
-  if (into < HOLD || index === SHAPES - 1) return { lift: 1, a: index, b: index, mix: 0, shape: index }
-  const mix = smooth((into - HOLD) / MORPH)
-  return { lift: 1, a: index, b: index + 1, mix, shape: mix < 0.5 ? index : index + 1 }
+  if (built >= span) return { lift: 1 - smooth((built - span) / FALL), a: last, b: last, mix: 0, shape: -1 }
+  let into = built
+  for (let index = 0; index < stages.length; index++) {
+    const stage = stages[index]!
+    if (into < stage.hold) return { lift: 1, a: stage.id, b: stage.id, mix: 0, shape: stage.id }
+    into -= stage.hold
+    const after = stages[index + 1]
+    if (after) {
+      if (into < MORPH) {
+        const mix = smooth(into / MORPH)
+        return { lift: 1, a: stage.id, b: after.id, mix, shape: mix < 0.5 ? stage.id : after.id }
+      }
+      into -= MORPH
+    }
+  }
+  return { lift: 1, a: last, b: last, mix: 0, shape: last }
 }
 
 export interface FieldLabels {
@@ -256,7 +345,7 @@ export interface FieldLabels {
   building: string
   /** The status line while the field is plain. */
   resting: string
-  /** The shapes' names, in the order the field builds them. */
+  /** The shapes' names by their id: the four shapes, then the Proto mark. */
   shapes: readonly string[]
   /** The readout while a charge builds. */
   charge: string
@@ -321,12 +410,20 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, statu
       uShapeA: { value: 0 },
       uShapeB: { value: 0 },
       uShapeMix: { value: 0 },
+      uCamAngle: { value: 0 },
       uPulses: { value: pulses },
       uColor: { value: frost },
       uAccent: { value: mint },
     },
   })
   scene.add(new THREE.Points(geometry, material))
+
+  // The Proto mark joins the run once it has loaded; until then (or if it can't be read) the field
+  // ends on the cube.
+  const stages = { list: SHAPE_STAGES }
+  void loadLogo(geometry).then((loaded) => {
+    if (loaded) stages.list = [...SHAPE_STAGES, LOGO_STAGE]
+  })
 
   // The camera: where it's going and where it is, eased toward each other. It starts overhead,
   // for the arrival, and then circles on its own.
@@ -349,7 +446,7 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, statu
   const raycaster = new THREE.Raycaster()
   const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
   const hit = new THREE.Vector3()
-  const loop = { frame: 0, running: false, ready: false, start: performance.now(), boot: -1, last: 0, pulse: 0, ticks: 0, orbit: 0 }
+  const loop = { frame: 0, running: false, ready: false, start: performance.now(), boot: -1, last: 0, pulse: 0, ticks: 0, orbit: 0, pan: 0 }
 
   const seconds = () => (performance.now() - loop.start) / 1000
 
@@ -466,7 +563,7 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, statu
     if (loop.boot < 0) loop.boot = now
     const boot = clamp01((now - loop.boot) / BOOT_MS)
     // The building starts its cycle once the arrival is done.
-    const build = buildAt(Math.max(0, (now - loop.boot - BOOT_MS) / 1000))
+    const build = buildAt(Math.max(0, (now - loop.boot - BOOT_MS) / 1000), stages.list)
 
     // How far the section has scrolled through the screen, 0 as it enters and 1 as it leaves.
     const box = host.getBoundingClientRect()
@@ -489,8 +586,17 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, statu
     current.radius += (target.radius - current.radius) * ease
     current.height += (target.height - current.height) * ease
     current.lookY += (target.lookY - current.lookY) * follow(1.6)
-    camera.position.set(Math.sin(current.angle) * current.radius, current.height, Math.cos(current.angle) * current.radius)
-    look.y = current.lookY
+    // On a wide screen the page's words sit at the left, so the camera slides left (along its own
+    // right-hand side) and what's being built stands right of center.
+    loop.pan += ((camera.aspect > 1.25 ? 1.9 : 0) - loop.pan) * follow(2)
+    const rightX = Math.cos(current.angle)
+    const rightZ = -Math.sin(current.angle)
+    camera.position.set(
+      Math.sin(current.angle) * current.radius - rightX * loop.pan,
+      current.height,
+      Math.cos(current.angle) * current.radius - rightZ * loop.pan,
+    )
+    look.set(-rightX * loop.pan, current.lookY, -rightZ * loop.pan)
     camera.lookAt(look)
 
     // The pointer on the field, followed smoothly.
@@ -518,6 +624,7 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, statu
     uniforms.uShapeA!.value = build.a
     uniforms.uShapeB!.value = build.b
     uniforms.uShapeMix!.value = build.mix
+    uniforms.uCamAngle!.value = current.angle
     // The scan line: far to near, then a rest.
     const phase = (time % SCAN_EVERY) / SCAN_TIME
     uniforms.uScan!.value = boot >= 1 && phase < 1 ? FAR + (NEAR - FAR) * phase : 999

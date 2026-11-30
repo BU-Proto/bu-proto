@@ -27,6 +27,8 @@ interface FieldSceneProps {
   label: string
   /** Someone clicked the Circle. */
   onApply: () => void
+  /** Fill its parent's height (the top of a page) instead of keeping its own. */
+  fill?: boolean
 }
 
 /**
@@ -36,7 +38,7 @@ interface FieldSceneProps {
  * motion or whose browser can't draw WebGL, the flat drawing stands in, without the instrument;
  * once the 3D one is up it fades in over the flat one, which then goes.
  */
-export function FieldScene({ label, onApply }: FieldSceneProps) {
+export function FieldScene({ label, onApply, fill = false }: FieldSceneProps) {
   const host = useRef<HTMLDivElement>(null)
   const readout = useRef<HTMLSpanElement>(null)
   const status = useRef<HTMLParagraphElement>(null)
@@ -78,7 +80,7 @@ export function FieldScene({ label, onApply }: FieldSceneProps) {
   }, [])
 
   return (
-    <div className={styles.scene} data-live={points > 0 || undefined} role="img" aria-label={label}>
+    <div className={styles.scene} data-live={points > 0 || undefined} data-fill={fill || undefined} role="img" aria-label={label}>
       {!flatGone && (
         <div className={styles.flat}>
           <Field />
