@@ -1,0 +1,102 @@
+/*
+ * The monolith: frost dots on harbor, the slab in near-blacks with a hairline top and side, and
+ * one edge in mint, the Circle's colour. Lines keep their weight however big the drawing is.
+ */
+.monolith {
+  position: relative;
+  width: 100%;
+  height: clamp(300px, 46vw, 560px);
+  overflow: hidden;
+  /* The floor fades out at the sides instead of stopping at the column's edge. */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+}
+
+.art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.horizon {
+  stroke: rgb(var(--frost-rgb) / 0.12);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.floor,
+.markFloor {
+  fill: var(--frost);
+}
+
+.shadow {
+  fill: var(--harbor);
+}
+
+.side {
+  fill: #050505;
+  stroke: rgb(var(--frost-rgb) / 0.18);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.face {
+  fill: #0e0e0e;
+}
+
+.top {
+  stroke: rgb(var(--frost-rgb) / 0.35);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.edge {
+  stroke: var(--mint);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+/* The slab grows from its base. The drawing's own units, so the origin is its foot. */
+.slab {
+  transform-box: view-box;
+  transform-origin: 600px 350px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .floor {
+    transition: opacity 1.2s ease;
+  }
+
+  .slab {
+    transition: scale 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.35s;
+  }
+
+  .monolith .edge {
+    stroke-dasharray: 270;
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 1.1s cubic-bezier(0.45, 0.05, 0.35, 1) 1.15s;
+  }
+
+  .monolith:not([data-shown]) .floor {
+    opacity: 0;
+  }
+
+  .monolith:not([data-shown]) .slab {
+    scale: 1 0;
+  }
+
+  .monolith:not([data-shown]) .edge {
+    stroke-dashoffset: 270;
+  }
+}
+
+/* ---- The small, still mark ------------------------------------------------------------------- */
+
+.mark {
+  display: block;
+  height: auto;
+}
+
+.markFloor {
+  opacity: 0.55;
+}

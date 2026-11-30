@@ -485,7 +485,7 @@
 /* An invite-only night's line under its time and place: who it's for. */
 .inviteLine {
   margin: 0;
-  color: var(--stock);
+  color: var(--mint);
   font-size: 13px;
   letter-spacing: 0.01em;
 }

@@ -98,12 +98,12 @@ export const GROUNDS: Record<GroundName, PageGround> = {
     light: [0.4, 0.8],
     reach: 'top',
   },
-  // The Founders Circle: a slow eclipse, a ring of light like its mark, with the colour taken out
-  // and kept low, so the card in front of it is the only light thing on the page.
+  // The Founders Circle: a slow eclipse in fine cells, a ring of light like its mark and the rings
+  // on the page, kept a little low so the page reads as quiet.
   circle: {
     name: 'circle',
-    field: field({ shape: 'eclipse', cellSize: 8, baseColor: 0.5, glyphContrast: 0.35, ribbing: 0.15, drift: 0.3, push: 0.12 }),
-    light: [0, 0.55],
+    field: field({ shape: 'eclipse', cellSize: 8, baseColor: 0.55, glyphContrast: 0.4, ribbing: 0.2, drift: 0.35, push: 0.12 }),
+    light: [1, 0.85],
     reach: 'top',
   },
 }
