@@ -14,7 +14,7 @@
   margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
   margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
   /* Black room under the field before the footer, so the footer never peeks in on the first screen. */
-  margin-bottom: clamp(80px, 14vh, 160px);
+  margin-bottom: clamp(140px, 22vh, 240px);
 }
 
 /* A mark with no size at the field's top edge, where the site's background ends (see Layout). */

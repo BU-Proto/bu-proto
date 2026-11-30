@@ -2,10 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { FOUNDERS_FEATURE } from '../content/founders'
 import { reducedMotion } from '../lib/useInView'
 import { Field } from './Field'
+import type { FindKey, FindTier } from './field3d'
 import styles from './FieldScene.module.css'
 
 /** The readout's words: just the charge, while one builds. */
-const LABELS = { charge: FOUNDERS_FEATURE.hud.charge }
+const LABELS = { charge: FOUNDERS_FEATURE.hud.charge, overcharge: FOUNDERS_FEATURE.hud.overcharge }
+/** How long a find's name stays up, in milliseconds. */
+const FIND_SHOWN = 5500
 
 /** Whether this browser can draw WebGL at all. */
 function canDraw3d(): boolean {
@@ -43,6 +46,7 @@ export function FieldScene({ label, onApply, fill = false, bare = false, fov }: 
   const apply = useRef(onApply)
   const [live, setLive] = useState(false)
   const [flatGone, setFlatGone] = useState(false)
+  const [found, setFound] = useState<{ key: FindKey; tier: FindTier; at: number } | null>(null)
   const { hint } = FOUNDERS_FEATURE
 
   useEffect(() => {
@@ -65,6 +69,7 @@ export function FieldScene({ label, onApply, fill = false, bare = false, fov }: 
           readout: readout.current,
           labels: LABELS,
           fov,
+          onFind: (find) => setFound({ ...find, at: Date.now() }),
         })
       })
       .catch(() => {
@@ -77,6 +82,13 @@ export function FieldScene({ label, onApply, fill = false, bare = false, fov }: 
     }
     // fov is fixed for a page; if it ever changed, the field would be drawn again with the new one.
   }, [fov])
+
+  // A find's name stays up for a few seconds.
+  useEffect(() => {
+    if (!found) return
+    const timer = window.setTimeout(() => setFound(null), FIND_SHOWN)
+    return () => window.clearTimeout(timer)
+  }, [found])
 
   return (
     <div className={styles.scene} data-live={live || undefined} data-fill={fill || undefined} role="img" aria-label={label}>
@@ -96,6 +108,14 @@ export function FieldScene({ label, onApply, fill = false, bare = false, fov }: 
             <span className={styles.hintPointer}>{hint.pointer}</span>
             <span className={styles.hintTouch}>{hint.touch}</span>
           </p>
+          {found && (
+            <p key={found.at} className={`${styles.line} ${styles.find}`}>
+              <span className={styles.findTier} data-tier={found.tier}>
+                {FOUNDERS_FEATURE.finds.tiers[found.tier]}
+              </span>
+              {FOUNDERS_FEATURE.finds.names[found.key]}
+            </p>
+          )}
         </div>
       )}
 
