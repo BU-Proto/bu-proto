@@ -1,0 +1,53 @@
+/* Pitch competitions: ruled rows on the ground, no panels. */
+
+.heading {
+  margin-bottom: 8px;
+}
+
+.lede,
+.note {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 16px;
+  line-height: 1.55;
+  text-shadow: var(--on-field-shadow);
+}
+
+.note {
+  font-size: 14px;
+}
+
+.list {
+  display: grid;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 18px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.name {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.who,
+.offer,
+.dates {
+  max-width: 64ch;
+  margin: 0;
+  color: var(--ink-soft);
+  line-height: 1.55;
+}
+
+.who {
+  color: var(--ink);
+}

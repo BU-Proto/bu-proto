@@ -10,12 +10,14 @@ import { Board } from './pages/Board'
 import { EventDetail, EventLoadError } from './pages/EventDetail'
 import { Events } from './pages/Events'
 import { Grants } from './pages/Grants'
+import { BusinessGuide, BusinessPlaybook } from './pages/BusinessPlaybook'
 import { BusinessGroup, EngineeringGroup } from './pages/GroupPage'
 import { Hackathons } from './pages/Hackathons'
 import { Home } from './pages/Home'
 import { Join } from './pages/Join'
 import { NotFound } from './pages/NotFound'
 import { OrgPage } from './pages/OrgPage'
+import { PitchCompetitions } from './pages/PitchCompetitions'
 import { Playbook } from './pages/Playbook'
 import { Privacy } from './pages/Privacy'
 import { Resources } from './pages/Resources'
@@ -58,6 +60,9 @@ const router = createBrowserRouter([
       // The groups' pages list their own next nights, so they read the calendar too.
       { path: 'engineering', Component: EngineeringGroup, loader: ({ request }) => fetchContent('events', request.signal), ...dataRoute },
       { path: 'business', Component: BusinessGroup, loader: ({ request }) => fetchContent('events', request.signal), ...dataRoute },
+      { path: 'pitch-competitions', Component: PitchCompetitions },
+      { path: 'business/playbook', Component: BusinessPlaybook },
+      { path: 'business/playbook/:slug', Component: BusinessGuide },
       { path: 'wins', Component: Wins, loader: ({ request }) => fetchContent('wins', request.signal), ...dataRoute },
       {
         path: 'wins/:slug',
