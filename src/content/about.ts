@@ -25,8 +25,8 @@ export const WHY = {
   text: "Every idea needs a team. Proto is where Boston's builders find theirs.",
 } as const
 
-/** How an offer is drawn on its tile: one of the flat pictograms, or the Founders Circle's mark. */
-export type OfferPicture = PictogramName | 'circle'
+/** How an offer is drawn on its tile: one of the flat pictograms. */
+export type OfferPicture = PictogramName
 
 export interface Offer {
   name: string
@@ -35,12 +35,10 @@ export interface Offer {
   /** The page it lives on. */
   where: Link
   picture: OfferPicture
-  /** The tile's colour. Left out, the tile is dark: the fund (not running yet) and the Circle (gold). */
+  /** The tile's colour. Left out, the tile is dark: the fund, which isn't running yet. */
   tone?: Tone
   /** Not running yet: said on the tile, in the "not yet" colour. */
   soon?: string
-  /** The Founders Circle's tile: black, with its gold mark and label. */
-  circle?: string
 }
 
 export const OFFER = {
@@ -55,7 +53,6 @@ export const OFFER = {
     { name: 'Wins', text: 'What people here built and took home.', where: { label: 'Wins', href: '/wins' }, picture: 'trophy', tone: 'amber' },
     { name: 'Startup programs', text: "What's open to founders across Boston, and for BU students, a way into Spark! and Innovate@BU.", where: { label: 'Resources', href: '/resources' }, picture: 'compass', tone: 'sky' },
     { name: 'A fund for first versions', soon: 'Coming soon', text: "Small grants for a first version. It isn't funded yet.", where: { label: 'About the fund', href: '/grants' }, picture: 'go' },
-    { name: 'Founders Circle', circle: 'By application', text: 'A small group for founders already building.', where: { label: 'Founders Circle', href: '/founders' }, picture: 'circle' },
   ] satisfies Offer[],
 } as const
 

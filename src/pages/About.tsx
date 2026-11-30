@@ -4,7 +4,6 @@ import type { Role } from '../../shared/api'
 import { RevealWords } from '../components/motion/RevealWords'
 import motion from '../components/motion/motion.module.css'
 import { useReveal } from '../components/motion/useReveal'
-import { CircleMark } from '../components/CircleMark'
 import { Pictogram } from '../components/Pictogram'
 import ui from '../components/ui.module.css'
 import { TrackPicture } from '../components/WaysIn'
@@ -85,14 +84,13 @@ export function About() {
                 className={styles.tile}
                 data-tone={item.tone}
                 data-soon={item.soon ? '' : undefined}
-                data-circle={item.circle ? '' : undefined}
                 data-reveal="rise"
                 style={{ '--d': `${(index % 4) * 70}ms` } as CSSProperties}
               >
                 <span className={styles.tilePicture}>
-                  {item.picture === 'circle' ? <CircleMark /> : <Pictogram name={item.picture} />}
+                  <Pictogram name={item.picture} />
                 </span>
-                {(item.soon || item.circle) && <span className={styles.tileFlag}>{item.soon ?? item.circle}</span>}
+                {item.soon && <span className={styles.tileFlag}>{item.soon}</span>}
                 <h3 className={styles.tileName}>
                   <Link className={styles.stretch} to={item.where.href}>
                     {item.name}

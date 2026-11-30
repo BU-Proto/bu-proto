@@ -50,7 +50,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     children: [
       { label: 'CS', to: '/cs', line: 'Building with code, for first-timers too' },
       { label: 'Business', to: '/business', line: 'Pitching, customers and money, for first-timers too' },
-      { label: 'Founders Circle', to: '/founders', line: 'By application, for founders already building' },
     ],
   },
   {
@@ -136,7 +135,6 @@ export const FOOTER = {
       links: [
         { label: 'CS', to: '/cs' },
         { label: 'Business', to: '/business' },
-        { label: 'Founders Circle', to: '/founders' },
         { label: 'Hackathons', to: '/hackathons' },
         { label: 'Pitch competitions', to: '/pitch-competitions' },
       ],
