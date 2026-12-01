@@ -3,7 +3,7 @@ import { Link, useLoaderData, useOutletContext } from 'react-router'
 import type { ProtoEvent } from '../../shared/api'
 import { newestWins } from '../components/accolade'
 import { GlyphEdge } from '../components/GlyphEdge'
-import { AsciiJourney } from '../components/AsciiJourney'
+import { JourneyScene } from '../components/JourneyScene'
 import { EventLedger } from '../components/EventLedger'
 import { FoundersTeaser } from '../components/FoundersTeaser'
 import { Hero } from '../components/Hero'
@@ -187,7 +187,7 @@ export function Home() {
         </div>
         {/* Main's order: the three ways in, how a semester goes, then what's on. */}
         <WaysIn />
-        <AsciiJourney />
+        <JourneyScene />
         <EventLedger events={events} />
       </div>
 
