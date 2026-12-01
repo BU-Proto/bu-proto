@@ -4,7 +4,7 @@ import { STAGES, createJourneyScene } from '../lib/journeyScene'
 import { reducedMotion } from '../lib/useInView'
 import styles from './JourneyScene.module.css'
 
-/** Each step's colour, in the title and on its rail: the field's three, then the site's accent. */
+/** Each step's colour when it's lit, and on its line: the field's three, then the site's accent. */
 const HUES = ['sky', 'iris', 'rose', 'mint'] as const
 
 /** Step numbers as the rest of the landing shows them: 01, 02. */
@@ -24,14 +24,14 @@ function storyAt(q: number): number {
 /**
  * Show up, team up, build, ship: one scene that holds the screen while the page scrolls past it,
  * the same dots going from a loose crowd to teams to builds to launches (see lib/journeyScene),
- * with the step it's on lit in the title and told beside it. Screen readers get the steps.
+ * beside the four steps, the one it's on lit and told. Screen readers get the steps.
  */
 export function JourneyScene() {
   const trackRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const railRef = useRef<HTMLDivElement>(null)
+  const railRef = useRef<HTMLOListElement>(null)
   const [active, setActive] = useState(0)
   const [tapped, setTapped] = useState(false)
   const [moving] = useState(() => typeof window !== 'undefined' && !reducedMotion())
@@ -166,65 +166,56 @@ export function JourneyScene() {
     <section className={styles.section} aria-labelledby="journey">
       <div ref={trackRef} className={styles.track}>
         <div ref={stageRef} className={styles.stage}>
-          <h2 id="journey" className={styles.title}>
-            {JOURNEY.steps.map((step, index) => (
-              <span key={step.name}>
-                <span
-                  className={styles.verb}
+          <div className={styles.words}>
+            <h2 id="journey" className={styles.srOnly}>
+              {JOURNEY.title}
+            </h2>
+            {/* The four steps are the heading on screen: the one the scene is on lights and says
+                what happens, a line beside each fills as the scroll goes through it, and each one
+                takes you to its step. */}
+            <ol ref={railRef} className={styles.steps}>
+              {JOURNEY.steps.map((step, index) => (
+                <li
+                  key={step.name}
+                  className={styles.step}
                   data-hue={HUES[index]}
                   data-on={index === active || undefined}
                   data-past={index < active || undefined}
-                >
-                  {step.name}.
-                </span>
-                {' '}
-                {index === 1 && <br />}
-              </span>
-            ))}
-          </h2>
-          <p className={styles.lede}>{JOURNEY.lede}</p>
-
-          <div ref={sceneRef} className={styles.scene} data-moving={moving || undefined}>
-            <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />
-          </div>
-
-          <ol className={styles.steps}>
-            {JOURNEY.steps.map((step, index) => (
-              <li key={step.name} className={styles.step} data-hue={HUES[index]} data-on={index === active || undefined}>
-                <h3 className={styles.stepName}>
-                  <span className={styles.stepNumber} aria-hidden="true">
-                    {stepNumber(index)}
-                  </span>
-                  {step.name}
-                </h3>
-                <p className={styles.stepText}>{step.text}</p>
-              </li>
-            ))}
-          </ol>
-
-          <div className={styles.foot}>
-            {/* Where the scroll is, a bar a step; each one takes you to its step. */}
-            <div ref={railRef} className={styles.rail}>
-              {JOURNEY.steps.map((step, index) => (
-                <button
-                  key={step.name}
-                  type="button"
-                  className={styles.tick}
-                  data-hue={HUES[index]}
                   style={{ '--k': index } as CSSProperties}
-                  aria-label={`${stepNumber(index)} ${step.name}`}
-                  aria-current={index === active ? 'step' : undefined}
-                  onClick={() => jump(index)}
                 >
-                  <span className={styles.fill} />
-                </button>
+                  <span className={styles.line} aria-hidden="true">
+                    <span className={styles.fill} />
+                  </span>
+                  <h3 className={styles.name}>
+                    <button
+                      type="button"
+                      className={styles.jump}
+                      aria-current={index === active ? 'step' : undefined}
+                      onClick={() => jump(index)}
+                    >
+                      <span className={styles.number} aria-hidden="true">
+                        {stepNumber(index)}
+                      </span>
+                      {step.name}.
+                    </button>
+                  </h3>
+                  <div className={styles.more}>
+                    <div className={styles.clip}>
+                      <p className={styles.text}>{step.text}</p>
+                    </div>
+                  </div>
+                </li>
               ))}
-            </div>
+            </ol>
             {moving && (
               <p className={styles.hint} aria-hidden="true" data-hidden={tapped || undefined}>
                 {touch ? JOURNEY.hint.touch : JOURNEY.hint.pointer}
               </p>
             )}
+          </div>
+
+          <div ref={sceneRef} className={styles.scene} data-moving={moving || undefined}>
+            <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />
           </div>
         </div>
       </div>

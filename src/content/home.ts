@@ -74,14 +74,15 @@ export interface Beat {
 
 /** How a person's time at Proto goes, drawn as the ASCII journey on the landing. */
 export const JOURNEY = {
-  lede: 'You don’t need a plan to start. Come to a build night with half an idea, find the people to make it with, and by the end of the semester it’s on a stage.',
+  /** The section's heading for screen readers; on screen the four steps are the heading. */
+  title: 'Show up. Team up. Build. Ship.',
   steps: [
-    { name: 'Show up', text: 'Any build night, any week. Bring an idea, half of one, or nothing at all. Say what you’d like to make and what you’re missing.' },
-    { name: 'Team up', text: 'Pitch yours or join someone else’s. A team forms around one idea: someone on the code, someone talking to users, someone on the pitch.' },
-    { name: 'Build', text: 'Come back every week. Keep what works, cut what doesn’t, and ask the people at the next table when you’re stuck.' },
-    { name: 'Ship', text: 'Take it on a hackathon trip or to demo night and put it in front of people. Then start the next one.' },
+    { name: 'Show up', text: 'Come to a build night. Any major, any year, with an idea or without one. No coding needed.' },
+    { name: 'Team up', text: 'Find people to make it with. Engineers, designers and business students each bring a piece.' },
+    { name: 'Build', text: 'Work on it every week. Keep what works, fix what doesn’t, and ask around when you’re stuck.' },
+    { name: 'Ship', text: 'Show it at demo night or take it to a hackathon. Then start the next one.' },
   ],
-  /** Under the scene, until it's been played with: how to. */
+  /** Beside the steps, until the scene has been played with: how to. */
   hint: { pointer: 'Move through the scene, or click it', touch: 'Tap the scene' },
 } as const
 
