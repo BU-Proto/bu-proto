@@ -4,7 +4,7 @@
 // over the people who came to watch (ship). Pure drawing: JourneyScene.tsx runs it.
 
 import { hash } from './glyphArt'
-import { FROST, drawAtlas, drawSprite, type Atlas } from './glyphAtlas'
+import { FROST, drawAtlas, drawSprite, noise, type Atlas } from './glyphAtlas'
 
 export interface JourneyOptions {
   /** Reduced motion: whole stages only, each one a still picture. */
@@ -33,7 +33,7 @@ const BUILD = 2
 const SHIP = 3
 
 /** Ramp glyphs by name (glyphArt's FINE_RAMP). */
-const G = { dot: 1, colon: 3, tick: 5, dash: 6, plus: 9, star: 12, x: 13, o: 14, pct: 15, hash: 16, at: 17 } as const
+const G = { dot: 1, colon: 3, semi: 4, tick: 5, dash: 6, tilde: 7, plus: 9, star: 12, x: 13, o: 14, pct: 15, hash: 16, at: 17 } as const
 const SKY = 0
 const IRIS = 1
 const ROSE = 2
@@ -81,6 +81,10 @@ const STAGGER = 0.32
 /** Where each team's launch is in the still picture: one rising, one bursting, the rest waiting. */
 const STILL_SHIP = [0.66, 0.3, 0.8, 0.25, 0.35]
 const MAX_SPARKS = 240
+/** The glyph size the scene's distances and speeds were set at; bigger screens scale from it. */
+const BASE_CELL = 15
+/** Canvas pixels at most, so a big screen at 2x doesn't cost more than it shows. */
+const PIXEL_BUDGET = 4.5e6
 const TAU = Math.PI * 2
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
@@ -133,7 +137,7 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
   if (!context) return null
   const { still } = options
 
-  const size = { width: 0, height: 0, dpr: 1, cellW: 0, cellH: 0, cols: 0, rows: 0 }
+  const size = { width: 0, height: 0, dpr: 1, cellW: 0, cellH: 0, cols: 0, rows: 0, unit: 1 }
   let atlas: Atlas | null = null
 
   // The layout: the floor's row, each team's room and middle column, and where it turns.
@@ -154,6 +158,11 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
   let px = new Float32Array(0)
   let py = new Float32Array(0)
   let laid = new Uint8Array(0)
+  // Where each dot was drawn last frame, and how fast it's going, for its trail.
+  let qx = new Float32Array(0)
+  let qy = new Float32Array(0)
+  let tvx = new Float32Array(0)
+  let tvy = new Float32Array(0)
 
   // Per team: how far round it has turned, a spin from a tap, where its build and launch are.
   const angle = new Float32Array(5)
@@ -163,6 +172,7 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
   const progress = new Float32Array(5)
   const phase = new Float32Array(5)
   const cheer = new Float32Array(5)
+  const cutting = new Uint8Array(5)
 
   // The frame's glyphs, a cell each: the heaviest dot in a cell sets its glyph and colour.
   let stamp = new Uint32Array(0)
@@ -195,6 +205,9 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     pointerOn: false,
     pointerX: 0,
     pointerY: 0,
+    /** The pointer's pull on the crowd's depth, -1 to 1 each way, easing after it. */
+    parX: 0,
+    parY: 0,
   }
 
   /** How much of a stage is on screen: 1 on it, falling to 0 a stage away. */
@@ -230,6 +243,10 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       px = new Float32Array(total)
       py = new Float32Array(total)
       laid = new Uint8Array(total)
+      qx = new Float32Array(total)
+      qy = new Float32Array(total)
+      tvx = new Float32Array(total)
+      tvy = new Float32Array(total)
       for (let i = 0; i < total; i++) {
         const inTeam = i < teams * TEAM_SIZE
         team[i] = inTeam ? Math.floor(i / TEAM_SIZE) : -1
@@ -257,20 +274,24 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     const width = canvas.clientWidth
     const height = canvas.clientHeight
     if (!width || !height) return
-    const dpr = Math.min(2, window.devicePixelRatio || 1)
+    // Sharp up to 2x, within a budget of pixels on a big screen.
+    const dpr = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(PIXEL_BUDGET / (width * height)))
     size.width = width
     size.height = height
-    size.dpr = dpr
-    size.cellH = Math.max(11, Math.min(17, width / 34))
+    size.dpr = Math.max(1, dpr)
+    // The glyphs grow with the scene, by its width and its height, so a bigger screen shows the
+    // same picture bigger rather than more empty room around it.
+    size.cellH = Math.max(11, Math.min(26, width / 34, height / 38))
     size.cellW = size.cellH * 0.6
+    size.unit = size.cellH / BASE_CELL
     size.cols = Math.ceil(width / size.cellW)
     size.rows = Math.floor(height / size.cellH)
-    canvas.width = Math.round(width * dpr)
-    canvas.height = Math.round(height * dpr)
+    canvas.width = Math.round(width * size.dpr)
+    canvas.height = Math.round(height * size.dpr)
     layout()
     step(0)
     const family = getComputedStyle(canvas).fontFamily || 'monospace'
-    atlas = drawAtlas(`${size.cellH}px ${family}`, size.cellW, size.cellH, dpr, Math.min(8, Math.max(3, size.cellH * 0.6)))
+    atlas = drawAtlas(`${size.cellH}px ${family}`, size.cellW, size.cellH, size.dpr, Math.min(12, Math.max(3, size.cellH * 0.6)))
     draw(0)
   }
 
@@ -289,9 +310,17 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     return frac((state.time + shipShift[j]!) / SHIP_PERIOD + j / geo.teams)
   }
 
+  /** A spark, its speeds given at the base glyph size and scaled to the scene's. */
+  /** How far a build of `rows` rises before it bursts: up to where its top stays in the scene. */
+  function liftOf(rows: number): number {
+    const half = (rows * size.cellH) / 2
+    return Math.max(0, geo.floorY - half - Math.max(size.height * 0.2, half + size.cellH * 2))
+  }
+
   function spark(x: number, y: number, vx0: number, vy0: number, hue: number, span: number, fall = 0) {
     if (sparks.length >= MAX_SPARKS) return
-    sparks.push({ x, y, vx: vx0, vy: vy0, fall, life: span, span, hue })
+    const u = size.unit
+    sparks.push({ x, y, vx: vx0 * u, vy: vy0 * u, fall: fall * u, life: span, span, hue })
   }
 
   /** Places dot i as `stage` has it now. */
@@ -307,20 +336,32 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     o.white = 0
     o.laid = false
 
-    // The crowd, loose: everyone at the start, and the ones not on a team yet once teams form.
+    // The crowd, loose: everyone at the start, and the ones not on a team yet once teams form. They
+    // stand in threes, talking, each three at its own depth: nearer ones bigger and brighter, and
+    // the pointer shifts the depths a little against each other.
     if (stage === SHOW || (stage === TEAM && j < 0)) {
-      o.x = W * (0.04 + 0.92 * a) + 20 * Math.sin(t * 0.31 + c * TAU) + 7 * Math.sin(t * 0.83 + a * 31)
-      o.y = H * (0.45 + (b + c - 1) * 0.38) + 13 * Math.cos(t * 0.27 + b * TAU) + 5 * Math.sin(t * 1.1 + c * 17)
-      const h = hash(i, 5)
+      const unit = size.unit
+      const g = Math.floor(i / 3)
+      const ga = frac(g * 0.618034 + 0.13)
+      const gb = frac(g * 0.754878 + 0.41)
+      const gc = frac(g * 0.56984 + 0.07)
+      const depth = hash(g, 61)
+      const shift = depth - 0.4
+      const gx = W * (0.05 + 0.9 * ga) + 18 * unit * Math.sin(t * 0.27 + gc * TAU) + state.parX * shift * 30 * unit
+      const gy = H * (0.47 + (gb + gc - 1) * 0.38) + 11 * unit * Math.cos(t * 0.23 + gb * TAU) + state.parY * shift * 20 * unit
+      const seat = ((i % 3) * TAU) / 3 + g + t * 0.35 * (g % 2 ? 1 : -1)
+      const r = cellH * (0.85 + 0.15 * Math.sin(t * 1.3 + i))
+      o.x = gx + Math.cos(seat) * r * 1.5
+      o.y = gy + Math.sin(seat) * r * 0.8
       o.hue = i % 3
       if (stage === TEAM) {
-        o.glyph = h < 0.6 ? G.colon : G.dot
-        o.alpha = 0.22 + 0.15 * hash(i, 7)
+        o.glyph = depth > 0.5 ? G.colon : G.dot
+        o.alpha = 0.16 + 0.18 * depth
         o.glow = 0
       } else {
-        o.glyph = h < 0.5 ? G.o : h < 0.8 ? G.plus : G.colon
-        o.alpha = 0.5 + 0.35 * hash(i, 7)
-        o.glow = o.glyph === G.o ? 0.2 : 0.05
+        o.glyph = depth > 0.62 ? G.o : depth > 0.3 ? (hash(i, 5) < 0.6 ? G.o : G.plus) : G.colon
+        o.alpha = 0.3 + 0.6 * depth
+        o.glow = depth > 0.62 ? 0.3 : 0.04
       }
       return
     }
@@ -332,7 +373,7 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       o.glyph = G.o
       if (stage === BUILD) {
         const span = W + 60
-        const speed = (16 + 26 * hash(i, 11)) * (c < 0.5 ? 1 : -1)
+        const speed = (16 + 26 * hash(i, 11)) * size.unit * (c < 0.5 ? 1 : -1)
         o.x = (((a * span + speed * t) % span) + span) % span - 30
         o.y = (row + 0.5) * cellH
         const edge = clamp01(Math.min(o.x + 30, W + 30 - o.x) / 40)
@@ -366,7 +407,11 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       o.glyph = along === last ? G.star : along % 2 ? G.plus : G.o
       o.hue = arm
       o.alpha = 0.95
-      o.glow = 0.3 + 0.35 * (1 - along / last)
+      // Every so often a light runs out from the idea along the arms, with the ring around it.
+      const front = frac(t * 0.38 + j * 0.29) * (last + 4)
+      const lit = Math.exp(-((along - front) ** 2) / 2)
+      o.glow = 0.3 + 0.35 * (1 - along / last) + 0.45 * lit
+      o.white = 0.35 * lit
       return
     }
 
@@ -390,30 +435,37 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       if (down >= 1) {
         // Laid: the newest bricks still warm.
         const fresh = clamp01(1 - (p - share) / 0.14)
-        o.glow = 0.22 + 0.55 * fresh
-        o.white = 0.22 * fresh
+        // A line of light runs up the build now and then, checking it.
+        const scan = frac(t * 0.21 + j * 0.37) * (rows + 10) - 4
+        const checked = Math.exp(-((slot.row - scan) ** 2) / 1.4)
+        o.glow = 0.22 + 0.55 * fresh + 0.35 * checked
+        o.white = 0.22 * fresh + 0.3 * checked
         o.laid = true
         return
       }
-      // Not yet laid: a part in the air over the top of the build, then falling into its place.
+      // Not yet laid: a part circling over the top of the build with the rest, then falling into
+      // its place. Knocked off, it flashes as it goes back up.
       const front = slots[Math.min(TEAM_SIZE - 1, Math.floor(p * TEAM_SIZE))]!.row
       const frontY = (geo.floorRow - 1 - front) * cellH
-      const wx = geo.cx[j]! + (hash(k, j + 3) - 0.5) * 12 * cellW + 1.4 * cellW * Math.sin(t * 1.3 + k * 2.1)
-      const wy = frontY - (1.5 + 4.5 * hash(k, j + 9)) * cellH + 5 * Math.sin(t * 1.9 + k)
+      const round = t * 1.1 * (j % 2 ? -1 : 1) + k * 2.39996
+      const near = (Math.sin(round) + 1) / 2
+      const wx = geo.cx[j]! + Math.cos(round) * (BUILD_CELLS / 2) * cellW
+      const wy = frontY - 3.4 * cellH + Math.sin(round) * 1.1 * cellH
       const fall = down * down
       o.x = lerp(wx, sx, fall)
       o.y = lerp(wy, sy, fall)
-      o.glyph = down > 0.5 ? G.hash : hash(k, 41) < 0.5 ? G.plus : G.x
+      o.glyph = down > 0.5 ? G.hash : near > 0.5 ? G.x : G.plus
       o.brick = down
-      o.alpha = 0.7 + 0.3 * down
-      o.glow = 0.45
+      o.alpha = lerp(0.35 + 0.5 * near, 1, down)
+      o.glow = 0.25 + 0.35 * near
+      o.white = cutting[j] ? 0.45 * (1 - down) * clamp01(down * 4) : 0
       return
     }
 
     // Ship: rebuilt on the pad, a wait, a shake, up, and a burst over the crowd.
     const towerH = rows * cellH
     const padY = geo.floorY - towerH / 2
-    const lift = Math.max(0, padY - H * 0.17)
+    const lift = liftOf(rows)
     const u = phase[j]!
     o.glow = 0.4
     if (u < 0.14) {
@@ -424,7 +476,7 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       o.glow = 0.4 + 0.15 * Math.sin(t * 3 + k * 0.7)
     } else if (u < 0.5) {
       const shake = (u - 0.42) / 0.08
-      o.x += (hash(k, Math.floor(t * 28)) - 0.5) * 3 * shake
+      o.x += (hash(k, Math.floor(t * 28)) - 0.5) * 3 * size.unit * shake
       o.glow = 0.5 + 0.5 * shake
       o.white = 0.2 * shake
     } else if (u < 0.72) {
@@ -442,9 +494,9 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       const bend = (hash(k, 13) - 0.5) * 0.8
       const ux = dx / length
       const uy = dy / length
-      const speed = (90 + 150 * hash(k, 17)) * (1 - 0.35 * burst)
+      const speed = (90 + 150 * hash(k, 17)) * size.unit * (1 - 0.35 * burst)
       o.x = sx + (ux * Math.cos(bend) - uy * Math.sin(bend)) * speed * seconds * 0.8
-      o.y = sy - lift + (ux * Math.sin(bend) + uy * Math.cos(bend)) * speed * seconds + 60 * seconds * seconds
+      o.y = sy - lift + (ux * Math.sin(bend) + uy * Math.cos(bend)) * speed * seconds + 60 * size.unit * seconds * seconds
       const fade = 1 - burst
       o.glyph = fade > 0.75 ? G.star : fade > 0.5 ? G.plus : fade > 0.25 ? G.tick : G.dot
       o.brick = clamp01(1 - burst * 5)
@@ -464,11 +516,18 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       angle[j] = angle[j]! + dt * (0.5 + spin[j]!) * (j % 2 ? -1 : 1)
       spin[j] = spin[j]! * Math.exp(-dt * 1.4)
       progress[j] = buildAt(j)
+      cutting[j] = !still && frac((t + buildShift[j]!) / BUILD_PERIOD + j * 0.29) >= 0.84 ? 1 : 0
       phase[j] = shipAt(j)
       const u = phase[j]!
       cheer[j] = u >= 0.5 && u < 0.72 ? ((u - 0.5) / 0.22) * 0.35 : u >= 0.72 && u < 0.97 ? 1 - ((u - 0.72) / 0.25) * 0.8 : 0
     }
     if (still || dt <= 0) return
+
+    const pull = 1 - Math.exp(-dt * 2.5)
+    const toX = state.pointerOn && size.width ? (state.pointerX / size.width) * 2 - 1 : 0
+    const toY = state.pointerOn && size.height ? (state.pointerY / size.height) * 2 - 1 : 0
+    state.parX += (toX - state.parX) * pull
+    state.parY += (toY - state.parY) * pull
 
     // Ideas over the crowd: a spark here and there, rising.
     const show = presence(SHOW)
@@ -546,7 +605,7 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       put(from, i, A)
       if (mine > 0) {
         put(from + 1, i, B)
-        const swoop = Math.sin(Math.PI * mine) * 22 * hash(i, 23)
+        const swoop = Math.sin(Math.PI * mine) * 22 * size.unit * hash(i, 23)
         A.x = lerp(A.x, B.x, mine)
         A.y = lerp(A.y, B.y, mine) - swoop
         A.alpha = lerp(A.alpha, B.alpha, mine)
@@ -560,12 +619,12 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
         }
       }
 
-      // Walking in from the left, the nearer side first.
+      // Walking in from the left, the nearer side first, each three together.
       if (!still) {
-        const walk = clamp01((t - state.arriveAt - 0.15 - 1.4 * seedA[i]!) / 1.2)
+        const walk = clamp01((t - state.arriveAt - 0.15 - 1.4 * frac(Math.floor(i / 3) * 0.618034 + 0.13)) / 1.2)
         if (walk < 1) {
           const ease = 1 - (1 - walk) ** 3
-          A.x = lerp(-40 - 90 * hash(i, 31), A.x, ease)
+          A.x = lerp(-(40 + 90 * hash(i, 31)) * size.unit, A.x, ease)
           A.alpha *= clamp01(walk * 2)
         }
       }
@@ -580,7 +639,7 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
           const d2 = dx * dx + dy * dy
           if (d2 < reach * reach) {
             const d = Math.sqrt(d2) || 1
-            const push = (1 - d / reach) ** 2 * 3200
+            const push = (1 - d / reach) ** 2 * 3200 * size.unit
             fx += (dx / d) * push
             fy += (dy / d) * push
           }
@@ -594,6 +653,36 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       const y = A.y + oy[i]!
       px[i] = x
       py[i] = y
+
+      // How fast it's going, eased, from where it was drawn last; a jump (a dot wrapping round,
+      // or the scene laid out again) isn't speed.
+      if (physics) {
+        const mx = x - qx[i]!
+        const my = y - qy[i]!
+        if (Math.abs(mx) + Math.abs(my) > cellH * 8) {
+          tvx[i] = 0
+          tvy[i] = 0
+        } else {
+          const ease = 1 - Math.exp(-dt * 16)
+          tvx[i] = tvx[i]! + (mx / dt - tvx[i]!) * ease
+          tvy[i] = tvy[i]! + (my / dt - tvy[i]!) * ease
+        }
+      }
+      qx[i] = x
+      qy[i] = y
+      // Anything moving fast leaves a short trail behind it: falling bricks, launches, bursts, and
+      // every dot on its way from one stage to the next.
+      const speed = Math.hypot(tvx[i]!, tvy[i]!)
+      if (speed > cellH * 7 && A.alpha > 0.05) {
+        const gap = cellH * 0.7
+        const steps = Math.min(5, Math.floor(Math.min(cellH * 4.5, speed * 0.07) / gap))
+        const backX = -tvx[i]! / speed
+        const backY = -tvy[i]! / speed
+        for (let m = 1; m <= steps; m++) {
+          const fade = 1 - m / (steps + 1)
+          splat(x + backX * gap * m, y + backY * gap * m, m === 1 ? G.colon : m === 2 ? G.tick : G.dot, A.hue, A.alpha * 0.6 * fade, A.glow * 0.6 * fade, 0)
+        }
+      }
 
       // A brick landing knocks off a spark or two; one lifted off the top throws one up.
       const now = A.laid ? 1 : 0
@@ -617,9 +706,20 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     // Each team's idea, at the middle of its turn.
     const turning = presence(TEAM)
     if (turning > 0.02 && state.begun) {
+      const last = TEAM_SIZE / ARMS - 1
       for (let j = 0; j < geo.teams; j++) {
         const pulse = 0.75 + 0.25 * Math.sin(t * 3 + j)
         splat(geo.tx[j]!, geo.ty[j]!, G.at, FROST, turning * pulse, turning, 0.35 * turning)
+        // A faint ring goes out with the light on the arms, as if the idea were pulling them round.
+        const age = frac(t * 0.38 + j * 0.29)
+        const r = geo.reach * (0.14 + (0.86 * age * (last + 4)) / last)
+        const fade = (1 - age) * 0.4 * turning
+        if (still || fade < 0.02) continue
+        const steps = Math.ceil((TAU * r) / (cellW * 1.4))
+        for (let s = 0; s < steps; s++) {
+          const turn = (s / steps) * TAU + angle[j]!
+          splat(geo.tx[j]! + Math.cos(turn) * r, geo.ty[j]! + Math.sin(turn) * r, G.dot, FROST, fade, fade * 0.6, 0)
+        }
       }
     }
 
@@ -635,14 +735,67 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       }
     }
 
-    // A build on its way up leaves a trail.
     const ship = presence(SHIP)
+    if (ship > 0.02) {
+      // The sky comes out over the launches: stars, twinkling.
+      const stars = Math.floor(size.cols * size.rows * 0.008)
+      for (let s = 0; s < stars; s++) {
+        const twinkle = 0.5 + 0.5 * Math.sin(t * (0.7 + 1.8 * hash(s, 79)) + s * 1.7)
+        const kind = hash(s, 83)
+        splat(
+          hash(s, 71) * size.width,
+          hash(s, 73) * geo.floorY * 0.78,
+          kind > 0.93 ? G.plus : kind > 0.75 ? G.tick : G.dot,
+          hash(s, 89) > 0.7 ? SKY : FROST,
+          ship * (0.1 + 0.45 * twinkle * twinkle),
+          ship * 0.35 * twinkle,
+          0,
+        )
+      }
+      for (let j = 0; j < geo.teams; j++) {
+        const u = phase[j]!
+        // Smoke rolls out along the floor from the shake, and thins once it's up.
+        if (u >= 0.42 && u < 0.84) {
+          const age = (u - 0.42) * SHIP_PERIOD
+          const thin = u < 0.72 ? 1 : 1 - (u - 0.72) / 0.12
+          const spread = Math.min(1, age / 1.6) * 11
+          for (let row = 0; row < 3; row++) {
+            const reachCells = spread * (1 - row * 0.3)
+            const y = geo.floorY - (row + 0.5) * cellH
+            for (let d = -Math.ceil(reachCells); d <= Math.ceil(reachCells); d++) {
+              const edge = 1 - Math.abs(d) / (reachCells + 0.5)
+              if (edge <= 0) continue
+              const puff = noise(d * 0.45 + t * 1.3 * (d < 0 ? 1 : -1) + j * 5, row * 0.9 - t * 0.7) * edge
+              if (puff < 0.26) continue
+              const glyph = puff > 0.6 ? G.tilde : puff > 0.42 ? G.colon : G.dot
+              splat(geo.cx[j]! + (d + 0.5) * cellW, y, glyph, FROST, puff * 0.65 * thin * ship, puff * 0.25 * thin * ship, 0)
+            }
+          }
+        }
+        // The burst opens with a flash, a ring going out fast.
+        if (u >= 0.72 && u < 0.79) {
+          const age = (u - 0.72) / 0.07
+          const rows = SHAPES[j % SHAPES.length]!.length
+          const centreY = geo.floorY - (rows * cellH) / 2 - liftOf(rows)
+          const r = cellH * (1 + 7 * (1 - (1 - age) ** 2))
+          const fade = (1 - age) * 0.85 * ship
+          const steps = Math.ceil((TAU * r) / (cellW * 1.6))
+          for (let s = 0; s < steps; s++) {
+            const turn = (s / steps) * TAU
+            splat(geo.cx[j]! + Math.cos(turn) * r, centreY + Math.sin(turn) * r * 0.85, age < 0.5 ? G.star : G.plus, s % 2 ? ROSE : FROST, fade, fade, fade * 0.4)
+          }
+          if (age < 0.4) splat(geo.cx[j]!, centreY, G.at, FROST, 1 - age, 1, 0.8)
+        }
+      }
+    }
+
+    // A build on its way up leaves a trail.
     if (ship > 0.02) {
       for (let j = 0; j < geo.teams; j++) {
         const u = phase[j]!
         if (u < 0.5 || u >= 0.76) continue
         const rows = SHAPES[j % SHAPES.length]!.length
-        const lift = Math.max(0, geo.floorY - (rows * cellH) / 2 - size.height * 0.17)
+        const lift = liftOf(rows)
         const rise = Math.min(1, (u - 0.5) / 0.22)
         const climbed = lift * rise ** 2.2
         const fading = u < 0.72 ? 1 : 1 - (u - 0.72) / 0.04
@@ -665,7 +818,7 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     for (const wave of waves) {
       const age = (t - wave.at) / 0.9
       if (age < 0 || age >= 1) continue
-      const r = 24 + 230 * (1 - (1 - age) ** 3)
+      const r = (24 + 230 * (1 - (1 - age) ** 3)) * size.unit
       const steps = Math.max(12, Math.ceil((TAU * r) / cellW))
       const fade = (1 - age) * 0.55
       for (let s = 0; s < steps; s++) {
@@ -747,12 +900,13 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       if (still || !state.begun) return
       const t = state.time
       waves.push({ x, y, at: t })
+      const radius = 220 * size.unit
       for (let i = 0; i < count; i++) {
         const dx = px[i]! - x
         const dy = py[i]! - y
         const d = Math.hypot(dx, dy)
-        if (d > 220) continue
-        const kick = (1 - d / 220) ** 1.5 * 700
+        if (d > radius) continue
+        const kick = (1 - d / radius) ** 1.5 * 700 * size.unit
         vx[i] = vx[i]! + (dx / (d || 1)) * kick
         vy[i] = vy[i]! + (dy / (d || 1)) * kick
       }

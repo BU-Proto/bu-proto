@@ -21,7 +21,9 @@
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   align-items: center;
   column-gap: calc(var(--col-gap) * 2);
-  width: min(100%, calc(var(--maxw) + 2 * var(--gutter)));
+  /* The page's measure on a laptop; on a bigger screen the scene takes more of it, so it grows
+     with the screen instead of sitting small in the middle. */
+  width: min(100%, max(calc(var(--maxw) + 2 * var(--gutter)), 84vw));
   height: 100vh;
   height: 100svh;
   margin-inline: auto;
@@ -29,6 +31,9 @@
 }
 
 .words {
+  /* Sizes that grow with the screen: the number's, and the room between it and the verb. */
+  --num: clamp(13px, 0.75vw, 20px);
+  --num-gap: clamp(14px, 1vw, 26px);
   min-width: 0;
 }
 
@@ -52,7 +57,7 @@
 /* Each step stands beside its own stretch of a line down the left. */
 .step {
   position: relative;
-  padding: 6px 0 6px 24px;
+  padding: clamp(6px, 0.45vw, 12px) 0 clamp(6px, 0.45vw, 12px) clamp(24px, 1.7vw, 44px);
 }
 
 .line {
@@ -60,7 +65,7 @@
   top: 4px;
   bottom: 4px;
   left: 0;
-  width: 2px;
+  width: clamp(2px, 0.13vw, 3px);
   border-radius: 2px;
   background: rgb(var(--frost-rgb) / 0.14);
 }
@@ -84,7 +89,8 @@
 /* The verb, in the landing's large light type: dim ahead, soft once it's behind, lit on it. */
 .name {
   margin: 0;
-  font-size: clamp(34px, 4.2vw, 56px);
+  /* As wide as the screen allows and as tall as four lines of it fit. */
+  font-size: clamp(34px, min(4.2vw, 7.6vh), 104px);
   font-weight: 300;
   letter-spacing: -0.035em;
   line-height: 1.06;
@@ -93,7 +99,7 @@
 .jump {
   display: inline-flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--num-gap);
   padding: 0;
   border: 0;
   background: none;
@@ -130,9 +136,9 @@
 
 /* Its number, as the landing's other steps show theirs: plain figures, in its colour when lit. */
 .number {
-  min-width: 2ch;
+  min-width: calc(var(--num) * 1.3);
   color: var(--ink-dim);
-  font-size: 14px;
+  font-size: var(--num);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
   text-shadow: none;
@@ -170,9 +176,9 @@
 .text {
   max-width: 34ch;
   min-height: calc(1.55em * 3);
-  margin: 10px 0 8px calc(2ch + 16px);
+  margin: 0.6em 0 0.5em calc(var(--num) * 1.3 + var(--num-gap));
   color: var(--ink-soft);
-  font-size: 16px;
+  font-size: clamp(16px, calc(0.45vw + 9.5px), 22px);
   line-height: 1.55;
   text-wrap: pretty;
 }
@@ -180,9 +186,9 @@
 /* ---- How to play it ------------------------------------------------------------------------ */
 
 .hint {
-  margin: 24px 0 0 24px;
+  margin: 1.8em 0 0 clamp(24px, 1.7vw, 44px);
   color: var(--ink-dim);
-  font-size: 13px;
+  font-size: clamp(13px, 0.68vw, 17px);
   transition: opacity 0.4s ease;
 }
 
@@ -203,6 +209,23 @@
 
 .scene[data-moving] {
   cursor: pointer;
+}
+
+/* A soft light behind the scene in the step's colour, changing over as the steps do. */
+@property --glow {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+
+.scene::before {
+  --glow: rgb(var(--hue-rgb) / 0.1);
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: radial-gradient(58% 52% at 50% 56%, var(--glow), transparent);
+  transition: --glow 1.2s ease;
+  pointer-events: none;
 }
 
 .canvas {
@@ -232,13 +255,13 @@
     font-size: clamp(28px, 7.4vw, 40px);
   }
 
-  .jump {
-    gap: 12px;
+  .words {
+    --num-gap: 12px;
   }
 
   .text {
     max-width: none;
-    margin: 6px 0 4px calc(2ch + 12px);
+    margin: 6px 0 4px calc(var(--num) * 1.3 + 12px);
     font-size: 15px;
     line-height: 1.5;
   }
@@ -253,7 +276,8 @@
   .number,
   .more,
   .step[data-on] .more,
-  .hint {
+  .hint,
+  .scene::before {
     transition: none;
   }
 }
