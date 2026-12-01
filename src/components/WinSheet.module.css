@@ -338,10 +338,28 @@
 
 /* ---- Entrance, each time a tile comes back on screen ---- */
 
+/* The cover decoding out of the field (lib/coverDecode): a canvas over the picture, only with motion. */
+.decode {
+  display: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  /* Only the way in is animated: off screen, everything snaps back, ready to play again. */
+  .decode {
+    display: block;
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: var(--radius-media);
+    font-family: var(--font-mono);
+    pointer-events: none;
+  }
+
+  /* Only the way in is animated: off screen, everything snaps back, ready to play again. A row's
+     tiles come in one after another (--order is a tile's place in its row). */
   .item[data-in] .media {
-    transition: transform 2s var(--ease-out);
+    transition: transform 2s var(--ease-out) calc(var(--order, 0) * 140ms);
   }
 
   .item:not([data-in]) .media[data-side='left'] {
@@ -353,7 +371,7 @@
   }
 
   .item[data-in] .clip {
-    transition: clip-path 1.5s var(--ease-out);
+    transition: clip-path 1.5s var(--ease-out) calc(var(--order, 0) * 140ms);
   }
 
   /* 12.5% each side is a 0.75 frame, and 0.75 x 1.333 keeps the picture its full size inside it. */
@@ -362,7 +380,7 @@
   }
 
   .item[data-in] .zoom {
-    transition: transform 1.5s var(--ease-out);
+    transition: transform 1.5s var(--ease-out) calc(var(--order, 0) * 140ms);
   }
 
   .item:not([data-in]) .zoom {

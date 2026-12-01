@@ -17,7 +17,6 @@ import { RsvpButton, RsvpForm } from '../components/Rsvp'
 import { SampleTag } from '../components/SampleTag'
 import lui from '../components/landing.module.css'
 import ui from '../components/ui.module.css'
-import { WinOrbit } from '../components/WinOrbit'
 import { LatestWins } from '../components/WinSheet'
 import { WaysIn } from '../components/WaysIn'
 import { WinTally } from '../components/WinTally'
@@ -45,6 +44,9 @@ import { eventPath } from '../lib/paths'
 /** The opening lead: the first sentence in full ink, the rest in the softer second voice. */
 const LEAD_BREAK = WHY.text.indexOf('. ') + 1
 const LEAD = { open: WHY.text.slice(0, LEAD_BREAK), rest: WHY.text.slice(LEAD_BREAK + 1) }
+
+/** How many of the newest wins the gallery shows: two rows of three on a laptop. */
+const GALLERY_SIZE = 6
 
 /** Staggers the parts of a block as it settles in. */
 const after = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
@@ -160,7 +162,7 @@ export function Home() {
     .filter((hackathon) => daysUntil(hackathon.applyBy) >= 0)
     .sort((a, b) => a.applyBy.localeCompare(b.applyBy))
     .slice(0, 3)
-  const latest = newestWins(wins, 12)
+  const latest = newestWins(wins, GALLERY_SIZE)
   const texture = useMemo(() => glyphTexture(GROUND.texture), [])
   const textureMask = useMemo(() => glyphTexture(GROUND.textureMask), [])
   const revealRef = useReveal<HTMLDivElement>()
@@ -281,7 +283,7 @@ export function Home() {
           </div>
         </section>
 
-        {/* The record, as on main: the running tally, the wins in orbit, then the newest as cards. */}
+        {/* The record: the running tally, then the newest wins as a gallery of tiles. */}
         <section className={styles.wins} data-hue="rose" aria-labelledby="latest-wins">
           <div className={styles.tally}>
             <div className={lui.wrap}>
@@ -293,10 +295,7 @@ export function Home() {
               <p className={`${lui.wrap} ${lui.body}`}>{WINS_EMPTY}</p>
             </div>
           ) : (
-            <>
-              <WinOrbit wins={latest} />
-              <LatestWins wins={latest.slice(0, 3)} id="latest-wins" />
-            </>
+            <LatestWins wins={latest} id="latest-wins" />
           )}
         </section>
 
