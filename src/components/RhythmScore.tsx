@@ -35,6 +35,9 @@ const after = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
 /** How long a tapped week stays named where there's no hover to hold it. */
 const TAP_LINGER = 2600
 
+/** Scroll speed, in px a second, that doubles the playhead's pace (up to the score's limit). */
+const SCROLL_FOR_DOUBLE = 900
+
 /**
  * The rhythm: a semester drawn as a live score in the field's glyphs (see lib/rhythmScore), then
  * its beats as four steps. The two answer each other: a week under the pointer names its beats
@@ -78,8 +81,20 @@ export function RhythmScore() {
     scoreRef.current = score
 
     const loop = { id: 0, onScreen: false }
+    // How fast the page is scrolling, eased: it picks up at once and lets go gently, and the
+    // playhead runs that much faster, so a reader scrolling past isn't left behind by it.
+    const pace = { y: window.scrollY, at: 0, speed: 0 }
     const tick = (now: number) => {
       loop.id = requestAnimationFrame(tick)
+      const y = window.scrollY
+      if (pace.at) {
+        const dt = Math.max(1, now - pace.at) / 1000
+        const speed = Math.abs(y - pace.y) / dt
+        pace.speed += (speed - pace.speed) * (1 - Math.exp(-dt * (speed > pace.speed ? 12 : 2.5)))
+      }
+      pace.y = y
+      pace.at = now
+      score.speed(1 + pace.speed / SCROLL_FOR_DOUBLE)
       score.frame(now)
     }
     const sync = () => {

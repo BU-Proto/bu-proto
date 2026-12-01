@@ -3,79 +3,199 @@
   padding: clamp(32px, 6vh, 64px) 0 clamp(40px, 7vh, 80px);
 }
 
-/* One quiet row between two hairlines: a small field with its mint ring, label and name, the
-   sentence, the link. */
+/* One mint panel: the Circle's mark turning on the left, the words, the way to apply. The Circle
+   is the one place on the landing the accent fills a surface: mint means what's open. */
 .teaser {
+  position: relative;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.4fr) auto;
-  grid-template-areas:
-    'mark badge text link'
-    'mark title text link';
+  grid-template-columns: clamp(200px, 22vw, 320px) minmax(0, 1fr) auto;
   align-items: center;
-  gap: 4px 40px;
+  gap: clamp(20px, 3vw, 56px);
   width: min(1180px, 100% - 2 * max(16px, env(safe-area-inset-left, 0px)));
   margin-inline: auto;
-  padding: 28px 0;
-  border-block: 1px solid var(--rule);
+  padding: clamp(16px, 2vw, 28px) clamp(24px, 3vw, 48px) clamp(16px, 2vw, 28px) clamp(12px, 1.5vw, 20px);
+  overflow: hidden;
+  border: 1px solid rgb(var(--mint-rgb) / 0.22);
+  border-radius: var(--radius);
+  background:
+    radial-gradient(70% 120% at 12% 55%, rgb(var(--mint-rgb) / 0.1), transparent 60%),
+    linear-gradient(90deg, rgb(var(--mint-rgb) / 0.035), transparent 70%),
+    rgb(var(--harbor-rgb) / 0.6);
+  box-shadow:
+    inset 0 1px 0 rgb(var(--mint-rgb) / 0.08),
+    0 40px 90px -60px rgb(var(--mint-rgb) / 0.55);
+  transition:
+    border-color 0.4s ease,
+    box-shadow 0.4s ease;
 }
 
-.mark {
-  grid-area: mark;
-  width: clamp(88px, 8vw, 112px);
-  margin-right: 8px;
+/* A sheen that crosses the panel once as it comes in, and again on hover. */
+.teaser::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: linear-gradient(105deg, transparent 35%, rgb(var(--mint-rgb) / 0.09) 50%, transparent 65%);
+  transform: translateX(-100%);
+  pointer-events: none;
 }
 
+@media (hover: hover) {
+  .teaser:hover {
+    border-color: rgb(var(--mint-rgb) / 0.42);
+    box-shadow:
+      inset 0 1px 0 rgb(var(--mint-rgb) / 0.14),
+      0 40px 100px -50px rgb(var(--mint-rgb) / 0.7);
+  }
+}
+
+.art {
+  position: relative;
+  aspect-ratio: 16 / 10;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-family: var(--font-mono);
+}
+
+.words {
+  min-width: 0;
+}
+
+/* The label, with a mint light that breathes: applications are open. */
 .badge {
-  grid-area: badge;
-  align-self: end;
-  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
   color: var(--mint);
   font-size: 13px;
   font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+.pulse {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow: 0 0 10px rgb(var(--mint-rgb) / 0.8);
 }
 
 .title {
-  grid-area: title;
-  align-self: start;
   margin: 0;
-  font-size: clamp(28px, 2.8vw, 38px);
+  font-size: clamp(30px, 3.4vw, 52px);
   font-weight: 300;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
 }
 
 .text {
-  grid-area: text;
-  max-width: 52ch;
-  margin: 0;
+  max-width: 44ch;
+  margin: 12px 0 0;
   color: var(--ink-soft);
-  font-size: 16px;
+  font-size: clamp(15px, 1.1vw, 18px);
   line-height: 1.5;
+  text-wrap: pretty;
 }
 
+/* The way to apply: mint words and an arrow that steps forward, with an underline drawn in. */
 .link {
-  grid-area: link;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 2px;
+  color: var(--mint);
+  font-size: clamp(15px, 1.1vw, 17px);
+  font-weight: 500;
   white-space: nowrap;
+  text-decoration: none;
+}
+
+.linkLabel {
+  background: linear-gradient(currentColor, currentColor) left bottom / 100% 1px no-repeat;
+  transition: background-size 0.35s var(--ease-out);
+}
+
+.arrow {
+  display: inline-block;
+  transition: transform 0.35s var(--ease-out);
+}
+
+@media (hover: hover) {
+  .teaser:hover .arrow,
+  .link:focus-visible .arrow {
+    transform: translateX(4px);
+  }
+
+  .link:hover .linkLabel {
+    background-size: 0% 1px;
+    background-position: right bottom;
+  }
+}
+
+.link:focus-visible {
+  border-radius: 6px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The link covers the whole panel for the pointer, so anywhere on it opens the Circle. */
+.link::before {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  content: '';
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pulse::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+    border-radius: 50%;
+    background: var(--mint);
+    animation: breathe 2.4s ease-out infinite;
+  }
+
+  .teaser[data-shown]::after,
+  .teaser:hover::after {
+    animation: sheen 1.6s var(--ease-out) 1;
+  }
+}
+
+@keyframes breathe {
+  from {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(3.2);
+  }
+}
+
+@keyframes sheen {
+  to {
+    transform: translateX(100%);
+  }
 }
 
 @media (max-width: 760px) {
   .teaser {
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-areas:
-      'mark badge'
-      'mark title'
-      'text text'
-      'link link';
-    gap: 8px 16px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding: 8px 20px 22px;
   }
 
-  .mark {
-    width: 80px;
-    margin: 0;
-  }
-
-  .text {
-    margin-top: 8px;
+  .art {
+    width: min(100%, 360px);
+    margin-inline: auto;
   }
 
   .link {
