@@ -3,7 +3,8 @@
 // and flows on its own, a playhead runs through the semester and each week answers as it passes,
 // and the pointer can lift, strum and play the weeks. Pure drawing: RhythmScore.tsx runs it.
 
-import { FINE_RAMP, hash } from './glyphArt'
+import { hash } from './glyphArt'
+import { FROST, GLYPH_HUES, drawAtlas, drawSprite, glyphOf, noise, type Atlas } from './glyphAtlas'
 
 export type ScoreHue = 'sky' | 'iris' | 'rose'
 
@@ -53,7 +54,6 @@ const ROWS = 14
 const HEADROOM = 5
 /** The gap between weeks, as a share of the width (the score's 1.2cqi). */
 const GAP = 0.012
-const RAMP_TOP = FINE_RAMP.length - 1
 
 /**
  * Seconds the playhead takes over a week, and its rest between runs. The first run, the one that
@@ -65,80 +65,7 @@ const SWEEP_REST = 3.4
 /** At most this many sparks in the air at once. */
 const MAX_SPARKS = 260
 
-const HUES = ['sky', 'iris', 'rose', 'frost'] as const
-const FROST = 3
-const hueIndex = (hue: ScoreHue) => HUES.indexOf(hue)
-
-const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
-const glyphOf = (v: number) => Math.round(clamp01(v) * RAMP_TOP)
-
-/** Smooth 0–1 noise over the plane, from the art's own hash, so the grain can flow. */
-function noise(x: number, y: number): number {
-  const xi = Math.floor(x)
-  const yi = Math.floor(y)
-  const u = (x - xi) * (x - xi) * (3 - 2 * (x - xi))
-  const v = (y - yi) * (y - yi) * (3 - 2 * (y - yi))
-  const a = hash(xi, yi)
-  const b = hash(xi + 1, yi)
-  const c = hash(xi, yi + 1)
-  const d = hash(xi + 1, yi + 1)
-  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
-}
-
-/** A palette colour from the page's own variables, as an rgba() the canvas can take. */
-function cssColor(name: string, alpha: number): string {
-  const rgb = getComputedStyle(document.documentElement).getPropertyValue(name).trim().split(/\s+/).map(Number)
-  const [r = 255, g = 255, b = 255] = rgb.length === 3 && rgb.every((n) => Number.isFinite(n)) ? rgb : []
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`
-}
-
-interface Atlas {
-  image: HTMLCanvasElement
-  /** One sprite's size in device pixels. */
-  width: number
-  height: number
-}
-
-/**
- * Every glyph of the ramp in every colour, drawn once: a crisp core, and apart from it the glow
- * the bigger nights carry (the score's old text-shadow), so a frame is only copies of these.
- */
-function drawAtlas(font: string, cellW: number, cellH: number, dpr: number, blur: number): Atlas | null {
-  const pad = Math.ceil(blur * 1.6)
-  const width = Math.ceil((cellW + pad * 2) * dpr)
-  const height = Math.ceil((cellH + pad * 2) * dpr)
-  const image = document.createElement('canvas')
-  image.width = width * RAMP_TOP
-  image.height = height * HUES.length * 2
-  const context = image.getContext('2d')
-  if (!context) return null
-  context.font = font
-  context.textAlign = 'center'
-  context.textBaseline = 'middle'
-  const away = 100000
-  HUES.forEach((hue, h) => {
-    const core = hue === 'frost' ? cssColor('--frost-rgb', 1) : cssColor(`--${hue}-rgb`, 1)
-    const deep = hue === 'frost' ? cssColor('--frost-rgb', 0.5) : cssColor(`--${hue}-deep-rgb`, 0.85)
-    for (let g = 1; g <= RAMP_TOP; g++) {
-      const glyph = FINE_RAMP[g]!
-      const x = (g - 1) * width
-      // The core.
-      context.setTransform(dpr, 0, 0, dpr, x, h * 2 * height)
-      context.shadowColor = 'transparent'
-      context.fillStyle = core
-      context.fillText(glyph, pad + cellW / 2, pad + cellH / 2)
-      // The glow alone: the glyph drawn far off the sheet, its shadow thrown back onto it.
-      context.setTransform(dpr, 0, 0, dpr, x, (h * 2 + 1) * height)
-      context.shadowColor = deep
-      context.shadowBlur = blur * dpr
-      context.shadowOffsetX = away * dpr
-      context.fillText(glyph, pad + cellW / 2 - away, pad + cellH / 2)
-      context.shadowOffsetX = 0
-      context.shadowBlur = 0
-    }
-  })
-  return { image, width, height }
-}
+const hueIndex = (hue: ScoreHue) => GLYPH_HUES.indexOf(hue)
 
 interface Spark {
   week: number
@@ -359,20 +286,7 @@ export function createRhythmScore(canvas: HTMLCanvasElement, options: ScoreOptio
   }
 
   function sprite(hue: number, glow: boolean, glyph: number, x: number, y: number, alpha: number) {
-    if (!atlas || glyph <= 0 || alpha <= 0.01) return
-    context!.globalAlpha = alpha > 1 ? 1 : alpha
-    const { width, height: h } = atlas
-    context!.drawImage(
-      atlas.image,
-      (glyph - 1) * width,
-      (hue * 2 + (glow ? 1 : 0)) * h,
-      width,
-      h,
-      Math.round(x * size.dpr - width / 2),
-      Math.round(y * size.dpr - h / 2),
-      width,
-      h,
-    )
+    if (atlas) drawSprite(context!, atlas, size.dpr, hue, glow, glyph, x, y, alpha)
   }
 
   // The cells of a frame, gathered first so every glow sits under every glyph, as text-shadow did.

@@ -1,0 +1,259 @@
+/*
+ * The journey: a tall track the page scrolls through, and in it a stage that holds the screen the
+ * whole way, the four steps on the left and the scene on the right (stacked on a phone). The
+ * scroll through the track moves the story on (JourneyScene.tsx).
+ */
+
+.section {
+  padding-block: clamp(32px, 6vh, 72px);
+}
+
+/* A screen for the stage, and room after it to scroll through four steps. */
+.track {
+  height: 340vh;
+  height: 340svh;
+}
+
+.stage {
+  position: sticky;
+  top: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: center;
+  column-gap: calc(var(--col-gap) * 2);
+  width: min(100%, calc(var(--maxw) + 2 * var(--gutter)));
+  height: 100vh;
+  height: 100svh;
+  margin-inline: auto;
+  padding: var(--bar-clear) var(--gutter) clamp(24px, 5vh, 56px);
+}
+
+.words {
+  min-width: 0;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---- The steps: the heading on screen ---------------------------------------------------------- */
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each step stands beside its own stretch of a line down the left. */
+.step {
+  position: relative;
+  padding: 6px 0 6px 24px;
+}
+
+.line {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  width: 2px;
+  border-radius: 2px;
+  background: rgb(var(--frost-rgb) / 0.14);
+}
+
+/* Filled as far as the scroll has come through its step. */
+.fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--hue);
+  box-shadow: 0 0 10px rgb(var(--hue-rgb) / 0.6);
+  transform: scaleY(clamp(0, calc(var(--q, 0) - var(--k)), 1));
+  transform-origin: top;
+}
+
+[data-hue='mint'] {
+  --hue: var(--mint);
+  --hue-rgb: var(--mint-rgb);
+}
+
+/* The verb, in the landing's large light type: dim ahead, soft once it's behind, lit on it. */
+.name {
+  margin: 0;
+  font-size: clamp(34px, 4.2vw, 56px);
+  font-weight: 300;
+  letter-spacing: -0.035em;
+  line-height: 1.06;
+}
+
+.jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-dim);
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    color 0.5s ease,
+    text-shadow 0.5s ease;
+}
+
+.step[data-past] .jump {
+  color: var(--ink-soft);
+}
+
+@media (hover: hover) {
+  .jump:hover {
+    color: var(--ink);
+  }
+}
+
+.step[data-on] .jump {
+  color: var(--hue);
+  text-shadow: 0 0 28px rgb(var(--hue-rgb) / 0.4);
+}
+
+.jump:focus-visible {
+  border-radius: 6px;
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+/* Its number, as the landing's other steps show theirs: plain figures, in its colour when lit. */
+.number {
+  min-width: 2ch;
+  color: var(--ink-dim);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  text-shadow: none;
+  transition: color 0.5s ease;
+}
+
+.step[data-on] .number {
+  color: var(--hue);
+}
+
+/* What happens, opened under the step it's on. Every one keeps room for three lines, so the list
+   (and on a phone, the scene under it) stays the same size as the steps change. */
+.more {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.5s var(--ease-out),
+    opacity 0.2s ease;
+}
+
+.step[data-on] .more {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 0.5s var(--ease-out),
+    opacity 0.4s ease 0.15s;
+}
+
+.clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.text {
+  max-width: 34ch;
+  min-height: calc(1.55em * 3);
+  margin: 10px 0 8px calc(2ch + 16px);
+  color: var(--ink-soft);
+  font-size: 16px;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+/* ---- How to play it ------------------------------------------------------------------------ */
+
+.hint {
+  margin: 24px 0 0 24px;
+  color: var(--ink-dim);
+  font-size: 13px;
+  transition: opacity 0.4s ease;
+}
+
+.hint[data-hidden] {
+  opacity: 0;
+}
+
+/* ---- The scene ----------------------------------------------------------------------------- */
+
+.scene {
+  position: relative;
+  align-self: stretch;
+  min-height: 0;
+  /* A finger can still scroll the page over it; a tap sets it off. */
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.scene[data-moving] {
+  cursor: pointer;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-family: var(--font-mono);
+  pointer-events: none;
+}
+
+/* Stacked: the steps, then the scene in the rest of the screen. */
+@media (max-width: 860px) {
+  .stage {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    row-gap: 8px;
+    padding-bottom: 16px;
+  }
+
+  .step {
+    padding-block: 3px;
+  }
+
+  .name {
+    font-size: clamp(28px, 7.4vw, 40px);
+  }
+
+  .jump {
+    gap: 12px;
+  }
+
+  .text {
+    max-width: none;
+    margin: 6px 0 4px calc(2ch + 12px);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .hint {
+    margin-top: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jump,
+  .number,
+  .more,
+  .step[data-on] .more,
+  .hint {
+    transition: none;
+  }
+}
