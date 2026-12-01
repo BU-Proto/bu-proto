@@ -19,6 +19,11 @@
   display: none;
 }
 
+/* The helix threads the moving ring; without motion there's no ring to thread. */
+.helix {
+  display: none;
+}
+
 .statement {
   position: relative;
   z-index: 2;
@@ -97,6 +102,16 @@
     transform: translate(-50%, -50%);
   }
 
+  .helix {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    font-family: var(--font-mono);
+    pointer-events: none;
+  }
+
   .ring {
     display: block;
     position: absolute;
@@ -129,6 +144,22 @@
   to {
     transform: rotate(360deg);
   }
+}
+
+/* A card or stamp glows in its arc's colour while the helix's light is on it (--lit, 0–1): over the
+   top in sky, under the bottom in rose. */
+.item {
+  --lit: 0;
+  --lit-rgb: var(--sky-rgb);
+}
+
+.item:nth-child(even) {
+  --lit-rgb: var(--rose-rgb);
+}
+
+.card,
+.stamp {
+  box-shadow: 0 0 calc(var(--lit) * 44px) calc(var(--lit) * 3px) rgb(var(--lit-rgb) / calc(var(--lit) * 0.55));
 }
 
 .card {
