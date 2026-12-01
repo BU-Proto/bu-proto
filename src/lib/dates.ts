@@ -47,3 +47,20 @@ export const formatMonth = (iso: string) => monthYear.format(parse(iso))
 
 /** Whole days from today until the date: 0 today, negative once it's past. */
 export const daysUntil = (iso: string) => Math.round((parse(iso).getTime() - today()) / DAY_MS)
+
+/** The first of each month from `start`'s month through `end`'s, as ISO days with a short name: "Jan". */
+export function monthsBetween(start: string, end: string): { iso: string; label: string }[] {
+  const from = parse(start)
+  const to = parse(end)
+  const months: { iso: string; label: string }[] = []
+  for (let year = from.getUTCFullYear(), index = from.getUTCMonth(); year < to.getUTCFullYear() || (year === to.getUTCFullYear() && index <= to.getUTCMonth()); index++) {
+    if (index > 11) {
+      index = 0
+      year++
+    }
+    const iso = `${year}-${String(index + 1).padStart(2, '0')}-01`
+    months.push({ iso, label: month.format(parse(iso)) })
+    if (months.length > 36) break
+  }
+  return months
+}

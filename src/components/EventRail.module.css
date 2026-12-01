@@ -1,0 +1,305 @@
+/*
+ * The events' rail: a tall track the page scrolls through, a stage that holds the screen the
+ * whole way, and on it the heading, the rail (a canvas, lib/eventRail) and the nights' cards hung
+ * above and below it, all slid along by the scroll. Sizes and places come from EventRail.tsx.
+ */
+
+.section {
+  position: relative;
+}
+
+.track {
+  position: relative;
+}
+
+.stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+}
+
+.head {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 32px;
+  max-width: var(--maxw);
+  margin-inline: auto;
+  padding: var(--bar-clear) var(--gutter) 0;
+  box-sizing: content-box;
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(40px, 6vw, 88px);
+  font-weight: 300;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.lede {
+  max-width: 44ch;
+  margin: 12px 0 0;
+  color: var(--ink-soft);
+  font-size: clamp(15px, 1.2vw, 19px);
+  line-height: 1.45;
+}
+
+.meta {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.count {
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.empty {
+  max-width: var(--maxw);
+  margin: 40px auto 0;
+  padding-inline: var(--gutter);
+  color: var(--ink-soft);
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-family: var(--font-mono);
+  pointer-events: none;
+}
+
+/* Everything hung on the rail, slid along with it. */
+.list {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  will-change: transform;
+}
+
+.today,
+.month {
+  position: absolute;
+  top: var(--rail-y, 50%);
+  font-size: 13px;
+  white-space: nowrap;
+  transform: translate(-50%, 0);
+  pointer-events: none;
+}
+
+.today {
+  margin-top: 16px;
+  color: var(--mint);
+  font-weight: 500;
+  text-shadow: 0 0 14px rgb(var(--mint-rgb) / 0.6);
+}
+
+.month {
+  margin-top: 16px;
+  color: var(--ink-dim);
+}
+
+/* A night: its card, coming in as the rail draws itself past it. */
+.night {
+  position: absolute;
+  width: var(--card-w, 280px);
+}
+
+.card {
+  display: block;
+  overflow: hidden;
+  border: 1px solid rgb(var(--frost-rgb) / 0.09);
+  border-radius: var(--radius-media);
+  background:
+    linear-gradient(180deg, rgb(var(--hue-rgb) / 0.06), transparent 60%),
+    var(--navy);
+  color: var(--ink);
+  text-decoration: none;
+  opacity: 0;
+  transform: translateY(14px) scale(0.96);
+  transition:
+    opacity 0.5s ease,
+    transform 0.7s var(--ease-out),
+    border-color 0.4s ease,
+    box-shadow 0.4s ease;
+}
+
+.night[data-side='below'] .card {
+  transform: translateY(-14px) scale(0.96);
+}
+
+.night[data-shown] .card {
+  opacity: 1;
+  transform: none;
+}
+
+.night[data-past][data-shown] .card {
+  opacity: 0.5;
+}
+
+@media (hover: hover) {
+  .night[data-shown] .card:hover {
+    border-color: rgb(var(--hue-rgb) / 0.55);
+    box-shadow: 0 30px 70px -40px rgb(var(--hue-deep-rgb) / 0.95);
+    opacity: 1;
+    transform: translateY(-4px);
+  }
+
+  .night[data-side='below'][data-shown] .card:hover {
+    transform: translateY(4px);
+  }
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.cover {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: radial-gradient(90% 100% at 50% 100%, rgb(var(--hue-rgb) / 0.22), transparent 70%), var(--harbor);
+}
+
+.cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.8s var(--ease-out);
+}
+
+@media (hover: hover) {
+  .card:hover .cover img {
+    transform: scale(1.04);
+  }
+}
+
+/* No photo: the night's glyph from the trail, large, in its colour. */
+.coverGlyph {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--hue);
+  font-family: var(--font-mono);
+  font-size: calc(var(--card-w, 280px) * 0.28);
+  text-shadow: 0 0 30px rgb(var(--hue-rgb) / 0.6);
+}
+
+.decode {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-family: var(--font-mono);
+  pointer-events: none;
+}
+
+.words {
+  padding: 12px 16px 16px;
+}
+
+.when {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.date {
+  color: var(--hue);
+  font-weight: 500;
+}
+
+.kind {
+  overflow: hidden;
+  color: var(--ink-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status {
+  flex: none;
+  margin-left: auto;
+  color: var(--ink-dim);
+}
+
+.status[data-soon] {
+  color: var(--mint);
+}
+
+.name {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-size: clamp(16px, 1.25vw, 20px);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.where {
+  margin: 6px 0 0;
+  overflow: hidden;
+  color: var(--ink-dim);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Without motion: the stage is a row of cards to scroll sideways, the rail a plain line. ---- */
+
+.section[data-still] .stage {
+  position: static;
+  height: auto;
+  padding-bottom: calc(var(--cell) * 5);
+  overflow: visible;
+}
+
+.section[data-still] .canvas,
+.section[data-still] .today,
+.section[data-still] .month {
+  display: none;
+}
+
+.section[data-still] .list {
+  position: static;
+  display: flex;
+  gap: 16px;
+  max-width: calc(var(--maxw) + 2 * var(--gutter));
+  margin: 40px auto 0;
+  padding: 24px var(--gutter) 8px;
+  overflow-x: auto;
+  border-top: 1px solid var(--rule-strong);
+  will-change: auto;
+}
+
+.section[data-still] .night {
+  position: static;
+  flex: none;
+  width: min(300px, 78vw);
+}
+
+.section[data-still] .card {
+  opacity: 1;
+  transform: none;
+}

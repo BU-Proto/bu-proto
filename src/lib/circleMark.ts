@@ -61,7 +61,7 @@ export function createCircleMark(canvas: HTMLCanvasElement, options: { still: bo
   }
 
   function draw() {
-    if (!atlas) return
+    if (!atlas || !(size.cellW > 0)) return
     const { width: W, height: H } = size
     const t = state.time
     const since = state.born < 0 ? -1 : t - state.born

@@ -4,7 +4,7 @@ import type { ProtoEvent } from '../../shared/api'
 import { newestWins } from '../components/accolade'
 import { GlyphEdge } from '../components/GlyphEdge'
 import { JourneyScene } from '../components/JourneyScene'
-import { EventLedger } from '../components/EventLedger'
+import { EventRail } from '../components/EventRail'
 import { FoundersTeaser } from '../components/FoundersTeaser'
 import { Hero } from '../components/Hero'
 import { ScrubWords } from '../components/motion/ScrubWords'
@@ -190,7 +190,7 @@ export function Home() {
         {/* Main's order: the three ways in, how a semester goes, then what's on. */}
         <WaysIn />
         <JourneyScene />
-        <EventLedger events={events} />
+        <EventRail events={events} />
       </div>
 
       {/* Harbor still, now with the field frozen into it: the rhythm and what's next on it, then

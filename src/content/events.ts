@@ -27,10 +27,17 @@ export const NEXT_EVENT = {
 export const EVENTS_LATER = 'Also coming up'
 
 /** The landing's events section: the giant words behind it, and its heading. */
-export const EVENT_LEDGER = {
+/** The landing's events: one line through the semester, today marked on it, each night hung off it. */
+export const EVENT_RAIL = {
   title: 'Events',
-  words: ['Idea', 'Build', 'Pitch', 'Demo', 'Repeat'],
+  lede: 'Build nights, talks and demo night, on one line through the semester.',
+  allEvents: 'All events',
+  today: 'Today',
   empty: 'This semester’s nights are being planned now.',
+  inviteOnly: 'Invite only',
+  /** How far off a night is, in words, from today: 0 is today, negative is past. */
+  when: (days: number) =>
+    days < 0 ? 'Past' : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days < 14 ? `In ${days} days` : `In ${Math.round(days / 7)} weeks`,
 } as const
 
 /**
