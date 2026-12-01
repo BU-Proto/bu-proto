@@ -4,7 +4,7 @@ import { STAGES, createJourneyScene } from '../lib/journeyScene'
 import { reducedMotion } from '../lib/useInView'
 import styles from './JourneyScene.module.css'
 
-/** Each step's colour when it's lit, and on its line: the field's three, then the site's accent. */
+/** Each step's colour when it's lit, on its line and behind the scene: the field's three, then the site's accent. */
 const HUES = ['sky', 'iris', 'rose', 'mint'] as const
 
 /** Step numbers as the rest of the landing shows them: 01, 02. */
@@ -214,7 +214,7 @@ export function JourneyScene() {
             )}
           </div>
 
-          <div ref={sceneRef} className={styles.scene} data-moving={moving || undefined}>
+          <div ref={sceneRef} className={styles.scene} data-hue={HUES[active]} data-moving={moving || undefined}>
             <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />
           </div>
         </div>
