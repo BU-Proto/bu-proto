@@ -11,7 +11,7 @@
   grid-template-columns: clamp(200px, 22vw, 320px) minmax(0, 1fr) auto;
   align-items: center;
   gap: clamp(20px, 3vw, 56px);
-  width: min(1180px, 100% - 2 * max(16px, env(safe-area-inset-left, 0px)));
+  width: min(var(--maxw, 1180px), 100% - 2 * max(16px, env(safe-area-inset-left, 0px)));
   margin-inline: auto;
   padding: clamp(16px, 2vw, 28px) clamp(24px, 3vw, 48px) clamp(16px, 2vw, 28px) clamp(12px, 1.5vw, 20px);
   overflow: hidden;
@@ -88,7 +88,7 @@
 
 .title {
   margin: 0;
-  font-size: clamp(30px, 3.4vw, 52px);
+  font-size: clamp(30px, 3vw, 76px);
   font-weight: 300;
   letter-spacing: -0.035em;
   line-height: 1.05;
@@ -98,7 +98,7 @@
   max-width: 44ch;
   margin: 12px 0 0;
   color: var(--ink-soft);
-  font-size: clamp(15px, 1.1vw, 18px);
+  font-size: clamp(15px, 0.95vw, 24px);
   line-height: 1.5;
   text-wrap: pretty;
 }
@@ -110,7 +110,7 @@
   gap: 10px;
   padding: 10px 2px;
   color: var(--mint);
-  font-size: clamp(15px, 1.1vw, 17px);
+  font-size: clamp(15px, 0.85vw, 21px);
   font-weight: 500;
   white-space: nowrap;
   text-decoration: none;

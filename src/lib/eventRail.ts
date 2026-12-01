@@ -83,7 +83,7 @@ export function createEventRail(canvas: HTMLCanvasElement, options: { still: boo
     const { offset, railY, now } = view
     sprites.length = 0
     // How far across the stage it has drawn itself.
-    const reach = state.born < 0 ? -1 : still ? W + 40 : clamp01((t - state.born) / DRAW_IN) * (W + 40)
+    const reach = still ? W + 40 : state.born < 0 ? -1 : clamp01((t - state.born) / DRAW_IN) * (W + 40)
     if (reach < 0) return
     const shown = (sx: number) => sx <= reach
 
@@ -201,8 +201,9 @@ export function createEventRail(canvas: HTMLCanvasElement, options: { still: boo
       if (state.born < 0 && !still) state.born = state.time
     },
     drawn() {
+      if (still) return size.width + 40
       if (state.born < 0) return -1
-      return still ? size.width + 40 : clamp01((state.time - state.born) / DRAW_IN) * (size.width + 40)
+      return clamp01((state.time - state.born) / DRAW_IN) * (size.width + 40)
     },
   }
 }

@@ -7,6 +7,8 @@ import { JourneyScene } from '../components/JourneyScene'
 import { EventRail } from '../components/EventRail'
 import { FoundersTeaser } from '../components/FoundersTeaser'
 import { Hero } from '../components/Hero'
+import { Countdown } from '../components/Countdown'
+import { Decrypt } from '../components/motion/Decrypt'
 import { ScrubWords } from '../components/motion/ScrubWords'
 import { LogoBand } from '../components/LogoBand'
 import { RevealWords } from '../components/motion/RevealWords'
@@ -32,7 +34,7 @@ import { BRAND } from '../content/site'
 import { WINS_EMPTY } from '../content/wins'
 import { WHY } from '../content/about'
 import type { HomeData } from '../lib/content'
-import { dateParts, daysUntil, formatDay } from '../lib/dates'
+import { dateParts, daysUntil, formatDay, startsAt } from '../lib/dates'
 import { kindAddsInfo } from '../lib/events'
 import { useWheelEasing } from '../lib/smoothScroll'
 import { useRsvp } from '../lib/useRsvp'
@@ -51,14 +53,19 @@ const GALLERY_SIZE = 6
 /** Staggers the parts of a block as it settles in. */
 const after = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
 
-/** The next event: the date set large, then what, when and where, one line, and the RSVP. */
+/**
+ * The next event: the date set large, decoding out of the field's glyphs, a live countdown to its
+ * start, then what, when and where, one line, and the RSVP.
+ */
 function NextEvent({ event }: { event: ProtoEvent }) {
   const rsvp = useRsvp(event)
   const { day, monthLong, weekdayLong } = dateParts(event.date)
   return (
     <article className={styles.event} data-hue={KIND_HUE[event.kind]}>
       <p className={styles.date} data-reveal="rise">
-        <span className={styles.dateDay}>{day}</span>
+        <span className={styles.dateDay}>
+          <Decrypt text={String(day)} duration={900} />
+        </span>
         <span className={styles.dateRest}>
           {monthLong}
           <br />
@@ -67,6 +74,9 @@ function NextEvent({ event }: { event: ProtoEvent }) {
           <span className={styles.soon}>{NEXT_EVENT.when(daysUntil(event.date))}</span>
         </span>
       </p>
+      <div data-reveal="rise" style={after(60)}>
+        <Countdown target={startsAt(event.date, event.time)} label={`${NEXT_EVENT.when(daysUntil(event.date))}, ${event.time}`} />
+      </div>
       <h4 className={styles.eventTitle} data-reveal="rise" style={after(80)}>
         <Link to={eventPath(event)}>{event.title}</Link>
         <SampleTag show={event.placeholder} />
@@ -91,6 +101,24 @@ function NextEvent({ event }: { event: ProtoEvent }) {
       </div>
       <RsvpForm rsvp={rsvp} className={styles.rsvpForm} />
     </article>
+  )
+}
+
+/** Cells in a deadline's bar, and the days out at which it starts to fill. */
+const URGENCY_CELLS = 24
+const URGENCY_DAYS = 42
+
+/**
+ * How close a deadline is, as a bar of the field's glyphs: fuller the closer it gets, drawn in as
+ * the row arrives. It repeats the days beside it, so screen readers skip it.
+ */
+function Urgency({ days }: { days: number }) {
+  const lit = Math.max(1, Math.min(URGENCY_CELLS, Math.round((1 - days / URGENCY_DAYS) * URGENCY_CELLS)))
+  return (
+    <span className={styles.urgency} aria-hidden="true">
+      <span className={styles.urgencyLit}>{'#'.repeat(lit)}</span>
+      <span className={styles.urgencyRest}>{':'.repeat(URGENCY_CELLS - lit)}</span>
+    </span>
   )
 }
 
@@ -175,7 +203,7 @@ export function Home() {
       <Hero />
 
       {/* Everything below the hero settles in as it comes up the screen (see motion/useReveal). */}
-      <div ref={revealRef} className={motion.reveal}>
+      <div ref={revealRef} className={`${motion.reveal} ${styles.landing}`}>
       {/* Harbor: the field drains into it, and the three ways in stand on it. */}
       <div className={`${styles.bleed} ${styles.ink} ${styles.afterHero}`}>
         <GlyphEdge color={GROUND.harbor} mode="drain" rows={44} cell={10} />
@@ -274,6 +302,7 @@ export function Home() {
                         <span className={styles.deadlineDate}>
                           {NEXT_UP.closes} {formatDay(hackathon.applyBy)}
                         </span>
+                        <Urgency days={days} />
                       </li>
                     )
                   })}

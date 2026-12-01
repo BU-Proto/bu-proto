@@ -1,42 +1,34 @@
 /*
- * The events' rail: a tall track the page scrolls through, a stage that holds the screen the
- * whole way, and on it the heading, the rail (a canvas, lib/eventRail) and the nights' cards hung
- * above and below it, all slid along by the scroll. Sizes and places come from EventRail.tsx.
+ * The events' rail: the heading, a strip of every night's date, and the stage, where the rail (a
+ * canvas, lib/eventRail) runs behind a row you scroll sideways, the nights' cards hung above and
+ * below it. Sizes and places come from EventRail.tsx.
  */
 
 .section {
   position: relative;
+  padding: calc(var(--cell) * 6) 0 calc(var(--cell) * 5);
 }
 
-.track {
-  position: relative;
-}
-
-.stage {
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  height: 100svh;
-  overflow: hidden;
+.head,
+.dates,
+.empty {
+  max-width: var(--maxw);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+  box-sizing: content-box;
 }
 
 .head {
-  position: relative;
-  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px 32px;
-  max-width: var(--maxw);
-  margin-inline: auto;
-  padding: var(--bar-clear) var(--gutter) 0;
-  box-sizing: content-box;
 }
 
 .title {
   margin: 0;
-  font-size: clamp(40px, 6vw, 88px);
+  font-size: clamp(40px, 6vw, 120px);
   font-weight: 300;
   letter-spacing: -0.04em;
   line-height: 1;
@@ -46,7 +38,7 @@
   max-width: 44ch;
   margin: 12px 0 0;
   color: var(--ink-soft);
-  font-size: clamp(15px, 1.2vw, 19px);
+  font-size: clamp(15px, 1.2vw, 21px);
   line-height: 1.45;
 }
 
@@ -55,7 +47,7 @@
   align-items: baseline;
   gap: 18px;
   margin: 0 0 6px;
-  font-size: 15px;
+  font-size: clamp(15px, 0.75vw, 19px);
 }
 
 .count {
@@ -64,10 +56,134 @@
 }
 
 .empty {
-  max-width: var(--maxw);
-  margin: 40px auto 0;
-  padding-inline: var(--gutter);
+  margin-top: 40px;
   color: var(--ink-soft);
+}
+
+/* ---- The dates: a chip a night, the one nearest the middle lit, and the arrows ---------------- */
+
+.dates {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: calc(var(--cell) * 2.5);
+}
+
+.chips {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 2px;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+
+.chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border: 1px solid rgb(var(--frost-rgb) / 0.1);
+  border-radius: 999px;
+  background: rgb(var(--navy-rgb) / 0.7);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: clamp(14px, 0.7vw, 18px);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color 0.3s ease,
+    color 0.3s ease,
+    background-color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.chip[data-past] {
+  color: var(--ink-dim);
+}
+
+.chipDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--hue);
+  box-shadow: 0 0 8px rgb(var(--hue-rgb) / 0.7);
+}
+
+.chip[data-past] .chipDot {
+  opacity: 0.45;
+  box-shadow: none;
+}
+
+.chip[data-on] {
+  border-color: rgb(var(--hue-rgb) / 0.6);
+  background: rgb(var(--hue-rgb) / 0.12);
+  color: var(--ink);
+  box-shadow: 0 0 22px -6px rgb(var(--hue-rgb) / 0.7);
+}
+
+@media (hover: hover) {
+  .chip:hover {
+    border-color: rgb(var(--hue-rgb) / 0.45);
+    color: var(--ink);
+  }
+}
+
+.chip:focus-visible,
+.arrow:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.arrows {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.arrow {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgb(var(--frost-rgb) / 0.14);
+  border-radius: 50%;
+  background: rgb(var(--navy-rgb) / 0.7);
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+  cursor: pointer;
+  transition:
+    border-color 0.3s ease,
+    opacity 0.3s ease,
+    transform 0.3s var(--ease-out);
+}
+
+@media (hover: hover) {
+  .arrow:not(:disabled):hover {
+    border-color: rgb(var(--mint-rgb) / 0.6);
+    transform: scale(1.06);
+  }
+}
+
+.arrow:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* ---- The stage: the rail behind, the row of cards scrolling sideways over it ------------------- */
+
+.stage {
+  position: relative;
+  height: clamp(520px, 68vh, 820px);
+  margin-top: calc(var(--cell) * 1.5);
 }
 
 .canvas {
@@ -79,15 +195,66 @@
   pointer-events: none;
 }
 
-/* Everything hung on the rail, slid along with it. */
-.list {
+/* The row itself: scrolled by a swipe, a trackpad or a drag, with no bar of its own. A vertical
+   wheel still scrolls the page. */
+.scroller {
   position: absolute;
+  inset: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  cursor: grab;
+  touch-action: pan-x pan-y;
+}
+
+.scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.scroller[data-dragging] {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.scroller[data-dragging] .card {
+  pointer-events: none;
+}
+
+/* The ends fade, so the row reads as going on past the screen, until it doesn't. */
+.stage::before,
+.stage::after {
+  position: absolute;
+  z-index: 2;
   top: 0;
+  bottom: 0;
+  width: clamp(24px, 6vw, 120px);
+  content: '';
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+
+.stage::before {
   left: 0;
+  background: linear-gradient(90deg, var(--harbor), transparent);
+}
+
+.stage::after {
+  right: 0;
+  background: linear-gradient(270deg, var(--harbor), transparent);
+}
+
+.stage[data-start]::before,
+.stage[data-end]::after {
+  opacity: 0;
+}
+
+.list {
+  position: relative;
+  height: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
-  will-change: transform;
 }
 
 .today,
@@ -135,6 +302,7 @@
     transform 0.7s var(--ease-out),
     border-color 0.4s ease,
     box-shadow 0.4s ease;
+  -webkit-user-drag: none;
 }
 
 .night[data-side='below'] .card {
@@ -219,7 +387,7 @@
   align-items: baseline;
   gap: 10px;
   margin: 0 0 6px;
-  font-size: 13px;
+  font-size: clamp(13px, 0.8vw, 15px);
 }
 
 .date {
@@ -248,7 +416,7 @@
   display: -webkit-box;
   margin: 0;
   overflow: hidden;
-  font-size: clamp(16px, 1.25vw, 20px);
+  font-size: clamp(16px, 1.25vw, 24px);
   font-weight: 400;
   letter-spacing: -0.015em;
   line-height: 1.25;
@@ -261,45 +429,30 @@
   margin: 6px 0 0;
   overflow: hidden;
   color: var(--ink-dim);
-  font-size: 13px;
+  font-size: clamp(13px, 0.8vw, 15px);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* ---- Without motion: the stage is a row of cards to scroll sideways, the rail a plain line. ---- */
+@media (max-width: 700px) {
+  .stage {
+    height: clamp(500px, 74vh, 640px);
+  }
 
-.section[data-still] .stage {
-  position: static;
-  height: auto;
-  padding-bottom: calc(var(--cell) * 5);
-  overflow: visible;
+  .arrows {
+    display: none;
+  }
 }
 
-.section[data-still] .canvas,
-.section[data-still] .today,
-.section[data-still] .month {
-  display: none;
-}
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .night[data-side='below'] .card {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
 
-.section[data-still] .list {
-  position: static;
-  display: flex;
-  gap: 16px;
-  max-width: calc(var(--maxw) + 2 * var(--gutter));
-  margin: 40px auto 0;
-  padding: 24px var(--gutter) 8px;
-  overflow-x: auto;
-  border-top: 1px solid var(--rule-strong);
-  will-change: auto;
-}
-
-.section[data-still] .night {
-  position: static;
-  flex: none;
-  width: min(300px, 78vw);
-}
-
-.section[data-still] .card {
-  opacity: 1;
-  transform: none;
+  .night[data-past] .card {
+    opacity: 0.5;
+  }
 }

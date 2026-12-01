@@ -64,3 +64,22 @@ export function monthsBetween(start: string, end: string): { iso: string; label:
   }
   return months
 }
+
+/**
+ * When a night starts, in the visitor's own clock: its day, at the first time its time line gives
+ * ("6:00–7:30 PM" is 6 PM), or the start of the day when it gives none.
+ */
+export function startsAt(date: string, time: string): number {
+  const [year = 1970, monthIndex = 1, day = 1] = date.split('-').map(Number)
+  const match = time.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i)
+  let hours = 0
+  let minutes = 0
+  if (match) {
+    hours = Number(match[1])
+    minutes = Number(match[2] ?? 0)
+    const meridiem = (match[3] ?? time.match(/\b(am|pm)\b/i)?.[1] ?? '').toLowerCase()
+    if (meridiem === 'pm' && hours < 12) hours += 12
+    if (meridiem === 'am' && hours === 12) hours = 0
+  }
+  return new Date(year, monthIndex - 1, day, hours, minutes).getTime()
+}

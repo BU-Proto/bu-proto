@@ -20,14 +20,17 @@ export const BUILD_NIGHT = {
 /** The next event, set large at the top of the page. */
 export const NEXT_EVENT = {
   details: 'Details',
+  /** The live countdown's units, and what it says once the night has started. */
+  units: { days: 'd', hours: 'h', minutes: 'm', seconds: 's' },
+  starts: 'Starts in',
+  started: 'On now',
   /** How far off it is, in words: the one line that says "this is the next one". */
   when: (days: number) => (days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`),
 } as const
 
 export const EVENTS_LATER = 'Also coming up'
 
-/** The landing's events section: the giant words behind it, and its heading. */
-/** The landing's events: one line through the semester, today marked on it, each night hung off it. */
+/** The landing's events: one line through the semester to scroll sideways, today marked on it. */
 export const EVENT_RAIL = {
   title: 'Events',
   lede: 'Build nights, talks and demo night, on one line through the semester.',
@@ -35,6 +38,9 @@ export const EVENT_RAIL = {
   today: 'Today',
   empty: 'This semester’s nights are being planned now.',
   inviteOnly: 'Invite only',
+  datesLabel: 'Jump to a night',
+  earlier: 'Earlier nights',
+  later: 'Later nights',
   /** How far off a night is, in words, from today: 0 is today, negative is past. */
   when: (days: number) =>
     days < 0 ? 'Past' : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days < 14 ? `In ${days} days` : `In ${Math.round(days / 7)} weeks`,

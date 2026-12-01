@@ -474,7 +474,7 @@
 
 .latest .title {
   padding-top: 0;
-  font-size: clamp(36px, 5vw, 68px);
+  font-size: clamp(36px, 5vw, 112px);
   letter-spacing: -0.035em;
 }
 
