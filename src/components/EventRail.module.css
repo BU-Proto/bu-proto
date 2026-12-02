@@ -6,7 +6,7 @@
 
 .section {
   position: relative;
-  padding: calc(var(--cell) * 6) 0 calc(var(--cell) * 5);
+  padding-block: var(--section-y, calc(var(--cell) * 7));
 }
 
 .head,
@@ -19,43 +19,6 @@
   box-sizing: content-box;
 }
 
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px 32px;
-}
-
-.title {
-  margin: 0;
-  font-size: clamp(40px, 6vw, 120px);
-  font-weight: 300;
-  letter-spacing: -0.04em;
-  line-height: 1;
-}
-
-.lede {
-  max-width: 44ch;
-  margin: 12px 0 0;
-  color: var(--ink-soft);
-  font-size: clamp(15px, 1.2vw, 21px);
-  line-height: 1.45;
-}
-
-.meta {
-  display: flex;
-  align-items: baseline;
-  gap: 18px;
-  margin: 0 0 6px;
-  font-size: clamp(15px, 0.75vw, 19px);
-}
-
-.count {
-  color: var(--ink-dim);
-  font-variant-numeric: tabular-nums;
-}
-
 .empty {
   margin-top: 40px;
   color: var(--ink-soft);
@@ -65,7 +28,7 @@
 .next {
   position: relative;
   z-index: 1;
-  margin-top: calc(var(--cell) * 2.5);
+  margin-top: var(--head-gap, calc(var(--cell) * 3));
 }
 
 /* ---- The dates, under the rail: a chip a night, the one nearest the middle lit, the arrows ---- */
@@ -122,12 +85,10 @@
   height: 7px;
   border-radius: 50%;
   background: var(--hue);
-  box-shadow: 0 0 8px rgb(var(--hue-rgb) / 0.7);
 }
 
 .chip[data-past] .chipDot {
   opacity: 0.45;
-  box-shadow: none;
 }
 
 /* The next night's chip: its own colour, held a little brighter, as its thread is. */
@@ -138,9 +99,8 @@
 
 .chip[data-on] {
   border-color: rgb(var(--hue-rgb) / 0.6);
-  background: rgb(var(--hue-rgb) / 0.12);
+  background: rgb(var(--hue-rgb) / 0.1);
   color: var(--ink);
-  box-shadow: 0 0 22px -6px rgb(var(--hue-rgb) / 0.7);
 }
 
 @media (hover: hover) {
@@ -299,7 +259,6 @@
   margin-top: 16px;
   color: var(--ink);
   font-weight: 500;
-  text-shadow: 0 0 14px rgb(var(--frost-rgb) / 0.45);
 }
 
 .month {
@@ -316,11 +275,9 @@
 .card {
   display: block;
   overflow: hidden;
-  border: 1px solid rgb(var(--frost-rgb) / 0.09);
+  border: 1px solid var(--slab-edge);
   border-radius: var(--radius-media);
-  background:
-    linear-gradient(180deg, rgb(var(--hue-rgb) / 0.06), transparent 60%),
-    var(--navy);
+  background: var(--navy);
   color: var(--ink);
   text-decoration: none;
   opacity: 0;
@@ -349,7 +306,6 @@
 @media (hover: hover) {
   .night[data-shown] .card:hover {
     border-color: rgb(var(--hue-rgb) / 0.55);
-    box-shadow: 0 30px 70px -40px rgb(var(--hue-deep-rgb) / 0.95);
     opacity: 1;
     transform: translateY(-4px);
   }
@@ -391,7 +347,6 @@
   color: var(--hue);
   font-family: var(--font-mono);
   font-size: calc(var(--card-w, 280px) * 0.28);
-  text-shadow: 0 0 30px rgb(var(--hue-rgb) / 0.6);
 }
 
 .decode {

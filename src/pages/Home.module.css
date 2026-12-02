@@ -19,6 +19,12 @@
    landing that keeps to --maxw keeps to this. */
 .landing {
   --maxw: clamp(1176px, 80vw, 2240px);
+  /* One size for every section's title, one for its lede, one space between sections and one
+     gap under a heading, so the sections read as one page rather than a stack of parts. */
+  --title-size: clamp(44px, 5.4vw, 120px);
+  --lede-size: clamp(16px, 1.1vw, 22px);
+  --section-y: clamp(96px, 13vh, 168px);
+  --head-gap: clamp(36px, 5.5vh, 64px);
 }
 
 /* The page column, inside a full-bleed band. */
@@ -52,20 +58,12 @@
 }
 
 /* A heading inside a section: the next beat, the latest wins. */
-.subTitle {
-  margin: 0;
-  font-size: clamp(28px, 2.4vw, 60px);
-  font-weight: 300;
-  letter-spacing: -0.03em;
-  line-height: 1.05;
-}
-
 /* ---- The rhythm, drawn in the field's characters ------------------------------------------ */
 
 .rhythm {
   display: grid;
-  gap: clamp(40px, 7vh, 72px);
-  padding: clamp(72px, 12vh, 140px) 0 clamp(120px, 20vh, 220px);
+  gap: var(--head-gap);
+  padding-block: var(--section-y);
 }
 
 /* ---- Next up and Apply by ------------------------------------------------------------------- */
@@ -73,6 +71,8 @@
 /* Two panels. Next up sits over the events' rail (EventRail brings it in), lit in its night's
    colour, its date tied down to the line by a thread; Apply by is its own row under the rhythm,
    in iris. */
+/* Two panels, one surface: navy on the harbor with a hairline rim, and no glow. Colour stays with
+   what means something inside them: the night's date and kind, the days left. */
 .nextEvent,
 .applyBy {
   position: relative;
@@ -81,65 +81,18 @@
   gap: clamp(24px, 3.6vh, 40px);
   overflow: hidden;
   padding: clamp(24px, 2.6vw, 44px);
-  border: 1px solid rgb(var(--hue-rgb, var(--frost-rgb)) / 0.22);
+  border: 1px solid var(--slab-edge);
   border-radius: var(--radius);
-  background:
-    radial-gradient(80% 70% at 0% 0%, rgb(var(--hue-rgb, var(--frost-rgb)) / 0.09), transparent 70%),
-    rgb(var(--navy-rgb) / 0.6);
-  box-shadow: 0 50px 100px -70px rgb(var(--hue-deep-rgb, var(--iris-deep-rgb)) / 0.9);
+  background: var(--navy);
 }
 
-/* The next event's panel takes its night's colour from the event inside it. */
-.nextEvent:has([data-hue='sky']) {
-  --hue: var(--sky);
-  --hue-rgb: var(--sky-rgb);
-  --hue-deep-rgb: var(--sky-deep-rgb);
-}
-
-.nextEvent:has([data-hue='iris']) {
-  --hue: var(--iris);
-  --hue-rgb: var(--iris-rgb);
-  --hue-deep-rgb: var(--iris-deep-rgb);
-}
-
-.nextEvent:has([data-hue='rose']) {
-  --hue: var(--rose);
-  --hue-rgb: var(--rose-rgb);
-  --hue-deep-rgb: var(--rose-deep-rgb);
-}
-
-/* Next up, small and in its night's colour, as its thread is, a light breathing beside it. */
-.nextLabel {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+/* A panel's name, "Next up", "Apply by": small, in the soft ink, sentence case. */
+.panelLabel {
   margin: 0;
-  color: var(--hue, var(--ink));
-  font-size: clamp(14px, 0.75vw, 19px);
+  color: var(--ink-soft);
+  font-size: var(--lede-size, 17px);
   font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.nextLabel::before {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentColor;
-  box-shadow: 0 0 12px rgb(var(--hue-rgb, var(--frost-rgb)) / 0.9);
-  content: '';
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .nextLabel::before {
-    animation: breathe 2.2s ease-in-out infinite;
-  }
-}
-
-@keyframes breathe {
-  50% {
-    opacity: 0.35;
-  }
+  letter-spacing: -0.005em;
 }
 
 .nextHead {
@@ -180,19 +133,6 @@
   gap: clamp(16px, 2vw, 24px);
   /* The numeral's light top sits high in its line; this keeps it off the heading above. */
   margin: 12px 0 clamp(14px, 2.4vh, 24px);
-}
-
-/* The numeral in its night's colour, standing in that colour's light. */
-.date::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  top: -60%;
-  left: -18%;
-  width: clamp(280px, 30vw, 420px);
-  aspect-ratio: 1.3;
-  background: radial-gradient(closest-side, rgb(var(--hue-deep-rgb, var(--iris-deep-rgb)) / 0.26), transparent);
-  pointer-events: none;
 }
 
 .dateDay {
@@ -331,7 +271,6 @@
 
 .urgencyLit {
   color: var(--hue);
-  text-shadow: 0 0 10px rgb(var(--hue-rgb) / 0.7);
 }
 
 .urgencyRest {
@@ -466,27 +405,10 @@
   display: grid;
   /* minmax, so a wide tally on a small phone can't stretch the column past the screen. */
   grid-template-columns: minmax(0, 1fr);
-  gap: calc(var(--cell) * 3);
-  padding-block: calc(var(--cell) * 7);
 }
 
 .tally {
-  padding-inline: var(--gutter);
-}
-
-/* The tally stands in the warm light of the field's core: the record is the peak. */
-.wins::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  top: clamp(-160px, -14vh, -80px);
-  left: -12%;
-  width: min(1100px, 110%);
-  height: clamp(420px, 60vh, 600px);
-  background:
-    radial-gradient(closest-side at 30% 50%, rgb(var(--rose-deep-rgb) / 0.26), transparent),
-    radial-gradient(closest-side at 62% 54%, rgb(var(--iris-deep-rgb) / 0.16), transparent);
-  pointer-events: none;
+  padding: var(--section-y) var(--gutter);
 }
 
 /* ---- Join, back on the field ---------------------------------------------------------------- */

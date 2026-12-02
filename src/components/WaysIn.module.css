@@ -1,9 +1,9 @@
 /* The three ways in: a large line, "For anyone who…", its ending decoding in each way's colour,
    and three cards under it, each with its own live patch of the field. The way the line is on
-   lifts and lights; the others wait, dimmer. */
+   takes its colour on its rim and name; the others wait. */
 
 .ways {
-  padding: calc(var(--cell) * 7) var(--gutter);
+  padding: var(--section-y, calc(var(--cell) * 7)) var(--gutter);
 }
 
 .head,
@@ -13,7 +13,7 @@
 }
 
 .head {
-  margin-bottom: calc(var(--cell) * 4);
+  margin-bottom: var(--head-gap, calc(var(--cell) * 4));
 }
 
 /* The line: the lead in ink, the ending under it in its way's colour. The ending keeps room for
@@ -21,8 +21,8 @@
    endings change. */
 .line {
   margin: 0;
-  /* As big as the screen allows, and never so big that an ending won't fit one line of the column. */
-  font-size: clamp(40px, min(6.2vw, var(--maxw) / 15), 150px);
+  /* The landing's title size, and never so big that an ending won't fit one line of the column. */
+  font-size: min(var(--title-size, clamp(44px, 5.4vw, 120px)), var(--maxw) / 15);
   font-weight: 300;
   letter-spacing: -0.04em;
   line-height: 1.02;
@@ -36,18 +36,15 @@
   display: block;
   min-height: 1.02em;
   color: var(--hue);
-  text-shadow: 0 0 36px rgb(var(--hue-rgb) / 0.35);
-  transition:
-    color 0.6s ease,
-    text-shadow 0.6s ease;
+  transition: color 0.6s ease;
 }
 
 .lede {
   max-width: 46ch;
   margin: calc(var(--cell) * 1.5) 0 0;
   color: var(--ink-soft);
-  font-size: clamp(16px, 1.15vw, 27px);
-  line-height: 1.45;
+  font-size: var(--lede-size, clamp(16px, 1.1vw, 22px));
+  line-height: 1.5;
 }
 
 /* ---- The cards ---- */
@@ -64,33 +61,22 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid rgb(var(--frost-rgb) / 0.08);
+  border: 1px solid var(--slab-edge);
   border-radius: var(--radius);
-  background:
-    linear-gradient(180deg, rgb(var(--hue-rgb) / 0.05), transparent 55%),
-    var(--navy);
+  background: var(--navy);
   cursor: pointer;
-  transition:
-    transform 0.6s var(--ease-out),
-    border-color 0.5s ease,
-    box-shadow 0.6s ease,
-    opacity 0.5s ease;
+  transition: border-color 0.5s ease;
 }
 
 .way[data-on] {
-  border-color: rgb(var(--hue-rgb) / 0.5);
-  box-shadow:
-    0 0 0 1px rgb(var(--hue-rgb) / 0.12),
-    0 40px 90px -50px rgb(var(--hue-deep-rgb) / 0.95);
-  transform: translateY(-6px);
+  border-color: rgb(var(--hue-rgb) / 0.55);
 }
 
 /* The way's patch of the field, with its number in the corner. */
 .artBox {
   position: relative;
   aspect-ratio: 16 / 9;
-  border-bottom: 1px solid rgb(var(--frost-rgb) / 0.06);
-  background: radial-gradient(80% 90% at 50% 100%, rgb(var(--hue-rgb) / 0.12), transparent 70%);
+  border-bottom: 1px solid var(--slab-edge);
 }
 
 .art {
@@ -136,9 +122,7 @@
 }
 
 .offers {
-  display: grid;
-  gap: 6px;
-  margin: 18px 0 0;
+  margin: 20px 0 0;
   padding: 0;
   list-style: none;
   color: var(--ink-dim);
@@ -147,17 +131,10 @@
   transition: color 0.5s ease;
 }
 
+/* What each way offers, as ruled lines rather than bullets. */
 .offers li {
-  display: flex;
-  gap: 10px;
-}
-
-/* Each offer marked with the trail's own chevron, in the way's colour. */
-.offers li::before {
-  flex: none;
-  color: var(--hue);
-  font-family: var(--font-mono);
-  content: '>';
+  padding: 9px 0;
+  border-top: 1px solid var(--rule);
 }
 
 .way[data-on] .offers {
@@ -186,9 +163,5 @@
   .offers,
   .ending {
     transition: none;
-  }
-
-  .way[data-on] {
-    transform: none;
   }
 }

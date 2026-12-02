@@ -9,6 +9,7 @@ import { createEventRail, type RailNight, type RailThread, type RailView } from 
 import { eventPath } from '../lib/paths'
 import { reducedMotion } from '../lib/useInView'
 import { RevealWords } from './motion/RevealWords'
+import lui from './landing.module.css'
 import ui from './ui.module.css'
 import styles from './EventRail.module.css'
 
@@ -436,21 +437,16 @@ export function EventRail({ events, next, nextId }: { events: readonly ProtoEven
 
   return (
     <section className={styles.section} aria-labelledby="event-rail">
-      <header className={styles.head}>
-        <div>
-          <h2 id="event-rail" className={styles.title} data-reveal="words">
-            <RevealWords text={EVENT_RAIL.title} />
-          </h2>
-          <p className={styles.lede} data-reveal="rise">
-            {EVENT_RAIL.lede}
-          </p>
-        </div>
-        <p className={styles.meta} data-reveal="rise">
-          <span className={styles.count}>{String(count).padStart(2, '0')}</span>
+      <header className={`${styles.head} ${lui.sectionHead}`}>
+        <h2 id="event-rail" className={lui.sectionTitle} data-reveal="words">
+          <RevealWords text={EVENT_RAIL.title} />
+        </h2>
+        <div className={lui.sectionAside} data-reveal="rise">
+          <p className={lui.sectionLede}>{EVENT_RAIL.lede}</p>
           <Link className={ui.textLink} to="/events">
             {EVENT_RAIL.allEvents}
           </Link>
-        </p>
+        </div>
       </header>
 
       {next && (

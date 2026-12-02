@@ -126,17 +126,6 @@
   aspect-ratio: 20 / 13;
 }
 
-/* The cover throws a win's rose onto the harbor under it. */
-.media::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  border-radius: var(--radius-media);
-  box-shadow: 0 30px 80px -40px rgb(var(--hue-deep-rgb) / 0.7);
-  pointer-events: none;
-}
-
 .clip {
   position: absolute;
   inset: 0;
@@ -454,17 +443,31 @@
   width: 100%;
   max-width: calc(var(--maxw) + 2 * var(--gutter));
   margin-inline: auto;
-  padding: calc(var(--cell) * 4) var(--gutter) calc(var(--cell) * 5);
+  padding: var(--section-y, calc(var(--cell) * 5)) var(--gutter);
 }
 
+/* The heading as every section on the landing has it (landing.module.css .sectionHead). */
 .latest .head {
-  margin-bottom: calc(var(--cell) * 3);
+  flex-wrap: wrap;
+  gap: 20px clamp(32px, 6vw, 120px);
+  margin-bottom: var(--head-gap, calc(var(--cell) * 3));
 }
 
 .latest .title {
+  margin: 0;
   padding-top: 0;
-  font-size: clamp(36px, 5vw, 112px);
-  letter-spacing: -0.035em;
+  font-size: var(--title-size, clamp(36px, 5vw, 112px));
+  letter-spacing: -0.04em;
+}
+
+.latest .headAside {
+  gap: 14px;
+  width: min(100%, 24em);
+  font-size: var(--lede-size, 16px);
+}
+
+.latest .lede {
+  font-size: inherit;
 }
 
 .latest .grid {
@@ -484,10 +487,6 @@
 }
 
 @media (max-width: 812px) {
-  .latest .title {
-    font-size: clamp(36px, 11vw, 56px);
-  }
-
   .latest .grid {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -40,6 +40,41 @@
   }
 }
 
+/* ---- A section's heading: the same in every section ----
+   The title on the left; on the right a short lede with the section's one link under it, sitting
+   on the title's baseline. Sizes come from the landing's tokens (Home.module.css .landing). */
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px clamp(32px, 6vw, 120px);
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: var(--title-size, clamp(44px, 5.4vw, 120px));
+  font-weight: 300;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+}
+
+.sectionAside {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  width: min(100%, 24em);
+  font-size: var(--lede-size, clamp(16px, 1.1vw, 22px));
+}
+
+.sectionLede {
+  margin: 0;
+  color: var(--ink-soft);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
 /* ---- Type, in the site's own voice ---- */
 
 .h2 {

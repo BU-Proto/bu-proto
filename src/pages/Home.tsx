@@ -227,7 +227,7 @@ export function Home() {
           nextId={nextEvent?.id}
           next={
             <section className={styles.nextEvent} aria-labelledby="next-event">
-              <h3 id="next-event" className={styles.nextLabel} data-reveal="rise">
+              <h3 id="next-event" className={styles.panelLabel} data-reveal="rise">
                 {NEXT_UP.title}
               </h3>
               {nextEvent ? <NextEvent event={nextEvent} /> : <NoEvent />}
@@ -248,13 +248,13 @@ export function Home() {
         }
       >
         <section className={`${styles.column} ${styles.rhythm}`} aria-labelledby="rhythm">
-          <header className={lui.split}>
-            <h2 id="rhythm" className={styles.title} data-reveal="words">
+          <header className={lui.sectionHead}>
+            <h2 id="rhythm" className={lui.sectionTitle} data-reveal="words">
               <RevealWords text={RHYTHM_INTRO.title} />
             </h2>
-            <p className={lui.body} data-reveal="rise" style={after(220)}>
-              {RHYTHM_INTRO.lede}
-            </p>
+            <div className={lui.sectionAside} data-reveal="rise" style={after(220)}>
+              <p className={lui.sectionLede}>{RHYTHM_INTRO.lede}</p>
+            </div>
           </header>
 
           <RhythmScore />
@@ -262,7 +262,7 @@ export function Home() {
           {/* The rhythm's next real beats beyond Proto's own nights: the hackathons' deadlines. */}
           <section className={styles.applyBy} data-hue="iris" aria-labelledby="apply-by">
             <div className={styles.nextHead} data-reveal="rise">
-              <h3 id="apply-by" className={styles.subTitle}>
+              <h3 id="apply-by" className={styles.panelLabel}>
                 {NEXT_UP.applyBy}
               </h3>
               <Link className={ui.textLink} to="/hackathons">
