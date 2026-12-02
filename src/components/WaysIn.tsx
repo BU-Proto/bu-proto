@@ -151,9 +151,9 @@ function Life({ stage, open }: { stage: LifeStage; open: boolean }) {
 /**
  * The three ways in, led by how it feels to be each one: "For anyone who…" and an ending that
  * decodes into place, in turn from each way. Under it the ways are three rows of large type, and
- * the one the line is on unfolds: who it's for and what it gets, beside its tile, where the cells
- * spell the stage and then play it out (lib/lifeTile), with a line along its foot running down the
- * time till the next. Every open row is the same height and they fold and unfold together, so the
+ * the one the line is on unfolds: its name gives way to its tile, where the cells spell the name
+ * and then play the stage out (lib/lifeTile), so it's said once; who it's for and what it gets sit
+ * beside it, and a line along its foot runs down the time till the next. Every open row is the same height and they fold and unfold together, so the
  * page under them stays put. Resting the pointer on a row, clicking it or tabbing to it opens it
  * and holds the line there. On a phone a row opens only when tapped. Screen readers get the line's
  * still ending and each row as a button that opens it.
@@ -274,6 +274,7 @@ export function WaysIn() {
               <div className={styles.body} id={`${id}-body`} role="region" aria-labelledby={`${id}-name`} inert={!isOpen}>
                 <div className={styles.inner}>
                   <div className={styles.content}>
+                    <Life stage={STAGES[index] ?? 'start'} open={isOpen} />
                     <div className={styles.words}>
                       <p className={styles.who}>{track.who}</p>
                       <ul className={styles.offers}>
@@ -282,7 +283,6 @@ export function WaysIn() {
                         ))}
                       </ul>
                     </div>
-                    <Life stage={STAGES[index] ?? 'start'} open={isOpen} />
                   </div>
                 </div>
               </div>

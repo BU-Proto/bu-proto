@@ -49,8 +49,9 @@
 
 /* ---- The rows ----
    Ruled rows, each a button with its number, its name set large and, while it's folded, a few
-   words and a plus. The open one's name takes its colour, its plus turns to a minus and its body
-   unfolds. Every body is the same height (its tile sets it), and one folds as the next unfolds,
+   words and a plus. In the open one the name fades and its body unfolds up into the name's place:
+   the tile, whose cells spell the name, so it's said once, with who it's for and what it gets
+   beside it. Every body is the same height (its tile sets it), and one folds as the next unfolds,
    over the same time, so the page under them stays put. */
 
 .list {
@@ -61,6 +62,10 @@
 }
 
 .way {
+  --name-size: clamp(52px, 7.6vw, 176px);
+  --pad: clamp(18px, 2.6vh, 32px);
+  --indent: calc(clamp(13px, 0.75vw, 17px) * 2.4 + clamp(16px, 2vw, 32px));
+
   position: relative;
   border-top: 1px solid var(--rule);
 }
@@ -72,10 +77,10 @@
 
 .toggle {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: clamp(16px, 2vw, 32px);
   width: 100%;
-  padding: clamp(18px, 2.6vh, 32px) 0;
+  padding: var(--pad) 0;
   border: 0;
   background: none;
   color: inherit;
@@ -94,9 +99,11 @@
   border-radius: 6px;
 }
 
+/* The number, level with the top of the name, like an index. */
 .number {
   flex: none;
   width: 2.4em;
+  padding-top: calc(var(--name-size) * 0.1);
   color: var(--hue);
   font-size: clamp(13px, 0.75vw, 17px);
   font-variant-numeric: tabular-nums;
@@ -104,15 +111,22 @@
 
 .name {
   color: rgb(var(--frost-rgb) / 0.34);
-  font-size: clamp(52px, 7.6vw, 176px);
+  font-size: var(--name-size);
   font-weight: 300;
   letter-spacing: -0.045em;
   line-height: 0.9;
-  transition: color 0.5s ease;
+  transition:
+    color 0.5s ease,
+    opacity 0.35s ease 0.35s;
 }
 
+/* Open, the name gives way to the tile that spells it. */
 .way[data-open] .name {
   color: var(--hue);
+  opacity: 0;
+  transition:
+    color 0.5s ease,
+    opacity 0.2s ease;
 }
 
 @media (hover: hover) {
@@ -174,11 +188,15 @@
 .body {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 0.8s var(--ease-out);
+  transition:
+    grid-template-rows 0.8s var(--ease-out),
+    margin-top 0.8s var(--ease-out);
 }
 
+/* Open, it rises into the name's place: its top where the name's top was. */
 .way[data-open] .body {
   grid-template-rows: 1fr;
+  margin-top: calc(var(--name-size) * -0.9 - var(--pad));
 }
 
 .inner {
@@ -186,13 +204,14 @@
   overflow: hidden;
 }
 
-/* Who it's for and what it gets, beside the tile, set in from the number. */
+/* The tile where the name was, set in from the number like it; who it's for and what it gets
+   beside it, down to the tile's foot. */
 .content {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   align-items: end;
   gap: clamp(32px, 5vw, 112px);
-  padding: 0 0 clamp(28px, 4.4vh, 52px) calc(clamp(13px, 0.75vw, 17px) * 2.4 + clamp(16px, 2vw, 32px));
+  padding: 0 0 clamp(28px, 4.4vh, 52px) var(--indent);
   opacity: 0;
   transition: opacity 0.3s ease;
 }
@@ -275,11 +294,11 @@
   }
 }
 
-/* ---- A phone: the tile under the words, no tags, a smaller name ---- */
+/* ---- A phone: the words under the tile, no tags, a smaller name ---- */
 
 @media (max-width: 860px) {
-  .name {
-    font-size: clamp(48px, 14vw, 72px);
+  .way {
+    --name-size: clamp(48px, 14vw, 72px);
   }
 
   .tag {
@@ -289,7 +308,6 @@
   .content {
     grid-template-columns: minmax(0, 1fr);
     gap: 20px;
-    padding-left: 0;
   }
 }
 
