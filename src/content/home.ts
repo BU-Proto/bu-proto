@@ -25,6 +25,8 @@ export interface Track {
   /** Down the stair the light warms, as it does across the field: Start sky, Launch rose. */
   hue: Hue
   who: string
+  /** A few words beside its name while its row is folded. */
+  tag: string
   /** Endings for the landing's "For anyone who…", in this track's colour. */
   feelings: readonly string[]
   offers: readonly string[]
@@ -37,8 +39,6 @@ export const TRACKS_INTRO = {
   /** Its ending for screen readers, and when nothing moves. */
   still: 'wants to make something',
   lede: 'Three ways in. Pick the one that feels like you today, and move whenever you like.',
-  /** Each strip's button, for a keyboard or a screen reader. */
-  show: (name: string) => `Show ${name}`,
 } as const
 
 export const TRACKS: readonly Track[] = [
@@ -47,6 +47,7 @@ export const TRACKS: readonly Track[] = [
     glyph: '○',
     hue: 'sky',
     who: 'Any major, any year, no experience needed. Bring an idea, half of one, or just curiosity.',
+    tag: 'Any major, no experience needed',
     feelings: ['has an idea they can’t shake', 'is curious where it could go', 'hasn’t built anything, yet'],
     offers: [
       'Beginner workshops',
@@ -59,6 +60,7 @@ export const TRACKS: readonly Track[] = [
     glyph: '>',
     hue: 'iris',
     who: 'Code, hardware, design, a deck: if you like making things, there’s a team for it.',
+    tag: 'A team for whatever you make',
     feelings: ['can’t stop tinkering', 'would rather just build it', 'loses track of time building'],
     offers: ['Team matching', 'Group trips to HackMIT, PennApps and more'],
   },
@@ -67,6 +69,7 @@ export const TRACKS: readonly Track[] = [
     glyph: '_',
     hue: 'rose',
     who: 'For anyone with a startup idea, and the people who want to build it with them.',
+    tag: 'For an idea that could be a company',
     feelings: ['wants to start something', 'sees a problem worth fixing', 'thinks it could be a company'],
     offers: ['Founder talks', 'People who can build it with you', 'A path into BU’s startup programs, Spark! and Innovate@BU'],
   },

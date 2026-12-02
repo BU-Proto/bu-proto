@@ -1,6 +1,6 @@
 /* The three ways in: a large line, "For anyone who…", its ending decoding in each way's colour,
-   and three cards under it, each with its own live patch of the field. The way the line is on
-   takes its colour on its rim and name; the others wait. */
+   and three rows of large type under it. The way the line is on unfolds: who it's for and what it
+   gets beside its tile, where the cells spell the stage and play it out (lib/lifeTile). */
 
 .ways {
   padding: var(--section-y, calc(var(--cell) * 7)) var(--gutter);
@@ -47,169 +47,171 @@
   line-height: 1.5;
 }
 
-/* ---- The strips ----
-   Three strips side by side, as tall as the screen comfortably allows. The open one takes five
-   parts of the width to the folded ones' one each, and they slide between. Its patch of the field
-   and its words are laid out at an open strip's width whatever the strip's own width, so nothing
-   redraws or re-wraps as it slides: a strip only shows more or less of them. */
+/* ---- The rows ----
+   Ruled rows, each a button with its number, its name set large and, while it's folded, a few
+   words and a plus. The open one's name takes its colour, its plus turns to a minus and its body
+   unfolds. Every body is the same height (its tile sets it), and one folds as the next unfolds,
+   over the same time, so the page under them stays put. */
 
 .list {
-  --gap: clamp(8px, 0.9vw, 16px);
-
-  container-type: inline-size;
-  display: flex;
-  gap: var(--gap);
-  height: clamp(460px, 66vh, 680px);
-  margin-block: 0;
+  margin: 0;
   padding: 0;
+  border-bottom: 1px solid var(--rule);
   list-style: none;
 }
 
 .way {
-  /* An open strip's width: five sevenths of the row, less its share of the gaps. */
-  --open-w: calc((100cqw - 2 * var(--gap)) * 5 / 7);
-
   position: relative;
-  flex: 1 1 0;
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--slab-edge);
-  border-radius: var(--radius);
-  background: var(--navy);
-  cursor: pointer;
-  transition:
-    flex-grow 0.8s var(--ease-out),
-    border-color 0.5s ease;
+  border-top: 1px solid var(--rule);
 }
 
-.way[data-open] {
-  flex-grow: 5;
-  border-color: rgb(var(--hue-rgb) / 0.5);
+.rowHead {
+  margin: 0;
+  font: inherit;
+}
+
+.toggle {
+  display: flex;
+  align-items: baseline;
+  gap: clamp(16px, 2vw, 32px);
+  width: 100%;
+  padding: clamp(18px, 2.6vh, 32px) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.way[data-open] .toggle {
   cursor: default;
 }
 
-@media (hover: hover) {
-  .way:not([data-open]):hover {
-    border-color: rgb(var(--hue-rgb) / 0.3);
-  }
-}
-
-.way:has(.pick:focus-visible) {
+.toggle:focus-visible {
   outline: 2px solid var(--frost);
-  outline-offset: 3px;
-}
-
-/* The key's button: out of sight, over the strip's own label. */
-.pick {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-/* Desktop: the body and its inner box step aside, so their parts sit on the strip itself. */
-.body,
-.inner {
-  display: contents;
-}
-
-/* The way's patch of the field, across the top. */
-.artBox {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: var(--open-w);
-  height: 56%;
-  border-bottom: 1px solid var(--slab-edge);
-}
-
-.art {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  font-family: var(--font-mono);
+  outline-offset: 4px;
+  border-radius: 6px;
 }
 
 .number {
-  position: absolute;
-  z-index: 1;
-  top: 16px;
-  left: 18px;
+  flex: none;
+  width: 2.4em;
   color: var(--hue);
-  font-size: clamp(13px, 0.7vw, 16px);
+  font-size: clamp(13px, 0.75vw, 17px);
   font-variant-numeric: tabular-nums;
 }
 
-/* A folded strip's name, up its side from the foot. */
-.spine {
-  position: absolute;
-  bottom: clamp(20px, 1.8vw, 30px);
-  left: clamp(14px, 1.3vw, 24px);
-  color: var(--ink-soft);
-  font-size: clamp(30px, 2.8vw, 64px);
+.name {
+  color: rgb(var(--frost-rgb) / 0.34);
+  font-size: clamp(52px, 7.6vw, 176px);
   font-weight: 300;
-  letter-spacing: -0.03em;
-  line-height: 1;
-  white-space: nowrap;
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  /* Back in once the strip has folded and its words have gone, so the two never overlap. */
-  transition:
-    opacity 0.35s ease 0.4s,
-    color 0.3s ease;
+  letter-spacing: -0.045em;
+  line-height: 0.9;
+  transition: color 0.5s ease;
 }
 
-.way[data-open] .spine {
-  opacity: 0;
-  transition:
-    opacity 0.15s ease,
-    color 0.3s ease;
+.way[data-open] .name {
+  color: var(--hue);
 }
 
 @media (hover: hover) {
-  .way:not([data-open]):hover .spine {
-    color: var(--ink);
+  .way:not([data-open]) .toggle:hover .name {
+    color: rgb(var(--frost-rgb) / 0.62);
   }
 }
 
-/* An open strip's words, under its patch: its name and who it's for, and beside them what it gets. */
-.words {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  align-items: end;
-  gap: 20px clamp(28px, 3vw, 64px);
-  width: var(--open-w);
-  height: 44%;
-  padding: clamp(20px, 2vw, 36px) clamp(22px, 2.2vw, 40px);
+/* Folded: a few words, then a plus, at the far end. */
+.end {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: clamp(16px, 2vw, 32px);
+  margin-left: auto;
+}
+
+.tag {
+  color: var(--ink-dim);
+  font-size: var(--lede-size, 17px);
+  white-space: nowrap;
+  transition: opacity 0.35s ease;
+}
+
+.way[data-open] .tag {
   opacity: 0;
-  transition: opacity 0.15s ease;
 }
 
-.way[data-open] .words {
+/* The plus, its upright folding away into a minus as the row opens. */
+.sign {
+  position: relative;
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+.sign::before,
+.sign::after {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: 1.25px;
+  margin-top: -0.6px;
+  background: var(--ink-dim);
+  content: '';
+  transition: transform 0.5s var(--ease-out);
+}
+
+.sign::after {
+  transform: rotate(90deg);
+}
+
+.way[data-open] .sign::after {
+  transform: rotate(90deg) scaleX(0);
+}
+
+/* The body unfolds by its grid row, 0fr to 1fr, so it can open to its own height. */
+.body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.8s var(--ease-out);
+}
+
+.way[data-open] .body {
+  grid-template-rows: 1fr;
+}
+
+.inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Who it's for and what it gets, beside the tile, set in from the number. */
+.content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: end;
+  gap: clamp(32px, 5vw, 112px);
+  padding: 0 0 clamp(28px, 4.4vh, 52px) calc(clamp(13px, 0.75vw, 17px) * 2.4 + clamp(16px, 2vw, 32px));
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.way[data-open] .content {
   opacity: 1;
-  transition: opacity 0.5s ease 0.35s;
+  transition: opacity 0.6s ease 0.25s;
 }
 
-.name {
-  margin: 0;
-  color: var(--hue);
-  font-size: clamp(40px, 3.6vw, 88px);
-  font-weight: 300;
-  letter-spacing: -0.04em;
-  line-height: 1;
+.words {
+  display: grid;
+  gap: clamp(20px, 3vh, 32px);
 }
 
 .who {
   max-width: 34ch;
-  margin: 14px 0 0;
+  margin: 0;
   color: var(--ink-soft);
-  font-size: var(--lede-size, clamp(15px, 1vw, 20px));
+  font-size: clamp(17px, 1.35vw, 28px);
   line-height: 1.5;
   text-wrap: pretty;
 }
@@ -220,12 +222,12 @@
   padding: 0;
   list-style: none;
   color: var(--ink-soft);
-  font-size: clamp(14px, 0.85vw, 19px);
+  font-size: clamp(14px, 0.9vw, 19px);
   line-height: 1.4;
 }
 
 .offers li {
-  padding: 10px 0;
+  padding: 11px 0;
   border-top: 1px solid var(--rule);
 }
 
@@ -233,10 +235,28 @@
   border-bottom: 1px solid var(--rule);
 }
 
-/* The time till the line moves on: a hairline in the way's colour, drawn along the foot. */
+/* The tile: the way's colour, its board of cells over it, the board's own 8:5. */
+.tile {
+  position: relative;
+  aspect-ratio: 8 / 5;
+  overflow: hidden;
+  border-radius: var(--radius-media);
+  background: var(--hue);
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+/* The time till the line moves on: a hairline in the way's colour, drawn along the row's foot. */
 .timer {
   position: absolute;
-  bottom: 0;
+  bottom: -1px;
   left: 0;
   width: 100%;
   height: 2px;
@@ -255,99 +275,37 @@
   }
 }
 
-/* ---- A phone: the strips stack, and the open one opens downward ---- */
+/* ---- A phone: the tile under the words, no tags, a smaller name ---- */
 
 @media (max-width: 860px) {
-  .list {
-    flex-direction: column;
-    height: auto;
-  }
-
-  .way {
-    --open-w: 100%;
-
-    display: grid;
-    flex: none;
-    grid-template-rows: auto 0fr;
-    transition:
-      grid-template-rows 0.6s var(--ease-out),
-      border-color 0.5s ease;
-  }
-
-  .way[data-open] {
-    grid-template-rows: auto 1fr;
-  }
-
-  /* The folded label reads across: "01 Start", and stays as the open way's heading. */
-  .tab {
-    display: flex;
-    align-items: baseline;
-    gap: 12px;
-    padding: 18px 20px;
-  }
-
-  .number,
-  .spine {
-    position: static;
-  }
-
-  .spine {
-    font-size: 30px;
-    writing-mode: horizontal-tb;
-    transform: none;
-  }
-
-  .way[data-open] .spine {
-    color: var(--hue);
-    opacity: 1;
-  }
-
-  .body {
-    display: block;
-    min-height: 0;
-    overflow: hidden;
-  }
-
-  .inner {
-    display: block;
-  }
-
-  .artBox {
-    position: relative;
-    width: 100%;
-    height: auto;
-    aspect-ratio: 16 / 9;
-    border-top: 1px solid var(--slab-edge);
-  }
-
-  .words {
-    position: static;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    width: auto;
-    height: auto;
-    padding: 18px 20px 22px;
-  }
-
-  /* The label above already names it. */
   .name {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+    font-size: clamp(48px, 14vw, 72px);
   }
 
-  .who {
-    margin: 0;
+  .tag {
+    display: none;
+  }
+
+  .content {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    padding-left: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .ending {
+    min-height: 2.04em;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .way,
-  .spine,
-  .words,
-  .way[data-open] .words,
+  .name,
+  .tag,
+  .sign::after,
+  .body,
+  .content,
+  .way[data-open] .content,
   .ending {
     transition: none;
   }

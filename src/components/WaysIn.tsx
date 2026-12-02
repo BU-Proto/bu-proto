@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { TRACKS, TRACKS_INTRO } from '../content/home'
-import type { Hue } from '../content/types'
-import { createWayField, type WayField, type WayMode } from '../lib/wayField'
+import { createLifeTile, type LifeStage, type LifeTile } from '../lib/lifeTile'
 import { reducedMotion, useInView } from '../lib/useInView'
 import ui from './ui.module.css'
 import styles from './WaysIn.module.css'
 
-/** Each way's patch of the field: Start sparks, Build writes, Launch rises. */
-const MODES: readonly WayMode[] = ['spark', 'make', 'rise']
+/** Each way's game of life: Start's seed grows, Build's machine is built and fires, Launch's ships fly. */
+const STAGES: readonly LifeStage[] = ['start', 'build', 'launch']
 
 /** The line's endings in turn, a way at a time: Start, Build, Launch, then each one's next. */
 const SEQUENCE = Array.from({ length: Math.max(...TRACKS.map((track) => track.feelings.length)) }, (_, round) =>
@@ -18,12 +17,15 @@ const SEQUENCE = Array.from({ length: Math.max(...TRACKS.map((track) => track.fe
 const HOLD_MS = 3400
 /** How long a tap keeps the line on the way it chose, where there's no hover to hold it. */
 const TAP_HOLD_MS = 7000
-/** How long the pointer rests on a folded strip before it opens, so passing over one doesn't. */
-const HOVER_MS = 140
+/** How long the pointer rests on a folded row before it opens, so passing over one doesn't. */
+const HOVER_MS = 220
+/** The glyphs an ending decodes through, and how fast its letters land. */
+const DECODE_GLYPHS = ".,:;'-~=+<>*xo%#@"
+const LETTER_MS = 26
 
 /**
- * A phone, where the strips stack. There they open only when tapped: opening one by one as the line
- * turned would push everything under them up and down while it's being read.
+ * A phone, where the rows open only when tapped: opening one by one as the line turned would push
+ * everything under them up and down while it's being read.
  */
 const STACKED = '(max-width: 860px)'
 const watchStacked = (change: () => void) => {
@@ -32,9 +34,6 @@ const watchStacked = (change: () => void) => {
   return () => query.removeEventListener('change', change)
 }
 const isStacked = () => window.matchMedia(STACKED).matches
-/** The glyphs an ending decodes through, and how fast its letters land. */
-const DECODE_GLYPHS = ".,:;'-~=+<>*xo%#@"
-const LETTER_MS = 26
 
 /**
  * The line's ending, decoding into place: each letter lands left to right out of loose glyphs.
@@ -70,77 +69,94 @@ function Ending({ text, hue }: { text: string; hue: string }) {
   return <span ref={ref} className={styles.ending} data-hue={hue} aria-hidden="true" />
 }
 
-/** A way's live patch of the field, run only while it's on screen. */
-function WayArt({ mode, hue, on }: { mode: WayMode; hue: Hue; on: boolean }) {
+/**
+ * A way's tile: its game of life (lib/lifeTile), run only while its row is open and on screen, and
+ * started over from the word each time the row opens. The pointer brings cells to life.
+ */
+function Life({ stage, open }: { stage: LifeStage; open: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const field = useRef<WayField | null>(null)
+  const tile = useRef<{ engine: LifeTile | null; open: boolean; sync: () => void }>({ engine: null, open, sync: () => undefined })
 
   useEffect(() => {
     const canvas = canvasRef.current
+    const shared = tile.current
     if (!canvas) return
     const still = reducedMotion()
-    const engine = createWayField(canvas, { mode, hue, still })
+    const engine = createLifeTile(canvas, { stage, still })
     if (!engine) return
-    field.current = engine
     const loop = { id: 0, onScreen: false }
     const tick = (now: number) => {
       loop.id = requestAnimationFrame(tick)
       engine.frame(now)
     }
     const sync = () => {
-      const run = !still && loop.onScreen && !document.hidden
+      const run = !still && loop.onScreen && shared.open && !document.hidden
       if (run && !loop.id) loop.id = requestAnimationFrame(tick)
       else if (!run && loop.id) {
         cancelAnimationFrame(loop.id)
         loop.id = 0
       }
     }
-    const sizes = new ResizeObserver(() => engine.resize())
+    shared.engine = engine
+    shared.sync = sync
+    const sizes = new ResizeObserver(() => {
+      engine.resize()
+      engine.frame(performance.now())
+    })
     sizes.observe(canvas)
-    void document.fonts?.load(`16px ${getComputedStyle(canvas).fontFamily}`).then(
-      () => engine.resize(),
-      () => undefined,
-    )
     const screen = new IntersectionObserver(([entry]) => {
       loop.onScreen = entry?.isIntersecting ?? false
       sync()
     })
     screen.observe(canvas)
-    const card = canvas.closest('li')
+    // A mouse brings cells to life as it passes; a finger, where it taps (a drag still scrolls).
     const move = (event: PointerEvent) => {
-      const box = canvas.getBoundingClientRect()
-      engine.pointer(event.clientX - box.left, event.clientY - box.top)
+      if (event.pointerType !== 'touch') engine.paint(event.offsetX, event.offsetY)
     }
-    const leave = () => engine.pointer(null)
-    card?.addEventListener('pointermove', move)
-    card?.addEventListener('pointerleave', leave)
+    const down = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') engine.paint(event.offsetX, event.offsetY)
+    }
+    canvas.addEventListener('pointermove', move)
+    canvas.addEventListener('pointerdown', down)
     document.addEventListener('visibilitychange', sync)
     return () => {
       cancelAnimationFrame(loop.id)
       sizes.disconnect()
       screen.disconnect()
-      card?.removeEventListener('pointermove', move)
-      card?.removeEventListener('pointerleave', leave)
+      canvas.removeEventListener('pointermove', move)
+      canvas.removeEventListener('pointerdown', down)
       document.removeEventListener('visibilitychange', sync)
-      field.current = null
+      shared.engine = null
+      shared.sync = () => undefined
     }
-  }, [mode, hue])
+  }, [stage])
 
   useEffect(() => {
-    field.current?.active(on)
-  }, [on])
+    const current = tile.current
+    current.open = open
+    if (open && current.engine) {
+      current.engine.restart()
+      current.engine.frame(performance.now())
+    }
+    current.sync()
+  }, [open])
 
-  return <canvas ref={canvasRef} className={styles.art} aria-hidden="true" />
+  return (
+    <div className={styles.tile} aria-hidden="true">
+      <canvas ref={canvasRef} className={styles.canvas} />
+    </div>
+  )
 }
 
 /**
  * The three ways in, led by how it feels to be each one: "For anyone who…" and an ending that
- * decodes into place, in turn from each way. Under it the ways are three strips side by side, and
- * the one the line is on opens wide: its own live patch of the field, its name, who it's for and
- * what it gets, with a line along its foot running down the time till the next. The other two
- * fold to their number and their name, set up the strip. Resting the pointer on a strip, tapping
- * it or tabbing to it opens it and holds the line there. On a phone they stack, and one opens
- * downwards when it's tapped. Screen readers get the line's still ending and every way in full.
+ * decodes into place, in turn from each way. Under it the ways are three rows of large type, and
+ * the one the line is on unfolds: who it's for and what it gets, beside its tile, where the cells
+ * spell the stage and then play it out (lib/lifeTile), with a line along its foot running down the
+ * time till the next. Every open row is the same height and they fold and unfold together, so the
+ * page under them stays put. Resting the pointer on a row, clicking it or tabbing to it opens it
+ * and holds the line there. On a phone a row opens only when tapped. Screen readers get the line's
+ * still ending and each row as a button that opens it.
  */
 export function WaysIn() {
   const [ref, inView] = useInView<HTMLElement>('0px 0px -15% 0px', 0, true)
@@ -148,8 +164,8 @@ export function WaysIn() {
   const [held, setHeld] = useState<number | null>(null)
   const [moving] = useState(() => typeof window !== 'undefined' && !reducedMotion())
   const stacked = useSyncExternalStore(watchStacked, isStacked, () => false)
-  // The strips follow the line as it turns, side by side; stacked, or without motion, the way
-  // that's open is the one last chosen.
+  // The rows follow the line as it turns; on a phone, or without motion, the open one is the one
+  // last chosen.
   const [chosen, setChosen] = useState(0)
   const current = SEQUENCE[step] ?? SEQUENCE[0]!
   const way = current.way
@@ -212,6 +228,7 @@ export function WaysIn() {
       <ol className={styles.list}>
         {TRACKS.map((track, index) => {
           const isOpen = index === open
+          const id = `way-${index + 1}`
           return (
             <li
               key={track.name}
@@ -230,48 +247,46 @@ export function WaysIn() {
                 window.clearTimeout(hoverTimer.current)
                 setHeld(null)
               }}
-              onClick={() => {
-                hold(index)
-                window.clearTimeout(tapTimer.current)
-                if (moving) tapTimer.current = window.setTimeout(() => setHeld(null), TAP_HOLD_MS)
-              }}
             >
-              {/* A key's way in: the strip opens as its button takes focus. */}
-              <button
-                type="button"
-                className={styles.pick}
-                aria-pressed={isOpen}
-                onFocus={(event) => {
-                  if (event.currentTarget.matches(':focus-visible')) hold(index)
-                }}
-                onBlur={() => setHeld(null)}
-              >
-                {TRACKS_INTRO.show(track.name)}
-              </button>
-              {/* Folded: its number and its name, up the strip. */}
-              <div className={styles.tab} aria-hidden="true">
-                <span className={styles.number}>{String(index + 1).padStart(2, '0')}</span>
-                <span className={styles.spine}>{track.name}</span>
-              </div>
-              <div className={styles.body}>
+              <h3 className={styles.rowHead}>
+                <button
+                  type="button"
+                  id={`${id}-name`}
+                  className={styles.toggle}
+                  aria-expanded={isOpen}
+                  aria-controls={`${id}-body`}
+                  onClick={() => {
+                    hold(index)
+                    window.clearTimeout(tapTimer.current)
+                    if (moving) tapTimer.current = window.setTimeout(() => setHeld(null), TAP_HOLD_MS)
+                  }}
+                >
+                  <span className={styles.number} aria-hidden="true">
+                    {String(index + 1).padStart(2, '0')}
+                  </span>
+                  <span className={styles.name}>{track.name}</span>
+                  <span className={styles.end} aria-hidden="true">
+                    <span className={styles.tag}>{track.tag}</span>
+                    <span className={styles.sign} />
+                  </span>
+                </button>
+              </h3>
+              <div className={styles.body} id={`${id}-body`} role="region" aria-labelledby={`${id}-name`} inert={!isOpen}>
                 <div className={styles.inner}>
-                  <div className={styles.artBox}>
-                    <WayArt mode={MODES[index] ?? 'spark'} hue={track.hue} on={isOpen} />
-                  </div>
-                  <div className={styles.words}>
-                    <div className={styles.about}>
-                      <h3 className={styles.name}>{track.name}</h3>
+                  <div className={styles.content}>
+                    <div className={styles.words}>
                       <p className={styles.who}>{track.who}</p>
+                      <ul className={styles.offers}>
+                        {track.offers.map((offer) => (
+                          <li key={offer}>{offer}</li>
+                        ))}
+                      </ul>
                     </div>
-                    <ul className={styles.offers}>
-                      {track.offers.map((offer) => (
-                        <li key={offer}>{offer}</li>
-                      ))}
-                    </ul>
+                    <Life stage={STAGES[index] ?? 'start'} open={isOpen} />
                   </div>
                 </div>
               </div>
-              {/* The time till the line moves on, run down along the open strip's foot. */}
+              {/* The time till the line moves on, run down along the open row's foot. */}
               {follows && isOpen && inView && held === null && (
                 <span key={step} className={styles.timer} style={{ '--hold': `${HOLD_MS}ms` } as CSSProperties} aria-hidden="true" />
               )}
