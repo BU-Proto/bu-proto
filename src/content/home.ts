@@ -107,7 +107,7 @@ export const JOURNEY = {
     {
       name: 'Ship',
       text: 'Show it at demo night or take it to a hackathon. Then start the next one.',
-      scene: 'It goes up with the others, and out to the people who use it.',
+      scene: "It's the piece something bigger was missing.",
     },
   ],
   /** Beside the steps, until the scene has been played with: how to. */

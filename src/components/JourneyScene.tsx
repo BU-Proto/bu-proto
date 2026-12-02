@@ -9,9 +9,9 @@ const HUES = ['sky', 'iris', 'rose', 'frost'] as const
 
 /**
  * Left alone on the section, how long the story rests on each step before moving on by itself (ms):
- * Ship longer, for its copies to reach everyone.
+ * Ship longer, for the square to go in and the bigger puzzle to close.
  */
-const AUTO_MS = [4200, 4500, 4500, 8000] as const
+const AUTO_MS = [4200, 4500, 4500, 6000] as const
 
 /** Step numbers as the rest of the landing shows them: 01, 02. */
 const stepNumber = (index: number) => String(index + 1).padStart(2, '0')
@@ -30,7 +30,7 @@ function storyAt(q: number): number {
 /**
  * Show up, team up, build, ship: one scene that holds the screen while the page scrolls past it,
  * a puzzle in glyphs (see lib/journeyScene): your piece, then the others' fitting to it, the four
- * turning into one thing, and that going up with the rest and out to the people who use it. Beside it the
+ * turning into one thing, and that going into the gap in something bigger and finishing it. Beside it the
  * four steps, the one it's on lit and told, and under it a line saying what the picture shows.
  * Screen readers get the steps.
  */

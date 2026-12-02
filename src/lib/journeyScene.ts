@@ -3,13 +3,12 @@
 // of where other pieces could go. Team up: three more pieces, each its own colour, come in from
 // the edges and click into place, and the picture (a ring, the field's own figure) is whole.
 // Build: the seams close and the four colours mix into one thing; now and then a patch goes rough
-// and is done again. Ship: the finished square goes up on the shelf beside what was made before,
-// and goes out from there to a crowd of people under it, drawn as little glyph figures: a copy of
-// it flies down to each in turn, and each one lights up in a team colour and cheers as theirs lands,
-// then holds it; now and then a cheer runs across them. Pure drawing: JourneyScene.tsx runs it.
+// and is done again. Ship: the square shrinks to a piece's size and lifts; a bigger puzzle comes
+// together under it, eight finished projects and one empty gap; the square drops into the gap, and
+// as it lands the whole bigger puzzle lights up. Pure drawing: JourneyScene.tsx runs it.
 
 import { hash } from './glyphArt'
-import { FROST, GLYPH_HUES, cssColor, drawAtlas, drawSprite, glyphOf, noise, type Atlas } from './glyphAtlas'
+import { FROST, GLYPH_HUES, drawAtlas, drawSprite, glyphOf, noise, type Atlas } from './glyphAtlas'
 
 export interface JourneyOptions {
   /** Reduced motion: whole stages only, each one a still picture. */
@@ -29,7 +28,7 @@ export interface JourneyScene {
   story(at: number): void
   /** The pointer at (x, y) in CSS pixels from the canvas's top left, or null when it leaves. */
   pointer(x: number | null, y?: number): void
-  /** A press: a ripple out from it, the piece under it lifts, and a person under it cheers. */
+  /** A press: a ripple out from it, and the piece under it lifts. */
   tap(x: number, y: number): void
 }
 
@@ -84,12 +83,50 @@ function toSegment(u: number, v: number, ax: number, ay: number, bx: number, by:
   const along = clamp01(((u - ax) * dx + (v - ay) * dy) / (dx * dx + dy * dy))
   return Math.hypot(u - ax - along * dx, v - ay - along * dy)
 }
-/** The field's three figures (the ways in's glyphs). */
+/** The project's picture: a ring, the field's own figure. */
 const RING: Picture = (u, v) => stroke(Math.abs(Math.hypot(u - 0.5, v - 0.5) - 0.28))
 const CHEVRON: Picture = (u, v) => stroke(Math.min(toSegment(u, v, 0.34, 0.24, 0.66, 0.5), toSegment(u, v, 0.66, 0.5, 0.34, 0.76)))
-const BAR: Picture = (u, v) => stroke(toSegment(u, v, 0.24, 0.66, 0.76, 0.66))
-/** What's already on the shelf when this one goes up. */
-const SHELF: readonly Picture[] = [BAR, CHEVRON]
+const BAR: Picture = (u, v) => stroke(toSegment(u, v, 0.24, 0.5, 0.76, 0.5))
+const DIAMOND: Picture = (u, v) => stroke(Math.abs(Math.abs(u - 0.5) + Math.abs(v - 0.5) - 0.28))
+const PLUS: Picture = (u, v) => stroke(Math.min(toSegment(u, v, 0.5, 0.24, 0.5, 0.76), toSegment(u, v, 0.24, 0.5, 0.76, 0.5)))
+const SLASH: Picture = (u, v) => stroke(toSegment(u, v, 0.28, 0.72, 0.72, 0.28))
+const DOT: Picture = (u, v) => stroke(Math.max(0, Math.hypot(u - 0.5, v - 0.5) - 0.12))
+const TRIANGLE: Picture = (u, v) =>
+  stroke(Math.min(toSegment(u, v, 0.5, 0.26, 0.76, 0.72), toSegment(u, v, 0.76, 0.72, 0.24, 0.72), toSegment(u, v, 0.24, 0.72, 0.5, 0.26)))
+const WAVE: Picture = (u, v) => (u < 0.2 || u > 0.8 ? 0 : stroke(Math.abs(v - 0.5 - 0.12 * Math.sin((u - 0.5) * 11))))
+
+/**
+ * Ship's bigger puzzle: three by three, cut like the first (a knob across every seam, each way
+ * chosen once), every place a finished project with its own figure and colour but one, the middle
+ * right, the gap this one goes into.
+ */
+const BIG = 3
+const GAP = 5
+const BIG_KNOB = KNOB / BIG
+const BIG_KNOBS: readonly (readonly [number, number, number])[] = (() => {
+  const knobs: [number, number, number][] = []
+  for (let ty = 0; ty < BIG; ty++) {
+    for (let tx = 0; tx < BIG; tx++) {
+      const here = ty * BIG + tx
+      if (tx < BIG - 1) {
+        const out = hash(tx * 7 + 1, ty * 3 + 5) < 0.5 ? 1 : -1
+        knobs.push([out > 0 ? here : here + 1, (tx + 1) / BIG + out * BIG_KNOB * 0.7, (ty + 0.5) / BIG])
+      }
+      if (ty < BIG - 1) {
+        const out = hash(tx * 5 + 9, ty * 11 + 2) < 0.5 ? 1 : -1
+        knobs.push([out > 0 ? here : here + BIG, (tx + 0.5) / BIG, (ty + 1) / BIG + out * BIG_KNOB * 0.7])
+      }
+    }
+  }
+  return knobs
+})()
+function bigOwner(u: number, v: number): number {
+  if (u < 0 || v < 0 || u > 1 || v > 1) return -1
+  for (const [piece, ku, kv] of BIG_KNOBS) if (Math.hypot(u - ku, v - kv) < BIG_KNOB) return piece
+  return Math.min(BIG - 1, Math.floor(v * BIG)) * BIG + Math.min(BIG - 1, Math.floor(u * BIG))
+}
+/** The others' figures, place by place (the gap's is the ring this one brings). */
+const BIG_PICTURES: readonly Picture[] = [BAR, CHEVRON, DIAMOND, PLUS, SLASH, RING, DOT, TRIANGLE, WAVE]
 
 interface Cell {
   u: number
@@ -111,23 +148,12 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
   const ctx = context
   const { still } = options
   const size = { width: 0, height: 0, dpr: 1, cellW: 0, cellH: 0 }
-  /** The square's size and middle, and the shelf's. */
+  /** The square's size and middle, and the bigger puzzle's: its size and, cell by cell, its cut. */
   const layout = {
     side: 0,
     cx: 0,
     cy: 0,
-    shelfSide: 0,
-    shelfY: 0,
-    slots: [] as number[],
-    /**
-     * The people it goes out to, in rows under the shelf: where each one's middle is, their colour
-     * once they have it, and their turn (nearest the shelf first).
-     */
-    people: [] as { x: number; y: number; hue: number; turn: number; cheerAt: number }[],
-    /** The people's glyphs: their size, and the width and height of a character of them. */
-    figure: { font: '', cw: 0, lh: 0 },
-    /** Each colour as the canvas takes it, read off the page once. */
-    colours: [] as string[],
+    big: { side: 0, cols: 0, rows: 0, piece: new Int8Array(0), edge: new Uint8Array(0), cut: new Uint8Array(0) },
   }
   let atlas: Atlas | null = null
   const state = {
@@ -143,8 +169,8 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     snapped: [true, false, false, false],
     snapAt: [-10, -10, -10, -10],
     liftAt: [-10, -10, -10, -10],
-    /** When the finished square reached the shelf and the waves began, or -1 before. */
-    outAt: -1,
+    /** When the finished square landed in the row, or -1 before. */
+    landAt: -1,
   }
 
   function resize() {
@@ -160,41 +186,30 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     canvas.height = Math.round(height * size.dpr)
     const family = getComputedStyle(canvas).fontFamily || 'monospace'
     atlas = drawAtlas(`${size.cellH.toFixed(1)}px ${family}`, size.cellW, size.cellH, size.dpr, Math.max(3, size.cellH * 0.5))
-    // The square a little below the middle, the caption under it; the shelf along the top: what
-    // was made before, and room for this one.
+    // The square a little below the middle, the caption under it.
     const side = Math.min(width * 0.72, height * 0.62)
     layout.side = side
     layout.cx = width / 2
     layout.cy = height * 0.56
-    layout.shelfSide = side * 0.24
-    layout.shelfY = Math.max(size.cellH, height * 0.03) + layout.shelfSide / 2
-    const gap = layout.shelfSide * 0.45
-    const span = 3 * layout.shelfSide + 2 * gap
-    layout.slots = [0, 1, 2].map((k) => width / 2 - span / 2 + layout.shelfSide / 2 + k * (layout.shelfSide + gap))
-    // The people: rows of little figures under the shelf, every other row set half a place over.
-    const fs = Math.max(12, Math.min(24, size.cellH * 1.5))
-    layout.figure = { font: `${(fs * size.dpr).toFixed(1)}px ${family}`, cw: fs * 0.6, lh: fs }
-    layout.colours = GLYPH_HUES.map((name) => cssColor(`--${name}-rgb`, 1))
-    const top = layout.shelfY + layout.shelfSide / 2 + Math.max(size.cellH * 3, height * 0.1)
-    const bottom = height * 0.9
-    const across = Math.min(9, Math.max(4, Math.round(width / (fs * 4.2))))
-    const down = Math.min(3, Math.max(1, Math.floor((bottom - top) / (fs * 4.6))))
-    const pitchX = (width * 0.84) / across
-    const pitchY = (bottom - top) / down
-    const fromX = layout.slots[2]!
-    const fromY = layout.shelfY + layout.shelfSide / 2
-    const people: { x: number; y: number; hue: number; turn: number; cheerAt: number }[] = []
-    for (let row = 0; row < down; row++) {
-      for (let col = 0; col < across; col++) {
-        const x = width * 0.08 + (col + 0.25 + (row % 2) * 0.5) * pitchX
-        if (x > width * 0.93) continue
-        const y = top + (row + 0.5) * pitchY
-        people.push({ x, y, hue: PIECE_HUE[(col + row * 3) % 4]!, turn: 0, cheerAt: -10 })
+    // The bigger puzzle, round the same middle, a little larger; its cut worked out once, cell by cell.
+    const bigSide = Math.min(width * 0.86, height * 0.68)
+    const cols = Math.max(9, Math.round(bigSide / size.cellW))
+    const rows = Math.max(9, Math.round(bigSide / size.cellH))
+    const big = { side: bigSide, cols, rows, piece: new Int8Array(cols * rows), edge: new Uint8Array(cols * rows), cut: new Uint8Array(cols * rows) }
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const u = (col + 0.5) / cols
+        const v = (row + 0.5) / rows
+        const piece = bigOwner(u, v)
+        const right = bigOwner(u + 1 / cols, v)
+        const below = bigOwner(u, v + 1 / rows)
+        const k = row * cols + col
+        big.piece[k] = piece
+        big.edge[k] = right !== piece || below !== piece || bigOwner(u - 1 / cols, v) !== piece || bigOwner(u, v - 1 / rows) !== piece ? 1 : 0
+        big.cut[k] = (right >= 0 && right !== piece) || (below >= 0 && below !== piece) ? 1 : 0
       }
     }
-    const order = [...people].sort((a, b) => Math.hypot(a.x - fromX, a.y - fromY) - Math.hypot(b.x - fromX, b.y - fromY))
-    order.forEach((person, turn) => (person.turn = turn))
-    layout.people = people
+    layout.big = big
     if (still) render()
   }
 
@@ -325,79 +340,47 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     }
   }
 
-  /** A finished square, small, on the shelf. */
-  function drawFinished(cx: number, cy: number, side: number, picture: Picture, alpha: number) {
-    if (alpha <= 0.01) return
-    eachCell(cx - side / 2, cy - side / 2, side, -1, (cell) => paint(cell, picture, FROST, alpha))
-  }
-
-  /** When the first copy leaves the shelf, how far apart the rest leave, and how long one flies. */
-  const SEND = { first: 0.3, gap: 0.14, flight: 0.85 }
-  /** How long a cheer lasts, and how often one runs across the crowd once they all have it. */
-  const CHEER = { hold: 0.9, every: 4.2, across: 1.4 }
-
-  /** A little person in glyphs, three by three, standing, cheering or holding what they were sent. */
-  function drawFigure(x: number, y: number, pose: 'stand' | 'cheer' | 'hold', colour: string, alpha: number) {
-    if (alpha <= 0.01) return
-    const { cw, lh } = layout.figure
-    const rows = pose === 'cheer' ? ['\\o/', ' | ', '/ \\'] : pose === 'hold' ? [' o ', '/@\\', '/ \\'] : [' o ', '/|\\', '/ \\']
-    const { dpr } = size
-    ctx.globalAlpha = Math.min(1, alpha)
-    for (let r = 0; r < 3; r++) {
-      for (let c = 0; c < 3; c++) {
-        const char = rows[r]![c]!
-        if (char === ' ') continue
-        ctx.fillStyle = char === '@' ? layout.colours[FROST]! : colour
-        ctx.fillText(char, (x + (c - 1) * cw) * dpr, (y + (r - 1) * lh) * dpr)
-      }
-    }
-  }
-
   /**
-   * Ship's end: the crowd under the shelf. A copy of the finished square (an @) flies down to each
-   * person in turn, nearest first; as it lands they light up in a team colour and cheer, then hold
-   * it. Once they all have it, a cheer runs across them every few seconds; a click cheers one.
+   * Ship's bigger puzzle: each finished project in its own colour, faint, with gaps along its cuts
+   * and a dotted outline round the empty gap; with `filled` the ring this one brought is in the gap,
+   * and as it comes `whole` every piece lights up, a flash of white (`glow`) going over them.
    */
-  function drawCrowd(alpha: number) {
-    const { slots, shelfY, shelfSide, people, figure, colours } = layout
-    const fromX = slots[2]!
-    const fromY = shelfY + shelfSide / 2
-    const since = still ? Infinity : state.outAt < 0 ? -1 : state.t - state.outAt
-    const last = SEND.first + (people.length - 1) * SEND.gap + SEND.flight
-    ctx.font = figure.font
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    for (const person of people) {
-      const leaves = SEND.first + person.turn * SEND.gap
-      const lands = leaves + SEND.flight
-      if (since < lands) {
-        drawFigure(person.x, person.y, 'stand', colours[FROST]!, alpha * 0.3)
-        if (since < leaves) continue
-        // The copy on its way: out from the shelf, then down into their hands, a few dots behind it.
-        const toY = person.y
-        for (let k = 3; k >= 0; k--) {
-          const q = ease((since - leaves - k * 0.05) / SEND.flight)
-          if (q <= 0) continue
-          const x = (1 - q) * (1 - q) * fromX + 2 * (1 - q) * q * person.x + q * q * person.x
-          const y = (1 - q) * (1 - q) * fromY + 2 * (1 - q) * q * fromY + q * q * toY
-          put(x, y, k ? 0.08 : 1, k ? person.hue : FROST, alpha * (k ? 0.7 - k * 0.15 : 1))
+  function drawBig(alpha: number, filled: number, whole: number, glow: number) {
+    const { side: bigSide, cols, rows, piece, edge, cut } = layout.big
+    const left = layout.cx - bigSide / 2
+    const top = layout.cy - bigSide / 2
+    const cell = { u: 0, v: 0, piece: 0, edge: false, cut: false, col: 0, row: 0, x: 0, y: 0 }
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const k = row * cols + col
+        const at = piece[k]!
+        if (at < 0) continue
+        const x = left + ((col + 0.5) / cols) * bigSide
+        const y = top + ((row + 0.5) / rows) * bigSide
+        if (at === GAP && filled <= 0) {
+          if (edge[k]) put(x, y, 0.08, FROST, alpha * 0.7)
+          continue
         }
-        continue
+        if (cut[k]) continue
+        cell.u = ((col + 0.5) / cols) * BIG - (at % BIG)
+        cell.v = ((row + 0.5) / rows) * BIG - Math.floor(at / BIG)
+        cell.piece = at
+        cell.col = col
+        cell.row = row
+        cell.x = x
+        cell.y = y
+        const mine = at === GAP
+        const hue = mine ? FROST : PIECE_HUE[at % 4]!
+        const shown = mine ? 1 : alpha * (0.5 + 0.5 * whole)
+        paint(cell, BIG_PICTURES[at]!, hue, shown, 0, mine ? Math.max(glow, 0.25 * whole) : 0.45 * glow * whole)
       }
-      const landed = since - lands
-      // A cheer as theirs lands, when one runs across the crowd, and when they're clicked.
-      const wave = since > last + 1 ? ((since - last - 1) % CHEER.every) / CHEER.across - person.x / size.width : 9
-      const cheering = landed < CHEER.hold || (wave > -0.06 && wave < 0.06) || state.t - person.cheerAt < CHEER.hold
-      const flash = still ? 0 : clamp01(1 - landed / 0.5)
-      drawFigure(person.x, person.y - (cheering && !still ? figure.lh * 0.12 : 0), cheering && !still ? 'cheer' : 'hold', colours[person.hue]!, alpha * (0.85 + 0.15 * flash))
     }
-    ctx.globalAlpha = 1
   }
 
   function render() {
     if (!atlas || !size.width) return
     const { width, height, dpr } = size
-    const { side, cx, cy, shelfSide, shelfY, slots } = layout
+    const { side, cx, cy, big } = layout
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.globalAlpha = 1
     ctx.clearRect(0, 0, width * dpr, height * dpr)
@@ -409,18 +392,30 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     // Show up: the slots the others could fill.
     drawSlots(cx, cy, side, (1 - team) * (state.begun ? ease((state.t - state.beganAt) / 1.2) : 0))
 
-    // Ship: the shelf comes in, the square goes up onto it, and from there out to people.
-    const shelf = ease(ship * 1.6)
-    SHELF.forEach((picture, k) => drawFinished(slots[k]!, shelfY, shelfSide, picture, shelf * 0.8))
-    const up = ease(ship)
-    const projectSide = side + (shelfSide - side) * up
-    const projectX = cx + (slots[2]! - cx) * up
-    const projectY = cy + (shelfY - cy) * up
-    drawProject(projectX, projectY, projectSide, team, merge, 1)
-    const out = ease((ship - 0.55) / 0.45)
-    if (ship < 0.9) state.outAt = -1
-    else if (state.outAt < 0) state.outAt = state.t
-    if (out > 0) drawCrowd(out)
+    // Ship: the square shrinks to a piece's size and lifts clear; the bigger puzzle comes together
+    // under it, its gap empty; the square drops into the gap, and as it lands the whole puzzle lights.
+    const piece = big.side / BIG
+    const gapX = cx - big.side / 2 + piece * ((GAP % BIG) + 0.5)
+    const gapY = cy - big.side / 2 + piece * (Math.floor(GAP / BIG) + 0.5)
+    const liftY = Math.max(piece * 0.55, cy - big.side / 2 - piece * 0.62)
+    const shrink = ease(ship / 0.42)
+    const around = ease((ship - 0.22) / 0.36)
+    const drop = ease((ship - 0.58) / 0.36)
+    if (ship < 0.9) state.landAt = -1
+    else if (!still && drop > 0.995 && state.landAt < 0) {
+      state.landAt = state.t
+      state.ripples.push({ x: gapX, y: gapY, t: state.t, reach: big.side * 0.9 })
+    }
+    const filled = still ? (ship >= 1 ? 1 : 0) : state.landAt < 0 ? 0 : 1
+    const whole = still ? filled : state.landAt < 0 ? 0 : ease((state.t - state.landAt) / 0.7)
+    const glow = still || state.landAt < 0 ? 0 : clamp01(1 - (state.t - state.landAt) / 1.6)
+    if (around > 0) drawBig(around, filled, whole, glow)
+    if (!filled) {
+      const projectSide = side + (piece - side) * shrink
+      const projectX = cx + (gapX - cx) * shrink
+      const projectY = cy + (liftY - cy) * shrink + (gapY - liftY) * drop
+      drawProject(projectX, projectY, projectSide, team, merge, 1)
+    }
 
     // Ripples: from a click, and from each piece as it clicks in.
     state.ripples = state.ripples.filter((ripple) => state.t - ripple.t < 0.9)
@@ -458,7 +453,7 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       state.begun = true
       state.beganAt = state.t || performance.now() / 1000
       state.snapped = [true, false, false, false]
-      state.outAt = -1
+      state.landAt = -1
       state.ripples = []
     },
     story(at) {
@@ -479,12 +474,6 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       const top = layout.cy - layout.side / 2
       const piece = owner((x - left) / layout.side, (y - top) / layout.side)
       if (piece >= 0 && state.at < 1.5) state.liftAt[piece] = state.t
-      if (state.at > 2.5) {
-        const { cw, lh } = layout.figure
-        for (const person of layout.people) {
-          if (Math.abs(x - person.x) < cw * 2 && Math.abs(y - person.y) < lh * 2) person.cheerAt = state.t
-        }
-      }
     },
   }
 }
