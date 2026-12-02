@@ -367,9 +367,10 @@
 /* ---- Harbor, textured: the rhythm, the record and the names we build with ------------------- */
 
 .inkTextured {
+  --dawn-h: clamp(440px, 64vh, 680px);
   isolation: isolate;
-  /* Room below for the strip where the field fills back in. */
-  margin-bottom: 440px;
+  /* Room below for the dawn, where the field comes back in (DawnEdge). */
+  margin-bottom: var(--dawn-h);
   padding-bottom: clamp(40px, 6vh, 72px);
 }
 

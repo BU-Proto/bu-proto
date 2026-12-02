@@ -2,6 +2,7 @@ import { useEffect, useMemo, type CSSProperties, type RefObject } from 'react'
 import { Link, useLoaderData, useOutletContext } from 'react-router'
 import type { ProtoEvent } from '../../shared/api'
 import { newestWins } from '../components/accolade'
+import { DawnEdge } from '../components/DawnEdge'
 import { GlyphEdge } from '../components/GlyphEdge'
 import { JourneyScene } from '../components/JourneyScene'
 import { EventRail } from '../components/EventRail'
@@ -322,8 +323,8 @@ export function Home() {
         </section>
 
         <LogoBand />
-        {/* Harbor fills back up with the field for the last word. */}
-        <GlyphEdge color={GROUND.harbor} mode="drain" side="bottom" rows={44} cell={10} />
+        {/* The dark gives way to the field for the last word: dawn, rising as the page comes down. */}
+        <DawnEdge />
       </div>
       </div>
 
