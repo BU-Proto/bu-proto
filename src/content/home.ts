@@ -124,7 +124,6 @@ export const SEMESTER = {
 export const NEXT_UP = {
   title: 'Next up',
   applyBy: 'Apply by',
-  allEvents: 'All events',
   allHackathons: 'Every hackathon',
   closes: 'Closes',
 } as const

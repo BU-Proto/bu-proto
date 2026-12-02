@@ -1,7 +1,7 @@
 /*
- * The events' rail: the heading, a strip of every night's date, and the stage, where the rail (a
- * canvas, lib/eventRail) runs behind a row you scroll sideways, the nights' cards hung above and
- * below it. Sizes and places come from EventRail.tsx.
+ * The events' rail: the heading, the next night's panel, the stage, where the rail (a canvas,
+ * lib/eventRail) runs behind a row you scroll sideways, the nights' cards hung above and below it,
+ * and a strip of every night's date under it. Sizes and places come from EventRail.tsx.
  */
 
 .section {
@@ -10,6 +10,7 @@
 }
 
 .head,
+.next,
 .dates,
 .empty {
   max-width: var(--maxw);
@@ -60,13 +61,20 @@
   color: var(--ink-soft);
 }
 
-/* ---- The dates: a chip a night, the one nearest the middle lit, and the arrows ---------------- */
+/* The next night's panel (the page brings it), sitting right on the stage under it. */
+.next {
+  position: relative;
+  z-index: 1;
+  margin-top: calc(var(--cell) * 2.5);
+}
+
+/* ---- The dates, under the rail: a chip a night, the one nearest the middle lit, the arrows ---- */
 
 .dates {
   display: flex;
   align-items: center;
   gap: 16px;
-  margin-top: calc(var(--cell) * 2.5);
+  margin-top: calc(var(--cell) * 1);
 }
 
 .chips {
@@ -120,6 +128,15 @@
 .chip[data-past] .chipDot {
   opacity: 0.45;
   box-shadow: none;
+}
+
+/* The next night's chip, in the thread's mint. */
+.chip[data-next] {
+  --hue: var(--mint);
+  --hue-rgb: var(--mint-rgb);
+
+  border-color: rgb(var(--mint-rgb) / 0.3);
+  color: var(--ink);
 }
 
 .chip[data-on] {
@@ -181,9 +198,21 @@
 /* ---- The stage: the rail behind, the row of cards scrolling sideways over it ------------------- */
 
 .stage {
+  --stage-h: clamp(520px, 68vh, 820px);
+  --lead: 0px;
+
   position: relative;
-  height: clamp(520px, 68vh, 820px);
-  margin-top: calc(var(--cell) * 1.5);
+  height: calc(var(--stage-h) + var(--lead));
+  margin-top: calc(var(--cell) * 2);
+  padding-top: var(--lead);
+}
+
+/* Under the next night's panel: right against it, with room at the top for its thread to come
+   down before the cards start (EventRail.tsx reads the padding as that room). */
+.stage[data-thread] {
+  --lead: clamp(36px, 6vh, 72px);
+
+  margin-top: 0;
 }
 
 .canvas {
@@ -436,7 +465,7 @@
 
 @media (max-width: 700px) {
   .stage {
-    height: clamp(500px, 74vh, 640px);
+    --stage-h: clamp(500px, 74vh, 640px);
   }
 
   .arrows {

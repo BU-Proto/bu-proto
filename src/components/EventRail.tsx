@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { ProtoEvent } from '../../shared/api'
 import { EVENT_RAIL, KIND_HUE } from '../content/events'
 import { createCoverDecode, type CoverDecode } from '../lib/coverDecode'
 import { dateParts, daysUntil, monthsBetween } from '../lib/dates'
-import { createEventRail, type RailNight, type RailView } from '../lib/eventRail'
+import { createEventRail, type RailNight, type RailThread, type RailView } from '../lib/eventRail'
 import { eventPath } from '../lib/paths'
 import { reducedMotion } from '../lib/useInView'
 import { RevealWords } from './motion/RevealWords'
@@ -23,6 +23,12 @@ function coverUrl(photo: string) {
 }
 
 const byDate = (a: ProtoEvent, b: ProtoEvent) => a.date.localeCompare(b.date) || a.id - b.id
+
+/**
+ * Up (-1) or down (1): cards take turns above and below the line, the next night's empty place
+ * above it, so its thread comes down through open space.
+ */
+const sideOf = (index: number, featured: number) => (Math.abs((index - Math.max(0, featured)) % 2) === 1 ? 1 : -1)
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 
 /** A mouse drag this far is a drag, not a click. */
@@ -38,6 +44,8 @@ interface Layout {
   end: number
   weeks: number[]
   nights: RailNight[]
+  /** The next night's thread: which night, and where it leaves the panel, across the stage. */
+  thread: { index: number; from: number } | null
 }
 
 /** A night's cover: its photo, or its kind's glyph when there's none, decoding in as it arrives. */
@@ -78,17 +86,23 @@ function Cover({ night, play }: { night: ProtoEvent; play: boolean }) {
 
 /**
  * Proto's nights on one line through the semester: a rail in the field's glyphs (lib/eventRail),
- * today marked on it in mint, each night's card hung above or below it at its date. The rail
- * scrolls sideways under your own hand: a swipe or a trackpad, a drag with the mouse, the arrows,
- * or a night's date in the strip above, which takes you straight to it. It opens on today, and
- * the page's own scroll goes on past it as usual.
+ * today marked on it in mint, each night's card hung above or below it at its date. The next night
+ * is `next`, a panel of its own over the rail, and has no card on it: a thread runs down from the
+ * panel's date (whatever in it is marked data-thread-from) to its place on the line instead. The
+ * rail scrolls sideways under your own hand: a swipe or a trackpad, a drag with the mouse, the
+ * arrows, or a night's date in the strip under it, which takes you straight to it. It opens on the
+ * next night, and the page's own scroll goes on past it as usual.
  */
-export function EventRail({ events }: { events: readonly ProtoEvent[] }) {
+export function EventRail({ events, next, nextId }: { events: readonly ProtoEvent[]; next?: ReactNode; nextId?: number }) {
+  const slotRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const scrollerRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const listRef = useRef<HTMLOListElement>(null)
   const lit = useRef<number | null>(null)
+  const tie = useRef({ lit: false })
+  // Someone has moved the rail themselves: from then on a resize leaves it where they put it.
+  const moved = useRef(false)
   const at = useRef<{ layout: Layout | null }>({ layout: null })
   const [shown, setShown] = useState<ReadonlySet<number>>(() => new Set())
   const [focus, setFocus] = useState(0)
@@ -99,11 +113,14 @@ export function EventRail({ events }: { events: readonly ProtoEvent[] }) {
     () => (nights.length ? monthsBetween(nights[0]!.date, nights[nights.length - 1]!.date) : []),
     [nights],
   )
-  // The night the rail opens on: the next one, or the last if they're all past.
+  // The next night, in its panel over the rail; -1 when there's no panel for one.
+  const featured = useMemo(() => (next && nextId !== undefined ? nights.findIndex((night) => night.id === nextId) : -1), [next, nextId, nights])
+  // The night the rail opens on: that one, else the next on the calendar, or the last if they're all past.
   const opening = useMemo(() => {
-    const next = nights.findIndex((night) => daysUntil(night.date) >= 0)
-    return next < 0 ? Math.max(0, nights.length - 1) : next
-  }, [nights])
+    if (featured >= 0) return featured
+    const upcoming = nights.findIndex((night) => daysUntil(night.date) >= 0)
+    return upcoming < 0 ? Math.max(0, nights.length - 1) : upcoming
+  }, [featured, nights])
 
   useEffect(() => {
     const stage = stageRef.current
@@ -115,9 +132,11 @@ export function EventRail({ events }: { events: readonly ProtoEvent[] }) {
     const rail = createEventRail(canvas, { still })
     if (!rail) return
     const items = [...list.querySelectorAll<HTMLElement>('[data-night]')]
-    const view: RailView = { offset: 0, railY: 0, start: 0, end: 0, now: 0, nights: [], weeks: [], lit: null }
+    const view: RailView = { offset: 0, railY: 0, start: 0, end: 0, now: 0, nights: [], weeks: [], lit: null, thread: null }
+    const threadView: RailThread = { index: 0, from: 0, lit: false }
+    const side = (index: number) => sideOf(index, featured)
     const revealed = new Set<number>()
-    const state = { placed: false, focus: -1, start: true, end: false }
+    const state = { focus: -1, start: true, end: false }
 
     // The only layout reads: on a resize, never per frame.
     const measure = () => {
@@ -126,24 +145,32 @@ export function EventRail({ events }: { events: readonly ProtoEvent[] }) {
       if (!width || !height) return
       const phone = width < 700
       const stem = phone ? 22 : 30
+      // Room at the top for the thread to leave the panel before the cards start.
+      const lead = parseFloat(getComputedStyle(stage).paddingTop) || 0
+      const inner = height - lead
       // The cards' size: as wide as the screen allows, and small enough that one above the line
       // and one below both fit the stage.
-      const words = items[0]?.querySelector<HTMLElement>('[data-words]')?.offsetHeight ?? 120
-      const half = (height - 24) / 2 - stem
+      const words = list.querySelector<HTMLElement>('[data-words]')?.offsetHeight ?? 120
+      const half = (inner - 24) / 2 - stem
       const byWidth = phone ? width * 0.72 : clamp(width * 0.2, 240, 460)
       const card = clamp(Math.min(byWidth, (half - words) / 0.5625), 190, 460)
       stage.style.setProperty('--card-w', `${card}px`)
-      const railY = height / 2
+      const railY = lead + inner / 2
+      // Where the thread leaves the panel: under its date, across the stage.
+      const anchor = featured >= 0 ? slotRef.current?.querySelector<HTMLElement>('[data-thread-from]') : null
+      const from = anchor ? anchor.getBoundingClientRect().left + anchor.offsetWidth / 2 - stage.getBoundingClientRect().left : null
 
       // Each night at its date, a little apart at least (cards alternate above and below the
-      // line, so they can overlap halfway) and not too far apart across a long gap.
+      // line, so they can overlap halfway) and not too far apart across a long gap: on a phone
+      // hardly more than the least, so the night after the next one shows beside its thread.
       const days = nights.map((night) => daysUntil(night.date))
       const perDay = card / 8
       const gap = card * 0.6
+      const most = gap * (phone ? 1.3 : 2.6)
       const xs: number[] = []
       days.forEach((day, index) => {
         const previous = xs[index - 1]
-        xs.push(previous === undefined ? Math.max(width * 0.1, 24) + card / 2 : previous + clamp((day - days[index - 1]!) * perDay, gap, gap * 2.6))
+        xs.push(previous === undefined ? Math.max(width * 0.1, 24) + card / 2 : previous + clamp((day - days[index - 1]!) * perDay, gap, most))
       })
       // Any day's place on the rail: between the nights in step with them, beyond them by the day.
       const place = (day: number) => {
@@ -164,9 +191,8 @@ export function EventRail({ events }: { events: readonly ProtoEvent[] }) {
       list.style.width = `${end}px`
       list.style.setProperty('--rail-y', `${railY}px`)
       items.forEach((item, index) => {
-        const side = index % 2 ? 1 : -1
         item.style.left = `${xs[index]! - card / 2}px`
-        item.style.top = side < 0 ? `${railY - stem - item.offsetHeight}px` : `${railY + stem}px`
+        item.style.top = side(index) < 0 ? `${railY - stem - item.offsetHeight}px` : `${railY + stem}px`
       })
       at.current.layout = {
         width,
@@ -179,17 +205,20 @@ export function EventRail({ events }: { events: readonly ProtoEvent[] }) {
         nights: nights.map((night, index) => ({
           x: xs[index]!,
           hue: KIND_HUE[night.kind],
-          side: index % 2 ? 1 : -1,
+          side: side(index),
           stem: stem - 4,
           past: days[index]! < 0,
         })),
+        thread: featured >= 0 && from !== null ? { index: featured, from } : null,
       }
       setLayout({ today: now, end, months: months.map((month) => ({ x: place(daysUntil(month.iso)), label: month.label })) })
       rail.resize()
-      // It opens with the next night a third of the way in, today just behind it.
-      if (!state.placed) {
-        state.placed = true
-        scroller.scrollLeft = clamp(xs[opening]! - width * 0.36, 0, end - width)
+      // It opens with the next night right under its panel's date, so the thread hangs straight
+      // down; with no panel, a third of the way in, today just behind it. It keeps there through a
+      // resize until it's moved.
+      if (!moved.current) {
+        const thread = at.current.layout.thread
+        scroller.scrollLeft = clamp(thread ? xs[thread.index]! - thread.from : xs[opening]! - width * 0.36, 0, end - width)
       }
     }
 
@@ -205,13 +234,19 @@ export function EventRail({ events }: { events: readonly ProtoEvent[] }) {
       view.nights = layout.nights
       view.weeks = layout.weeks
       view.lit = lit.current
+      if (layout.thread) {
+        threadView.index = layout.thread.index
+        threadView.from = layout.thread.from
+        threadView.lit = tie.current.lit
+        view.thread = threadView
+      } else view.thread = null
       rail.frame(now, view)
-      // Cards come in as the line draws itself past them.
-      const drawn = rail.drawn()
-      if (drawn >= 0 && revealed.size < nights.length) {
+      // Cards come in as the line draws itself out to them.
+      const reach = rail.reached()
+      if (reach && revealed.size < nights.length) {
         let grew = false
         layout.xs.forEach((x, index) => {
-          if (!revealed.has(index) && x - layout.card / 2 - offset <= drawn) {
+          if (!revealed.has(index) && x + layout.card / 2 >= reach.from && x - layout.card / 2 <= reach.to) {
             revealed.add(index)
             grew = true
           }
@@ -259,6 +294,7 @@ export function EventRail({ events }: { events: readonly ProtoEvent[] }) {
       frame(performance.now())
     })
     sizes.observe(stage)
+    if (slotRef.current) sizes.observe(slotRef.current)
     void document.fonts?.load(`16px ${getComputedStyle(canvas).fontFamily}`).then(
       () => {
         rail.resize()
@@ -290,7 +326,11 @@ export function EventRail({ events }: { events: readonly ProtoEvent[] }) {
 
     // A mouse drags the rail along; a drag that moved isn't a click on the card under it.
     const drag = { id: -1, x: 0, left: 0, moved: false }
+    const handled = () => {
+      moved.current = true
+    }
     const down = (event: PointerEvent) => {
+      handled()
       if (event.pointerType !== 'mouse' || event.button !== 0) return
       drag.id = event.pointerId
       drag.x = event.clientX
@@ -320,6 +360,7 @@ export function EventRail({ events }: { events: readonly ProtoEvent[] }) {
       event.stopPropagation()
     }
     scroller.addEventListener('pointerdown', down)
+    scroller.addEventListener('wheel', handled, { passive: true })
     scroller.addEventListener('pointermove', move)
     scroller.addEventListener('pointerup', up)
     scroller.addEventListener('pointercancel', up)
@@ -332,22 +373,27 @@ export function EventRail({ events }: { events: readonly ProtoEvent[] }) {
       arrival.disconnect()
       scroller.removeEventListener('scroll', scrolled)
       scroller.removeEventListener('pointerdown', down)
+      scroller.removeEventListener('wheel', handled)
       scroller.removeEventListener('pointermove', move)
       scroller.removeEventListener('pointerup', up)
       scroller.removeEventListener('pointercancel', up)
       scroller.removeEventListener('click', click, true)
       document.removeEventListener('visibilitychange', sync)
     }
-  }, [nights, months, opening])
+  }, [nights, months, opening, featured])
 
-  /** Glides the rail to a night, set a little left of the middle. */
-  /** Where the row sits with a night a little left of the middle (as far as the row allows). */
-  const stopFor = (layout: Layout, index: number) => clamp(layout.xs[index]! - layout.width * 0.42, 0, Math.max(0, layout.end - layout.width))
+  /**
+   * Where the row sits with a night a little left of the middle (as far as the row allows); the
+   * next night right under its panel's date, so its thread hangs straight.
+   */
+  const stopFor = (layout: Layout, index: number) =>
+    clamp(layout.xs[index]! - (layout.thread?.index === index ? layout.thread.from : layout.width * 0.42), 0, Math.max(0, layout.end - layout.width))
 
   const go = (index: number) => {
     const scroller = scrollerRef.current
     const layout = at.current.layout
     if (!scroller || !layout || layout.xs[clamp(index, 0, nights.length - 1)] === undefined) return
+    moved.current = true
     scroller.scrollTo({ left: stopFor(layout, clamp(index, 0, nights.length - 1)), behavior: reducedMotion() ? 'auto' : 'smooth' })
   }
 
@@ -360,6 +406,7 @@ export function EventRail({ events }: { events: readonly ProtoEvent[] }) {
     const scroller = scrollerRef.current
     const layout = at.current.layout
     if (!scroller || !layout) return
+    moved.current = true
     const here = scroller.scrollLeft
     let best: number | null = null
     layout.xs.forEach((_, index) => {
@@ -393,44 +440,34 @@ export function EventRail({ events }: { events: readonly ProtoEvent[] }) {
         </p>
       </header>
 
+      {next && (
+        // The next night, over the rail; the pointer on it lights the thread down to the line.
+        <div
+          ref={slotRef}
+          className={styles.next}
+          onPointerEnter={() => {
+            tie.current.lit = true
+          }}
+          onPointerLeave={() => {
+            tie.current.lit = false
+          }}
+        >
+          {next}
+        </div>
+      )}
+
       {count === 0 ? (
-        <p className={styles.empty}>{EVENT_RAIL.empty}</p>
+        // With nothing on the calendar the panel says so, when there is one.
+        !next && <p className={styles.empty}>{EVENT_RAIL.empty}</p>
       ) : (
         <>
-          {/* Every night's date, in order: each one takes the rail to it. */}
-          <nav className={styles.dates} aria-label={EVENT_RAIL.datesLabel} data-reveal="rise">
-            <ol className={styles.chips}>
-              {nights.map((night, index) => {
-                const { month, day } = dateParts(night.date)
-                return (
-                  <li key={night.id}>
-                    <button
-                      type="button"
-                      className={styles.chip}
-                      data-hue={KIND_HUE[night.kind]}
-                      data-on={index === focus || undefined}
-                      data-past={daysUntil(night.date) < 0 || undefined}
-                      aria-label={`${month} ${day}: ${night.title}`}
-                      onClick={() => go(index)}
-                    >
-                      <span className={styles.chipDot} aria-hidden="true" />
-                      {month} {day}
-                    </button>
-                  </li>
-                )
-              })}
-            </ol>
-            <div className={styles.arrows}>
-              <button type="button" className={styles.arrow} aria-label={EVENT_RAIL.earlier} disabled={edges.start} onClick={() => step(-1)}>
-                ←
-              </button>
-              <button type="button" className={styles.arrow} aria-label={EVENT_RAIL.later} disabled={edges.end} onClick={() => step(1)}>
-                →
-              </button>
-            </div>
-          </nav>
-
-          <div ref={stageRef} className={styles.stage} data-start={edges.start || undefined} data-end={edges.end || undefined}>
+          <div
+            ref={stageRef}
+            className={styles.stage}
+            data-thread={featured >= 0 || undefined}
+            data-start={edges.start || undefined}
+            data-end={edges.end || undefined}
+          >
             <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />
             <div ref={scrollerRef} className={styles.scroller}>
               <ol ref={listRef} className={styles.list} style={layout ? ({ width: `${layout.end}px` } as CSSProperties) : undefined}>
@@ -448,6 +485,8 @@ export function EventRail({ events }: { events: readonly ProtoEvent[] }) {
                     </li>
                   ))}
                 {nights.map((night, index) => {
+                  // The next night is in its panel already: here it's only its place on the line.
+                  if (index === featured) return <li key={night.id} data-night className={styles.night} aria-hidden="true" />
                   const days = daysUntil(night.date)
                   const { month, day } = dateParts(night.date)
                   return (
@@ -456,7 +495,7 @@ export function EventRail({ events }: { events: readonly ProtoEvent[] }) {
                       data-night
                       className={styles.night}
                       data-hue={KIND_HUE[night.kind]}
-                      data-side={index % 2 ? 'below' : 'above'}
+                      data-side={sideOf(index, featured) > 0 ? 'below' : 'above'}
                       data-past={days < 0 || undefined}
                       data-shown={shown.has(index) || undefined}
                     >
@@ -500,6 +539,40 @@ export function EventRail({ events }: { events: readonly ProtoEvent[] }) {
               </ol>
             </div>
           </div>
+
+          {/* Every night's date, in order, under the rail: each one takes the rail to it. */}
+          <nav className={styles.dates} aria-label={EVENT_RAIL.datesLabel} data-reveal="rise">
+            <ol className={styles.chips}>
+              {nights.map((night, index) => {
+                const { month, day } = dateParts(night.date)
+                return (
+                  <li key={night.id}>
+                    <button
+                      type="button"
+                      className={styles.chip}
+                      data-hue={KIND_HUE[night.kind]}
+                      data-on={index === focus || undefined}
+                      data-next={index === featured || undefined}
+                      data-past={daysUntil(night.date) < 0 || undefined}
+                      aria-label={`${month} ${day}: ${night.title}`}
+                      onClick={() => go(index)}
+                    >
+                      <span className={styles.chipDot} aria-hidden="true" />
+                      {month} {day}
+                    </button>
+                  </li>
+                )
+              })}
+            </ol>
+            <div className={styles.arrows}>
+              <button type="button" className={styles.arrow} aria-label={EVENT_RAIL.earlier} disabled={edges.start} onClick={() => step(-1)}>
+                ←
+              </button>
+              <button type="button" className={styles.arrow} aria-label={EVENT_RAIL.later} disabled={edges.end} onClick={() => step(1)}>
+                →
+              </button>
+            </div>
+          </nav>
         </>
       )}
     </section>

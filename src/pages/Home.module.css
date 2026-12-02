@@ -68,19 +68,11 @@
   padding: clamp(72px, 12vh, 140px) 0 clamp(120px, 20vh, 220px);
 }
 
-/* ---- Next up and Apply by: the rhythm's next real beats --------------------------------------- */
+/* ---- Next up and Apply by ------------------------------------------------------------------- */
 
-/* Two panels on a laptop, as the cards above them are: the next event, lit in its night's
-   colour, and the deadlines beside it in iris. Each has its own heading row, so the two read as a
-   pair and either can stand empty. */
-.next {
-  display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  align-items: stretch;
-  gap: clamp(16px, 2vw, 32px);
-  margin-top: clamp(24px, 4vh, 56px);
-}
-
+/* Two panels. Next up sits over the events' rail (EventRail brings it in), lit in its night's
+   colour, its date tied down to the line by a thread; Apply by is its own row under the rhythm,
+   in iris. */
 .nextEvent,
 .applyBy {
   position: relative;
@@ -113,6 +105,40 @@
   --hue-deep-rgb: var(--rose-deep-rgb);
 }
 
+/* Next up, small and in the thread's mint, a light breathing beside it. */
+.nextLabel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--mint);
+  font-size: clamp(14px, 0.75vw, 19px);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.nextLabel::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow: 0 0 12px rgb(var(--mint-rgb) / 0.9);
+  content: '';
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nextLabel::before {
+    animation: breathe 2.2s ease-in-out infinite;
+  }
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+
 .nextHead {
   display: flex;
   flex-wrap: wrap;
@@ -124,6 +150,21 @@
 .event {
   display: grid;
   justify-items: start;
+  gap: 14px;
+}
+
+/* The next event, across its panel: when on the left, what on the right. */
+.eventSplit {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 24px clamp(40px, 5vw, 128px);
+}
+
+.eventWhen,
+.eventWhat {
+  display: grid;
+  justify-items: start;
+  align-content: start;
   gap: 14px;
 }
 
@@ -163,11 +204,6 @@
 .dateRest {
   font-size: clamp(16px, 0.85vw, 22px);
   line-height: 1.4;
-}
-
-.soon {
-  color: var(--accent);
-  font-weight: 500;
 }
 
 .eventTitle {
@@ -253,6 +289,9 @@
 /* The deadlines: ruled rows, the days left large beside the name, when it closes, and a bar that
    fills the closer it gets. A row slides a little toward you under the pointer. */
 .deadlineList {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: clamp(24px, 3vw, 64px);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -491,10 +530,10 @@
 /* ---- Narrow screens ------------------------------------------------------------------------- */
 
 @media (max-width: 900px) {
-  /* Stacked: the next event's panel, then the deadlines'. */
-  .next {
+  /* Stacked: the next event's when over its what, and the deadlines one under another. */
+  .eventSplit,
+  .deadlineList {
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
   }
 }
 
