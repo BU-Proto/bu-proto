@@ -7,6 +7,12 @@ import styles from './JourneyScene.module.css'
 /** Each step's colour when it's lit, on its line and behind the scene: the field's three, then white. */
 const HUES = ['sky', 'iris', 'rose', 'frost'] as const
 
+/**
+ * Left alone on the section, how long the story rests on each step before moving on by itself (ms):
+ * Ship longer, for its copies to reach everyone.
+ */
+const AUTO_MS = [4200, 4500, 4500, 8000] as const
+
 /** Step numbers as the rest of the landing shows them: 01, 02. */
 const stepNumber = (index: number) => String(index + 1).padStart(2, '0')
 
@@ -51,8 +57,28 @@ export function JourneyScene() {
     if (!engine) return
 
     const loop = { id: 0, onScreen: false }
+    // The story on its own: while the stage holds the screen and the page is left where it is, it
+    // moves on a step at a time, round to Show up after Ship, and the rail fills with its time. Any
+    // scroll hands it back to the scroll.
+    const auto = { step: -1, since: performance.now(), q: -1, pinned: false }
+    const shown = { step: -1 }
+    const show = (step: number) => {
+      if (step === shown.step) return
+      shown.step = step
+      setActive(step)
+    }
     const tick = (now: number) => {
       loop.id = requestAnimationFrame(tick)
+      const on = auto.step >= 0 ? auto.step : Math.max(0, shown.step)
+      if (auto.pinned && now - auto.since > AUTO_MS[on]!) {
+        const next = (on + 1) % STAGES
+        if (next === 0) engine.restart()
+        engine.story(next)
+        auto.step = next
+        auto.since = now
+        show(next)
+      }
+      if (auto.step >= 0) rail.style.setProperty('--q', (auto.step + Math.min(1, (now - auto.since) / AUTO_MS[auto.step]!)).toFixed(3))
       engine.frame(now)
     }
     const sync = () => {
@@ -65,20 +91,22 @@ export function JourneyScene() {
     }
 
     // Where the page is in the section sets where the story is, and fills the rail.
-    const shown = { step: -1 }
     const read = () => {
       const box = track.getBoundingClientRect()
       const room = box.height - stage.offsetHeight
       const through = room > 0 ? Math.min(1, Math.max(0, -box.top / room)) : 0
       const q = through * STAGES
+      auto.pinned = box.top <= 1 && box.bottom >= stage.offsetHeight - 1
+      if (Math.abs(q - auto.q) > 0.0005) {
+        auto.q = q
+        auto.step = -1
+        auto.since = performance.now()
+      }
+      if (auto.step >= 0) return
       const at = storyAt(q)
       engine.story(at)
       rail.style.setProperty('--q', q.toFixed(3))
-      const step = Math.round(at)
-      if (step !== shown.step) {
-        shown.step = step
-        setActive(step)
-      }
+      show(Math.round(at))
     }
     const scroll = { id: 0 }
     const onScroll = () => {

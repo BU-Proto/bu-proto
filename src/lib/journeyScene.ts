@@ -4,12 +4,12 @@
 // the edges and click into place, and the picture (a ring, the field's own figure) is whole.
 // Build: the seams close and the four colours mix into one thing; now and then a patch goes rough
 // and is done again. Ship: the finished square goes up on the shelf beside what was made before,
-// and goes out from there: wave after wave runs down from it over the people scattered below, and
-// each one it reaches lights up in a team colour, the people using it. Pure drawing:
-// JourneyScene.tsx runs it.
+// and goes out from there to a crowd of people under it, drawn as little glyph figures: a copy of
+// it flies down to each in turn, and each one lights up in a team colour and cheers as theirs lands,
+// then holds it; now and then a cheer runs across them. Pure drawing: JourneyScene.tsx runs it.
 
 import { hash } from './glyphArt'
-import { FROST, GLYPH_HUES, drawAtlas, drawSprite, glyphOf, noise, type Atlas } from './glyphAtlas'
+import { FROST, GLYPH_HUES, cssColor, drawAtlas, drawSprite, glyphOf, noise, type Atlas } from './glyphAtlas'
 
 export interface JourneyOptions {
   /** Reduced motion: whole stages only, each one a still picture. */
@@ -23,11 +23,13 @@ export interface JourneyScene {
   frame(now: number): void
   /** Your piece arrives. */
   begin(): void
+  /** Back to the start at once, a new piece arriving: for the story going round again on its own. */
+  restart(): void
   /** Where the story is, 0–3: whole numbers are the stages, in between a change under way. */
   story(at: number): void
   /** The pointer at (x, y) in CSS pixels from the canvas's top left, or null when it leaves. */
   pointer(x: number | null, y?: number): void
-  /** A press: a ripple out from it, and the piece under it lifts. */
+  /** A press: a ripple out from it, the piece under it lifts, and a person under it cheers. */
   tap(x: number, y: number): void
 }
 
@@ -117,10 +119,15 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     shelfSide: 0,
     shelfY: 0,
     slots: [] as number[],
-    /** The people it goes out to, scattered under the shelf, each lit in one of the team's colours. */
-    people: [] as { x: number; y: number; hue: number }[],
-    /** The farthest any of them is from the shelf, so a wave knows when it has passed them all. */
-    reach: 0,
+    /**
+     * The people it goes out to, in rows under the shelf: where each one's middle is, their colour
+     * once they have it, and their turn (nearest the shelf first).
+     */
+    people: [] as { x: number; y: number; hue: number; turn: number; cheerAt: number }[],
+    /** The people's glyphs: their size, and the width and height of a character of them. */
+    figure: { font: '', cw: 0, lh: 0 },
+    /** Each colour as the canvas takes it, read off the page once. */
+    colours: [] as string[],
   }
   let atlas: Atlas | null = null
   const state = {
@@ -164,25 +171,30 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     const gap = layout.shelfSide * 0.45
     const span = 3 * layout.shelfSide + 2 * gap
     layout.slots = [0, 1, 2].map((k) => width / 2 - span / 2 + layout.shelfSide / 2 + k * (layout.shelfSide + gap))
-    // The people: a loose scatter over the room under the shelf, a few places left empty.
+    // The people: rows of little figures under the shelf, every other row set half a place over.
+    const fs = Math.max(12, Math.min(24, size.cellH * 1.5))
+    layout.figure = { font: `${(fs * size.dpr).toFixed(1)}px ${family}`, cw: fs * 0.6, lh: fs }
+    layout.colours = GLYPH_HUES.map((name) => cssColor(`--${name}-rgb`, 1))
     const top = layout.shelfY + layout.shelfSide / 2 + Math.max(size.cellH * 3, height * 0.1)
     const bottom = height * 0.9
-    const across = Math.min(11, Math.max(5, Math.round(width / 72)))
-    const down = Math.min(7, Math.max(3, Math.round((bottom - top) / 62)))
-    const stepX = (width * 0.88) / across
-    const stepY = (bottom - top) / down
-    layout.people = []
-    for (let row = 0; row < down; row++) {
-      for (let col = 0; col < across; col++) {
-        if (hash(col * 3 + 1, row * 5 + 2) > 0.74) continue
-        const x = width * 0.06 + (col + 0.5 + (hash(col, row + 40) - 0.5) * 0.7) * stepX
-        const y = top + (row + 0.5 + (hash(col + 40, row) - 0.5) * 0.6) * stepY
-        layout.people.push({ x, y, hue: PIECE_HUE[Math.floor(hash(col + 9, row + 17) * 4)]! })
-      }
-    }
+    const across = Math.min(9, Math.max(4, Math.round(width / (fs * 4.2))))
+    const down = Math.min(3, Math.max(1, Math.floor((bottom - top) / (fs * 4.6))))
+    const pitchX = (width * 0.84) / across
+    const pitchY = (bottom - top) / down
     const fromX = layout.slots[2]!
     const fromY = layout.shelfY + layout.shelfSide / 2
-    layout.reach = Math.max(...layout.people.map((p) => Math.hypot(p.x - fromX, p.y - fromY)), height * 0.5)
+    const people: { x: number; y: number; hue: number; turn: number; cheerAt: number }[] = []
+    for (let row = 0; row < down; row++) {
+      for (let col = 0; col < across; col++) {
+        const x = width * 0.08 + (col + 0.25 + (row % 2) * 0.5) * pitchX
+        if (x > width * 0.93) continue
+        const y = top + (row + 0.5) * pitchY
+        people.push({ x, y, hue: PIECE_HUE[(col + row * 3) % 4]!, turn: 0, cheerAt: -10 })
+      }
+    }
+    const order = [...people].sort((a, b) => Math.hypot(a.x - fromX, a.y - fromY) - Math.hypot(b.x - fromX, b.y - fromY))
+    order.forEach((person, turn) => (person.turn = turn))
+    layout.people = people
     if (still) render()
   }
 
@@ -319,52 +331,67 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     eachCell(cx - side / 2, cy - side / 2, side, -1, (cell) => paint(cell, picture, FROST, alpha))
   }
 
-  /** How often a wave leaves the shelf, in seconds. */
-  const WAVE_EVERY = 3.2
+  /** When the first copy leaves the shelf, how far apart the rest leave, and how long one flies. */
+  const SEND = { first: 0.3, gap: 0.14, flight: 0.85 }
+  /** How long a cheer lasts, and how often one runs across the crowd once they all have it. */
+  const CHEER = { hold: 0.9, every: 4.2, across: 1.4 }
+
+  /** A little person in glyphs, three by three, standing, cheering or holding what they were sent. */
+  function drawFigure(x: number, y: number, pose: 'stand' | 'cheer' | 'hold', colour: string, alpha: number) {
+    if (alpha <= 0.01) return
+    const { cw, lh } = layout.figure
+    const rows = pose === 'cheer' ? ['\\o/', ' | ', '/ \\'] : pose === 'hold' ? [' o ', '/@\\', '/ \\'] : [' o ', '/|\\', '/ \\']
+    const { dpr } = size
+    ctx.globalAlpha = Math.min(1, alpha)
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        const char = rows[r]![c]!
+        if (char === ' ') continue
+        ctx.fillStyle = char === '@' ? layout.colours[FROST]! : colour
+        ctx.fillText(char, (x + (c - 1) * cw) * dpr, (y + (r - 1) * lh) * dpr)
+      }
+    }
+  }
 
   /**
-   * Ship's end: waves running down and out from the finished square on the shelf, and the people
-   * under it lighting up as the first one reaches them, each brightening as a later one passes.
+   * Ship's end: the crowd under the shelf. A copy of the finished square (an @) flies down to each
+   * person in turn, nearest first; as it lands they light up in a team colour and cheer, then hold
+   * it. Once they all have it, a cheer runs across them every few seconds; a click cheers one.
    */
-  function drawOut(alpha: number) {
-    const { slots, shelfY, shelfSide, people, reach } = layout
+  function drawCrowd(alpha: number) {
+    const { slots, shelfY, shelfSide, people, figure, colours } = layout
     const fromX = slots[2]!
     const fromY = shelfY + shelfSide / 2
-    const speed = size.height * 0.42
     const since = still ? Infinity : state.outAt < 0 ? -1 : state.t - state.outAt
-    // The waves: dotted arcs under the shelf, fading as they go.
-    const radii: number[] = []
-    if (still) radii.push(reach * 0.55)
-    else if (since >= 0) {
-      for (let n = Math.floor(since / WAVE_EVERY); n >= 0; n--) {
-        const r = (since - n * WAVE_EVERY) * speed
-        if (r > reach * 1.1) break
-        radii.push(r)
-      }
-    }
-    for (const r of radii) {
-      if (r < size.cellH) continue
-      const fade = alpha * 0.85 * (1 - r / (reach * 1.1))
-      const steps = Math.ceil((Math.PI * 2 * r) / (size.cellW * 1.8))
-      for (let k = 0; k < steps; k++) {
-        const a = (k / steps) * Math.PI * 2
-        const x = fromX + Math.cos(a) * r
-        const y = fromY + Math.sin(a) * r
-        if (y < fromY + size.cellH || x < 0 || x > size.width) continue
-        put(x, y, 0.2, FROST, fade)
-      }
-    }
-    // The people: a dot until a wave reaches them, then lit, brighter as each wave passes.
+    const last = SEND.first + (people.length - 1) * SEND.gap + SEND.flight
+    ctx.font = figure.font
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
     for (const person of people) {
-      const d = Math.hypot(person.x - fromX, person.y - fromY)
-      const after = since - d / speed
-      if (!still && after < 0) {
-        put(person.x, person.y, 0.07, FROST, alpha * 0.35)
+      const leaves = SEND.first + person.turn * SEND.gap
+      const lands = leaves + SEND.flight
+      if (since < lands) {
+        drawFigure(person.x, person.y, 'stand', colours[FROST]!, alpha * 0.3)
+        if (since < leaves) continue
+        // The copy on its way: out from the shelf, then down into their hands, a few dots behind it.
+        const toY = person.y
+        for (let k = 3; k >= 0; k--) {
+          const q = ease((since - leaves - k * 0.05) / SEND.flight)
+          if (q <= 0) continue
+          const x = (1 - q) * (1 - q) * fromX + 2 * (1 - q) * q * person.x + q * q * person.x
+          const y = (1 - q) * (1 - q) * fromY + 2 * (1 - q) * q * fromY + q * q * toY
+          put(x, y, k ? 0.08 : 1, k ? person.hue : FROST, alpha * (k ? 0.7 - k * 0.15 : 1))
+        }
         continue
       }
-      const pulse = still ? 0 : Math.exp(-(after % WAVE_EVERY) * 3)
-      put(person.x, person.y, 0.83, person.hue, alpha * (0.7 + 0.3 * pulse), pulse * 0.7)
+      const landed = since - lands
+      // A cheer as theirs lands, when one runs across the crowd, and when they're clicked.
+      const wave = since > last + 1 ? ((since - last - 1) % CHEER.every) / CHEER.across - person.x / size.width : 9
+      const cheering = landed < CHEER.hold || (wave > -0.06 && wave < 0.06) || state.t - person.cheerAt < CHEER.hold
+      const flash = still ? 0 : clamp01(1 - landed / 0.5)
+      drawFigure(person.x, person.y - (cheering && !still ? figure.lh * 0.12 : 0), cheering && !still ? 'cheer' : 'hold', colours[person.hue]!, alpha * (0.85 + 0.15 * flash))
     }
+    ctx.globalAlpha = 1
   }
 
   function render() {
@@ -393,7 +420,7 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     const out = ease((ship - 0.55) / 0.45)
     if (ship < 0.9) state.outAt = -1
     else if (state.outAt < 0) state.outAt = state.t
-    if (out > 0) drawOut(out)
+    if (out > 0) drawCrowd(out)
 
     // Ripples: from a click, and from each piece as it clicks in.
     state.ripples = state.ripples.filter((ripple) => state.t - ripple.t < 0.9)
@@ -425,6 +452,15 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       state.begun = true
       state.beganAt = state.t || performance.now() / 1000
     },
+    restart() {
+      state.at = 0
+      state.target = 0
+      state.begun = true
+      state.beganAt = state.t || performance.now() / 1000
+      state.snapped = [true, false, false, false]
+      state.outAt = -1
+      state.ripples = []
+    },
     story(at) {
       state.target = at
       if (still) {
@@ -443,6 +479,12 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       const top = layout.cy - layout.side / 2
       const piece = owner((x - left) / layout.side, (y - top) / layout.side)
       if (piece >= 0 && state.at < 1.5) state.liftAt[piece] = state.t
+      if (state.at > 2.5) {
+        const { cw, lh } = layout.figure
+        for (const person of layout.people) {
+          if (Math.abs(x - person.x) < cw * 2 && Math.abs(y - person.y) < lh * 2) person.cheerAt = state.t
+        }
+      }
     },
   }
 }
