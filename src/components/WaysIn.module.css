@@ -240,15 +240,18 @@
 }
 
 /* The strip: who it's for on the left, the offers beside it in as many columns as there are. It's
-   given the room the tallest way's needs (WaysIn measures it), so every open row is one height. */
+   given the room the tallest way's needs (WaysIn measures it), so every open row is one height; any
+   room to spare goes above the words, into the board's fading foot, so the words always sit the
+   row's own padding above its rule, as the names do. */
 .strip {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  align-content: end;
   align-items: start;
   gap: clamp(28px, 4vw, 88px);
   min-height: var(--strip-h, auto);
-  padding: clamp(6px, 1vh, 12px) 0 clamp(26px, 4vh, 48px);
+  padding: clamp(14px, 2.2vh, 26px) 0 var(--pad);
 }
 
 .who {
