@@ -86,7 +86,7 @@ function Cover({ night, play }: { night: ProtoEvent; play: boolean }) {
 
 /**
  * Proto's nights on one line through the semester: a rail in the field's glyphs (lib/eventRail),
- * today marked on it in mint, each night's card hung above or below it at its date. The next night
+ * today marked on it in white, each night's card hung above or below it at its date. The next night
  * is `next`, a panel of its own over the rail, and has no card on it: a thread runs down from the
  * panel's date (whatever in it is marked data-thread-from) to its place on the line instead. The
  * rail scrolls sideways under your own hand: a swipe or a trackpad, a drag with the mouse, the

@@ -1,13 +1,13 @@
 // The events' rail, live: one line of the field's glyphs through the semester, dim where it's
-// past and bright ahead, light flowing along it into the future, today marked in mint with a
+// past and bright ahead, light flowing along it into the future, today marked in white with a
 // pulse going out from it, a tick each week, and a stem up or down from the line to each night's
-// card. The next night has no card on the line: its panel sits over the stage instead, and a mint
-// thread runs down from the panel's date to the night's place on the line, bending to follow it as
+// card. The next night has no card on the line: its panel sits over the stage instead, and a
+// thread in the night's colour runs down from the panel's date to the night's place on the line, bending to follow it as
 // the row slides. The first time it's seen the thread drops from the panel, lands with a ring, and
 // the line draws itself out both ways from there (from the left, when there's no thread). A night
 // under the pointer gets a light running to it from today. Pure drawing: EventRail.tsx runs it.
 
-import { FROST, GLYPH_HUES, MINT, drawAtlas, drawSprite, type Atlas } from './glyphAtlas'
+import { FROST, GLYPH_HUES, drawAtlas, drawSprite, type Atlas } from './glyphAtlas'
 
 export interface RailNight {
   /** Where it hangs on the rail, in rail pixels. */
@@ -107,9 +107,9 @@ export function createEventRail(canvas: HTMLCanvasElement, options: { still: boo
   /**
    * The thread, from the panel's foot at `ax` down to just over the night's node at `nx`: straight
    * down when the night is under the panel's date, an S bending across to it when it isn't, thinning
-   * out the further off it slides. `grow` is how much of it has dropped so far.
+   * out the further off it slides, in the night's `hue`. `grow` is how much of it has dropped so far.
    */
-  function thread(ax: number, nx: number, bottom: number, grow: number, lit: boolean) {
+  function thread(hue: number, ax: number, nx: number, bottom: number, grow: number, lit: boolean) {
     const { cellH, width: W } = size
     const fade = clamp01(1 - (Math.abs(nx - ax) - W * 0.45) / (W * 0.35))
     if (fade < 0.02 || bottom <= 0) return
@@ -143,13 +143,13 @@ export function createEventRail(canvas: HTMLCanvasElement, options: { still: boo
       // Light running down it, now and then: from the panel to the night.
       const light = along < 0 ? 0 : Math.max(0, 1 - Math.abs(u - along) * 9)
       const glyph = Math.abs(dx) > Math.abs(dy) * 1.3 ? G.tilde : light > 0.6 ? G.plus : G.colon
-      push(MINT, glyph, x, y, (0.42 + (lit ? 0.25 : 0) + light * 0.5) * fade, (0.25 + (lit ? 0.3 : 0) + light * 0.7) * fade, light > 0.6 ? 0.35 * light * fade : 0)
+      push(hue, glyph, x, y, (0.42 + (lit ? 0.25 : 0) + light * 0.5) * fade, (0.25 + (lit ? 0.3 : 0) + light * 0.7) * fade, light > 0.6 ? 0.35 * light * fade : 0)
       headX = x
       headY = y
     }
     // Where it leaves the panel, and its head while it's still dropping.
-    push(MINT, G.o, ax, cellH * 0.45, 0.85 * fade, 0.7 * fade)
-    if (!still && grow < 1) push(MINT, G.star, headX, headY, fade, fade, 0.5)
+    push(hue, G.o, ax, cellH * 0.45, 0.85 * fade, 0.7 * fade)
+    if (!still && grow < 1) push(hue, G.star, headX, headY, fade, fade, 0.5)
   }
 
   function draw(view: RailView) {
@@ -206,16 +206,16 @@ export function createEventRail(canvas: HTMLCanvasElement, options: { still: boo
     }
 
     // Each night's stem, from the line to its card, and its node on the line. The next night has
-    // no card here, so no stem: its node is mint, breathing, where the thread comes down.
+    // no card here, so no stem: its node breathes, brighter, where the thread comes down.
     view.nights.forEach((night, index) => {
       const sx = night.x - offset
       if (!shown(sx)) return
       const pulse = still ? 0 : 0.5 + 0.5 * Math.sin(t * 2.2 + index)
+      const hue = GLYPH_HUES.indexOf(night.hue)
       if (night === tied) {
-        push(MINT, G.at, sx, railY, 0.85 + 0.15 * pulse, 0.8 + 0.4 * pulse, 0.3 + 0.2 * pulse)
+        push(hue, G.at, sx, railY, 0.85 + 0.15 * pulse, 0.8 + 0.4 * pulse, 0.3 + 0.2 * pulse)
         return
       }
-      const hue = GLYPH_HUES.indexOf(night.hue)
       const lit = view.lit === index ? 1 : 0
       const strength = night.past ? 0.3 : 0.7
       const steps = Math.max(1, Math.floor(night.stem / (cellH * 0.8)))
@@ -230,19 +230,20 @@ export function createEventRail(canvas: HTMLCanvasElement, options: { still: boo
     // The thread down from the next night's panel, and a ring where it lands.
     if (tie && tied) {
       const nx = tied.x - offset
-      thread(tie.from, nx, railY - cellH * 0.75, still ? 1 : 1 - (1 - clamp01(age / DROP)) ** 3, tie.lit)
-      if (!still && age >= DROP && age < DROP + 1.2) ring(MINT, nx, railY, (age - DROP) / 1.2, 0.9)
+      const hue = GLYPH_HUES.indexOf(tied.hue)
+      thread(hue, tie.from, nx, railY - cellH * 0.75, still ? 1 : 1 - (1 - clamp01(age / DROP)) ** 3, tie.lit)
+      if (!still && age >= DROP && age < DROP + 1.2) ring(hue, nx, railY, (age - DROP) / 1.2, 0.9)
     }
 
-    // Today: a mint mark across the line, and a ring going out from it now and then.
+    // Today: a white mark across the line, and a ring going out from it now and then.
     const nx = now - offset
     if (shown(nx)) {
       for (let k = -3; k <= 3; k++) {
         if (k === 0) continue
-        push(MINT, G.colon, nx, railY + k * cellH * 0.75, 0.9 - Math.abs(k) * 0.12, 0.8)
+        push(FROST, G.colon, nx, railY + k * cellH * 0.75, 0.9 - Math.abs(k) * 0.12, 0.8)
       }
-      push(MINT, G.at, nx, railY, 1, 1, 0.4)
-      if (!still) ring(MINT, nx, railY, frac(t / 2.4), 0.6)
+      push(FROST, G.at, nx, railY, 1, 1, 0.4)
+      if (!still) ring(FROST, nx, railY, frac(t / 2.4), 0.6)
     }
 
     // The night under the pointer: light runs to it along the line from today, again and again.

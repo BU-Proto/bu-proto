@@ -130,12 +130,9 @@
   box-shadow: none;
 }
 
-/* The next night's chip, in the thread's mint. */
+/* The next night's chip: its own colour, held a little brighter, as its thread is. */
 .chip[data-next] {
-  --hue: var(--mint);
-  --hue-rgb: var(--mint-rgb);
-
-  border-color: rgb(var(--mint-rgb) / 0.3);
+  border-color: rgb(var(--hue-rgb) / 0.4);
   color: var(--ink);
 }
 
@@ -185,7 +182,7 @@
 
 @media (hover: hover) {
   .arrow:not(:disabled):hover {
-    border-color: rgb(var(--mint-rgb) / 0.6);
+    border-color: rgb(var(--frost-rgb) / 0.5);
     transform: scale(1.06);
   }
 }
@@ -298,9 +295,9 @@
 
 .today {
   margin-top: 16px;
-  color: var(--mint);
+  color: var(--ink);
   font-weight: 500;
-  text-shadow: 0 0 14px rgb(var(--mint-rgb) / 0.6);
+  text-shadow: 0 0 14px rgb(var(--frost-rgb) / 0.45);
 }
 
 .month {
@@ -438,7 +435,7 @@
 }
 
 .status[data-soon] {
-  color: var(--mint);
+  color: var(--hue);
 }
 
 .name {

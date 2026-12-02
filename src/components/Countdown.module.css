@@ -1,11 +1,11 @@
-/* The next night's countdown: mint figures in a row, each with its unit, ticking. */
+/* The next night's countdown: white figures in a row, each with its unit, ticking. */
 .countdown {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 6px 14px;
   margin: 0;
-  color: var(--mint);
+  color: var(--ink);
 }
 
 .lead {
@@ -25,15 +25,15 @@
   font-weight: 300;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 18px rgb(var(--mint-rgb) / 0.45);
+  text-shadow: 0 0 18px rgb(var(--frost-rgb) / 0.25);
 }
 
 .unit {
-  color: rgb(var(--mint-rgb) / 0.7);
+  color: var(--ink-dim);
   font-size: 14px;
 }
 
-/* Started: a mint light, breathing, and "On now". */
+/* Started: a light in the night's colour, breathing, and "On now". */
 .countdown[data-live] {
   align-items: center;
   gap: 10px;
@@ -45,8 +45,8 @@
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: var(--mint);
-  box-shadow: 0 0 12px rgb(var(--mint-rgb) / 0.9);
+  background: var(--hue, var(--frost));
+  box-shadow: 0 0 12px rgb(var(--hue-rgb, var(--frost-rgb)) / 0.9);
 }
 
 @media (prefers-reduced-motion: no-preference) {

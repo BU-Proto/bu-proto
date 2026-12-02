@@ -4,7 +4,7 @@
 // they burn in the field's colours, throwing embers up into the dark; below it the field shows
 // through. Scrolling back up lets the dark fall again. Pure drawing: DawnEdge.tsx runs it.
 
-import { FROST, GLYPH_HUES, HARBOR, MINT, drawAtlas, drawSprite, glyphOf, noise, type Atlas } from './glyphAtlas'
+import { FROST, GLYPH_HUES, HARBOR, drawAtlas, drawSprite, glyphOf, noise, type Atlas } from './glyphAtlas'
 import { hash } from './glyphArt'
 
 export interface Dawn {
@@ -136,7 +136,7 @@ export function createDawn(canvas: HTMLCanvasElement, options: { still: boolean 
           // The light, burning at the front and cooling below it into the field.
           const heat = 1 - d / BURN
           if (grain < 0.25 + (1 - heat) * 0.5) continue
-          const lit = hash(col, row + Math.floor(t * 8)) > 0.97 ? MINT : hue
+          const lit = hash(col, row + Math.floor(t * 8)) > 0.97 ? FROST : hue
           push(lit, glyphOf(0.45 + 0.55 * heat * grain), x, y, 0.35 + 0.65 * heat, heat, heat > 0.7 ? 0.35 * heat : 0)
         }
       }

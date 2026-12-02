@@ -91,27 +91,30 @@
 
 /* The next event's panel takes its night's colour from the event inside it. */
 .nextEvent:has([data-hue='sky']) {
+  --hue: var(--sky);
   --hue-rgb: var(--sky-rgb);
   --hue-deep-rgb: var(--sky-deep-rgb);
 }
 
 .nextEvent:has([data-hue='iris']) {
+  --hue: var(--iris);
   --hue-rgb: var(--iris-rgb);
   --hue-deep-rgb: var(--iris-deep-rgb);
 }
 
 .nextEvent:has([data-hue='rose']) {
+  --hue: var(--rose);
   --hue-rgb: var(--rose-rgb);
   --hue-deep-rgb: var(--rose-deep-rgb);
 }
 
-/* Next up, small and in the thread's mint, a light breathing beside it. */
+/* Next up, small and in its night's colour, as its thread is, a light breathing beside it. */
 .nextLabel {
   display: flex;
   align-items: center;
   gap: 10px;
   margin: 0;
-  color: var(--mint);
+  color: var(--hue, var(--ink));
   font-size: clamp(14px, 0.75vw, 19px);
   font-weight: 500;
   letter-spacing: 0.08em;
@@ -122,8 +125,8 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--mint);
-  box-shadow: 0 0 12px rgb(var(--mint-rgb) / 0.9);
+  background: currentColor;
+  box-shadow: 0 0 12px rgb(var(--hue-rgb, var(--frost-rgb)) / 0.9);
   content: '';
 }
 
