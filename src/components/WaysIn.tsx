@@ -73,8 +73,8 @@ function Ending({ text, hue }: { text: string; hue: string }) {
 }
 
 /**
- * Words that build themselves as their row opens: each letter lands left to right, a few loose
- * glyphs running ahead of it, after `delay`. A hidden twin holds the finished line's shape so
+ * Words that build themselves once they're to be seen (their row open, the section on screen):
+ * each letter lands left to right, a few loose glyphs running ahead of it, after `delay`. A hidden twin holds the finished line's shape so
  * nothing around it moves while it builds; screen readers get the words as they are.
  */
 function Built({ text, play, delay }: { text: string; play: boolean; delay: number }) {
@@ -228,6 +228,23 @@ export function WaysIn() {
   const open = follows ? way : chosen
   const tapTimer = useRef(0)
   const hoverTimer = useRef(0)
+  const listRef = useRef<HTMLOListElement>(null)
+
+  // Every open row is to be one height, so the page under them stays put as they take turns: the
+  // strips all take the room the tallest one needs at this width.
+  useEffect(() => {
+    const list = listRef.current
+    if (!list) return
+    const fit = () => {
+      list.style.setProperty('--strip-h', '0px')
+      const strips = [...list.querySelectorAll<HTMLElement>(`.${styles.strip}`)]
+      list.style.setProperty('--strip-h', `${Math.max(0, ...strips.map((strip) => strip.offsetHeight))}px`)
+    }
+    const sizes = new ResizeObserver(fit)
+    sizes.observe(list, { box: 'content-box' })
+    void document.fonts?.ready.then(fit, () => undefined)
+    return () => sizes.disconnect()
+  }, [])
 
   // The endings take turns while the section is on screen and nothing is holding the line.
   useEffect(() => {
@@ -276,11 +293,11 @@ export function WaysIn() {
           )}
         </h2>
         <p className={styles.lede} data-reveal="rise" style={{ '--d': '160ms' } as CSSProperties}>
-          {TRACKS_INTRO.lede}
+          <Built text={TRACKS_INTRO.lede} play={inView} delay={500} />
         </p>
       </header>
 
-      <ol className={styles.list}>
+      <ol ref={listRef} className={styles.list}>
         {TRACKS.map((track, index) => {
           const isOpen = index === open
           const id = `way-${index + 1}`
@@ -333,16 +350,16 @@ export function WaysIn() {
                     {/* Along the board's foot: who it's for, then what it gets, numbered, each built in turn. */}
                     <div className={styles.strip}>
                       <p className={styles.who}>
-                        <Built text={track.who} play={isOpen} delay={BUILD_AFTER.who} />
+                        <Built text={track.who} play={isOpen && inView} delay={BUILD_AFTER.who} />
                       </p>
                       <ul className={styles.offers}>
                         {track.offers.map((offer, at) => (
                           <li key={offer} className={styles.offer}>
                             <span className={styles.offerNumber}>
-                              <Built text={String(at + 1).padStart(2, '0')} play={isOpen} delay={BUILD_AFTER.offer + at * BUILD_AFTER.step} />
+                              <Built text={String(at + 1).padStart(2, '0')} play={isOpen && inView} delay={BUILD_AFTER.offer + at * BUILD_AFTER.step} />
                             </span>
                             <span className={styles.offerText}>
-                              <Built text={offer} play={isOpen} delay={BUILD_AFTER.offer + at * BUILD_AFTER.step + 60} />
+                              <Built text={offer} play={isOpen && inView} delay={BUILD_AFTER.offer + at * BUILD_AFTER.step + 60} />
                             </span>
                           </li>
                         ))}

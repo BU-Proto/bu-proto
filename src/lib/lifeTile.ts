@@ -1,14 +1,17 @@
 // A way in's game of life, drawn in the field's glyphs straight on the page: no tile, no edge (the
-// canvas fades out where it ends). Its board is 29 cells tall, so a word spelled in it, seven cells
-// high, stands as tall as the rows' names, set a cell in from the top and the left so no glyph of
-// it touches an edge; it spans the canvas's width. It tells the stage in two
-// beats, over and over: the cells sweep in from the left and spell the word where the row's name
-// was, a light runs across it, then the word is left as a fading trail and the stage plays out by
-// the rules. Start: five cells (the R-pentomino) grow into a sprawl. Build: Gosper's glider gun is
-// put together cell by cell, then switched on and fires. Launch: a fleet of spaceships (Conway's own
-// name for them) flies up and round. A living cell is a dense glyph in the way's colour, born
-// bright and white-hot; a dead one thins through lighter glyphs as it fades. The pointer brings
-// cells to life where it passes. Pure drawing: WaysIn.tsx runs it.
+// canvas fades out at its foot). Its board is 19 cells tall: a cell of margin, seven for the word
+// (so the word stands exactly as tall as the rows' names, where the open row's name was) and
+// eleven below. It tells the stage over and over, in three beats. The word: the cells sweep in
+// from the left and spell it, and a light runs across it. The story: with the word held still,
+// the stage plays out by the rules in the space beside and below it. Start: five cells (the
+// R-pentomino) grow into a sprawl right of the word. Build: Gosper's glider gun is put together
+// cell by cell beside the word, then switched on, firing gliders down under it (on a board too
+// narrow for that, it's built under the word and fires up past it). Launch: a fleet of
+// spaceships (Conway's own name for them) flies up through the board, round and round. Then the
+// word itself comes alive and goes the way of the rules, and it begins again. A living cell is a
+// pair of dense glyphs in the way's colour, born white-hot; a dead one thins through lighter
+// glyphs as it fades. The pointer brings cells to life where it passes. Pure drawing: WaysIn.tsx
+// runs it.
 
 import { FROST, GLYPH_HUES, drawAtlas, drawSprite, glyphOf, type Atlas } from './glyphAtlas'
 
@@ -24,16 +27,18 @@ export interface LifeTile {
   paint(x: number, y: number): void
 }
 
-/** Cells down the board: a margin of one, then four words' worth (a word is seven). */
-export const LIFE_ROWS = 29
+/** Cells down the board: a cell of margin, seven for the word, eleven for the story below it. */
+export const LIFE_ROWS = 19
 /** Where the word starts: a cell in from the top and the left. */
 const WORD_AT = 1
 /** The board moves on a generation this often. */
 const TICK_MS = 120
-/** Ticks the word holds the board, sweep and light included. */
-const WORD_TICKS = 44
 /** How quickly a trail fades, each tick. */
 const FADE = 0.74
+/** Ticks for each beat: the word (sweep and light), the story per stage, the word let go. */
+const WORD_TICKS = 40
+const STORY_TICKS: Record<LifeStage, number> = { start: 90, build: 106, launch: 84 }
+const RELEASE_TICKS = 22
 const HUE: Record<LifeStage, number> = {
   start: GLYPH_HUES.indexOf('sky'),
   build: GLYPH_HUES.indexOf('iris'),
@@ -61,14 +66,12 @@ const FONT: Record<string, readonly string[]> = {
 type Cell = readonly [number, number]
 /** The R-pentomino: five cells that keep growing for over a thousand generations. */
 const SEED: readonly Cell[] = [[1, 0], [2, 0], [0, 1], [1, 1], [1, 2]]
-/** Gosper's glider gun, as usually drawn; it's flipped on the board so its gliders fly up. */
+/** Gosper's glider gun, as usually drawn (36 wide, 9 high), firing down and to the right. */
 const GUN: readonly Cell[] = [
   [24, 0], [22, 1], [24, 1], [12, 2], [13, 2], [20, 2], [21, 2], [34, 2], [35, 2], [11, 3], [15, 3], [20, 3],
   [21, 3], [34, 3], [35, 3], [0, 4], [1, 4], [10, 4], [16, 4], [20, 4], [21, 4], [0, 5], [1, 5], [10, 5],
   [14, 5], [16, 5], [17, 5], [22, 5], [24, 5], [10, 6], [16, 6], [24, 6], [11, 7], [15, 7], [12, 8], [13, 8],
 ]
-/** The gun put together from its left end. */
-const ORDER = [...GUN].sort((a, b) => a[0] - b[0] || a[1] - b[1])
 /** Light, middle and heavy spaceships, as drawn heading left; turned on their side they head up. */
 const SHIPS: readonly (readonly Cell[])[] = [
   [[1, 0], [4, 0], [0, 1], [0, 2], [4, 2], [0, 3], [1, 3], [2, 3], [3, 3]],
@@ -76,7 +79,7 @@ const SHIPS: readonly (readonly Cell[])[] = [
   [[3, 0], [4, 0], [1, 1], [6, 1], [0, 2], [0, 3], [6, 3], [0, 4], [1, 4], [2, 4], [3, 4], [4, 4], [5, 4]],
 ]
 
-/** The word's cells: [its own column, board x, board y], from the board's top left. */
+/** The word's cells on the board: [its own column, x, y], a cell in from the top and the left. */
 function spelled(text: string) {
   const cells: [number, number, number][] = []
   ;[...text].forEach((letter, index) => {
@@ -92,29 +95,37 @@ export function createLifeTile(canvas: HTMLCanvasElement, options: { stage: Life
   if (!context) return null
   const { stage, still } = options
   const hue = HUE[stage]
-  const word = spelled(WORD[stage])
+  const text = WORD[stage]
+  const word = spelled(text)
+  /** The column just past the word's last letter. */
+  const wordRight = WORD_AT + text.length * 6
   const size = { width: 0, height: 0, dpr: 1, cell: 0, cols: 0, rows: LIFE_ROWS }
   let atlas: Atlas | null = null
   let ground: HTMLCanvasElement | null = null
   const sprites: number[] = []
+  /** The gun's cells on this board, in the order they're put together. */
+  let gun: Cell[] = []
   const state = {
     wrap: true,
     live: new Uint8Array(0),
     age: new Uint8Array(0),
     ghost: new Float32Array(0),
-    phase: 'word' as 'word' | 'story',
+    /** The word, held still over the board (not under the rules) while it's spelled and told. */
+    held: new Uint8Array(0),
+    heldAge: new Uint8Array(0),
+    phase: 'word' as 'word' | 'story' | 'release',
     t: 0,
     wave: -10,
     placed: 0,
-    run: 0,
     last: 0,
     due: 0,
     dirty: true,
   }
 
   const count = () => size.cols * size.rows
+  const index = (x: number, y: number) => (x < 0 || y < 0 || x >= size.cols || y >= size.rows ? -1 : y * size.cols + x)
 
-  /** A clear board, keeping the trail if there is one. */
+  /** A clear board, keeping the trail if asked. */
   function clear(wrap: boolean, keepTrail: boolean) {
     const n = count()
     const ghost = keepTrail && state.ghost.length === n ? state.ghost : new Float32Array(n)
@@ -126,17 +137,18 @@ export function createLifeTile(canvas: HTMLCanvasElement, options: { stage: Life
   }
 
   function put(x: number, y: number) {
-    if (x < 0 || y < 0 || x >= size.cols || y >= size.rows) return
-    const i = y * size.cols + x
+    const i = index(x, y)
+    if (i < 0) return
     if (!state.live[i]) state.age[i] = 0
     state.live[i] = 1
     state.ghost[i] = 0
   }
 
-  /** Time passing with no rules applied: the living get older, the trail fades. */
+  /** Time passing with no rules applied: the living and the held word get older, the trail fades. */
   function rest() {
-    const { live, age, ghost } = state
+    const { live, age, ghost, held, heldAge } = state
     for (let i = 0; i < live.length; i++) {
+      if (held[i] && heldAge[i]! < 60) heldAge[i]!++
       if (live[i]) {
         if (age[i]! < 60) age[i]!++
       } else {
@@ -149,7 +161,7 @@ export function createLifeTile(canvas: HTMLCanvasElement, options: { stage: Life
   /** One generation by Conway's rules: born on three neighbours, kept on two or three. */
   function step() {
     const { cols, rows } = size
-    const { live, age, ghost, wrap } = state
+    const { live, age, ghost, wrap, held, heldAge } = state
     const next = new Uint8Array(cols * rows)
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < cols; x++) {
@@ -171,6 +183,7 @@ export function createLifeTile(canvas: HTMLCanvasElement, options: { stage: Life
       }
     }
     for (let i = 0; i < next.length; i++) {
+      if (held[i] && heldAge[i]! < 60) heldAge[i]!++
       if (next[i]) {
         age[i] = live[i] ? Math.min(60, age[i]! + 1) : 0
         ghost[i] = 0
@@ -183,33 +196,46 @@ export function createLifeTile(canvas: HTMLCanvasElement, options: { stage: Life
     state.live = next
   }
 
-  /** The word, from a board left with only the trail of whatever was there. */
+  /** Where the gun goes: beside the word, mirrored to fire down under it, if the board has room; else under the word, firing up. */
+  function placeGun() {
+    const { cols, rows } = size
+    if (cols - wordRight - 2 >= 37) {
+      const left = cols - 38
+      gun = GUN.map(([x, y]) => [left + 35 - x, WORD_AT + y] as Cell).sort((a, b) => b[0] - a[0] || a[1] - b[1])
+    } else {
+      gun = GUN.map(([x, y]) => [2 + x, rows - 10 + 8 - y] as Cell).sort((a, b) => a[0] - b[0] || a[1] - b[1])
+    }
+  }
+
+  /** The word: swept in over the trail of whatever was on the board. */
   function spell() {
     clear(true, true)
+    state.held = new Uint8Array(count())
+    state.heldAge = new Uint8Array(count())
     state.phase = 'word'
     state.t = 0
     state.wave = -10
   }
 
-  /** The stage's own life, set going over the word's trail. */
+  /** The story: the word held still, the stage set going in the space beside and below it. */
   function tell() {
     const { cols, rows } = size
     if (stage === 'start') {
-      clear(true, true)
-      const x = Math.floor(cols * 0.3)
-      const y = Math.floor(rows * 0.55)
+      clear(false, true)
+      const room = cols - wordRight
+      const x = room >= 14 ? wordRight + Math.floor(room / 2) - 1 : Math.floor(cols / 2)
+      const y = room >= 14 ? 4 : rows - 6
       for (const [cx, cy] of SEED) put(x + cx, y + cy)
     } else if (stage === 'build') {
       clear(false, true)
       state.placed = 0
-      state.run = 0
     } else {
       clear(true, true)
-      // Five ships across the board, low down, alternating light, middle and heavy.
+      // Five ships across the board, alternating light, middle and heavy, flying up and round.
       for (let k = 0; k < 5; k++) {
         const ship = SHIPS[[0, 1, 2, 1, 0][k]!]!
         const x = Math.floor(((k + 0.5) * cols) / 5) - 2
-        const y = rows - 9 - (k % 2) * 7
+        const y = rows - 8 - (k % 2) * 4
         for (const [cx, cy] of ship) put(x + cy, y + cx)
       }
     }
@@ -218,35 +244,48 @@ export function createLifeTile(canvas: HTMLCanvasElement, options: { stage: Life
     state.wave = -10
   }
 
+  /** The word let go: its cells join the board, under the rules like the rest. */
+  function release() {
+    for (let i = 0; i < state.held.length; i++) {
+      if (!state.held[i]) continue
+      state.live[i] = 1
+      state.age[i] = 30
+      state.ghost[i] = 0
+    }
+    state.held = new Uint8Array(count())
+    state.phase = 'release'
+    state.t = 0
+  }
+
   function tick() {
     state.t++
     if (state.phase === 'word') {
-      for (const [column, x, y] of word) if (column <= state.t * 2) put(x, y)
+      for (const [column, x, y] of word) {
+        const i = index(x, y)
+        if (i >= 0 && column <= state.t * 2 && !state.held[i]) {
+          state.held[i] = 1
+          state.heldAge[i] = 0
+        }
+      }
       rest()
-      const whole = Math.ceil((WORD[stage].length * 6) / 2)
+      const whole = Math.ceil((text.length * 6) / 2)
       if (state.t > whole + 2) state.wave = (state.t - whole - 2) * 1.6
       if (state.t > WORD_TICKS) tell()
       return
     }
-    if (stage === 'start') {
-      if (state.t > 4) step()
-      else rest()
-      if (state.t > 110) spell()
-    } else if (stage === 'build') {
-      const next = ORDER[state.placed]
-      if (next) {
-        put(WORD_AT + 2 + next[0], size.rows - 11 + 8 - next[1])
-        state.placed++
-        rest()
-      } else {
-        state.run++
-        step()
-        if (state.run > 80) spell()
-      }
-    } else {
+    if (state.phase === 'release') {
       step()
-      if (state.t > 95) spell()
+      if (state.t > RELEASE_TICKS) spell()
+      return
     }
+    if (stage === 'build' && state.placed < gun.length) {
+      const [x, y] = gun[state.placed]!
+      put(x, y)
+      state.placed++
+      rest()
+    } else if (stage === 'start' && state.t <= 4) rest()
+    else step()
+    if (state.t > STORY_TICKS[stage] + (stage === 'build' ? gun.length : 0)) release()
   }
 
   function resize() {
@@ -274,32 +313,41 @@ export function createLifeTile(canvas: HTMLCanvasElement, options: { stage: Life
         for (let x = 1; x < size.cols; x += 2) drawSprite(g, atlas, size.dpr, hue, false, glyphOf(0.06), (x + 0.5) * size.cell, (y + 0.5) * size.cell, 0.14)
       }
     }
-    if (resized || state.live.length !== count()) {
-      clear(true, false)
-      if (still) {
-        for (const [, x, y] of word) put(x, y)
-        state.age.fill(60)
-      } else spell()
-    }
+    placeGun()
+    if (resized || state.live.length !== count()) begin()
     state.dirty = true
     draw()
+  }
+
+  /** From a clear board: the word coming in, or (without motion) simply there. */
+  function begin() {
+    clear(true, false)
+    spell()
+    if (still) {
+      for (const [, x, y] of word) {
+        const i = index(x, y)
+        if (i >= 0) state.held[i] = 1
+      }
+      state.heldAge.fill(60)
+    }
   }
 
   function draw() {
     if (!atlas || !size.cell) return
     const { cell, cols, dpr } = size
-    const { live, age, ghost } = state
+    const { live, age, ghost, held, heldAge } = state
     sprites.length = 0
+    const half = cell * 0.22
     for (let i = 0; i < live.length; i++) {
       const x = ((i % cols) + 0.5) * cell
       const y = (Math.floor(i / cols) + 0.5) * cell
-      if (live[i]) {
-        const born = age[i] === 0
-        const lit = born || (state.phase === 'word' && state.wave > -5 && Math.abs((i % cols) - state.wave) < 1.6)
+      const on = live[i] || held[i]
+      if (on) {
+        const born = held[i] ? heldAge[i] === 0 : age[i] === 0
+        const lit = born || (held[i] && state.phase === 'word' && state.wave > -5 && Math.abs((i % cols) - WORD_AT - state.wave) < 1.6)
         // Two dense glyphs side by side fill the cell, so a word reads solid, as the field does
         // where it's thickest; a newborn is the densest of all, and white-hot.
         const glyph = glyphOf(born ? 1 : 0.94)
-        const half = cell * 0.22
         sprites.push(glyph, x - half, y, 1, lit ? 0.9 : 0.4, lit ? 0.75 : 0)
         sprites.push(glyph, x + half, y, 1, lit ? 0.9 : 0.4, lit ? 0.75 : 0)
       } else if (ghost[i]) {
@@ -343,11 +391,7 @@ export function createLifeTile(canvas: HTMLCanvasElement, options: { stage: Life
     },
     restart() {
       if (!size.cols) return
-      clear(true, false)
-      if (still) {
-        for (const [, x, y] of word) put(x, y)
-        state.age.fill(60)
-      } else spell()
+      begin()
       state.due = 0
       state.last = 0
       state.dirty = true
