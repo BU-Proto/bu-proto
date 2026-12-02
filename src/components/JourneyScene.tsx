@@ -23,8 +23,10 @@ function storyAt(q: number): number {
 
 /**
  * Show up, team up, build, ship: one scene that holds the screen while the page scrolls past it,
- * the same dots going from a loose crowd to teams to builds to launches (see lib/journeyScene),
- * beside the four steps, the one it's on lit and told. Screen readers get the steps.
+ * a puzzle in glyphs (see lib/journeyScene): your piece, then the others' fitting to it, the four
+ * turning into one thing, and that going up with the rest as a new piece arrives. Beside it the
+ * four steps, the one it's on lit and told, and under it a line saying what the picture shows.
+ * Screen readers get the steps.
  */
 export function JourneyScene() {
   const trackRef = useRef<HTMLDivElement>(null)
@@ -103,7 +105,7 @@ export function JourneyScene() {
       sync()
     })
     screen.observe(canvas)
-    // The crowd walks in once the scene is well up the screen, so it's seen arriving.
+    // Your piece comes in once the scene is well up the screen, so it's seen arriving.
     const arrival = new IntersectionObserver(
       ([entry]) => {
         if (!entry?.isIntersecting) return
@@ -216,6 +218,13 @@ export function JourneyScene() {
 
           <div ref={sceneRef} className={styles.scene} data-hue={HUES[active]} data-moving={moving || undefined}>
             <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />
+            <p className={styles.caption} aria-hidden="true">
+              {JOURNEY.steps.map((step, index) => (
+                <span key={step.name} data-on={index === active || undefined}>
+                  {step.scene}
+                </span>
+              ))}
+            </p>
           </div>
         </div>
       </div>

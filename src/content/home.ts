@@ -87,11 +87,28 @@ export interface Beat {
 export const JOURNEY = {
   /** The section's heading for screen readers; on screen the four steps are the heading. */
   title: 'Show up. Team up. Build. Ship.',
+  /** Each step, what happens, and under the scene what its picture shows: a puzzle, one piece each. */
   steps: [
-    { name: 'Show up', text: 'Come to a build night. Any major, any year, with an idea or without one. No coding needed.' },
-    { name: 'Team up', text: 'Find people to make it with. Engineers, designers and business students each bring a piece.' },
-    { name: 'Build', text: 'Work on it every week. Keep what works, fix what doesn’t, and ask around when you’re stuck.' },
-    { name: 'Ship', text: 'Show it at demo night or take it to a hackathon. Then start the next one.' },
+    {
+      name: 'Show up',
+      text: 'Come to a build night. Any major, any year, with an idea or without one. No coding needed.',
+      scene: 'You bring a piece. Any piece.',
+    },
+    {
+      name: 'Team up',
+      text: 'Find people to make it with. Engineers, designers and business students each bring a piece.',
+      scene: 'Others bring theirs, and they fit.',
+    },
+    {
+      name: 'Build',
+      text: "Work on it every week. Keep what works, fix what doesn't, and ask around when you're stuck.",
+      scene: 'Week by week it turns into one thing.',
+    },
+    {
+      name: 'Ship',
+      text: 'Show it at demo night or take it to a hackathon. Then start the next one.',
+      scene: 'It goes up with the others, and a new piece arrives.',
+    },
   ],
   /** Beside the steps, until the scene has been played with: how to. */
   hint: { pointer: 'Move through the scene, or click it', touch: 'Tap the scene' },
