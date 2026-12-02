@@ -91,10 +91,6 @@ Any client that takes a remote server with headers works the same way: URL `http
 
 To try it locally, run `npm run dev`, make a token at `http://localhost:5173/admin/admins/claude`, and point the client at `http://localhost:5173/api/mcp`.
 
-### Tally
-
-[`tally-mcp/`](tally-mcp/README.md) is a separate Worker: TallyPrime as a remote MCP server for claude.ai, Claude Code and our agents (stock quantities and values, ledgers, invoices, payments, stock journals). It deploys on its own with `npm run tally:deploy`; its README covers the tunnel to the Tally PC, Cloudflare Access, the access keys and connecting each client.
-
 ### Setting up Google sign-in
 
 In the [Google Cloud Console](https://console.cloud.google.com/):
