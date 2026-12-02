@@ -406,7 +406,8 @@
 /* ---- Harbor, textured: the rhythm, the record and the names we build with ------------------- */
 
 .inkTextured {
-  --dawn-h: clamp(440px, 64vh, 680px);
+  /* Just tall enough for the light to rise through, so the ask comes straight after it. */
+  --dawn-h: clamp(280px, 40vh, 440px);
   isolation: isolate;
   /* Room below for the dawn, where the field comes back in (DawnEdge). */
   margin-bottom: var(--dawn-h);
@@ -488,7 +489,8 @@
   display: grid;
   justify-items: center;
   gap: 22px;
-  padding: clamp(96px, 18vh, 200px) 0 clamp(64px, 12vh, 120px);
+  /* Close under the dawn: the field it rises into is the ask's ground, not a gap before it. */
+  padding: clamp(16px, 3vh, 48px) 0 clamp(64px, 12vh, 120px);
   text-align: center;
 }
 
