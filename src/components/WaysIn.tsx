@@ -22,6 +22,9 @@ const HOVER_MS = 220
 /** The glyphs an ending decodes through, and how fast its letters land. */
 const DECODE_GLYPHS = ".,:;'-~=+<>*xo%#@"
 const LETTER_MS = 26
+/** How fast an open row's words build, a letter at a time, and when each starts after it opens. */
+const BUILD_MS = 13
+const BUILD_AFTER = { who: 380, offer: 640, step: 200 }
 
 /**
  * A phone, where the rows open only when tapped: opening one by one as the line turned would push
@@ -67,6 +70,56 @@ function Ending({ text, hue }: { text: string; hue: string }) {
   }, [text])
 
   return <span ref={ref} className={styles.ending} data-hue={hue} aria-hidden="true" />
+}
+
+/**
+ * Words that build themselves as their row opens: each letter lands left to right, a few loose
+ * glyphs running ahead of it, after `delay`. A hidden twin holds the finished line's shape so
+ * nothing around it moves while it builds; screen readers get the words as they are.
+ */
+function Built({ text, play, delay }: { text: string; play: boolean; delay: number }) {
+  const ref = useRef<HTMLSpanElement>(null)
+
+  useEffect(() => {
+    const node = ref.current
+    if (!node) return
+    if (reducedMotion()) {
+      node.textContent = text
+      return
+    }
+    if (!play) {
+      node.textContent = ''
+      return
+    }
+    const start = performance.now() + delay
+    const frame = { id: 0 }
+    const tick = (now: number) => {
+      const landed = Math.floor((now - start) / BUILD_MS)
+      if (landed >= text.length) {
+        node.textContent = text
+        return
+      }
+      let shown = ''
+      for (let i = 0; i < text.length && i < landed + 5; i++) {
+        const char = text[i]!
+        shown += i < landed || char === ' ' ? char : landed < 0 ? '' : DECODE_GLYPHS[Math.floor(Math.random() * DECODE_GLYPHS.length)]
+      }
+      node.textContent = shown
+      frame.id = requestAnimationFrame(tick)
+    }
+    frame.id = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame.id)
+  }, [text, play, delay])
+
+  return (
+    <span className={styles.built}>
+      <span className={styles.twin} aria-hidden="true">
+        {text}
+      </span>
+      <span ref={ref} className={styles.live} aria-hidden="true" />
+      <span className={ui.srOnly}>{text}</span>
+    </span>
+  )
 }
 
 /**
@@ -154,8 +207,8 @@ function Life({ stage, open }: { stage: LifeStage; open: boolean }) {
  * decodes into place, in turn from each way. Under it the ways are three rows of large type, and
  * the one the line is on unfolds: its name gives way to its game of life, in the field's glyphs on
  * the page itself, where the cells spell the name and then play the stage out (lib/lifeTile), so
- * it's said once; who it's for and what it gets sit over its right side, and a line along the
- * row's foot runs down the time till the next. Every open row is the same height and they fold and unfold together, so the
+ * it's said once; along the board's foot who it's for and what it gets, numbered, build themselves
+ * a letter at a time, and a line along the row's foot runs down the time till the next. Every open row is the same height and they fold and unfold together, so the
  * page under them stays put. Resting the pointer on a row, clicking it or tabbing to it opens it
  * and holds the line there. On a phone a row opens only when tapped. Screen readers get the line's
  * still ending and each row as a button that opens it.
@@ -277,11 +330,21 @@ export function WaysIn() {
                 <div className={styles.inner}>
                   <div className={styles.content}>
                     <Life stage={STAGES[index] ?? 'start'} open={isOpen} />
-                    <div className={styles.words}>
-                      <p className={styles.who}>{track.who}</p>
+                    {/* Along the board's foot: who it's for, then what it gets, numbered, each built in turn. */}
+                    <div className={styles.strip}>
+                      <p className={styles.who}>
+                        <Built text={track.who} play={isOpen} delay={BUILD_AFTER.who} />
+                      </p>
                       <ul className={styles.offers}>
-                        {track.offers.map((offer) => (
-                          <li key={offer}>{offer}</li>
+                        {track.offers.map((offer, at) => (
+                          <li key={offer} className={styles.offer}>
+                            <span className={styles.offerNumber}>
+                              <Built text={String(at + 1).padStart(2, '0')} play={isOpen} delay={BUILD_AFTER.offer + at * BUILD_AFTER.step} />
+                            </span>
+                            <span className={styles.offerText}>
+                              <Built text={offer} play={isOpen} delay={BUILD_AFTER.offer + at * BUILD_AFTER.step + 60} />
+                            </span>
+                          </li>
                         ))}
                       </ul>
                     </div>

@@ -51,9 +51,9 @@
    Ruled rows, each a button with its number, its name set large and, while it's folded, a few
    words and a plus. In the open one the name fades and its body unfolds up into the name's place:
    its game of life, in glyphs on the page itself, whose cells spell the name, so it's said once;
-   who it's for and what it gets sit over its right side, where it fades. Every body is the same
-   height (the board sets it), and one folds as the next unfolds, over the same time, so the page
-   under them stays put. */
+   along the board's foot, where it fades, who it's for and what it gets build themselves in. Every
+   body is the same height (the board sets it), and one folds as the next unfolds, over the same
+   time, so the page under them stays put. */
 
 .list {
   /* Only the block margins: the inline ones stay auto, so the list centres in the column. */
@@ -207,19 +207,18 @@
   overflow: hidden;
 }
 
-/* The board where the name was, set in from the number like it and as tall as four names (its
-   28 cells make a word exactly a name's height); who it's for and what it gets over its right side,
-   down at its foot. */
+/* The board where the name was, set in from the number like it and four names tall (29 cells,
+   one of margin and seven to a word, so the word is exactly a name's height); along its foot, the
+   strip: who it's for, then what it gets in numbered columns. */
 .content {
   /* A board cell: a seventh of the name's height, so seven of them spell a word that tall. */
   --board-cell: calc(var(--name-size) * 0.9 / 7);
   --board-h: calc(var(--board-cell) * 29);
 
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-  align-items: end;
-  column-gap: clamp(32px, 5vw, 112px);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
   min-height: var(--board-h);
   margin-left: var(--indent);
   opacity: 0;
@@ -231,58 +230,79 @@
   transition: opacity 0.6s ease 0.25s;
 }
 
-.words {
-  position: relative;
-  grid-column: 2;
-  display: grid;
-  gap: clamp(20px, 3vh, 32px);
-  padding-bottom: clamp(28px, 4.4vh, 52px);
-}
-
-.who {
-  max-width: 34ch;
-  margin: 0;
-  color: var(--ink-soft);
-  font-size: clamp(17px, 1.35vw, 28px);
-  line-height: 1.5;
-  text-wrap: pretty;
-}
-
-/* What it gets, as ruled lines. */
-.offers {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--ink-soft);
-  font-size: clamp(14px, 0.9vw, 19px);
-  line-height: 1.4;
-}
-
-.offers li {
-  padding: 11px 0;
-  border-top: 1px solid var(--rule);
-}
-
-.offers li:last-child {
-  border-bottom: 1px solid var(--rule);
-}
-
-/* The board itself: no edge of its own. It fades away at its foot, and to a whisper under the words,
-   so it reads as the page coming alive rather than a box on it. */
+/* The board itself: no edge of its own, the full width of the row. It fades toward its foot, to a
+   whisper under the strip, so it reads as the page coming alive rather than a box on it. */
 .field {
   position: absolute;
   top: 0;
   right: 0;
   left: calc(var(--board-cell) * -1);
   height: var(--board-h);
-  -webkit-mask-image:
-    linear-gradient(90deg, #000 0%, #000 50%, rgb(0 0 0 / 0.16) 70%, rgb(0 0 0 / 0.16) 100%),
-    linear-gradient(180deg, #000 0%, #000 72%, transparent 100%);
-  mask-image:
-    linear-gradient(90deg, #000 0%, #000 50%, rgb(0 0 0 / 0.16) 70%, rgb(0 0 0 / 0.16) 100%),
-    linear-gradient(180deg, #000 0%, #000 72%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 50%, rgb(0 0 0 / 0.22) 76%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 50%, rgb(0 0 0 / 0.22) 76%, transparent 100%);
+}
+
+/* The strip: who it's for on the left, the offers beside it in as many columns as there are. */
+.strip {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  align-items: start;
+  gap: clamp(28px, 4vw, 88px);
+  padding-bottom: clamp(26px, 4vh, 48px);
+}
+
+.who {
+  max-width: 30ch;
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(18px, 1.5vw, 32px);
+  font-weight: 300;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+
+.offers {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: clamp(20px, 2.6vw, 56px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.offer {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+.offerNumber {
+  color: var(--hue);
+  font-family: var(--font-mono);
+  font-size: clamp(12px, 0.7vw, 15px);
+}
+
+.offerText {
+  color: var(--ink-soft);
+  font-size: clamp(14px, 0.95vw, 20px);
+  line-height: 1.4;
+}
+
+/* A line that builds itself: its twin holds the finished shape, the live copy builds over it. */
+.built {
+  position: relative;
+  display: block;
+}
+
+.twin {
+  visibility: hidden;
+}
+
+.live {
+  position: absolute;
+  inset: 0;
 }
 
 .canvas {
@@ -327,7 +347,7 @@
     display: none;
   }
 
-  /* The board on its own, the words under it. */
+  /* The board on its own, the strip under it: who it's for, then each offer on a row of its own. */
   .content {
     display: block;
     min-height: 0;
@@ -340,8 +360,20 @@
     mask-image: linear-gradient(180deg, #000 0%, #000 70%, transparent 100%);
   }
 
-  .words {
+  .strip {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
     padding-top: 8px;
+  }
+
+  .offers {
+    grid-auto-flow: row;
+    gap: 12px;
+  }
+
+  .offer {
+    grid-template-columns: 2.4em minmax(0, 1fr);
+    align-items: baseline;
   }
 }
 
