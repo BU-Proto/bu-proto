@@ -174,17 +174,6 @@
   transform: scale(1.026);
 }
 
-/* Pinned to the art's box: as a grid item a tall photo grew to its own height, so only its top
-   showed. Pinned, it's cropped about its middle like the rest. */
-.art img {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
 /* The art's grid is 156 cells across at 0.6em each. */
 .ascii {
   --figure-size: calc(100cqw / 93.6);

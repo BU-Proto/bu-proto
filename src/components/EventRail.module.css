@@ -195,7 +195,9 @@
 /* ---- The stage: the rail behind, the row of cards scrolling sideways over it ------------------- */
 
 .stage {
-  --stage-h: clamp(520px, 68vh, 820px);
+  /* Tall enough that a card above the line and one below both have room for a picture you can
+     read (the cards are sized to fit it: EventRail.tsx). */
+  --stage-h: clamp(560px, 78vh, 900px);
   --lead: 0px;
 
   position: relative;
@@ -341,7 +343,7 @@
 }
 
 .night[data-past][data-shown] .card {
-  opacity: 0.5;
+  opacity: 0.62;
 }
 
 @media (hover: hover) {
@@ -369,16 +371,13 @@
   background: radial-gradient(90% 100% at 50% 100%, rgb(var(--hue-rgb) / 0.22), transparent 70%), var(--harbor);
 }
 
-.cover img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+/* The picture itself (FitPicture) leans in a little under the pointer; a blur behind it stays put. */
+.cover [data-picture] {
   transition: transform 0.8s var(--ease-out);
 }
 
 @media (hover: hover) {
-  .card:hover .cover img {
+  .card:hover .cover [data-picture] {
     transform: scale(1.04);
   }
 }
@@ -479,6 +478,6 @@
   }
 
   .night[data-past] .card {
-    opacity: 0.5;
+    opacity: 0.62;
   }
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { Link } from 'react-router'
 import type { ProtoEvent } from '../../shared/api'
 import { EVENT_RAIL, KIND_HUE } from '../content/events'
+import { FitPicture } from './FitPicture'
 import { createCoverDecode, type CoverDecode } from '../lib/coverDecode'
 import { dateParts, daysUntil, monthsBetween } from '../lib/dates'
 import { createEventRail, type RailNight, type RailThread, type RailView } from '../lib/eventRail'
@@ -48,7 +49,17 @@ interface Layout {
   thread: { index: number; from: number } | null
 }
 
-/** A night's cover: its photo, or its kind's glyph when there's none, decoding in as it arrives. */
+/**
+ * Where the row sits with a night a little left of the middle (as far as the row allows); the
+ * next night right under its panel's date, so its thread hangs straight.
+ */
+const stopFor = (layout: Layout, index: number) =>
+  clamp(layout.xs[index]! - (layout.thread?.index === index ? layout.thread.from : layout.width * 0.42), 0, Math.max(0, layout.end - layout.width))
+
+/**
+ * A night's cover: its photo (whole, if it's a flyer of another shape: see FitPicture), or its
+ * kind's glyph when there's none, decoding in as it arrives.
+ */
 function Cover({ night, play }: { night: ProtoEvent; play: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const decode = useRef<CoverDecode | null>(null)
@@ -73,7 +84,7 @@ function Cover({ night, play }: { night: ProtoEvent; play: boolean }) {
   return (
     <div className={styles.cover}>
       {night.photo && !broken ? (
-        <img src={coverUrl(night.photo)} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBroken(true)} />
+        <FitPicture src={coverUrl(night.photo)} alt="" onError={() => setBroken(true)} />
       ) : (
         <span className={styles.coverGlyph} aria-hidden="true">
           {HUE_GLYPH[hue]}
@@ -103,6 +114,8 @@ export function EventRail({ events, next, nextId }: { events: readonly ProtoEven
   const tie = useRef({ lit: false })
   // Someone has moved the rail themselves: from then on a resize leaves it where they put it.
   const moved = useRef(false)
+  // The night a date or an arrow took the rail to: it stays the lit one until the rail is moved by hand.
+  const picked = useRef<number | null>(null)
   const at = useRef<{ layout: Layout | null }>({ layout: null })
   const [shown, setShown] = useState<ReadonlySet<number>>(() => new Set())
   const [focus, setFocus] = useState(0)
@@ -260,9 +273,13 @@ export function EventRail({ events, next, nextId }: { events: readonly ProtoEven
       const tail = clamp((offset - (room - layout.width * 0.5)) / (layout.width * 0.5), 0, 1)
       const middle = offset + layout.width * (0.42 + 0.43 * tail)
       let nearest = 0
-      layout.xs.forEach((x, index) => {
-        if (Math.abs(x - middle) < Math.abs(layout.xs[nearest]! - middle)) nearest = index
-      })
+      if (picked.current !== null) nearest = picked.current
+      // Sitting where it opens, under the next night's panel: that's the night.
+      else if (layout.thread && Math.abs(offset - stopFor(layout, layout.thread.index)) < 4) nearest = layout.thread.index
+      else
+        layout.xs.forEach((x, index) => {
+          if (Math.abs(x - middle) < Math.abs(layout.xs[nearest]! - middle)) nearest = index
+        })
       if (nearest !== state.focus) {
         state.focus = nearest
         setFocus(nearest)
@@ -328,6 +345,7 @@ export function EventRail({ events, next, nextId }: { events: readonly ProtoEven
     const drag = { id: -1, x: 0, left: 0, moved: false }
     const handled = () => {
       moved.current = true
+      picked.current = null
     }
     const down = (event: PointerEvent) => {
       handled()
@@ -382,18 +400,13 @@ export function EventRail({ events, next, nextId }: { events: readonly ProtoEven
     }
   }, [nights, months, opening, featured])
 
-  /**
-   * Where the row sits with a night a little left of the middle (as far as the row allows); the
-   * next night right under its panel's date, so its thread hangs straight.
-   */
-  const stopFor = (layout: Layout, index: number) =>
-    clamp(layout.xs[index]! - (layout.thread?.index === index ? layout.thread.from : layout.width * 0.42), 0, Math.max(0, layout.end - layout.width))
 
   const go = (index: number) => {
     const scroller = scrollerRef.current
     const layout = at.current.layout
     if (!scroller || !layout || layout.xs[clamp(index, 0, nights.length - 1)] === undefined) return
     moved.current = true
+    picked.current = clamp(index, 0, nights.length - 1)
     scroller.scrollTo({ left: stopFor(layout, clamp(index, 0, nights.length - 1)), behavior: reducedMotion() ? 'auto' : 'smooth' })
   }
 

@@ -7,6 +7,7 @@ import { asciiWord } from '../lib/glyphArt'
 import { reducedMotion, useInView } from '../lib/useInView'
 import { accoladeOf, hackathonName, teamParts } from './accolade'
 import { BuMark } from './BuMark'
+import { FitPicture } from './FitPicture'
 import motion from './motion/motion.module.css'
 import { SampleTag } from './SampleTag'
 import ui from './ui.module.css'
@@ -135,10 +136,13 @@ function RollingTitle({ text }: { text: string }) {
   )
 }
 
-/** The cover, or the project's name set in the field's fine ramp when there's no photo yet. */
+/**
+ * The cover (whole, if it's a phone screenshot or another shape far from the tile's: see
+ * FitPicture), or the project's name set in the field's fine ramp when there's no photo yet.
+ */
 function Art({ win, alt, eager }: { win: Win; alt: string; eager: boolean }) {
   const lines = useMemo(() => (win.photo ? null : asciiWord(win.project).join('\n')), [win.photo, win.project])
-  if (win.photo) return <img src={win.photo} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" />
+  if (win.photo) return <FitPicture src={win.photo} alt={alt} loading={eager ? 'eager' : 'lazy'} />
   return (
     <pre className={`${motion.figure} ${styles.ascii}`} aria-hidden="true" data-trail-art>
       {lines}
