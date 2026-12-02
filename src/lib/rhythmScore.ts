@@ -44,6 +44,8 @@ export interface RhythmScore {
   tap(x: number): number | null
   /** A beat from the key below (a row of RHYTHM) lifts its weeks and dims the rest. */
   focus(beat: number | null): void
+  /** How much faster than its own pace the playhead runs now (1 at rest), from the scroll. */
+  speed(multiplier: number): void
 }
 
 /**
@@ -58,10 +60,13 @@ const GAP = 0.012
 /**
  * Seconds the playhead takes over a week, and its rest between runs. The first run, the one that
  * builds the score as it comes into view, goes half again as fast, so the semester is up quickly.
+ * Scrolling the page quickens it on top of that (see speed), so it keeps up with the reader.
  */
-const SWEEP_WEEK = 0.42
+const SWEEP_WEEK = 0.3
 const FIRST_SWEEP_WEEK = SWEEP_WEEK / 1.5
-const SWEEP_REST = 3.4
+const SWEEP_REST = 2.6
+/** The most the scroll can quicken the playhead by. */
+const MAX_SPEED = 4
 /** At most this many sparks in the air at once. */
 const MAX_SPARKS = 260
 
@@ -119,7 +124,10 @@ export function createRhythmScore(canvas: HTMLCanvasElement, options: ScoreOptio
     time: 0,
     last: 0,
     begun: still,
-    sweepStart: -1,
+    /** Where the playhead is, in weeks from the start of this run, or -1 before the first. */
+    sweepAt: -1,
+    /** The scroll's push on its pace. */
+    speed: 1,
     /** Seconds a week for the run under way. */
     sweepWeek: FIRST_SWEEP_WEEK,
     playing: null as number | null,
@@ -212,9 +220,9 @@ export function createRhythmScore(canvas: HTMLCanvasElement, options: ScoreOptio
 
     // The playhead: a run through the semester, a rest, and again.
     if (state.begun && !still) {
-      if (state.sweepStart < 0) state.sweepStart = t
-      const before = (t - dt - state.sweepStart) / state.sweepWeek
-      const at = (t - state.sweepStart) / state.sweepWeek
+      const before = Math.max(0, state.sweepAt)
+      state.sweepAt = before + (dt * state.speed) / state.sweepWeek
+      const at = state.sweepAt
       for (let week = 0; week < count; week++) {
         const centre = week + 0.5
         if (before < centre && at >= centre) {
@@ -230,7 +238,7 @@ export function createRhythmScore(canvas: HTMLCanvasElement, options: ScoreOptio
         options.onPlay?.(playing)
       }
       if (at > count + SWEEP_REST / state.sweepWeek) {
-        state.sweepStart = t
+        state.sweepAt = 0
         state.sweepWeek = SWEEP_WEEK
       }
     }
@@ -301,7 +309,7 @@ export function createRhythmScore(canvas: HTMLCanvasElement, options: ScoreOptio
     const t = state.time
     const { cellW, cellH } = size
     const floor = size.height
-    const sweep = state.begun && !still && state.sweepStart >= 0 ? (t - state.sweepStart) / state.sweepWeek : -10
+    const sweep = state.begun && !still && state.sweepAt >= 0 ? state.sweepAt : -10
     const sweepX = sweep * (size.weekW + size.gap)
     const sweepOn = sweep > -0.5 && sweep < count + 0.5 ? 1 : 0
     const radius = cellH * 3.4
@@ -382,7 +390,7 @@ export function createRhythmScore(canvas: HTMLCanvasElement, options: ScoreOptio
     begin() {
       if (state.begun) return
       state.begun = true
-      state.sweepStart = -1
+      state.sweepAt = 0
     },
     pointer(x, y) {
       if (x === null || y === undefined) {
@@ -421,6 +429,9 @@ export function createRhythmScore(canvas: HTMLCanvasElement, options: ScoreOptio
       strike(week, 1, 8 + Math.round(spec.weight * 18))
       ripple(week, 0.8)
       return week
+    },
+    speed(multiplier) {
+      state.speed = Math.max(1, Math.min(MAX_SPEED, multiplier))
     },
     focus(beat) {
       state.focus = beat

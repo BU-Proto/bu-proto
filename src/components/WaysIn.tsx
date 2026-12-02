@@ -1,146 +1,225 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { TRACKS, TRACKS_INTRO } from '../content/home'
-import { asciiFigureAt, developing } from '../lib/figureMotion'
-import type { FigureShape } from '../lib/glyphArt'
+import type { Hue } from '../content/types'
+import { createWayField, type WayField, type WayMode } from '../lib/wayField'
 import { reducedMotion, useInView } from '../lib/useInView'
+import ui from './ui.module.css'
 import styles from './WaysIn.module.css'
 
-/** Each way's own glyph, drawn big in the field's ramp. */
-const FIGURES: Record<string, FigureShape> = { '○': 'ring', '>': 'chevron', _: 'bar' }
+/** Each way's patch of the field: Start sparks, Build writes, Launch rises. */
+const MODES: readonly WayMode[] = ['spark', 'make', 'rise']
 
-/** The figure steps at this rate: a character swap reads as a tick, so it needn't be fast. */
-const FRAME_MS = 1000 / 14
-const DEVELOP_MS = 1100
+/** The line's endings in turn, a way at a time: Start, Build, Launch, then each one's next. */
+const SEQUENCE = Array.from({ length: Math.max(...TRACKS.map((track) => track.feelings.length)) }, (_, round) =>
+  TRACKS.flatMap((track, way) => (track.feelings[round] ? [{ way, text: track.feelings[round] }] : [])),
+).flat()
+
+/** How long each ending holds before the next. */
+const HOLD_MS = 3400
+/** How long a tap keeps the line on the way it chose, where there's no hover to hold it. */
+const TAP_HOLD_MS = 7000
+/** The glyphs an ending decodes through, and how fast its letters land. */
+const DECODE_GLYPHS = ".,:;'-~=+<>*xo%#@"
+const LETTER_MS = 26
 
 /**
- * A way's glyph, alive. The first time it's seen it develops out of loose glyphs, left to right,
- * then keeps moving while it's on screen. One text node is rewritten in place, so React never
- * re-renders for it. Still under reduced motion. Screen readers skip it: it repeats the name.
+ * The line's ending, decoding into place: each letter lands left to right out of loose glyphs.
+ * One text node is rewritten in place, so React never re-renders for it.
  */
-function WayFigure({ shape }: { shape: FigureShape }) {
-  const [ref, inView] = useInView<HTMLPreElement>('0px 0px -20% 0px')
-  const [first] = useState(() =>
-    typeof window === 'undefined' || reducedMotion() ? asciiFigureAt(shape, 0) : developing(asciiFigureAt(shape, 0), 0, 0),
-  )
+function Ending({ text, hue }: { text: string; hue: string }) {
+  const ref = useRef<HTMLSpanElement>(null)
 
   useEffect(() => {
     const node = ref.current
-    const text = node?.firstChild
-    if (!inView || !node || !(text instanceof Text) || reducedMotion()) return
-    const clock = { id: 0, due: 0, start: 0, onScreen: true }
+    if (!node) return
+    if (reducedMotion()) {
+      node.textContent = text
+      return
+    }
+    const start = performance.now()
+    const frame = { id: 0 }
     const tick = (now: number) => {
-      clock.id = requestAnimationFrame(tick)
-      if (now < clock.due) return
-      clock.due = now + FRAME_MS
-      if (!clock.start) clock.start = now
-      const figure = asciiFigureAt(shape, now / 1000)
-      const progress = (now - clock.start) / DEVELOP_MS
-      text.data = progress >= 1 ? figure : developing(figure, progress, Math.floor(now / 70))
-    }
-    const sync = () => {
-      const run = clock.onScreen && !document.hidden
-      if (run && !clock.id) clock.id = requestAnimationFrame(tick)
-      else if (!run && clock.id) {
-        cancelAnimationFrame(clock.id)
-        clock.id = 0
+      const landed = Math.floor((now - start) / LETTER_MS)
+      let shown = ''
+      for (let i = 0; i < text.length; i++) {
+        const char = text[i]!
+        if (i < landed || char === ' ') shown += char
+        else if (i < landed + 6) shown += DECODE_GLYPHS[Math.floor(Math.random() * DECODE_GLYPHS.length)]
       }
+      node.textContent = shown
+      if (landed < text.length) frame.id = requestAnimationFrame(tick)
     }
-    const screen = new IntersectionObserver(([entry]) => {
-      clock.onScreen = entry?.isIntersecting ?? false
-      sync()
-    })
-    screen.observe(node)
-    document.addEventListener('visibilitychange', sync)
-    sync()
-    return () => {
-      cancelAnimationFrame(clock.id)
-      screen.disconnect()
-      document.removeEventListener('visibilitychange', sync)
-    }
-  }, [inView, shape, ref])
+    frame.id = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame.id)
+  }, [text])
 
-  return (
-    <pre ref={ref} className={styles.art} aria-hidden="true">
-      {first}
-    </pre>
-  )
+  return <span ref={ref} className={styles.ending} data-hue={hue} aria-hidden="true" />
 }
 
-/** Which way the page has reached: the panels open in turn as the section crosses the screen. */
-function wayFromScroll(section: HTMLElement): number {
-  const box = section.getBoundingClientRect()
-  const through = (window.innerHeight - box.top) / (window.innerHeight + box.height)
-  const reached = (through - 0.3) / 0.4
-  return Math.min(TRACKS.length - 1, Math.max(0, Math.floor(reached * TRACKS.length)))
+/** A way's live patch of the field, run only while it's on screen. */
+function WayArt({ mode, hue, on }: { mode: WayMode; hue: Hue; on: boolean }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const field = useRef<WayField | null>(null)
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const still = reducedMotion()
+    const engine = createWayField(canvas, { mode, hue, still })
+    if (!engine) return
+    field.current = engine
+    const loop = { id: 0, onScreen: false }
+    const tick = (now: number) => {
+      loop.id = requestAnimationFrame(tick)
+      engine.frame(now)
+    }
+    const sync = () => {
+      const run = !still && loop.onScreen && !document.hidden
+      if (run && !loop.id) loop.id = requestAnimationFrame(tick)
+      else if (!run && loop.id) {
+        cancelAnimationFrame(loop.id)
+        loop.id = 0
+      }
+    }
+    const sizes = new ResizeObserver(() => engine.resize())
+    sizes.observe(canvas)
+    void document.fonts?.load(`16px ${getComputedStyle(canvas).fontFamily}`).then(
+      () => engine.resize(),
+      () => undefined,
+    )
+    const screen = new IntersectionObserver(([entry]) => {
+      loop.onScreen = entry?.isIntersecting ?? false
+      sync()
+    })
+    screen.observe(canvas)
+    const card = canvas.closest('li')
+    const move = (event: PointerEvent) => {
+      const box = canvas.getBoundingClientRect()
+      engine.pointer(event.clientX - box.left, event.clientY - box.top)
+    }
+    const leave = () => engine.pointer(null)
+    card?.addEventListener('pointermove', move)
+    card?.addEventListener('pointerleave', leave)
+    document.addEventListener('visibilitychange', sync)
+    return () => {
+      cancelAnimationFrame(loop.id)
+      sizes.disconnect()
+      screen.disconnect()
+      card?.removeEventListener('pointermove', move)
+      card?.removeEventListener('pointerleave', leave)
+      document.removeEventListener('visibilitychange', sync)
+      field.current = null
+    }
+  }, [mode, hue])
+
+  useEffect(() => {
+    field.current?.active(on)
+  }, [on])
+
+  return <canvas ref={canvasRef} className={styles.art} aria-hidden="true" />
 }
 
 /**
- * The three ways in: three navy panels side by side, each with a pool of its size's light at its
- * foot. The way the page has reached opens wider, and so does the one under the pointer, with each
- * glyph alive at the bottom of its panel. All the words are always there; opening a panel only
- * gives it more room. On phones the panels stack.
+ * The three ways in, led by how it feels to be each one: "For anyone who…" and an ending that
+ * decodes into place, in turn from each way, while that way's card lights below. Hovering a card
+ * (or tapping it) brings the line round to it. Each card has its own patch of the field, live,
+ * then its name, who it's for and what it gets. Screen readers get the line's still ending and
+ * every card in full.
  */
 export function WaysIn() {
-  const [ref, inView] = useInView<HTMLElement>('0px 0px -15% 0px')
-  const section = useRef<HTMLElement | null>(null)
-  const [reached, setReached] = useState(0)
-  const [pointed, setPointed] = useState<number | null>(null)
-  const open = pointed ?? reached
+  const [ref, inView] = useInView<HTMLElement>('0px 0px -15% 0px', 0, true)
+  const [step, setStep] = useState(0)
+  const [held, setHeld] = useState<number | null>(null)
+  const [moving] = useState(() => typeof window !== 'undefined' && !reducedMotion())
+  const current = SEQUENCE[step] ?? SEQUENCE[0]!
+  const way = current.way
+  const tapTimer = useRef(0)
 
+  // The endings take turns while the section is on screen and nothing is holding the line.
   useEffect(() => {
-    if (reducedMotion()) return
-    const update = () => {
-      if (section.current) setReached(wayFromScroll(section.current))
-    }
-    update()
-    window.addEventListener('scroll', update, { passive: true })
-    return () => window.removeEventListener('scroll', update)
-  }, [])
+    if (!moving || !inView || held !== null) return
+    const timer = window.setInterval(() => setStep((at) => (at + 1) % SEQUENCE.length), HOLD_MS)
+    return () => window.clearInterval(timer)
+  }, [moving, inView, held])
+
+  useEffect(() => () => window.clearTimeout(tapTimer.current), [])
+
+  /** Brings the line round to a way: that way's next ending, held while the pointer stays. */
+  const hold = (index: number) => {
+    setHeld(index)
+    setStep((at) => {
+      if (SEQUENCE[at]?.way === index) return at
+      for (let k = 1; k <= SEQUENCE.length; k++) {
+        const next = (at + k) % SEQUENCE.length
+        if (SEQUENCE[next]?.way === index) return next
+      }
+      return at
+    })
+  }
 
   return (
-    <section
-      ref={(node) => {
-        ref.current = node
-        section.current = node
-      }}
-      className={styles.ways}
-      data-in={inView || undefined}
-      aria-labelledby="tracks"
-    >
+    <section ref={ref} className={styles.ways} data-in={inView || undefined} aria-labelledby="tracks">
       <header className={styles.head}>
-        <h2 id="tracks" className={styles.title}>
-          {TRACKS_INTRO.title}
+        <h2 id="tracks" className={styles.line} data-reveal="rise">
+          <span className={styles.lead}>{TRACKS_INTRO.lead} </span>
+          {moving ? (
+            <>
+              <Ending text={current.text} hue={TRACKS[way]?.hue ?? 'sky'} />
+              <span className={ui.srOnly}>{TRACKS_INTRO.still}</span>
+            </>
+          ) : (
+            <span className={styles.ending} data-hue="sky">
+              {TRACKS_INTRO.still}
+            </span>
+          )}
         </h2>
-        <p className={styles.lede}>{TRACKS_INTRO.lede}</p>
+        <p className={styles.lede} data-reveal="rise" style={{ '--d': '160ms' } as CSSProperties}>
+          {TRACKS_INTRO.lede}
+        </p>
       </header>
 
       <ol className={styles.list}>
-        {TRACKS.map((track, index) => (
-          <li
-            key={track.name}
-            className={styles.way}
-            data-hue={track.hue}
-            data-open={index === open || undefined}
-            style={{ '--i': index } as CSSProperties}
-            onPointerEnter={(event) => {
-              if (event.pointerType === 'mouse') setPointed(index)
-            }}
-            onPointerLeave={() => setPointed(null)}
-          >
-            <div className={styles.words}>
-              <h3 className={styles.name}>{track.name}</h3>
-              <p className={styles.who}>{track.who}</p>
-              <ul className={styles.offers}>
-                {track.offers.map((offer) => (
-                  <li key={offer}>{offer}</li>
-                ))}
-              </ul>
-            </div>
-            <div className={styles.figure}>
-              <WayFigure shape={FIGURES[track.glyph] ?? 'ring'} />
-            </div>
-          </li>
-        ))}
+        {TRACKS.map((track, index) => {
+          const on = moving && index === way
+          return (
+            <li
+              key={track.name}
+              className={styles.way}
+              data-hue={track.hue}
+              data-on={on || undefined}
+              data-reveal="rise"
+              style={{ '--d': `${index * 110}ms` } as CSSProperties}
+              onPointerEnter={(event) => {
+                if (event.pointerType === 'mouse' && moving) hold(index)
+              }}
+              onPointerLeave={(event) => {
+                if (event.pointerType === 'mouse') setHeld(null)
+              }}
+              onClick={() => {
+                if (!moving) return
+                hold(index)
+                window.clearTimeout(tapTimer.current)
+                tapTimer.current = window.setTimeout(() => setHeld(null), TAP_HOLD_MS)
+              }}
+            >
+              <div className={styles.artBox}>
+                <WayArt mode={MODES[index] ?? 'spark'} hue={track.hue} on={on} />
+                <span className={styles.number} aria-hidden="true">
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+              </div>
+              <div className={styles.words}>
+                <h3 className={styles.name}>{track.name}</h3>
+                <p className={styles.who}>{track.who}</p>
+                <ul className={styles.offers}>
+                  {track.offers.map((offer) => (
+                    <li key={offer}>{offer}</li>
+                  ))}
+                </ul>
+              </div>
+            </li>
+          )
+        })}
       </ol>
     </section>
   )

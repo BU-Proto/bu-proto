@@ -106,10 +106,11 @@
   text-shadow: none;
 }
 
-/* Pressing toward it turns it mint, the colour of acting: the same as a link in our emails. */
+/* Pressing toward it turns it mint, the colour of acting: the same as a link in our emails. A
+   page can set its own colour of acting in --act (the landing's is iris). */
 .primary:not(:disabled):hover {
-  border-color: var(--mint);
-  background: var(--mint);
+  border-color: var(--act, var(--mint));
+  background: var(--act, var(--mint));
 }
 
 .secondary {
@@ -143,12 +144,12 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  border-bottom: 1px solid rgb(var(--hue-rgb, var(--mint-rgb)) / 0.62);
+  border-bottom: 1px solid rgb(var(--hue-rgb, var(--act-rgb, var(--mint-rgb))) / 0.62);
   font-weight: 500;
 }
 
 .textLink:hover {
-  border-bottom-color: var(--hue, var(--mint));
+  border-bottom-color: var(--hue, var(--act, var(--mint)));
 }
 
 /*

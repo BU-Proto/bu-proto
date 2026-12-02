@@ -45,6 +45,7 @@ export function WinGrid({ wins, details = false }: { wins: readonly Win[]; detai
           side={index % 2 ? 'right' : 'left'}
           details={details}
           eager={details && index < 2}
+          order={index % 3}
         />
       ))}
     </ol>
