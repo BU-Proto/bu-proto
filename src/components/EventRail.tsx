@@ -341,12 +341,35 @@ export function EventRail({ events }: { events: readonly ProtoEvent[] }) {
   }, [nights, months, opening])
 
   /** Glides the rail to a night, set a little left of the middle. */
+  /** Where the row sits with a night a little left of the middle (as far as the row allows). */
+  const stopFor = (layout: Layout, index: number) => clamp(layout.xs[index]! - layout.width * 0.42, 0, Math.max(0, layout.end - layout.width))
+
   const go = (index: number) => {
     const scroller = scrollerRef.current
     const layout = at.current.layout
-    const x = layout?.xs[clamp(index, 0, nights.length - 1)]
-    if (!scroller || !layout || x === undefined) return
-    scroller.scrollTo({ left: clamp(x - layout.width * 0.42, 0, layout.end - layout.width), behavior: reducedMotion() ? 'auto' : 'smooth' })
+    if (!scroller || !layout || layout.xs[clamp(index, 0, nights.length - 1)] === undefined) return
+    scroller.scrollTo({ left: stopFor(layout, clamp(index, 0, nights.length - 1)), behavior: reducedMotion() ? 'auto' : 'smooth' })
+  }
+
+  /**
+   * An arrow: to the nearest night, back or on, whose stop is really somewhere else from where
+   * the row is now, so a press always moves it (and nights that share a stop at either end of
+   * the row are stepped over).
+   */
+  const step = (direction: -1 | 1) => {
+    const scroller = scrollerRef.current
+    const layout = at.current.layout
+    if (!scroller || !layout) return
+    const here = scroller.scrollLeft
+    let best: number | null = null
+    layout.xs.forEach((_, index) => {
+      const stop = stopFor(layout, index)
+      if (direction < 0 ? stop < here - 8 : stop > here + 8) {
+        if (best === null || (direction < 0 ? stop > stopFor(layout, best) : stop < stopFor(layout, best))) best = index
+      }
+    })
+    if (best !== null) go(best)
+    else scroller.scrollTo({ left: direction < 0 ? 0 : layout.end - layout.width, behavior: reducedMotion() ? 'auto' : 'smooth' })
   }
 
   const count = nights.length
@@ -398,10 +421,10 @@ export function EventRail({ events }: { events: readonly ProtoEvent[] }) {
               })}
             </ol>
             <div className={styles.arrows}>
-              <button type="button" className={styles.arrow} aria-label={EVENT_RAIL.earlier} disabled={edges.start} onClick={() => go(focus - 1)}>
+              <button type="button" className={styles.arrow} aria-label={EVENT_RAIL.earlier} disabled={edges.start} onClick={() => step(-1)}>
                 ←
               </button>
-              <button type="button" className={styles.arrow} aria-label={EVENT_RAIL.later} disabled={edges.end} onClick={() => go(focus + 1)}>
+              <button type="button" className={styles.arrow} aria-label={EVENT_RAIL.later} disabled={edges.end} onClick={() => step(1)}>
                 →
               </button>
             </div>
