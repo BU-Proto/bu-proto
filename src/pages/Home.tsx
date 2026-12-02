@@ -284,9 +284,15 @@ export function Home() {
                       data-reveal="rise"
                       style={{ '--d': `${index * 90}ms` } as CSSProperties}
                     >
-                      <span className={styles.countdown}>
-                        {days}
-                        <small>{days === 1 ? 'day' : 'days'}</small>
+                      <span className={styles.countdown} data-today={days === 0 || undefined}>
+                        {days === 0 ? (
+                          NEXT_UP.lastDay
+                        ) : (
+                          <>
+                            {days}
+                            <small>{days === 1 ? 'day' : 'days'}</small>
+                          </>
+                        )}
                       </span>
                       <span className={styles.deadlineName}>
                         {/* Hackathons have no page of their own: straight to its site, else the list. */}

@@ -126,6 +126,8 @@ export const NEXT_UP = {
   applyBy: 'Apply by',
   allHackathons: 'Every hackathon',
   closes: 'Closes',
+  /** In the days-left column on a deadline's last day, in place of "0 days". */
+  lastDay: 'Today',
 } as const
 
 export const WINS_TITLE = 'Latest wins'

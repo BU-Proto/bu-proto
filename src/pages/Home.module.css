@@ -363,6 +363,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Its last day: the word, a size down so it keeps to the column. */
+.countdown[data-today] {
+  font-size: clamp(28px, 1.6vw, 44px);
+}
+
 .countdown small {
   color: var(--ink-soft);
   font-size: clamp(14px, 0.7vw, 18px);
