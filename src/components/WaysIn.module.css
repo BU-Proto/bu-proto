@@ -1,6 +1,6 @@
 /* The three ways in: a large line, "For anyone who…", its ending decoding in each way's colour,
-   and three rows of large type under it. The way the line is on unfolds: who it's for and what it
-   gets beside its tile, where the cells spell the stage and play it out (lib/lifeTile). */
+   and three rows of large type under it. The way the line is on unfolds: its name spelled in cells
+   (lib/lifeTile), what it gets beside the word and who it's for under it. */
 
 .ways {
   padding: var(--section-y, calc(var(--cell) * 7)) var(--gutter);
@@ -51,7 +51,7 @@
    Ruled rows, each a button with its number, its name set large and, while it's folded, a few
    words and a plus. In the open one the name fades and its body unfolds up into the name's place:
    its game of life, in glyphs on the page itself, whose cells spell the name, so it's said once;
-   under the board, who it's for and what it gets build themselves in. Every body is the same
+   beside the word what it gets, and under it who it's for, build themselves in. Every body is the same
    height, and one folds as the next unfolds, over the same time, so the page under them stays
    put. */
 
@@ -207,10 +207,13 @@
   overflow: hidden;
 }
 
-/* The board where the name was, set in from the number like it: 10 cells tall (one of margin,
-   seven to a word, so the word is exactly a name's height, and two below it, fading out; the engine
-   reads --board-rows); then, straight under it, the strip: who it's for, then what it gets in
-   numbered columns. */
+/* The board where the name was, set in from the number like it: just the word's, 10 cells tall
+   (one of margin, seven to a word, so the word is exactly a name's height, and two below it, fading
+   out; the engine reads --board-rows) and as wide as the word and a cell of margin each side
+   (--board-cols, from the engine). Beside it, large and centred on the word and the line under it,
+   what the way gets, numbered, starting at the same place in every row (past the widest word,
+   --board-cols-max); under the word, who it's for. It's given the room the tallest way's needs (WaysIn measures it), so every
+   open row is one height, any to spare going below. */
 .content {
   /* A board cell: a seventh of the name's height, so seven of them spell a word that tall. */
   --board-cell: calc(var(--name-size) * 0.9 / 7);
@@ -218,9 +221,17 @@
   --board-h: calc(var(--board-cell) * var(--board-rows));
 
   position: relative;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-areas:
+    'board offers'
+    'who offers';
+  grid-template-columns: calc(var(--board-cell) * (var(--board-cols-max, 37) - 1)) minmax(0, 1fr);
+  align-content: start;
+  column-gap: clamp(36px, 4.5vw, 110px);
+  row-gap: clamp(4px, 0.8vh, 12px);
+  min-height: var(--content-h, auto);
   margin-left: var(--indent);
+  padding-bottom: var(--pad);
   opacity: 0;
   transition: opacity 0.3s ease;
 }
@@ -230,32 +241,20 @@
   transition: opacity 0.6s ease 0.25s;
 }
 
-/* The board itself: no edge of its own, the full width of the row (and a cell's margin to the
-   left, so the word lands where the name was). It fades out at its foot into the strip, so it reads
-   as the page coming alive rather than a box on it. */
+/* The board itself: no edge of its own, with a cell's margin to the left, so the word lands where
+   the name was. It fades out at its foot, so it reads as the page coming alive, not a box on it. */
 .field {
-  width: calc(100% + var(--board-cell));
+  grid-area: board;
+  align-self: start;
+  width: calc(var(--board-cell) * var(--board-cols, 31));
   height: var(--board-h);
   margin-left: calc(var(--board-cell) * -1);
   -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 80%, transparent 100%);
   mask-image: linear-gradient(180deg, #000 0%, #000 80%, transparent 100%);
 }
 
-/* The strip: who it's for on the left, the offers beside it in as many columns as there are. It's
-   given the room the tallest way's needs (WaysIn measures it), so every open row is one height; the
-   words sit straight under the board in every row, and any room to spare goes below them. */
-.strip {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
-  align-content: start;
-  align-items: start;
-  gap: clamp(28px, 4vw, 88px);
-  min-height: var(--strip-h, auto);
-  padding: clamp(4px, 0.8vh, 12px) 0 var(--pad);
-}
-
 .who {
+  grid-area: who;
   max-width: 30ch;
   margin: 0;
   color: var(--ink);
@@ -265,32 +264,38 @@
   line-height: 1.35;
 }
 
+/* What it gets, one to a line, as large as the room beside the word allows, centred top to bottom
+   on the word and the line under it, the minus at the row's end kept clear. */
 .offers {
+  --offer-size: clamp(20px, 1.9vw, 44px);
+
+  grid-area: offers;
+  align-self: center;
   display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  gap: clamp(20px, 2.6vw, 56px);
+  gap: calc(var(--offer-size) * 0.55);
   margin: 0;
-  padding: 0;
+  padding: 0 calc(22px + clamp(16px, 2vw, 32px)) 0 0;
   list-style: none;
 }
 
 .offer {
   display: grid;
-  align-content: start;
-  gap: 8px;
+  grid-template-columns: calc(var(--offer-size) * 1.6) minmax(0, 1fr);
+  align-items: baseline;
 }
 
 .offerNumber {
   color: var(--hue);
   font-family: var(--font-mono);
-  font-size: clamp(12px, 0.7vw, 15px);
+  font-size: calc(var(--offer-size) * 0.5);
 }
 
 .offerText {
-  color: var(--ink-soft);
-  font-size: clamp(14px, 0.95vw, 20px);
-  line-height: 1.4;
+  color: var(--ink);
+  font-size: var(--offer-size);
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
 }
 
 /* A line that builds itself: its twin holds the finished shape, the live copy builds over it. */
@@ -313,8 +318,6 @@
   width: 100%;
   height: 100%;
   font-family: var(--font-mono);
-  cursor: crosshair;
-  touch-action: pan-y;
 }
 
 /* The time till the line moves on: a hairline in the way's colour, drawn along the row's foot. */
@@ -350,22 +353,22 @@
     display: none;
   }
 
-  /* Under the board: who it's for, then each offer on a row of its own. */
-  .strip {
+  /* Under the board: who it's for, then what it gets, a line each. */
+  .content {
+    grid-template-areas:
+      'board'
+      'who'
+      'offers';
     grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
+    row-gap: 8px;
     min-height: 0;
-    padding-top: 8px;
   }
 
   .offers {
-    grid-auto-flow: row;
-    gap: 12px;
-  }
+    --offer-size: 20px;
 
-  .offer {
-    grid-template-columns: 2.4em minmax(0, 1fr);
-    align-items: baseline;
+    align-self: start;
+    padding: 12px 0 0;
   }
 }
 

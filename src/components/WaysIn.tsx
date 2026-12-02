@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { TRACKS, TRACKS_INTRO } from '../content/home'
-import { createLifeTile, type LifeStage, type LifeTile } from '../lib/lifeTile'
+import { boardCols, createLifeTile, type LifeStage, type LifeTile } from '../lib/lifeTile'
 import { reducedMotion, useInView } from '../lib/useInView'
 import ui from './ui.module.css'
 import styles from './WaysIn.module.css'
 
-/** Each way's game of life: Start's seed grows, Build's machine is built and fires, Launch's ships fly. */
+/** Each way's game of life: its word, spelled in cells, held, then let go by the rules. */
 const STAGES: readonly LifeStage[] = ['start', 'build', 'launch']
+/** The widest word's board, which every row's offers start past, so they don't move between rows. */
+const WIDEST = Math.max(...STAGES.map(boardCols))
 
 /** The line's endings in turn, a way at a time: Start, Build, Launch, then each one's next. */
 const SEQUENCE = Array.from({ length: Math.max(...TRACKS.map((track) => track.feelings.length)) }, (_, round) =>
@@ -123,9 +125,9 @@ function Built({ text, play, delay }: { text: string; play: boolean; delay: numb
 }
 
 /**
- * A way's game of life (lib/lifeTile), in glyphs straight on the page behind its open row, run only
+ * A way's game of life (lib/lifeTile), in glyphs straight on the page where its name was, run only
  * while the row is open and on screen, and started over from the word each time it opens. The
- * pointer brings cells to life.
+ * pointer leaves a light on it that fades of its own accord.
  */
 function Life({ stage, open }: { stage: LifeStage; open: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -163,7 +165,7 @@ function Life({ stage, open }: { stage: LifeStage; open: boolean }) {
       sync()
     })
     screen.observe(canvas)
-    // A mouse brings cells to life as it passes; a finger, where it taps (a drag still scrolls).
+    // A mouse lights the word as it passes; a finger, where it taps (a drag still scrolls).
     const move = (event: PointerEvent) => {
       if (event.pointerType !== 'touch') engine.paint(event.offsetX, event.offsetY)
     }
@@ -206,10 +208,10 @@ function Life({ stage, open }: { stage: LifeStage; open: boolean }) {
  * The three ways in, led by how it feels to be each one: "For anyone who…" and an ending that
  * decodes into place, in turn from each way. Under it the ways are three rows of large type, and
  * the one the line is on unfolds: its name gives way to its game of life, in the field's glyphs on
- * the page itself, where the cells spell the name and then play the stage out (lib/lifeTile), so
- * it's said once; along the board's foot who it's for and what it gets, numbered, build themselves
- * a letter at a time, and a line along the row's foot runs down the time till the next. Every open row is the same height and they fold and unfold together, so the
- * page under them stays put. Resting the pointer on a row, clicking it or tabbing to it opens it
+ * the page itself, where the cells spell the name (lib/lifeTile), so it's said once; beside the word
+ * what the way gets, numbered, and under it who it's for build themselves a letter at a time, and a
+ * line along the row's foot runs down the time till the next. Every open row is the same height and
+ * they fold and unfold together, so the page under them stays put. Resting the pointer on a row, clicking it or tabbing to it opens it
  * and holds the line there. On a phone a row opens only when tapped. Screen readers get the line's
  * still ending and each row as a button that opens it.
  */
@@ -230,15 +232,15 @@ export function WaysIn() {
   const hoverTimer = useRef(0)
   const listRef = useRef<HTMLOListElement>(null)
 
-  // Every open row is to be one height, so the page under them stays put as they take turns: the
-  // strips all take the room the tallest one needs at this width.
+  // Every open row is to be one height, so the page under them stays put as they take turns: each
+  // row's body takes the room the tallest one needs at this width.
   useEffect(() => {
     const list = listRef.current
     if (!list) return
     const fit = () => {
-      list.style.setProperty('--strip-h', '0px')
-      const strips = [...list.querySelectorAll<HTMLElement>(`.${styles.strip}`)]
-      list.style.setProperty('--strip-h', `${Math.max(0, ...strips.map((strip) => strip.offsetHeight))}px`)
+      list.style.setProperty('--content-h', '0px')
+      const bodies = [...list.querySelectorAll<HTMLElement>(`.${styles.content}`)]
+      list.style.setProperty('--content-h', `${Math.max(0, ...bodies.map((body) => body.offsetHeight))}px`)
     }
     const sizes = new ResizeObserver(fit)
     sizes.observe(list, { box: 'content-box' })
@@ -346,26 +348,24 @@ export function WaysIn() {
               </h3>
               <div className={styles.body} id={`${id}-body`} role="region" aria-labelledby={`${id}-name`} inert={!isOpen}>
                 <div className={styles.inner}>
-                  <div className={styles.content}>
+                  <div className={styles.content} style={{ '--board-cols': boardCols(STAGES[index] ?? 'start'), '--board-cols-max': WIDEST } as CSSProperties}>
                     <Life stage={STAGES[index] ?? 'start'} open={isOpen} />
-                    {/* Along the board's foot: who it's for, then what it gets, numbered, each built in turn. */}
-                    <div className={styles.strip}>
-                      <p className={styles.who}>
-                        <Built text={track.who} play={isOpen && inView} delay={BUILD_AFTER.who} />
-                      </p>
-                      <ul className={styles.offers}>
-                        {track.offers.map((offer, at) => (
-                          <li key={offer} className={styles.offer}>
-                            <span className={styles.offerNumber}>
-                              <Built text={String(at + 1).padStart(2, '0')} play={isOpen && inView} delay={BUILD_AFTER.offer + at * BUILD_AFTER.step} />
-                            </span>
-                            <span className={styles.offerText}>
-                              <Built text={offer} play={isOpen && inView} delay={BUILD_AFTER.offer + at * BUILD_AFTER.step + 60} />
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
+                    {/* Under the word who it's for; beside it what it gets, numbered; each built in turn. */}
+                    <p className={styles.who}>
+                      <Built text={track.who} play={isOpen && inView} delay={BUILD_AFTER.who} />
+                    </p>
+                    <ul className={styles.offers}>
+                      {track.offers.map((offer, at) => (
+                        <li key={offer} className={styles.offer}>
+                          <span className={styles.offerNumber}>
+                            <Built text={String(at + 1).padStart(2, '0')} play={isOpen && inView} delay={BUILD_AFTER.offer + at * BUILD_AFTER.step} />
+                          </span>
+                          <span className={styles.offerText}>
+                            <Built text={offer} play={isOpen && inView} delay={BUILD_AFTER.offer + at * BUILD_AFTER.step + 60} />
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 </div>
               </div>
