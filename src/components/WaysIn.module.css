@@ -207,13 +207,15 @@
   overflow: hidden;
 }
 
-/* The board where the name was, set in from the number like it: 19 cells tall (one of margin,
-   seven to a word, so the word is exactly a name's height, and eleven for the story below it);
-   then, straight under it, the strip: who it's for, then what it gets in numbered columns. */
+/* The board where the name was, set in from the number like it: 15 cells tall (one of margin,
+   seven to a word, so the word is exactly a name's height, and seven for the story below it; the
+   engine reads --board-rows); then, straight under it, the strip: who it's for, then what it gets
+   in numbered columns. */
 .content {
   /* A board cell: a seventh of the name's height, so seven of them spell a word that tall. */
   --board-cell: calc(var(--name-size) * 0.9 / 7);
-  --board-h: calc(var(--board-cell) * 19);
+  --board-rows: 15;
+  --board-h: calc(var(--board-cell) * var(--board-rows));
 
   position: relative;
   display: flex;
@@ -347,6 +349,12 @@
 
   .tag {
     display: none;
+  }
+
+  /* The gun, 9 cells high, has no room beside the word here: Build's board takes the rows to build
+     it underneath. */
+  .way[data-stage='build'] .content {
+    --board-rows: 19;
   }
 
   /* Under the board: who it's for, then each offer on a row of its own. */

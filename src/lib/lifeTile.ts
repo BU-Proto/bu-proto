@@ -1,12 +1,13 @@
 // A way in's game of life, drawn in the field's glyphs straight on the page: no tile, no edge (the
-// canvas fades out at its foot). Its board is 19 cells tall: a cell of margin, seven for the word
-// (so the word stands exactly as tall as the rows' names, where the open row's name was) and
-// eleven below. It tells the stage over and over, in three beats. The word: the cells sweep in
+// canvas fades out at its foot). Its board is as many cells tall as the page says (--board-rows,
+// 15 or 19): a cell of margin, seven for the word (so the word stands exactly as tall as the rows'
+// names, where the open row's name was) and the rest below. It tells the stage over and over, in three beats. The word: the cells sweep in
 // from the left and spell it, and a light runs across it. The story: with the word held still,
 // the stage plays out by the rules in the space beside and below it. Start: five cells (the
-// R-pentomino) grow into a sprawl right of the word. Build: Gosper's glider gun is put together
-// cell by cell beside the word, then switched on, firing gliders down under it (on a board too
-// narrow for that, it's built under the word and fires up past it). Launch: a fleet of
+// R-pentomino) grow into a sprawl right of the word (under it, on a narrow board). Build: Gosper's
+// glider gun is put together cell by cell beside the word, then switched on, firing gliders down
+// under it (on a board too narrow for that, given 19 rows, it's built under the word and fires up
+// past it). Launch: a fleet of
 // spaceships (Conway's own name for them) flies up through the board, round and round. Then the
 // word itself comes alive and goes the way of the rules, and it begins again. A living cell is a
 // pair of dense glyphs in the way's colour, born white-hot; a dead one thins through lighter
@@ -27,8 +28,10 @@ export interface LifeTile {
   paint(x: number, y: number): void
 }
 
-/** Cells down the board: a cell of margin, seven for the word, eleven for the story below it. */
-export const LIFE_ROWS = 19
+/** Cells down the board unless the page says otherwise: a cell of margin, seven for the word, seven below. */
+const ROWS = 15
+/** Rows the gun needs to sit under the word. */
+const GUN_UNDER_ROWS = 19
 /** Where the word starts: a cell in from the top and the left. */
 const WORD_AT = 1
 /** The board moves on a generation this often. */
@@ -99,7 +102,7 @@ export function createLifeTile(canvas: HTMLCanvasElement, options: { stage: Life
   const word = spelled(text)
   /** The column just past the word's last letter. */
   const wordRight = WORD_AT + text.length * 6
-  const size = { width: 0, height: 0, dpr: 1, cell: 0, cols: 0, rows: LIFE_ROWS }
+  const size = { width: 0, height: 0, dpr: 1, cell: 0, cols: 0, rows: ROWS }
   let atlas: Atlas | null = null
   let ground: HTMLCanvasElement | null = null
   const sprites: number[] = []
@@ -196,10 +199,11 @@ export function createLifeTile(canvas: HTMLCanvasElement, options: { stage: Life
     state.live = next
   }
 
-  /** Where the gun goes: beside the word, mirrored to fire down under it, if the board has room; else under the word, firing up. */
+  /** Where the gun goes: beside the word, mirrored to fire down under it; or, on a board given the rows for it, under the word, firing up. */
   function placeGun() {
     const { cols, rows } = size
-    if (cols - wordRight - 2 >= 37) {
+    // Beside the word, unless the page has given the board the rows to build it underneath.
+    if (rows < GUN_UNDER_ROWS) {
       const left = cols - 38
       gun = GUN.map(([x, y]) => [left + 35 - x, WORD_AT + y] as Cell).sort((a, b) => b[0] - a[0] || a[1] - b[1])
     } else {
@@ -223,8 +227,8 @@ export function createLifeTile(canvas: HTMLCanvasElement, options: { stage: Life
     if (stage === 'start') {
       clear(false, true)
       const room = cols - wordRight
-      const x = room >= 14 ? wordRight + Math.floor(room / 2) - 1 : Math.floor(cols / 2)
-      const y = room >= 14 ? 4 : rows - 6
+      const x = room >= 14 ? wordRight + Math.floor(room / 2) - 1 : Math.floor(cols / 2) - 1
+      const y = room >= 14 ? 4 : rows - 5
       for (const [cx, cy] of SEED) put(x + cx, y + cy)
     } else if (stage === 'build') {
       clear(false, true)
@@ -235,7 +239,7 @@ export function createLifeTile(canvas: HTMLCanvasElement, options: { stage: Life
       for (let k = 0; k < 5; k++) {
         const ship = SHIPS[[0, 1, 2, 1, 0][k]!]!
         const x = Math.floor(((k + 0.5) * cols) / 5) - 2
-        const y = rows - 8 - (k % 2) * 4
+        const y = rows - 7 - (k % 2)
         for (const [cx, cy] of ship) put(x + cy, y + cx)
       }
     }
@@ -295,10 +299,12 @@ export function createLifeTile(canvas: HTMLCanvasElement, options: { stage: Life
     size.width = width
     size.height = height
     size.dpr = Math.min(2, window.devicePixelRatio || 1)
-    size.cell = height / LIFE_ROWS
+    const rows = Number.parseInt(getComputedStyle(canvas).getPropertyValue('--board-rows'), 10) || ROWS
+    size.cell = height / rows
     const cols = Math.max(40, Math.floor(width / size.cell))
-    const resized = cols !== size.cols
+    const resized = cols !== size.cols || rows !== size.rows
     size.cols = cols
+    size.rows = rows
     canvas.width = Math.round(width * size.dpr)
     canvas.height = Math.round(height * size.dpr)
     const family = getComputedStyle(canvas).fontFamily || 'monospace'

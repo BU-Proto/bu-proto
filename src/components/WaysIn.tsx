@@ -306,6 +306,7 @@ export function WaysIn() {
               key={track.name}
               className={styles.way}
               data-hue={track.hue}
+              data-stage={STAGES[index]}
               data-open={isOpen || undefined}
               data-reveal="rise"
               style={{ '--d': `${index * 110}ms` } as CSSProperties}
