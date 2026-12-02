@@ -6,6 +6,22 @@
   padding: var(--section-y, calc(var(--cell) * 7)) var(--gutter);
 }
 
+/* The header and rows, held on screen while the page scrolls through the room after them (WaysIn
+   sets --pin-top, and reads the bar's clearance off scroll-margin-top). */
+.pin {
+  position: sticky;
+  top: var(--pin-top, 0px);
+  scroll-margin-top: var(--bar-clear, 0px);
+}
+
+/* A stretch of scroll for each way to hold for, three in all. */
+.room {
+  --way-hold: 55vh;
+  --way-hold: 55svh;
+
+  height: calc(var(--way-hold) * 3);
+}
+
 .head,
 .list {
   max-width: var(--maxw);
@@ -13,7 +29,12 @@
 }
 
 .head {
-  margin-bottom: var(--head-gap, calc(var(--cell) * 4));
+  margin-bottom: min(var(--head-gap, 48px), 4vh);
+  transition: opacity 0.35s ease;
+}
+
+.ways[data-rows-only] .head {
+  opacity: 0;
 }
 
 /* The line: the lead in ink, the ending under it in its way's colour. The ending keeps room for
@@ -64,7 +85,8 @@
 }
 
 .way {
-  --name-size: clamp(52px, 7.6vw, 176px);
+  /* Never so large on a short screen that the line and the rows won't all hold the screen together. */
+  --name-size: clamp(52px, min(7.6vw, 10vh), 176px);
   --pad: clamp(18px, 2.6vh, 32px);
   --indent: calc(clamp(13px, 0.75vw, 17px) * 2.4 + clamp(16px, 2vw, 32px));
 
@@ -361,7 +383,6 @@
       'offers';
     grid-template-columns: minmax(0, 1fr);
     row-gap: 8px;
-    min-height: 0;
   }
 
   .offers {

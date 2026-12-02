@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { TRACKS, TRACKS_INTRO } from '../content/home'
 import { boardCols, createLifeTile, type LifeStage, type LifeTile } from '../lib/lifeTile'
 import { reducedMotion, useInView } from '../lib/useInView'
@@ -17,10 +17,8 @@ const SEQUENCE = Array.from({ length: Math.max(...TRACKS.map((track) => track.fe
 
 /** How long each ending holds before the next. */
 const HOLD_MS = 3400
-/** How long a tap keeps the line on the way it chose, where there's no hover to hold it. */
+/** How long a click keeps the line on the way it chose. */
 const TAP_HOLD_MS = 7000
-/** How long the pointer rests on a folded row before it opens, so passing over one doesn't. */
-const HOVER_MS = 220
 /** The glyphs an ending decodes through, and how fast its letters land. */
 const DECODE_GLYPHS = ".,:;'-~=+<>*xo%#@"
 const LETTER_MS = 26
@@ -28,17 +26,15 @@ const LETTER_MS = 26
 const BUILD_MS = 13
 const BUILD_AFTER = { who: 380, offer: 640, step: 200 }
 
-/**
- * A phone, where the rows open only when tapped: opening one by one as the line turned would push
- * everything under them up and down while it's being read.
- */
-const STACKED = '(max-width: 860px)'
-const watchStacked = (change: () => void) => {
-  const query = window.matchMedia(STACKED)
-  query.addEventListener('change', change)
-  return () => query.removeEventListener('change', change)
+/** The line's next ending from `at` on that's one of a way's, or `at` if it's that way's already. */
+function nextFor(at: number, way: number): number {
+  if (SEQUENCE[at]?.way === way) return at
+  for (let k = 1; k <= SEQUENCE.length; k++) {
+    const next = (at + k) % SEQUENCE.length
+    if (SEQUENCE[next]?.way === way) return next
+  }
+  return at
 }
-const isStacked = () => window.matchMedia(STACKED).matches
 
 /**
  * The line's ending, decoding into place: each letter lands left to right out of loose glyphs.
@@ -211,26 +207,30 @@ function Life({ stage, open }: { stage: LifeStage; open: boolean }) {
  * the page itself, where the cells spell the name (lib/lifeTile), so it's said once; beside the word
  * what the way gets, numbered, and under it who it's for build themselves a letter at a time, and a
  * line along the row's foot runs down the time till the next. Every open row is the same height and
- * they fold and unfold together, so the page under them stays put. Resting the pointer on a row, clicking it or tabbing to it opens it
- * and holds the line there. On a phone a row opens only when tapped. Screen readers get the line's
- * still ending and each row as a button that opens it.
+ * they fold and unfold together, so the page under them stays put.
+ *
+ * Scrolling down, the section holds the screen for a stretch, and the rows open in turn as it goes
+ * (Start, then Build, then Launch) before the page carries on; left there, the line keeps turning
+ * on its own. Clicking a row or tabbing to it opens it and holds the line there for a while.
+ * Screen readers get the line's still ending and each row as a button that opens it.
  */
 export function WaysIn() {
   const [ref, inView] = useInView<HTMLElement>('0px 0px -15% 0px', 0, true)
   const [step, setStep] = useState(0)
   const [held, setHeld] = useState<number | null>(null)
   const [moving] = useState(() => typeof window !== 'undefined' && !reducedMotion())
-  const stacked = useSyncExternalStore(watchStacked, isStacked, () => false)
-  // The rows follow the line as it turns; on a phone, or without motion, the open one is the one
-  // last chosen.
+  // The rows follow the line as it turns; without motion, the open one is the one last chosen
+  // (by the scroll, or a click).
   const [chosen, setChosen] = useState(0)
+  // Bumped when the scroll brings the rows round to a way, so the line holds there a full turn.
+  const [beat, setBeat] = useState(0)
   const current = SEQUENCE[step] ?? SEQUENCE[0]!
   const way = current.way
-  const follows = moving && !stacked
-  const open = follows ? way : chosen
+  const open = moving ? way : chosen
   const tapTimer = useRef(0)
-  const hoverTimer = useRef(0)
   const listRef = useRef<HTMLOListElement>(null)
+  const pinRef = useRef<HTMLDivElement>(null)
+  const roomRef = useRef<HTMLDivElement>(null)
 
   // Every open row is to be one height, so the page under them stays put as they take turns: each
   // row's body takes the room the tallest one needs at this width.
@@ -253,130 +253,169 @@ export function WaysIn() {
     if (!moving || !inView || held !== null) return
     const timer = window.setInterval(() => setStep((at) => (at + 1) % SEQUENCE.length), HOLD_MS)
     return () => window.clearInterval(timer)
-  }, [moving, inView, held])
+  }, [moving, inView, held, beat])
 
-  useEffect(
-    () => () => {
-      window.clearTimeout(tapTimer.current)
-      window.clearTimeout(hoverTimer.current)
-    },
-    [],
-  )
+  // The scroll: the header and rows (the pin) hold the screen while the page scrolls through the
+  // room after them, a third of it to each way. The pin is held centred under the bar if it fits,
+  // or with its rows just under the bar if they do, the line above them gone off the top.
+  useEffect(() => {
+    const section = ref.current
+    const pin = pinRef.current
+    const room = roomRef.current
+    const list = listRef.current
+    if (!section || !pin || !room || !list) return
+    const at = { top: 0, pad: 0, key: -2, rowsOnly: false }
+    const read = () => {
+      const traveled = at.top - (section.getBoundingClientRect().top + at.pad)
+      const span = room.offsetHeight
+      // Held with only its rows on screen, the line above them fades, so none of it sits under the bar.
+      section.toggleAttribute('data-rows-only', at.rowsOnly && traveled >= 0 && traveled < span + 1)
+      const key = traveled < 0 || traveled >= span ? -1 : Math.min(2, Math.floor((traveled / span) * 3))
+      if (key === at.key) return
+      at.key = key
+      if (key < 0) return
+      setChosen(key)
+      if (!moving) return
+      setHeld(null)
+      setStep((now) => nextFor(now, key))
+      setBeat((n) => n + 1)
+    }
+    const place = () => {
+      const bar = parseFloat(getComputedStyle(pin).scrollMarginTop) || 0
+      const height = pin.offsetHeight
+      const head = list.getBoundingClientRect().top - pin.getBoundingClientRect().top
+      const space = window.innerHeight - bar - 10
+      const top = height <= space ? bar + (space - height) / 2 : height - head <= space ? bar - head : window.innerHeight - 10 - height
+      at.top = Math.round(top)
+      at.rowsOnly = height > space && height - head <= space
+      at.pad = parseFloat(getComputedStyle(section).paddingTop) || 0
+      section.style.setProperty('--pin-top', `${at.top}px`)
+      read()
+    }
+    const frame = { id: 0 }
+    const onScroll = () => {
+      if (frame.id) return
+      frame.id = requestAnimationFrame(() => {
+        frame.id = 0
+        read()
+      })
+    }
+    const sizes = new ResizeObserver(place)
+    sizes.observe(pin)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', place)
+    place()
+    return () => {
+      cancelAnimationFrame(frame.id)
+      sizes.disconnect()
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', place)
+    }
+  }, [moving, ref])
 
-  /** Brings the line round to a way: that way's next ending, held while the pointer stays. */
+  useEffect(() => () => window.clearTimeout(tapTimer.current), [])
+
+  /** Brings the line round to a way: that way's next ending, held there a while. */
   const hold = (index: number) => {
     setChosen(index)
     if (!moving) return
     setHeld(index)
-    setStep((at) => {
-      if (SEQUENCE[at]?.way === index) return at
-      for (let k = 1; k <= SEQUENCE.length; k++) {
-        const next = (at + k) % SEQUENCE.length
-        if (SEQUENCE[next]?.way === index) return next
-      }
-      return at
-    })
+    setStep((at) => nextFor(at, index))
   }
 
   return (
     <section ref={ref} className={styles.ways} data-in={inView || undefined} aria-labelledby="tracks">
-      <header className={styles.head}>
-        <h2 id="tracks" className={styles.line} data-reveal="rise">
-          <span className={styles.lead}>{TRACKS_INTRO.lead} </span>
-          {moving ? (
-            <>
-              <Ending text={current.text} hue={TRACKS[way]?.hue ?? 'sky'} />
-              <span className={ui.srOnly}>{TRACKS_INTRO.still}</span>
-            </>
-          ) : (
-            <span className={styles.ending} data-hue="sky">
-              {TRACKS_INTRO.still}
-            </span>
-          )}
-        </h2>
-        <p className={styles.lede} data-reveal="rise" style={{ '--d': '160ms' } as CSSProperties}>
-          <Built text={TRACKS_INTRO.lede} play={inView} delay={500} />
-        </p>
-      </header>
+      <div ref={pinRef} className={styles.pin}>
+        <header className={styles.head}>
+          <h2 id="tracks" className={styles.line} data-reveal="rise">
+            <span className={styles.lead}>{TRACKS_INTRO.lead} </span>
+            {moving ? (
+              <>
+                <Ending text={current.text} hue={TRACKS[way]?.hue ?? 'sky'} />
+                <span className={ui.srOnly}>{TRACKS_INTRO.still}</span>
+              </>
+            ) : (
+              <span className={styles.ending} data-hue="sky">
+                {TRACKS_INTRO.still}
+              </span>
+            )}
+          </h2>
+          <p className={styles.lede} data-reveal="rise" style={{ '--d': '160ms' } as CSSProperties}>
+            <Built text={TRACKS_INTRO.lede} play={inView} delay={500} />
+          </p>
+        </header>
 
-      <ol ref={listRef} className={styles.list}>
-        {TRACKS.map((track, index) => {
-          const isOpen = index === open
-          const id = `way-${index + 1}`
-          return (
-            <li
-              key={track.name}
-              className={styles.way}
-              data-hue={track.hue}
-              data-stage={STAGES[index]}
-              data-open={isOpen || undefined}
-              data-reveal="rise"
-              style={{ '--d': `${index * 110}ms` } as CSSProperties}
-              onPointerEnter={(event) => {
-                if (event.pointerType !== 'mouse') return
-                window.clearTimeout(hoverTimer.current)
-                hoverTimer.current = window.setTimeout(() => hold(index), isOpen ? 0 : HOVER_MS)
-              }}
-              onPointerLeave={(event) => {
-                if (event.pointerType !== 'mouse') return
-                window.clearTimeout(hoverTimer.current)
-                setHeld(null)
-              }}
-            >
-              <h3 className={styles.rowHead}>
-                <button
-                  type="button"
-                  id={`${id}-name`}
-                  className={styles.toggle}
-                  aria-expanded={isOpen}
-                  aria-controls={`${id}-body`}
-                  onClick={() => {
-                    hold(index)
-                    window.clearTimeout(tapTimer.current)
-                    if (moving) tapTimer.current = window.setTimeout(() => setHeld(null), TAP_HOLD_MS)
-                  }}
-                >
-                  <span className={styles.number} aria-hidden="true">
-                    {String(index + 1).padStart(2, '0')}
-                  </span>
-                  <span className={styles.name}>{track.name}</span>
-                  <span className={styles.end} aria-hidden="true">
-                    <span className={styles.tag}>{track.tag}</span>
-                    <span className={styles.sign} />
-                  </span>
-                </button>
-              </h3>
-              <div className={styles.body} id={`${id}-body`} role="region" aria-labelledby={`${id}-name`} inert={!isOpen}>
-                <div className={styles.inner}>
-                  <div className={styles.content} style={{ '--board-cols': boardCols(STAGES[index] ?? 'start'), '--board-cols-max': WIDEST } as CSSProperties}>
-                    <Life stage={STAGES[index] ?? 'start'} open={isOpen} />
-                    {/* Under the word who it's for; beside it what it gets, numbered; each built in turn. */}
-                    <p className={styles.who}>
-                      <Built text={track.who} play={isOpen && inView} delay={BUILD_AFTER.who} />
-                    </p>
-                    <ul className={styles.offers}>
-                      {track.offers.map((offer, at) => (
-                        <li key={offer} className={styles.offer}>
-                          <span className={styles.offerNumber}>
-                            <Built text={String(at + 1).padStart(2, '0')} play={isOpen && inView} delay={BUILD_AFTER.offer + at * BUILD_AFTER.step} />
-                          </span>
-                          <span className={styles.offerText}>
-                            <Built text={offer} play={isOpen && inView} delay={BUILD_AFTER.offer + at * BUILD_AFTER.step + 60} />
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
+        <ol ref={listRef} className={styles.list}>
+          {TRACKS.map((track, index) => {
+            const isOpen = index === open
+            const id = `way-${index + 1}`
+            return (
+              <li
+                key={track.name}
+                className={styles.way}
+                data-hue={track.hue}
+                data-stage={STAGES[index]}
+                data-open={isOpen || undefined}
+                data-reveal="rise"
+                style={{ '--d': `${index * 110}ms` } as CSSProperties}
+              >
+                <h3 className={styles.rowHead}>
+                  <button
+                    type="button"
+                    id={`${id}-name`}
+                    className={styles.toggle}
+                    aria-expanded={isOpen}
+                    aria-controls={`${id}-body`}
+                    onClick={() => {
+                      hold(index)
+                      window.clearTimeout(tapTimer.current)
+                      if (moving) tapTimer.current = window.setTimeout(() => setHeld(null), TAP_HOLD_MS)
+                    }}
+                  >
+                    <span className={styles.number} aria-hidden="true">
+                      {String(index + 1).padStart(2, '0')}
+                    </span>
+                    <span className={styles.name}>{track.name}</span>
+                    <span className={styles.end} aria-hidden="true">
+                      <span className={styles.tag}>{track.tag}</span>
+                      <span className={styles.sign} />
+                    </span>
+                  </button>
+                </h3>
+                <div className={styles.body} id={`${id}-body`} role="region" aria-labelledby={`${id}-name`} inert={!isOpen}>
+                  <div className={styles.inner}>
+                    <div className={styles.content} style={{ '--board-cols': boardCols(STAGES[index] ?? 'start'), '--board-cols-max': WIDEST } as CSSProperties}>
+                      <Life stage={STAGES[index] ?? 'start'} open={isOpen} />
+                      {/* Under the word who it's for; beside it what it gets, numbered; each built in turn. */}
+                      <p className={styles.who}>
+                        <Built text={track.who} play={isOpen && inView} delay={BUILD_AFTER.who} />
+                      </p>
+                      <ul className={styles.offers}>
+                        {track.offers.map((offer, at) => (
+                          <li key={offer} className={styles.offer}>
+                            <span className={styles.offerNumber}>
+                              <Built text={String(at + 1).padStart(2, '0')} play={isOpen && inView} delay={BUILD_AFTER.offer + at * BUILD_AFTER.step} />
+                            </span>
+                            <span className={styles.offerText}>
+                              <Built text={offer} play={isOpen && inView} delay={BUILD_AFTER.offer + at * BUILD_AFTER.step + 60} />
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   </div>
                 </div>
-              </div>
-              {/* The time till the line moves on, run down along the open row's foot. */}
-              {follows && isOpen && inView && held === null && (
-                <span key={step} className={styles.timer} style={{ '--hold': `${HOLD_MS}ms` } as CSSProperties} aria-hidden="true" />
-              )}
-            </li>
-          )
-        })}
-      </ol>
+                {/* The time till the line moves on, run down along the open row's foot. */}
+                {moving && isOpen && inView && held === null && (
+                  <span key={`${step}-${beat}`} className={styles.timer} style={{ '--hold': `${HOLD_MS}ms` } as CSSProperties} aria-hidden="true" />
+                )}
+              </li>
+            )
+          })}
+        </ol>
+      </div>
+      {/* The scroll the pin holds the screen through, a third to each way. */}
+      <div ref={roomRef} className={styles.room} aria-hidden="true" />
     </section>
   )
 }
