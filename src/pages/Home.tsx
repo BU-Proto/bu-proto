@@ -5,7 +5,6 @@ import { newestWins } from '../components/accolade'
 import { GlyphEdge } from '../components/GlyphEdge'
 import { JourneyScene } from '../components/JourneyScene'
 import { EventRail } from '../components/EventRail'
-import { FoundersTeaser } from '../components/FoundersTeaser'
 import { Hero } from '../components/Hero'
 import { Countdown } from '../components/Countdown'
 import { Decrypt } from '../components/motion/Decrypt'
@@ -321,9 +320,6 @@ export function Home() {
             <LatestWins wins={latest} id="latest-wins" />
           )}
         </section>
-
-        {/* The one invite-only part: founders already building apply to the Circle. */}
-        <FoundersTeaser />
 
         <LogoBand />
         {/* Harbor fills back up with the field for the last word. */}
