@@ -4,7 +4,9 @@
 // the edges and click into place, and the picture (a ring, the field's own figure) is whole.
 // Build: the seams close and the four colours mix into one thing; now and then a patch goes rough
 // and is done again. Ship: the finished square goes up on the shelf beside what was made before,
-// and a new piece arrives. Pure drawing: JourneyScene.tsx runs it.
+// and goes out from there: wave after wave runs down from it over the people scattered below, and
+// each one it reaches lights up in a team colour, the people using it. Pure drawing:
+// JourneyScene.tsx runs it.
 
 import { hash } from './glyphArt'
 import { FROST, GLYPH_HUES, drawAtlas, drawSprite, glyphOf, noise, type Atlas } from './glyphAtlas'
@@ -80,11 +82,10 @@ function toSegment(u: number, v: number, ax: number, ay: number, bx: number, by:
   const along = clamp01(((u - ax) * dx + (v - ay) * dy) / (dx * dx + dy * dy))
   return Math.hypot(u - ax - along * dx, v - ay - along * dy)
 }
-/** The field's three figures (the ways in's glyphs), and a diamond for whatever comes next. */
+/** The field's three figures (the ways in's glyphs). */
 const RING: Picture = (u, v) => stroke(Math.abs(Math.hypot(u - 0.5, v - 0.5) - 0.28))
 const CHEVRON: Picture = (u, v) => stroke(Math.min(toSegment(u, v, 0.34, 0.24, 0.66, 0.5), toSegment(u, v, 0.66, 0.5, 0.34, 0.76)))
 const BAR: Picture = (u, v) => stroke(toSegment(u, v, 0.24, 0.66, 0.76, 0.66))
-const DIAMOND: Picture = (u, v) => stroke(Math.abs(Math.abs(u - 0.5) + Math.abs(v - 0.5) - 0.3) * 0.75)
 /** What's already on the shelf when this one goes up. */
 const SHELF: readonly Picture[] = [BAR, CHEVRON]
 
@@ -109,7 +110,18 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
   const { still } = options
   const size = { width: 0, height: 0, dpr: 1, cellW: 0, cellH: 0 }
   /** The square's size and middle, and the shelf's. */
-  const layout = { side: 0, cx: 0, cy: 0, shelfSide: 0, shelfY: 0, slots: [] as number[] }
+  const layout = {
+    side: 0,
+    cx: 0,
+    cy: 0,
+    shelfSide: 0,
+    shelfY: 0,
+    slots: [] as number[],
+    /** The people it goes out to, scattered under the shelf, each lit in one of the team's colours. */
+    people: [] as { x: number; y: number; hue: number }[],
+    /** The farthest any of them is from the shelf, so a wave knows when it has passed them all. */
+    reach: 0,
+  }
   let atlas: Atlas | null = null
   const state = {
     target: 0,
@@ -124,6 +136,8 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     snapped: [true, false, false, false],
     snapAt: [-10, -10, -10, -10],
     liftAt: [-10, -10, -10, -10],
+    /** When the finished square reached the shelf and the waves began, or -1 before. */
+    outAt: -1,
   }
 
   function resize() {
@@ -150,6 +164,25 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     const gap = layout.shelfSide * 0.45
     const span = 3 * layout.shelfSide + 2 * gap
     layout.slots = [0, 1, 2].map((k) => width / 2 - span / 2 + layout.shelfSide / 2 + k * (layout.shelfSide + gap))
+    // The people: a loose scatter over the room under the shelf, a few places left empty.
+    const top = layout.shelfY + layout.shelfSide / 2 + Math.max(size.cellH * 3, height * 0.1)
+    const bottom = height * 0.9
+    const across = Math.min(11, Math.max(5, Math.round(width / 72)))
+    const down = Math.min(7, Math.max(3, Math.round((bottom - top) / 62)))
+    const stepX = (width * 0.88) / across
+    const stepY = (bottom - top) / down
+    layout.people = []
+    for (let row = 0; row < down; row++) {
+      for (let col = 0; col < across; col++) {
+        if (hash(col * 3 + 1, row * 5 + 2) > 0.74) continue
+        const x = width * 0.06 + (col + 0.5 + (hash(col, row + 40) - 0.5) * 0.7) * stepX
+        const y = top + (row + 0.5 + (hash(col + 40, row) - 0.5) * 0.6) * stepY
+        layout.people.push({ x, y, hue: PIECE_HUE[Math.floor(hash(col + 9, row + 17) * 4)]! })
+      }
+    }
+    const fromX = layout.slots[2]!
+    const fromY = layout.shelfY + layout.shelfSide / 2
+    layout.reach = Math.max(...layout.people.map((p) => Math.hypot(p.x - fromX, p.y - fromY)), height * 0.5)
     if (still) render()
   }
 
@@ -236,7 +269,8 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
         if (!still && p >= 0.995 && !state.snapped[piece]) {
           state.snapped[piece] = true
           state.snapAt[piece] = t
-          state.ripples.push({ x: cx, y: cy, t, reach: side * 0.7 })
+          // One ripple, even when a quick scroll clicks them all in at once.
+          if (!state.ripples.some((ripple) => t - ripple.t < 0.25)) state.ripples.push({ x: cx, y: cy, t, reach: side * 0.7 })
         } else if (p < 0.98) state.snapped[piece] = false
         ox = FROM[piece]![0] * side * (1 - p)
         oy = FROM[piece]![1] * side * (1 - p)
@@ -285,6 +319,54 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     eachCell(cx - side / 2, cy - side / 2, side, -1, (cell) => paint(cell, picture, FROST, alpha))
   }
 
+  /** How often a wave leaves the shelf, in seconds. */
+  const WAVE_EVERY = 3.2
+
+  /**
+   * Ship's end: waves running down and out from the finished square on the shelf, and the people
+   * under it lighting up as the first one reaches them, each brightening as a later one passes.
+   */
+  function drawOut(alpha: number) {
+    const { slots, shelfY, shelfSide, people, reach } = layout
+    const fromX = slots[2]!
+    const fromY = shelfY + shelfSide / 2
+    const speed = size.height * 0.42
+    const since = still ? Infinity : state.outAt < 0 ? -1 : state.t - state.outAt
+    // The waves: dotted arcs under the shelf, fading as they go.
+    const radii: number[] = []
+    if (still) radii.push(reach * 0.55)
+    else if (since >= 0) {
+      for (let n = Math.floor(since / WAVE_EVERY); n >= 0; n--) {
+        const r = (since - n * WAVE_EVERY) * speed
+        if (r > reach * 1.1) break
+        radii.push(r)
+      }
+    }
+    for (const r of radii) {
+      if (r < size.cellH) continue
+      const fade = alpha * 0.85 * (1 - r / (reach * 1.1))
+      const steps = Math.ceil((Math.PI * 2 * r) / (size.cellW * 1.8))
+      for (let k = 0; k < steps; k++) {
+        const a = (k / steps) * Math.PI * 2
+        const x = fromX + Math.cos(a) * r
+        const y = fromY + Math.sin(a) * r
+        if (y < fromY + size.cellH || x < 0 || x > size.width) continue
+        put(x, y, 0.2, FROST, fade)
+      }
+    }
+    // The people: a dot until a wave reaches them, then lit, brighter as each wave passes.
+    for (const person of people) {
+      const d = Math.hypot(person.x - fromX, person.y - fromY)
+      const after = since - d / speed
+      if (!still && after < 0) {
+        put(person.x, person.y, 0.07, FROST, alpha * 0.35)
+        continue
+      }
+      const pulse = still ? 0 : Math.exp(-(after % WAVE_EVERY) * 3)
+      put(person.x, person.y, 0.83, person.hue, alpha * (0.7 + 0.3 * pulse), pulse * 0.7)
+    }
+  }
+
   function render() {
     if (!atlas || !size.width) return
     const { width, height, dpr } = size
@@ -297,10 +379,10 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     const merge = clamp01(at - 1)
     const ship = clamp01(at - 2)
 
-    // Show up, and again once this one has gone: the slots the others could fill.
+    // Show up: the slots the others could fill.
     drawSlots(cx, cy, side, (1 - team) * (state.begun ? ease((state.t - state.beganAt) / 1.2) : 0))
 
-    // Ship: the shelf comes in, the square goes up onto it, a new piece arrives.
+    // Ship: the shelf comes in, the square goes up onto it, and from there out to people.
     const shelf = ease(ship * 1.6)
     SHELF.forEach((picture, k) => drawFinished(slots[k]!, shelfY, shelfSide, picture, shelf * 0.8))
     const up = ease(ship)
@@ -308,14 +390,10 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     const projectX = cx + (slots[2]! - cx) * up
     const projectY = cy + (shelfY - cy) * up
     drawProject(projectX, projectY, projectSide, team, merge, 1)
-    const next = ease((ship - 0.55) / 0.45)
-    if (next > 0) {
-      drawSlots(cx, cy, side, next)
-      const bob = Math.sin(state.t * 1.3) * side * 0.012
-      eachCell(cx - side / 2, cy - side / 2 + bob, side, 0, (cell) => {
-        if (!cell.cut) paint(cell, DIAMOND, PIECE_HUE[0], next)
-      })
-    }
+    const out = ease((ship - 0.55) / 0.45)
+    if (ship < 0.9) state.outAt = -1
+    else if (state.outAt < 0) state.outAt = state.t
+    if (out > 0) drawOut(out)
 
     // Ripples: from a click, and from each piece as it clicks in.
     state.ripples = state.ripples.filter((ripple) => state.t - ripple.t < 0.9)
