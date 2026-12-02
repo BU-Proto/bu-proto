@@ -14,8 +14,8 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 8px 24px;
-  /* The page column: 1180px, less the shell's side padding on narrow screens. */
-  width: min(1180px, 100% - 2 * max(16px, env(safe-area-inset-left, 0px)));
+  /* The page column (the landing's measure, or 1180px), less the shell's side padding on narrow screens. */
+  width: min(var(--maxw, 1180px), 100% - 2 * max(16px, env(safe-area-inset-left, 0px)));
   margin: 0 auto;
   text-shadow: var(--on-field-shadow);
 }

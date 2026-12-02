@@ -16,7 +16,8 @@ export const FUND_NOTE: { text: string; link: Link } = {
 }
 
 // The tracks only say what's particular to each one: build night and demo night are for everyone,
-// and the hero and the rhythm already say so.
+// and the hero and the rhythm already say so. The landing leads with how it feels to be each one
+// (`feelings`), not with majors or titles: whoever feels that way is who it's for.
 export interface Track {
   name: TrackName
   /** One of the trail's own glyphs, drawn large behind the card. */
@@ -24,12 +25,18 @@ export interface Track {
   /** Down the stair the light warms, as it does across the field: Start sky, Launch rose. */
   hue: Hue
   who: string
+  /** Endings for the landing's "For anyone who…", in this track's colour. */
+  feelings: readonly string[]
   offers: readonly string[]
 }
 
 export const TRACKS_INTRO = {
   title: 'Three ways in',
-  lede: 'Pick the one that fits today. Move whenever you like.',
+  /** The landing's line over the ways in, finished by each track's feelings in turn. */
+  lead: 'For anyone who',
+  /** Its ending for screen readers, and when nothing moves. */
+  still: 'wants to make something',
+  lede: 'Three ways in. Pick the one that feels like you today, and move whenever you like.',
 } as const
 
 export const TRACKS: readonly Track[] = [
@@ -37,7 +44,8 @@ export const TRACKS: readonly Track[] = [
     name: 'Start',
     glyph: '○',
     hue: 'sky',
-    who: 'Any student, any major, no projects yet.',
+    who: 'Any major, any year, no experience needed. Bring an idea, half of one, or just curiosity.',
+    feelings: ['has an idea they can’t shake', 'is curious where it could go', 'hasn’t built anything, yet'],
     offers: [
       'Beginner workshops',
       '"First hackathon" squads paired with a veteran',
@@ -48,14 +56,16 @@ export const TRACKS: readonly Track[] = [
     name: 'Build',
     glyph: '>',
     hue: 'iris',
-    who: 'Hackathon regulars and side-project people.',
+    who: 'Code, hardware, design, a deck: if you like making things, there’s a team for it.',
+    feelings: ['can’t stop tinkering', 'would rather just build it', 'loses track of time building'],
     offers: ['Team matching', 'Group trips to HackMIT, PennApps and more'],
   },
   {
     name: 'Launch',
     glyph: '_',
     hue: 'rose',
-    who: 'Student founders, and anyone with a startup idea.',
+    who: 'For anyone with a startup idea, and the people who want to build it with them.',
+    feelings: ['wants to start something', 'sees a problem worth fixing', 'thinks it could be a company'],
     offers: ['Founder talks', 'People who can build it with you', 'A path into BU’s startup programs, Spark! and Innovate@BU'],
   },
 ]
@@ -114,7 +124,6 @@ export const SEMESTER = {
 export const NEXT_UP = {
   title: 'Next up',
   applyBy: 'Apply by',
-  allEvents: 'All events',
   allHackathons: 'Every hackathon',
   closes: 'Closes',
 } as const

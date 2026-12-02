@@ -4,8 +4,8 @@ import { STAGES, createJourneyScene } from '../lib/journeyScene'
 import { reducedMotion } from '../lib/useInView'
 import styles from './JourneyScene.module.css'
 
-/** Each step's colour when it's lit, on its line and behind the scene: the field's three, then the site's accent. */
-const HUES = ['sky', 'iris', 'rose', 'mint'] as const
+/** Each step's colour when it's lit, on its line and behind the scene: the field's three, then white. */
+const HUES = ['sky', 'iris', 'rose', 'frost'] as const
 
 /** Step numbers as the rest of the landing shows them: 01, 02. */
 const stepNumber = (index: number) => String(index + 1).padStart(2, '0')
