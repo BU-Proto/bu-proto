@@ -70,8 +70,9 @@ function Ending({ text, hue }: { text: string; hue: string }) {
 }
 
 /**
- * A way's tile: its game of life (lib/lifeTile), run only while its row is open and on screen, and
- * started over from the word each time the row opens. The pointer brings cells to life.
+ * A way's game of life (lib/lifeTile), in glyphs straight on the page behind its open row, run only
+ * while the row is open and on screen, and started over from the word each time it opens. The
+ * pointer brings cells to life.
  */
 function Life({ stage, open }: { stage: LifeStage; open: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -142,7 +143,7 @@ function Life({ stage, open }: { stage: LifeStage; open: boolean }) {
   }, [open])
 
   return (
-    <div className={styles.tile} aria-hidden="true">
+    <div className={styles.field} aria-hidden="true">
       <canvas ref={canvasRef} className={styles.canvas} />
     </div>
   )
@@ -151,9 +152,10 @@ function Life({ stage, open }: { stage: LifeStage; open: boolean }) {
 /**
  * The three ways in, led by how it feels to be each one: "For anyone who…" and an ending that
  * decodes into place, in turn from each way. Under it the ways are three rows of large type, and
- * the one the line is on unfolds: its name gives way to its tile, where the cells spell the name
- * and then play the stage out (lib/lifeTile), so it's said once; who it's for and what it gets sit
- * beside it, and a line along its foot runs down the time till the next. Every open row is the same height and they fold and unfold together, so the
+ * the one the line is on unfolds: its name gives way to its game of life, in the field's glyphs on
+ * the page itself, where the cells spell the name and then play the stage out (lib/lifeTile), so
+ * it's said once; who it's for and what it gets sit over its right side, and a line along the
+ * row's foot runs down the time till the next. Every open row is the same height and they fold and unfold together, so the
  * page under them stays put. Resting the pointer on a row, clicking it or tabbing to it opens it
  * and holds the line there. On a phone a row opens only when tapped. Screen readers get the line's
  * still ending and each row as a button that opens it.

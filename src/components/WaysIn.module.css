@@ -50,9 +50,10 @@
 /* ---- The rows ----
    Ruled rows, each a button with its number, its name set large and, while it's folded, a few
    words and a plus. In the open one the name fades and its body unfolds up into the name's place:
-   the tile, whose cells spell the name, so it's said once, with who it's for and what it gets
-   beside it. Every body is the same height (its tile sets it), and one folds as the next unfolds,
-   over the same time, so the page under them stays put. */
+   its game of life, in glyphs on the page itself, whose cells spell the name, so it's said once;
+   who it's for and what it gets sit over its right side, where it fades. Every body is the same
+   height (the board sets it), and one folds as the next unfolds, over the same time, so the page
+   under them stays put. */
 
 .list {
   margin: 0;
@@ -204,14 +205,19 @@
   overflow: hidden;
 }
 
-/* The tile where the name was, set in from the number like it; who it's for and what it gets
-   beside it, down to the tile's foot. */
+/* The board where the name was, set in from the number like it and as tall as four names (its
+   28 cells make a word exactly a name's height); who it's for and what it gets over its right side,
+   down at its foot. */
 .content {
+  --board-h: calc(var(--name-size) * 3.6);
+
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   align-items: end;
-  gap: clamp(32px, 5vw, 112px);
-  padding: 0 0 clamp(28px, 4.4vh, 52px) var(--indent);
+  column-gap: clamp(32px, 5vw, 112px);
+  min-height: var(--board-h);
+  margin-left: var(--indent);
   opacity: 0;
   transition: opacity 0.3s ease;
 }
@@ -222,8 +228,11 @@
 }
 
 .words {
+  position: relative;
+  grid-column: 2;
   display: grid;
   gap: clamp(20px, 3vh, 32px);
+  padding-bottom: clamp(28px, 4.4vh, 52px);
 }
 
 .who {
@@ -254,20 +263,29 @@
   border-bottom: 1px solid var(--rule);
 }
 
-/* The tile: the way's colour, its board of cells over it, the board's own 8:5. */
-.tile {
-  position: relative;
-  aspect-ratio: 8 / 5;
-  overflow: hidden;
-  border-radius: var(--radius-media);
-  background: var(--hue);
+/* The board itself: no edge of its own. It fades away at its foot, and to a whisper under the words,
+   so it reads as the page coming alive rather than a box on it. */
+.field {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: var(--board-h);
+  -webkit-mask-image:
+    linear-gradient(90deg, #000 0%, #000 50%, rgb(0 0 0 / 0.16) 70%, rgb(0 0 0 / 0.16) 100%),
+    linear-gradient(180deg, #000 0%, #000 72%, transparent 100%);
+  mask-image:
+    linear-gradient(90deg, #000 0%, #000 50%, rgb(0 0 0 / 0.16) 70%, rgb(0 0 0 / 0.16) 100%),
+    linear-gradient(180deg, #000 0%, #000 72%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
 }
 
 .canvas {
-  position: absolute;
-  inset: 0;
+  display: block;
   width: 100%;
   height: 100%;
+  font-family: var(--font-mono);
   cursor: crosshair;
   touch-action: pan-y;
 }
@@ -294,7 +312,7 @@
   }
 }
 
-/* ---- A phone: the words under the tile, no tags, a smaller name ---- */
+/* ---- A phone: the words under the board, no tags, a smaller name ---- */
 
 @media (max-width: 860px) {
   .way {
@@ -305,9 +323,20 @@
     display: none;
   }
 
+  /* The board on its own, the words under it. */
   .content {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
+    display: block;
+    min-height: 0;
+  }
+
+  .field {
+    position: relative;
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 70%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 0%, #000 70%, transparent 100%);
+  }
+
+  .words {
+    padding-top: 8px;
   }
 }
 

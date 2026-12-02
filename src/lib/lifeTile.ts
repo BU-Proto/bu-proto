@@ -1,11 +1,15 @@
-// A way in's tile: Conway's game of life on a 40 × 25 board of rounded cells, in the way's deep
-// tone on its own colour. It tells the stage in two beats, over and over: the cells sweep in and
-// spell the word ("Start", "Build", "Launch") with a light running across it once it's whole, then
-// the word is left as a fading trail and the stage plays out by the rules. Start: five cells (the
-// R-pentomino) grow into a sprawl. Build: Gosper's glider gun is put together cell by cell, then
-// switched on and fires. Launch: a fleet of spaceships (Conway's own name for them) flies up and
-// round. A cell is born white and grows to size, casts a small shadow, and shrinks as it fades;
-// the pointer brings cells to life where it passes. Pure drawing: WaysIn.tsx runs it.
+// A way in's game of life, drawn in the field's glyphs straight on the page: no tile, no edge (the
+// canvas fades out where it ends). Its board is 28 cells tall, so a word spelled in it, seven cells
+// high, stands as tall as the rows' names; it spans the canvas's width. It tells the stage in two
+// beats, over and over: the cells sweep in from the left and spell the word where the row's name
+// was, a light runs across it, then the word is left as a fading trail and the stage plays out by
+// the rules. Start: five cells (the R-pentomino) grow into a sprawl. Build: Gosper's glider gun is
+// put together cell by cell, then switched on and fires. Launch: a fleet of spaceships (Conway's own
+// name for them) flies up and round. A living cell is a dense glyph in the way's colour, born
+// bright and white-hot; a dead one thins through lighter glyphs as it fades. The pointer brings
+// cells to life where it passes. Pure drawing: WaysIn.tsx runs it.
+
+import { FROST, GLYPH_HUES, drawAtlas, drawSprite, glyphOf, type Atlas } from './glyphAtlas'
 
 export type LifeStage = 'start' | 'build' | 'launch'
 
@@ -19,16 +23,19 @@ export interface LifeTile {
   paint(x: number, y: number): void
 }
 
-const COLS = 40
-const ROWS = 25
+/** Cells down the board: a word is seven of them, so the board is four words tall. */
+export const LIFE_ROWS = 28
 /** The board moves on a generation this often. */
 const TICK_MS = 120
 /** Ticks the word holds the board, sweep and light included. */
 const WORD_TICKS = 44
 /** How quickly a trail fades, each tick. */
 const FADE = 0.74
-/** Each stage's cells: the deep tone of its colour. */
-const TONE: Record<LifeStage, string> = { start: '#0c3a55', build: '#251c66', launch: '#5e1a36' }
+const HUE: Record<LifeStage, number> = {
+  start: GLYPH_HUES.indexOf('sky'),
+  build: GLYPH_HUES.indexOf('iris'),
+  launch: GLYPH_HUES.indexOf('rose'),
+}
 const WORD: Record<LifeStage, string> = { start: 'Start', build: 'Build', launch: 'Launch' }
 
 /** Five by seven letters, just the ones the three words need. */
@@ -65,111 +72,33 @@ const SHIPS: readonly (readonly Cell[])[] = [
   [[3, 0], [1, 1], [5, 1], [0, 2], [0, 3], [5, 3], [0, 4], [1, 4], [2, 4], [3, 4], [4, 4]],
   [[3, 0], [4, 0], [1, 1], [6, 1], [0, 2], [0, 3], [6, 3], [0, 4], [1, 4], [2, 4], [3, 4], [4, 4], [5, 4]],
 ]
-/** The fleet: which ship, and where on the board. */
-const FLEET: readonly (readonly [number, number, number])[] = [[0, 4, 15], [1, 12, 9], [2, 20, 17], [1, 28, 6], [0, 34, 13]]
 
-interface World {
-  wrap: boolean
-  live: Uint8Array
-  /** Ticks since each living cell was born, up to a point. */
-  age: Uint8Array
-  /** How much of each dead cell's trail is left, 1 to 0. */
-  ghost: Float32Array
-}
-
-const blank = (wrap: boolean, ghost?: Float32Array): World => ({
-  wrap,
-  live: new Uint8Array(COLS * ROWS),
-  age: new Uint8Array(COLS * ROWS),
-  ghost: ghost ?? new Float32Array(COLS * ROWS),
-})
-
-function put(world: World, x: number, y: number) {
-  if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return
-  const i = y * COLS + x
-  if (!world.live[i]) world.age[i] = 0
-  world.live[i] = 1
-  world.ghost[i] = 0
-}
-
-/** Time passing with no rules applied: the living get older, the trail fades. */
-function rest(world: World) {
-  for (let i = 0; i < world.live.length; i++) {
-    if (world.live[i]) {
-      if (world.age[i]! < 60) world.age[i]!++
-    } else {
-      world.ghost[i]! *= FADE
-      if (world.ghost[i]! < 0.05) world.ghost[i] = 0
-    }
-  }
-}
-
-/** One generation by Conway's rules: born on three neighbours, kept on two or three. */
-function step(world: World) {
-  const { live, age, ghost, wrap } = world
-  const next = new Uint8Array(COLS * ROWS)
-  for (let y = 0; y < ROWS; y++) {
-    for (let x = 0; x < COLS; x++) {
-      let n = 0
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          if (!dx && !dy) continue
-          let nx = x + dx
-          let ny = y + dy
-          if (wrap) {
-            nx = (nx + COLS) % COLS
-            ny = (ny + ROWS) % ROWS
-          } else if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) continue
-          n += live[ny * COLS + nx]!
-        }
-      }
-      const i = y * COLS + x
-      next[i] = n === 3 || (live[i] && n === 2) ? 1 : 0
-    }
-  }
-  for (let i = 0; i < next.length; i++) {
-    if (next[i]) {
-      age[i] = live[i] ? Math.min(60, age[i]! + 1) : 0
-      ghost[i] = 0
-    } else if (live[i]) ghost[i] = 1
-    else {
-      ghost[i]! *= FADE
-      if (ghost[i]! < 0.05) ghost[i] = 0
-    }
-  }
-  world.live = next
-}
-
-/** The board as it was, left only as a fading trail. */
-function trail(world: World) {
-  for (let i = 0; i < world.live.length; i++) if (world.live[i]) world.ghost[i] = 1
-  return world.ghost
-}
-
-/** The word's cells, centred: [its own column, board x, board y], and where it starts across. */
+/** The word's cells: [its own column, board x, board y], from the board's top left. */
 function spelled(text: string) {
-  const width = text.length * 6 - 1
-  const left = Math.floor((COLS - width) / 2)
-  const top = Math.floor((ROWS - 7) / 2)
   const cells: [number, number, number][] = []
   ;[...text].forEach((letter, index) => {
     FONT[letter]?.forEach((row, y) => {
-      for (let x = 0; x < 5; x++) if (row[x] === '#') cells.push([index * 6 + x, left + index * 6 + x, top + y])
+      for (let x = 0; x < 5; x++) if (row[x] === '#') cells.push([index * 6 + x, index * 6 + x, y])
     })
   })
-  return { cells, width, left }
+  return cells
 }
 
 export function createLifeTile(canvas: HTMLCanvasElement, options: { stage: LifeStage; still: boolean }): LifeTile | null {
   const context = canvas.getContext('2d')
   if (!context) return null
   const { stage, still } = options
-  const tone = TONE[stage]
+  const hue = HUE[stage]
   const word = spelled(WORD[stage])
-  const size = { width: 0, height: 0, dpr: 1, cell: 0 }
-  let grid: HTMLCanvasElement | null = null
+  const size = { width: 0, height: 0, dpr: 1, cell: 0, cols: 0, rows: LIFE_ROWS }
+  let atlas: Atlas | null = null
+  let ground: HTMLCanvasElement | null = null
+  const sprites: number[] = []
   const state = {
-    world: blank(true),
+    wrap: true,
+    live: new Uint8Array(0),
+    age: new Uint8Array(0),
+    ghost: new Float32Array(0),
     phase: 'word' as 'word' | 'story',
     t: 0,
     wave: -10,
@@ -180,44 +109,80 @@ export function createLifeTile(canvas: HTMLCanvasElement, options: { stage: Life
     dirty: true,
   }
 
-  function resize() {
-    const width = canvas.clientWidth
-    const height = canvas.clientHeight
-    if (!width || !height) return
-    size.width = width
-    size.height = height
-    size.dpr = Math.min(2, window.devicePixelRatio || 1)
-    size.cell = width / COLS
-    canvas.width = Math.round(width * size.dpr)
-    canvas.height = Math.round(height * size.dpr)
-    // The empty board, drawn once: every cell a faint square in the tone.
-    grid = document.createElement('canvas')
-    grid.width = canvas.width
-    grid.height = canvas.height
-    const g = grid.getContext('2d')
-    if (g) {
-      g.setTransform(size.dpr, 0, 0, size.dpr, 0, 0)
-      g.fillStyle = tone
-      g.globalAlpha = 0.07
-      for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) square(g, x * size.cell, y * size.cell, size.cell * 0.875, size.cell)
-    }
-    state.dirty = true
-    draw()
+  const count = () => size.cols * size.rows
+
+  /** A clear board, keeping the trail if there is one. */
+  function clear(wrap: boolean, keepTrail: boolean) {
+    const n = count()
+    const ghost = keepTrail && state.ghost.length === n ? state.ghost : new Float32Array(n)
+    if (keepTrail && state.live.length === n) for (let i = 0; i < n; i++) if (state.live[i]) ghost[i] = 1
+    state.wrap = wrap
+    state.live = new Uint8Array(n)
+    state.age = new Uint8Array(n)
+    state.ghost = ghost
   }
 
-  /** A cell's rounded square, `side` across, centred in its place on the board. */
-  function square(target: CanvasRenderingContext2D, x: number, y: number, side: number, cell: number) {
-    const inset = (cell - side) / 2
-    const radius = Math.min(side / 2, cell * 0.19)
-    target.beginPath()
-    if (target.roundRect) target.roundRect(x + inset, y + inset, side, side, radius)
-    else target.rect(x + inset, y + inset, side, side)
-    target.fill()
+  function put(x: number, y: number) {
+    if (x < 0 || y < 0 || x >= size.cols || y >= size.rows) return
+    const i = y * size.cols + x
+    if (!state.live[i]) state.age[i] = 0
+    state.live[i] = 1
+    state.ghost[i] = 0
+  }
+
+  /** Time passing with no rules applied: the living get older, the trail fades. */
+  function rest() {
+    const { live, age, ghost } = state
+    for (let i = 0; i < live.length; i++) {
+      if (live[i]) {
+        if (age[i]! < 60) age[i]!++
+      } else {
+        ghost[i]! *= FADE
+        if (ghost[i]! < 0.05) ghost[i] = 0
+      }
+    }
+  }
+
+  /** One generation by Conway's rules: born on three neighbours, kept on two or three. */
+  function step() {
+    const { cols, rows } = size
+    const { live, age, ghost, wrap } = state
+    const next = new Uint8Array(cols * rows)
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        let n = 0
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if (!dx && !dy) continue
+            let nx = x + dx
+            let ny = y + dy
+            if (wrap) {
+              nx = (nx + cols) % cols
+              ny = (ny + rows) % rows
+            } else if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue
+            n += live[ny * cols + nx]!
+          }
+        }
+        const i = y * cols + x
+        next[i] = n === 3 || (live[i] && n === 2) ? 1 : 0
+      }
+    }
+    for (let i = 0; i < next.length; i++) {
+      if (next[i]) {
+        age[i] = live[i] ? Math.min(60, age[i]! + 1) : 0
+        ghost[i] = 0
+      } else if (live[i]) ghost[i] = 1
+      else {
+        ghost[i]! *= FADE
+        if (ghost[i]! < 0.05) ghost[i] = 0
+      }
+    }
+    state.live = next
   }
 
   /** The word, from a board left with only the trail of whatever was there. */
   function spell() {
-    state.world = blank(true, trail(state.world))
+    clear(true, true)
     state.phase = 'word'
     state.t = 0
     state.wave = -10
@@ -225,17 +190,25 @@ export function createLifeTile(canvas: HTMLCanvasElement, options: { stage: Life
 
   /** The stage's own life, set going over the word's trail. */
   function tell() {
-    const ghost = trail(state.world)
+    const { cols, rows } = size
     if (stage === 'start') {
-      state.world = blank(true, ghost)
-      for (const [x, y] of SEED) put(state.world, 19 + x, 11 + y)
+      clear(true, true)
+      const x = Math.floor(cols * 0.3)
+      const y = Math.floor(rows * 0.55)
+      for (const [cx, cy] of SEED) put(x + cx, y + cy)
     } else if (stage === 'build') {
-      state.world = blank(false, ghost)
+      clear(false, true)
       state.placed = 0
       state.run = 0
     } else {
-      state.world = blank(true, ghost)
-      for (const [kind, x, y] of FLEET) for (const [cx, cy] of SHIPS[kind]!) put(state.world, x + cy, y + cx)
+      clear(true, true)
+      // Five ships across the board, low down, alternating light, middle and heavy.
+      for (let k = 0; k < 5; k++) {
+        const ship = SHIPS[[0, 1, 2, 1, 0][k]!]!
+        const x = Math.floor(((k + 0.5) * cols) / 5) - 2
+        const y = rows - 9 - (k % 2) * 7
+        for (const [cx, cy] of ship) put(x + cy, y + cx)
+      }
     }
     state.phase = 'story'
     state.t = 0
@@ -243,88 +216,118 @@ export function createLifeTile(canvas: HTMLCanvasElement, options: { stage: Life
   }
 
   function tick() {
-    const world = state.world
     state.t++
     if (state.phase === 'word') {
-      for (const [column, x, y] of word.cells) if (column <= state.t * 2) put(world, x, y)
-      rest(world)
-      const whole = Math.ceil(word.width / 2)
+      for (const [column, x, y] of word) if (column <= state.t * 2) put(x, y)
+      rest()
+      const whole = Math.ceil((WORD[stage].length * 6) / 2)
       if (state.t > whole + 2) state.wave = (state.t - whole - 2) * 1.6
       if (state.t > WORD_TICKS) tell()
       return
     }
     if (stage === 'start') {
-      if (state.t > 4) step(world)
-      else rest(world)
+      if (state.t > 4) step()
+      else rest()
       if (state.t > 110) spell()
     } else if (stage === 'build') {
       const next = ORDER[state.placed]
       if (next) {
-        put(world, 2 + next[0], 14 + 8 - next[1])
+        put(2 + next[0], size.rows - 11 + 8 - next[1])
         state.placed++
-        rest(world)
+        rest()
       } else {
         state.run++
-        step(world)
+        step()
         if (state.run > 80) spell()
       }
     } else {
-      step(world)
+      step()
       if (state.t > 95) spell()
     }
   }
 
-  function draw() {
-    if (!size.cell) return
-    const { cell, dpr } = size
-    const { live, age, ghost } = state.world
-    context!.setTransform(1, 0, 0, 1, 0, 0)
-    context!.clearRect(0, 0, canvas.width, canvas.height)
-    if (grid) context!.drawImage(grid, 0, 0)
-    context!.setTransform(dpr, 0, 0, dpr, 0, 0)
-    const full = cell * 0.875
-    // The trail first, under everything: cells shrinking as they fade.
-    context!.fillStyle = tone
-    for (let i = 0; i < ghost.length; i++) {
-      const g = ghost[i]!
-      if (live[i] || !g) continue
-      context!.globalAlpha = g * 0.34
-      square(context!, (i % COLS) * cell, Math.floor(i / COLS) * cell, full * (0.35 + 0.65 * g), cell)
+  function resize() {
+    const width = canvas.clientWidth
+    const height = canvas.clientHeight
+    if (!width || !height) return
+    size.width = width
+    size.height = height
+    size.dpr = Math.min(2, window.devicePixelRatio || 1)
+    size.cell = height / LIFE_ROWS
+    const cols = Math.max(40, Math.floor(width / size.cell))
+    const resized = cols !== size.cols
+    size.cols = cols
+    canvas.width = Math.round(width * size.dpr)
+    canvas.height = Math.round(height * size.dpr)
+    const family = getComputedStyle(canvas).fontFamily || 'monospace'
+    atlas = drawAtlas(`${(size.cell * 0.95).toFixed(1)}px ${family}`, size.cell, size.cell, size.dpr, Math.max(3, size.cell * 0.5))
+    // The empty board, drawn once: a faint dot at every fourth cell, so it reads as the field at rest.
+    ground = document.createElement('canvas')
+    ground.width = canvas.width
+    ground.height = canvas.height
+    const g = ground.getContext('2d')
+    if (g && atlas) {
+      for (let y = 1; y < size.rows; y += 2) {
+        for (let x = 1; x < size.cols; x += 2) drawSprite(g, atlas, size.dpr, hue, false, glyphOf(0.06), (x + 0.5) * size.cell, (y + 0.5) * size.cell, 0.14)
+      }
     }
-    // Then the living: a small shadow each, the cell over it, born white and growing to size.
-    const lift = cell * 0.12
-    context!.globalAlpha = 0.22
-    for (let i = 0; i < live.length; i++) {
-      if (!live[i]) continue
-      const side = full * Math.min(1, 0.45 + age[i]! * 0.28)
-      square(context!, (i % COLS) * cell + lift * 0.6, Math.floor(i / COLS) * cell + lift, side, cell)
+    if (resized || state.live.length !== count()) {
+      clear(true, false)
+      if (still) {
+        for (const [, x, y] of word) put(x, y)
+        state.age.fill(60)
+      } else spell()
     }
-    context!.globalAlpha = 1
-    for (let i = 0; i < live.length; i++) {
-      if (!live[i]) continue
-      const x = i % COLS
-      const lit = age[i] === 0 || (state.phase === 'word' && state.wave > -5 && Math.abs(x - word.left - state.wave) < 1.6)
-      context!.fillStyle = lit ? '#ffffff' : tone
-      square(context!, x * cell, Math.floor(i / COLS) * cell, full * Math.min(1, 0.45 + age[i]! * 0.28), cell)
-    }
-    state.dirty = false
+    state.dirty = true
+    draw()
   }
 
-  // Without motion the word is simply there, whole.
-  if (still) {
-    for (const [, x, y] of word.cells) put(state.world, x, y)
-    state.world.age.fill(60)
+  function draw() {
+    if (!atlas || !size.cell) return
+    const { cell, cols, dpr } = size
+    const { live, age, ghost } = state
+    sprites.length = 0
+    for (let i = 0; i < live.length; i++) {
+      const x = ((i % cols) + 0.5) * cell
+      const y = (Math.floor(i / cols) + 0.5) * cell
+      if (live[i]) {
+        const born = age[i] === 0
+        const lit = born || (state.phase === 'word' && state.wave > -5 && Math.abs((i % cols) - state.wave) < 1.6)
+        // Two dense glyphs side by side fill the cell, so a word reads solid, as the field does
+        // where it's thickest; a newborn is the densest of all, and white-hot.
+        const glyph = glyphOf(born ? 1 : 0.94)
+        const half = cell * 0.22
+        sprites.push(glyph, x - half, y, 1, lit ? 0.9 : 0.4, lit ? 0.75 : 0)
+        sprites.push(glyph, x + half, y, 1, lit ? 0.9 : 0.4, lit ? 0.75 : 0)
+      } else if (ghost[i]) {
+        const g = ghost[i]!
+        sprites.push(glyphOf(0.25 + 0.45 * g), x, y, 0.15 + 0.5 * g, 0, 0)
+      }
+    }
+    context!.setTransform(1, 0, 0, 1, 0, 0)
+    context!.globalAlpha = 1
+    context!.clearRect(0, 0, canvas.width, canvas.height)
+    if (ground) context!.drawImage(ground, 0, 0)
+    for (let i = 0; i < sprites.length; i += 6) {
+      if (sprites[i + 4]! > 0.02) drawSprite(context!, atlas, dpr, hue, true, sprites[i]!, sprites[i + 1]!, sprites[i + 2]!, sprites[i + 4]!)
+    }
+    for (let i = 0; i < sprites.length; i += 6) drawSprite(context!, atlas, dpr, hue, false, sprites[i]!, sprites[i + 1]!, sprites[i + 2]!, sprites[i + 3]!)
+    for (let i = 0; i < sprites.length; i += 6) {
+      if (sprites[i + 5]! > 0.02) drawSprite(context!, atlas, dpr, FROST, false, sprites[i]!, sprites[i + 1]!, sprites[i + 2]!, sprites[i + 5]!)
+    }
+    context!.globalAlpha = 1
+    state.dirty = false
   }
 
   return {
     resize,
     frame(now) {
+      if (!size.width) resize()
       if (still) {
         if (state.dirty) draw()
         return
       }
-      if (!size.width) resize()
-      // A long gap (the tile was away) doesn't replay; it picks up where it was.
+      // A long gap (the row was shut, or away) doesn't replay; it picks up where it was.
       if (!state.last || now - state.last > 1000) state.due = now
       state.last = now
       let ticked = false
@@ -336,10 +339,11 @@ export function createLifeTile(canvas: HTMLCanvasElement, options: { stage: Life
       if (ticked || state.dirty) draw()
     },
     restart() {
-      state.world = blank(true)
+      if (!size.cols) return
+      clear(true, false)
       if (still) {
-        for (const [, x, y] of word.cells) put(state.world, x, y)
-        state.world.age.fill(60)
+        for (const [, x, y] of word) put(x, y)
+        state.age.fill(60)
       } else spell()
       state.due = 0
       state.last = 0
@@ -349,9 +353,9 @@ export function createLifeTile(canvas: HTMLCanvasElement, options: { stage: Life
       if (!size.cell || still) return
       const cx = Math.floor(x / size.cell)
       const cy = Math.floor(y / size.cell)
-      put(state.world, cx, cy)
-      if (Math.random() < 0.6) put(state.world, cx + (Math.random() < 0.5 ? 1 : -1), cy)
-      if (Math.random() < 0.6) put(state.world, cx, cy + (Math.random() < 0.5 ? 1 : -1))
+      put(cx, cy)
+      if (Math.random() < 0.6) put(cx + (Math.random() < 0.5 ? 1 : -1), cy)
+      if (Math.random() < 0.6) put(cx, cy + (Math.random() < 0.5 ? 1 : -1))
       state.dirty = true
     },
   }
