@@ -1,6 +1,7 @@
 // A way in's game of life, drawn in the field's glyphs straight on the page: no tile, no edge (the
-// canvas fades out where it ends). Its board is 28 cells tall, so a word spelled in it, seven cells
-// high, stands as tall as the rows' names; it spans the canvas's width. It tells the stage in two
+// canvas fades out where it ends). Its board is 29 cells tall, so a word spelled in it, seven cells
+// high, stands as tall as the rows' names, set a cell in from the top and the left so no glyph of
+// it touches an edge; it spans the canvas's width. It tells the stage in two
 // beats, over and over: the cells sweep in from the left and spell the word where the row's name
 // was, a light runs across it, then the word is left as a fading trail and the stage plays out by
 // the rules. Start: five cells (the R-pentomino) grow into a sprawl. Build: Gosper's glider gun is
@@ -23,8 +24,10 @@ export interface LifeTile {
   paint(x: number, y: number): void
 }
 
-/** Cells down the board: a word is seven of them, so the board is four words tall. */
-export const LIFE_ROWS = 28
+/** Cells down the board: a margin of one, then four words' worth (a word is seven). */
+export const LIFE_ROWS = 29
+/** Where the word starts: a cell in from the top and the left. */
+const WORD_AT = 1
 /** The board moves on a generation this often. */
 const TICK_MS = 120
 /** Ticks the word holds the board, sweep and light included. */
@@ -78,7 +81,7 @@ function spelled(text: string) {
   const cells: [number, number, number][] = []
   ;[...text].forEach((letter, index) => {
     FONT[letter]?.forEach((row, y) => {
-      for (let x = 0; x < 5; x++) if (row[x] === '#') cells.push([index * 6 + x, index * 6 + x, y])
+      for (let x = 0; x < 5; x++) if (row[x] === '#') cells.push([index * 6 + x, WORD_AT + index * 6 + x, WORD_AT + y])
     })
   })
   return cells
@@ -232,7 +235,7 @@ export function createLifeTile(canvas: HTMLCanvasElement, options: { stage: Life
     } else if (stage === 'build') {
       const next = ORDER[state.placed]
       if (next) {
-        put(2 + next[0], size.rows - 11 + 8 - next[1])
+        put(WORD_AT + 2 + next[0], size.rows - 11 + 8 - next[1])
         state.placed++
         rest()
       } else {

@@ -56,7 +56,8 @@
    under them stays put. */
 
 .list {
-  margin: 0;
+  /* Only the block margins: the inline ones stay auto, so the list centres in the column. */
+  margin-block: 0;
   padding: 0;
   border-bottom: 1px solid var(--rule);
   list-style: none;
@@ -194,10 +195,11 @@
     margin-top 0.8s var(--ease-out);
 }
 
-/* Open, it rises into the name's place: its top where the name's top was. */
+/* Open, it rises into the name's place: its word's top where the name's top was (the board above it
+   is a cell of margin). */
 .way[data-open] .body {
   grid-template-rows: 1fr;
-  margin-top: calc(var(--name-size) * -0.9 - var(--pad));
+  margin-top: calc(var(--name-size) * -0.9 * 8 / 7 - var(--pad));
 }
 
 .inner {
@@ -209,7 +211,9 @@
    28 cells make a word exactly a name's height); who it's for and what it gets over its right side,
    down at its foot. */
 .content {
-  --board-h: calc(var(--name-size) * 3.6);
+  /* A board cell: a seventh of the name's height, so seven of them spell a word that tall. */
+  --board-cell: calc(var(--name-size) * 0.9 / 7);
+  --board-h: calc(var(--board-cell) * 29);
 
   position: relative;
   display: grid;
@@ -269,7 +273,7 @@
   position: absolute;
   top: 0;
   right: 0;
-  left: 0;
+  left: calc(var(--board-cell) * -1);
   height: var(--board-h);
   -webkit-mask-image:
     linear-gradient(90deg, #000 0%, #000 50%, rgb(0 0 0 / 0.16) 70%, rgb(0 0 0 / 0.16) 100%),
@@ -331,6 +335,7 @@
 
   .field {
     position: relative;
+    width: calc(100% + var(--board-cell));
     -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 70%, transparent 100%);
     mask-image: linear-gradient(180deg, #000 0%, #000 70%, transparent 100%);
   }
