@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type CSSProperties, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { Link, useLoaderData, useOutletContext } from 'react-router'
 import type { ProtoEvent } from '../../shared/api'
 import { newestWins } from '../components/accolade'
@@ -34,7 +34,9 @@ import { WHY } from '../content/about'
 import type { HomeData } from '../lib/content'
 import { dateParts, daysUntil, formatDay, startsAt } from '../lib/dates'
 import { kindAddsInfo } from '../lib/events'
+import { createGather } from '../lib/gather'
 import { useWheelEasing } from '../lib/smoothScroll'
+import { reducedMotion } from '../lib/useInView'
 import { useRsvp } from '../lib/useRsvp'
 import { glyphTexture } from '../lib/glyphArt'
 import { GROUND } from '../lib/pageGround'
@@ -117,6 +119,113 @@ function Urgency({ days }: { days: number }) {
       <span className={styles.urgencyLit}>{'#'.repeat(lit)}</span>
       <span className={styles.urgencyRest}>{':'.repeat(URGENCY_CELLS - lit)}</span>
     </span>
+  )
+}
+
+/**
+ * The ask, back on the field, lit word by word as it rises up the screen, and the page's last
+ * beat: everyone turns up. Glyphs stream in from both edges and gather into a ring round the
+ * button, a mint pulse goes out when they're all in, and the button lights (see lib/gather).
+ */
+function Join() {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const buttonRef = useRef<HTMLAnchorElement>(null)
+  const sectionRef = useRef<HTMLElement>(null)
+  const [lit, setLit] = useState(() => typeof window !== 'undefined' && reducedMotion())
+
+  useEffect(() => {
+    const section = sectionRef.current
+    const canvas = canvasRef.current
+    const button = buttonRef.current
+    if (!section || !canvas || !button) return
+    const still = reducedMotion()
+    const gather = createGather(canvas, { still, onGathered: () => setLit(true) })
+    if (!gather) return
+    const place = () => {
+      const area = canvas.getBoundingClientRect()
+      const box = button.getBoundingClientRect()
+      gather.aim(box.left - area.left + box.width / 2, box.top - area.top + box.height / 2, box.width, box.height)
+    }
+    const loop = { id: 0, onScreen: false }
+    const tick = (now: number) => {
+      loop.id = requestAnimationFrame(tick)
+      gather.frame(now)
+    }
+    const sync = () => {
+      const run = !still && loop.onScreen && !document.hidden
+      if (run && !loop.id) loop.id = requestAnimationFrame(tick)
+      else if (!run && loop.id) {
+        cancelAnimationFrame(loop.id)
+        loop.id = 0
+      }
+    }
+    const sizes = new ResizeObserver(() => {
+      gather.resize()
+      place()
+    })
+    sizes.observe(section)
+    void document.fonts?.load(`16px ${getComputedStyle(canvas).fontFamily}`).then(
+      () => {
+        gather.resize()
+        place()
+      },
+      () => undefined,
+    )
+    const screen = new IntersectionObserver(([entry]) => {
+      loop.onScreen = entry?.isIntersecting ?? false
+      sync()
+    })
+    screen.observe(section)
+    // They set off once the ask is well up the screen, so the gathering is seen.
+    const arrival = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return
+        place()
+        gather.begin()
+        arrival.disconnect()
+      },
+      { rootMargin: '0px 0px -30% 0px' },
+    )
+    arrival.observe(button)
+    const enter = () => gather.hover(true)
+    const leave = () => gather.hover(false)
+    button.addEventListener('pointerenter', enter)
+    button.addEventListener('pointerleave', leave)
+    button.addEventListener('focus', enter)
+    button.addEventListener('blur', leave)
+    document.addEventListener('visibilitychange', sync)
+    return () => {
+      cancelAnimationFrame(loop.id)
+      sizes.disconnect()
+      screen.disconnect()
+      arrival.disconnect()
+      button.removeEventListener('pointerenter', enter)
+      button.removeEventListener('pointerleave', leave)
+      button.removeEventListener('focus', enter)
+      button.removeEventListener('blur', leave)
+      document.removeEventListener('visibilitychange', sync)
+    }
+  }, [])
+
+  return (
+    <section ref={sectionRef} className={styles.join} aria-labelledby="join-cta">
+      <canvas ref={canvasRef} className={styles.joinCanvas} aria-hidden="true" />
+      <h2 id="join-cta" className={styles.joinTitle} data-fog-clear>
+        <ScrubWords text={JOIN_CTA.title} />
+      </h2>
+      <p className={styles.joinLede} data-fog-clear>
+        {JOIN_CTA.lede}
+      </p>
+      <Link
+        ref={buttonRef}
+        className={`${ui.primary} ${styles.joinButton}`}
+        to={JOIN_CTA.cta.href}
+        data-fog-clear="box"
+        data-lit={lit || undefined}
+      >
+        {JOIN_CTA.cta.label}
+      </Link>
+    </section>
   )
 }
 
@@ -328,18 +437,7 @@ export function Home() {
       </div>
 
       <div className={styles.column}>
-        {/* The ask, back on the field, lit word by word as it rises up the screen. */}
-        <section className={styles.join} aria-labelledby="join-cta">
-          <h2 id="join-cta" className={styles.joinTitle} data-fog-clear>
-            <ScrubWords text={JOIN_CTA.title} />
-          </h2>
-          <p className={styles.joinLede} data-fog-clear>
-            {JOIN_CTA.lede}
-          </p>
-          <Link className={`${ui.primary} ${styles.joinButton}`} to={JOIN_CTA.cta.href} data-fog-clear="box">
-            {JOIN_CTA.cta.label}
-          </Link>
-        </section>
+        <Join />
       </div>
     </>
   )
