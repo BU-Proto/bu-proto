@@ -207,14 +207,14 @@
   overflow: hidden;
 }
 
-/* The board where the name was, set in from the number like it: 15 cells tall (one of margin,
-   seven to a word, so the word is exactly a name's height, and seven for the story below it; the
-   engine reads --board-rows); then, straight under it, the strip: who it's for, then what it gets
-   in numbered columns. */
+/* The board where the name was, set in from the number like it: 10 cells tall (one of margin,
+   seven to a word, so the word is exactly a name's height, and two below it, fading out; the engine
+   reads --board-rows); then, straight under it, the strip: who it's for, then what it gets in
+   numbered columns. */
 .content {
   /* A board cell: a seventh of the name's height, so seven of them spell a word that tall. */
   --board-cell: calc(var(--name-size) * 0.9 / 7);
-  --board-rows: 15;
+  --board-rows: 10;
   --board-h: calc(var(--board-cell) * var(--board-rows));
 
   position: relative;
@@ -237,23 +237,22 @@
   width: calc(100% + var(--board-cell));
   height: var(--board-h);
   margin-left: calc(var(--board-cell) * -1);
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 74%, transparent 100%);
-  mask-image: linear-gradient(180deg, #000 0%, #000 74%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 80%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 80%, transparent 100%);
 }
 
 /* The strip: who it's for on the left, the offers beside it in as many columns as there are. It's
-   given the room the tallest way's needs (WaysIn measures it), so every open row is one height; any
-   room to spare goes above the words, into the board's fading foot, so the words always sit the
-   row's own padding above its rule, as the names do. */
+   given the room the tallest way's needs (WaysIn measures it), so every open row is one height; the
+   words sit straight under the board in every row, and any room to spare goes below them. */
 .strip {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
-  align-content: end;
+  align-content: start;
   align-items: start;
   gap: clamp(28px, 4vw, 88px);
   min-height: var(--strip-h, auto);
-  padding: clamp(14px, 2.2vh, 26px) 0 var(--pad);
+  padding: clamp(4px, 0.8vh, 12px) 0 var(--pad);
 }
 
 .who {
@@ -349,12 +348,6 @@
 
   .tag {
     display: none;
-  }
-
-  /* The gun, 9 cells high, has no room beside the word here: Build's board takes the rows to build
-     it underneath. */
-  .way[data-stage='build'] .content {
-    --board-rows: 19;
   }
 
   /* Under the board: who it's for, then each offer on a row of its own. */
