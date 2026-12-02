@@ -9,9 +9,6 @@
     },
     {
       "path": "./tsconfig.worker.json"
-    },
-    {
-      "path": "./tally-mcp/tsconfig.json"
     }
   ]
 }
