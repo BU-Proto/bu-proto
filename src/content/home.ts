@@ -37,6 +37,8 @@ export const TRACKS_INTRO = {
   /** Its ending for screen readers, and when nothing moves. */
   still: 'wants to make something',
   lede: 'Three ways in. Pick the one that feels like you today, and move whenever you like.',
+  /** Each strip's button, for a keyboard or a screen reader. */
+  show: (name: string) => `Show ${name}`,
 } as const
 
 export const TRACKS: readonly Track[] = [

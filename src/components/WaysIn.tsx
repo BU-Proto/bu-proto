@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { TRACKS, TRACKS_INTRO } from '../content/home'
 import type { Hue } from '../content/types'
 import { createWayField, type WayField, type WayMode } from '../lib/wayField'
@@ -18,6 +18,20 @@ const SEQUENCE = Array.from({ length: Math.max(...TRACKS.map((track) => track.fe
 const HOLD_MS = 3400
 /** How long a tap keeps the line on the way it chose, where there's no hover to hold it. */
 const TAP_HOLD_MS = 7000
+/** How long the pointer rests on a folded strip before it opens, so passing over one doesn't. */
+const HOVER_MS = 140
+
+/**
+ * A phone, where the strips stack. There they open only when tapped: opening one by one as the line
+ * turned would push everything under them up and down while it's being read.
+ */
+const STACKED = '(max-width: 860px)'
+const watchStacked = (change: () => void) => {
+  const query = window.matchMedia(STACKED)
+  query.addEventListener('change', change)
+  return () => query.removeEventListener('change', change)
+}
+const isStacked = () => window.matchMedia(STACKED).matches
 /** The glyphs an ending decodes through, and how fast its letters land. */
 const DECODE_GLYPHS = ".,:;'-~=+<>*xo%#@"
 const LETTER_MS = 26
@@ -121,19 +135,28 @@ function WayArt({ mode, hue, on }: { mode: WayMode; hue: Hue; on: boolean }) {
 
 /**
  * The three ways in, led by how it feels to be each one: "For anyone who…" and an ending that
- * decodes into place, in turn from each way, while that way's card lights below. Hovering a card
- * (or tapping it) brings the line round to it. Each card has its own patch of the field, live,
- * then its name, who it's for and what it gets. Screen readers get the line's still ending and
- * every card in full.
+ * decodes into place, in turn from each way. Under it the ways are three strips side by side, and
+ * the one the line is on opens wide: its own live patch of the field, its name, who it's for and
+ * what it gets, with a line along its foot running down the time till the next. The other two
+ * fold to their number and their name, set up the strip. Resting the pointer on a strip, tapping
+ * it or tabbing to it opens it and holds the line there. On a phone they stack, and one opens
+ * downwards when it's tapped. Screen readers get the line's still ending and every way in full.
  */
 export function WaysIn() {
   const [ref, inView] = useInView<HTMLElement>('0px 0px -15% 0px', 0, true)
   const [step, setStep] = useState(0)
   const [held, setHeld] = useState<number | null>(null)
   const [moving] = useState(() => typeof window !== 'undefined' && !reducedMotion())
+  const stacked = useSyncExternalStore(watchStacked, isStacked, () => false)
+  // The strips follow the line as it turns, side by side; stacked, or without motion, the way
+  // that's open is the one last chosen.
+  const [chosen, setChosen] = useState(0)
   const current = SEQUENCE[step] ?? SEQUENCE[0]!
   const way = current.way
+  const follows = moving && !stacked
+  const open = follows ? way : chosen
   const tapTimer = useRef(0)
+  const hoverTimer = useRef(0)
 
   // The endings take turns while the section is on screen and nothing is holding the line.
   useEffect(() => {
@@ -142,10 +165,18 @@ export function WaysIn() {
     return () => window.clearInterval(timer)
   }, [moving, inView, held])
 
-  useEffect(() => () => window.clearTimeout(tapTimer.current), [])
+  useEffect(
+    () => () => {
+      window.clearTimeout(tapTimer.current)
+      window.clearTimeout(hoverTimer.current)
+    },
+    [],
+  )
 
   /** Brings the line round to a way: that way's next ending, held while the pointer stays. */
   const hold = (index: number) => {
+    setChosen(index)
+    if (!moving) return
     setHeld(index)
     setStep((at) => {
       if (SEQUENCE[at]?.way === index) return at
@@ -180,43 +211,70 @@ export function WaysIn() {
 
       <ol className={styles.list}>
         {TRACKS.map((track, index) => {
-          const on = moving && index === way
+          const isOpen = index === open
           return (
             <li
               key={track.name}
               className={styles.way}
               data-hue={track.hue}
-              data-on={on || undefined}
+              data-open={isOpen || undefined}
               data-reveal="rise"
               style={{ '--d': `${index * 110}ms` } as CSSProperties}
               onPointerEnter={(event) => {
-                if (event.pointerType === 'mouse' && moving) hold(index)
+                if (event.pointerType !== 'mouse') return
+                window.clearTimeout(hoverTimer.current)
+                hoverTimer.current = window.setTimeout(() => hold(index), isOpen ? 0 : HOVER_MS)
               }}
               onPointerLeave={(event) => {
-                if (event.pointerType === 'mouse') setHeld(null)
+                if (event.pointerType !== 'mouse') return
+                window.clearTimeout(hoverTimer.current)
+                setHeld(null)
               }}
               onClick={() => {
-                if (!moving) return
                 hold(index)
                 window.clearTimeout(tapTimer.current)
-                tapTimer.current = window.setTimeout(() => setHeld(null), TAP_HOLD_MS)
+                if (moving) tapTimer.current = window.setTimeout(() => setHeld(null), TAP_HOLD_MS)
               }}
             >
-              <div className={styles.artBox}>
-                <WayArt mode={MODES[index] ?? 'spark'} hue={track.hue} on={on} />
-                <span className={styles.number} aria-hidden="true">
-                  {String(index + 1).padStart(2, '0')}
-                </span>
+              {/* A key's way in: the strip opens as its button takes focus. */}
+              <button
+                type="button"
+                className={styles.pick}
+                aria-pressed={isOpen}
+                onFocus={(event) => {
+                  if (event.currentTarget.matches(':focus-visible')) hold(index)
+                }}
+                onBlur={() => setHeld(null)}
+              >
+                {TRACKS_INTRO.show(track.name)}
+              </button>
+              {/* Folded: its number and its name, up the strip. */}
+              <div className={styles.tab} aria-hidden="true">
+                <span className={styles.number}>{String(index + 1).padStart(2, '0')}</span>
+                <span className={styles.spine}>{track.name}</span>
               </div>
-              <div className={styles.words}>
-                <h3 className={styles.name}>{track.name}</h3>
-                <p className={styles.who}>{track.who}</p>
-                <ul className={styles.offers}>
-                  {track.offers.map((offer) => (
-                    <li key={offer}>{offer}</li>
-                  ))}
-                </ul>
+              <div className={styles.body}>
+                <div className={styles.inner}>
+                  <div className={styles.artBox}>
+                    <WayArt mode={MODES[index] ?? 'spark'} hue={track.hue} on={isOpen} />
+                  </div>
+                  <div className={styles.words}>
+                    <div className={styles.about}>
+                      <h3 className={styles.name}>{track.name}</h3>
+                      <p className={styles.who}>{track.who}</p>
+                    </div>
+                    <ul className={styles.offers}>
+                      {track.offers.map((offer) => (
+                        <li key={offer}>{offer}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
               </div>
+              {/* The time till the line moves on, run down along the open strip's foot. */}
+              {follows && isOpen && inView && held === null && (
+                <span key={step} className={styles.timer} style={{ '--hold': `${HOLD_MS}ms` } as CSSProperties} aria-hidden="true" />
+              )}
             </li>
           )
         })}

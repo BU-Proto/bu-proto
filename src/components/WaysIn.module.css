@@ -47,35 +47,81 @@
   line-height: 1.5;
 }
 
-/* ---- The cards ---- */
+/* ---- The strips ----
+   Three strips side by side, as tall as the screen comfortably allows. The open one takes five
+   parts of the width to the folded ones' one each, and they slide between. Its patch of the field
+   and its words are laid out at an open strip's width whatever the strip's own width, so nothing
+   redraws or re-wraps as it slides: a strip only shows more or less of them. */
 
 .list {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(12px, 1.4vw, 24px);
+  --gap: clamp(8px, 0.9vw, 16px);
+
+  container-type: inline-size;
+  display: flex;
+  gap: var(--gap);
+  height: clamp(460px, 66vh, 680px);
+  margin-block: 0;
   padding: 0;
   list-style: none;
 }
 
 .way {
-  display: flex;
-  flex-direction: column;
+  /* An open strip's width: five sevenths of the row, less its share of the gaps. */
+  --open-w: calc((100cqw - 2 * var(--gap)) * 5 / 7);
+
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
   overflow: hidden;
   border: 1px solid var(--slab-edge);
   border-radius: var(--radius);
   background: var(--navy);
   cursor: pointer;
-  transition: border-color 0.5s ease;
+  transition:
+    flex-grow 0.8s var(--ease-out),
+    border-color 0.5s ease;
 }
 
-.way[data-on] {
-  border-color: rgb(var(--hue-rgb) / 0.55);
+.way[data-open] {
+  flex-grow: 5;
+  border-color: rgb(var(--hue-rgb) / 0.5);
+  cursor: default;
 }
 
-/* The way's patch of the field, with its number in the corner. */
+@media (hover: hover) {
+  .way:not([data-open]):hover {
+    border-color: rgb(var(--hue-rgb) / 0.3);
+  }
+}
+
+.way:has(.pick:focus-visible) {
+  outline: 2px solid var(--frost);
+  outline-offset: 3px;
+}
+
+/* The key's button: out of sight, over the strip's own label. */
+.pick {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Desktop: the body and its inner box step aside, so their parts sit on the strip itself. */
+.body,
+.inner {
+  display: contents;
+}
+
+/* The way's patch of the field, across the top. */
 .artBox {
-  position: relative;
-  aspect-ratio: 16 / 9;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--open-w);
+  height: 56%;
   border-bottom: 1px solid var(--slab-edge);
 }
 
@@ -89,79 +135,224 @@
 
 .number {
   position: absolute;
-  top: 14px;
+  z-index: 1;
+  top: 16px;
   left: 18px;
   color: var(--hue);
-  font-size: clamp(13px, 0.6vw, 16px);
+  font-size: clamp(13px, 0.7vw, 16px);
   font-variant-numeric: tabular-nums;
 }
 
+/* A folded strip's name, up its side from the foot. */
+.spine {
+  position: absolute;
+  bottom: clamp(20px, 1.8vw, 30px);
+  left: clamp(14px, 1.3vw, 24px);
+  color: var(--ink-soft);
+  font-size: clamp(30px, 2.8vw, 64px);
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  /* Back in once the strip has folded and its words have gone, so the two never overlap. */
+  transition:
+    opacity 0.35s ease 0.4s,
+    color 0.3s ease;
+}
+
+.way[data-open] .spine {
+  opacity: 0;
+  transition:
+    opacity 0.15s ease,
+    color 0.3s ease;
+}
+
+@media (hover: hover) {
+  .way:not([data-open]):hover .spine {
+    color: var(--ink);
+  }
+}
+
+/* An open strip's words, under its patch: its name and who it's for, and beside them what it gets. */
 .words {
-  padding: clamp(18px, 1.6vw, 28px) clamp(20px, 1.8vw, 30px) clamp(22px, 2vw, 32px);
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 20px clamp(28px, 3vw, 64px);
+  width: var(--open-w);
+  height: 44%;
+  padding: clamp(20px, 2vw, 36px) clamp(22px, 2.2vw, 40px);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.way[data-open] .words {
+  opacity: 1;
+  transition: opacity 0.5s ease 0.35s;
 }
 
 .name {
   margin: 0;
-  font-size: clamp(28px, 2.4vw, 64px);
-  font-weight: 300;
-  letter-spacing: -0.035em;
-  line-height: 1.05;
-  transition: color 0.5s ease;
-}
-
-.way[data-on] .name {
   color: var(--hue);
+  font-size: clamp(40px, 3.6vw, 88px);
+  font-weight: 300;
+  letter-spacing: -0.04em;
+  line-height: 1;
 }
 
 .who {
-  margin: 12px 0 0;
+  max-width: 34ch;
+  margin: 14px 0 0;
   color: var(--ink-soft);
-  font-size: clamp(15px, 0.95vw, 24px);
+  font-size: var(--lede-size, clamp(15px, 1vw, 20px));
   line-height: 1.5;
   text-wrap: pretty;
 }
 
+/* What it gets, as ruled lines. */
 .offers {
-  margin: 20px 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
-  color: var(--ink-dim);
-  font-size: clamp(14px, 0.8vw, 20px);
+  color: var(--ink-soft);
+  font-size: clamp(14px, 0.85vw, 19px);
   line-height: 1.4;
-  transition: color 0.5s ease;
 }
 
-/* What each way offers, as ruled lines rather than bullets. */
 .offers li {
-  padding: 9px 0;
+  padding: 10px 0;
   border-top: 1px solid var(--rule);
 }
 
-.way[data-on] .offers {
-  color: var(--ink-soft);
+.offers li:last-child {
+  border-bottom: 1px solid var(--rule);
 }
+
+/* The time till the line moves on: a hairline in the way's colour, drawn along the foot. */
+.timer {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: var(--hue);
+  transform-origin: left;
+  animation: run var(--hold, 3400ms) linear forwards;
+}
+
+@keyframes run {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* ---- A phone: the strips stack, and the open one opens downward ---- */
 
 @media (max-width: 860px) {
   .list {
-    grid-template-columns: minmax(0, 1fr);
+    flex-direction: column;
+    height: auto;
+  }
+
+  .way {
+    --open-w: 100%;
+
+    display: grid;
+    flex: none;
+    grid-template-rows: auto 0fr;
+    transition:
+      grid-template-rows 0.6s var(--ease-out),
+      border-color 0.5s ease;
+  }
+
+  .way[data-open] {
+    grid-template-rows: auto 1fr;
+  }
+
+  /* The folded label reads across: "01 Start", and stays as the open way's heading. */
+  .tab {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 18px 20px;
+  }
+
+  .number,
+  .spine {
+    position: static;
+  }
+
+  .spine {
+    font-size: 30px;
+    writing-mode: horizontal-tb;
+    transform: none;
+  }
+
+  .way[data-open] .spine {
+    color: var(--hue);
+    opacity: 1;
+  }
+
+  .body {
+    display: block;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .inner {
+    display: block;
   }
 
   .artBox {
-    aspect-ratio: 21 / 8;
+    position: relative;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    border-top: 1px solid var(--slab-edge);
   }
-}
 
-@media (max-width: 560px) {
-  .ending {
-    min-height: 2.04em;
+  .words {
+    position: static;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: auto;
+    height: auto;
+    padding: 18px 20px 22px;
+  }
+
+  /* The label above already names it. */
+  .name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .who {
+    margin: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .way,
-  .name,
-  .offers,
+  .spine,
+  .words,
+  .way[data-open] .words,
   .ending {
     transition: none;
+  }
+
+  .timer {
+    display: none;
   }
 }
