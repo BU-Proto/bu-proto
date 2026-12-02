@@ -31,8 +31,6 @@ interface FieldSceneProps {
   bare?: boolean
   /** The camera's field of view in degrees (see field3d); wider draws everything smaller. */
   fov?: number
-  /** The dots' size against full screen (see field3d), for a field in a small box. */
-  dotScale?: number
 }
 
 /**
@@ -42,7 +40,7 @@ interface FieldSceneProps {
  * browser can't draw WebGL, the flat drawing stands in; once the 3D one is up it fades in over the
  * flat one, which then goes.
  */
-export function FieldScene({ label, onApply, fill = false, bare = false, fov, dotScale }: FieldSceneProps) {
+export function FieldScene({ label, onApply, fill = false, bare = false, fov }: FieldSceneProps) {
   const host = useRef<HTMLDivElement>(null)
   const readout = useRef<HTMLSpanElement>(null)
   const apply = useRef(onApply)
@@ -71,7 +69,6 @@ export function FieldScene({ label, onApply, fill = false, bare = false, fov, do
           readout: readout.current,
           labels: LABELS,
           fov,
-          dotScale,
           onFind: (find) => setFound({ ...find, at: Date.now() }),
         })
       })
@@ -83,8 +80,8 @@ export function FieldScene({ label, onApply, fill = false, bare = false, fov, do
       window.clearTimeout(run.timer)
       run.stop()
     }
-    // fov and dotScale are fixed for a page; if either changed, the field would be drawn again.
-  }, [fov, dotScale])
+    // fov is fixed for a page; if it ever changed, the field would be drawn again with the new one.
+  }, [fov])
 
   // A find's name stays up for a few seconds.
   useEffect(() => {

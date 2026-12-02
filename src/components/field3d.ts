@@ -1179,11 +1179,6 @@ export interface FieldOptions {
   fov?: number
   /** A find has started to build (or the Game of Life to play): which one, and how rare. */
   onFind?: (find: { key: FindKey; tier: FindTier }) => void
-  /**
-   * How big the dots are against their full-screen size: a point's size is in screen pixels, so
-   * a field drawn in a small box (the home page's panel) wants them smaller to keep its grain.
-   */
-  dotScale?: number
 }
 
 /**
@@ -1192,7 +1187,7 @@ export interface FieldOptions {
  * the first move or press.
  * Returns a function that stops it and frees everything it made.
  */
-export function mountField(host: HTMLElement, { onReady, onApply, readout, labels, fov = 36, onFind, dotScale = 1 }: FieldOptions): () => void {
+export function mountField(host: HTMLElement, { onReady, onApply, readout, labels, fov = 36, onFind }: FieldOptions): () => void {
   const frame = host.parentElement ?? host
   const css = getComputedStyle(host)
   const mint = new THREE.Color(css.getPropertyValue('--mint').trim() || '#9df0a8')
@@ -1238,7 +1233,7 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, label
     uniforms: {
       uTime: { value: 0 },
       uPixelRatio: { value: renderer.getPixelRatio() },
-      uSize: { value: (phone ? PHONE.size : 24) * dotScale },
+      uSize: { value: phone ? PHONE.size : 24 },
       uFog: { value: FOG },
       uBoot: { value: 0 },
       uPointer: { value: new THREE.Vector2(0, 60) },
