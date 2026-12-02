@@ -6,16 +6,10 @@ import { FINE_RAMP, hash } from './glyphArt'
 
 export const RAMP_TOP = FINE_RAMP.length - 1
 
-/**
- * The colours a sheet carries, in this order: each is its CSS variable's name less `-rgb`. Mint is
- * the site's accent (what's open, what's yours); harbor is the page's dark ground.
- */
-export const GLYPH_HUES = ['sky', 'iris', 'rose', 'frost', 'mint', 'harbor'] as const
+/** The colours a sheet carries, in this order: each is its CSS variable's name less `-rgb`. */
+export const GLYPH_HUES = ['sky', 'iris', 'rose', 'frost'] as const
 export type GlyphHue = (typeof GLYPH_HUES)[number]
 export const FROST = GLYPH_HUES.indexOf('frost')
-export const MINT = GLYPH_HUES.indexOf('mint')
-/** The page's own dark ground, for glyphs that break a dark band up over what's behind it. */
-export const HARBOR = GLYPH_HUES.indexOf('harbor')
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
 
@@ -67,14 +61,8 @@ export function drawAtlas(font: string, cellW: number, cellH: number, dpr: numbe
   context.textBaseline = 'middle'
   const away = 100000
   GLYPH_HUES.forEach((hue, h) => {
-    const core = cssColor(`--${hue}-rgb`, 1)
-    // Frost and mint glow in their own colour; the field's three in their deeper shade.
-    const deep =
-      hue === 'frost' || hue === 'harbor'
-        ? cssColor(`--${hue}-rgb`, 0.5)
-        : hue === 'mint'
-          ? cssColor('--mint-rgb', 0.6)
-          : cssColor(`--${hue}-deep-rgb`, 0.85)
+    const core = hue === 'frost' ? cssColor('--frost-rgb', 1) : cssColor(`--${hue}-rgb`, 1)
+    const deep = hue === 'frost' ? cssColor('--frost-rgb', 0.5) : cssColor(`--${hue}-deep-rgb`, 0.85)
     for (let g = 1; g <= RAMP_TOP; g++) {
       const glyph = FINE_RAMP[g]!
       const x = (g - 1) * width

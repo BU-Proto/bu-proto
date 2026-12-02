@@ -14,22 +14,15 @@
   margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
 }
 
-/* The landing's measure: the page's column on a laptop, growing with the screen past it, so a big
-   screen gets bigger sections rather than one narrow column with empty sides. Everything on the
-   landing that keeps to --maxw keeps to this. */
-.landing {
-  --maxw: clamp(1176px, 80vw, 2240px);
-}
-
 /* The page column, inside a full-bleed band. */
 .column {
-  width: min(var(--maxw, 1180px), 100% - 2 * max(16px, env(safe-area-inset-left, 0px)));
+  width: min(1180px, 100% - 2 * max(16px, env(safe-area-inset-left, 0px)));
   margin-inline: auto;
 }
 
 .title {
   margin: 0;
-  font-size: clamp(40px, 6.4vw, 128px);
+  font-size: clamp(40px, 6.4vw, 84px);
   font-weight: 300;
   letter-spacing: -0.035em;
   line-height: 0.98;
@@ -54,7 +47,7 @@
 /* A heading inside a section: the next beat, the latest wins. */
 .subTitle {
   margin: 0;
-  font-size: clamp(28px, 2.4vw, 60px);
+  font-size: clamp(28px, 3vw, 40px);
   font-weight: 300;
   letter-spacing: -0.03em;
   line-height: 1.05;
@@ -68,78 +61,25 @@
   padding: clamp(72px, 12vh, 140px) 0 clamp(120px, 20vh, 220px);
 }
 
-/* ---- Next up and Apply by ------------------------------------------------------------------- */
+/* ---- Next up and Apply by: the rhythm's next real beats --------------------------------------- */
 
-/* Two panels. Next up sits over the events' rail (EventRail brings it in), lit in its night's
-   colour, its date tied down to the line by a thread; Apply by is its own row under the rhythm,
-   in iris. */
+/* Two calm columns on a laptop: the next event, with room around it, and the deadlines beside it.
+   Each has its own heading row, so the two read as a pair and either can stand empty. */
+.next {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  align-items: start;
+  gap: 72px clamp(48px, 8vw, 128px);
+  margin-top: clamp(40px, 7vh, 80px);
+  padding-top: clamp(48px, 8vh, 88px);
+  border-top: 1px solid var(--rule);
+}
+
 .nextEvent,
 .applyBy {
-  position: relative;
   display: grid;
   align-content: start;
-  gap: clamp(24px, 3.6vh, 40px);
-  overflow: hidden;
-  padding: clamp(24px, 2.6vw, 44px);
-  border: 1px solid rgb(var(--hue-rgb, var(--frost-rgb)) / 0.22);
-  border-radius: var(--radius);
-  background:
-    radial-gradient(80% 70% at 0% 0%, rgb(var(--hue-rgb, var(--frost-rgb)) / 0.09), transparent 70%),
-    rgb(var(--navy-rgb) / 0.6);
-  box-shadow: 0 50px 100px -70px rgb(var(--hue-deep-rgb, var(--iris-deep-rgb)) / 0.9);
-}
-
-/* The next event's panel takes its night's colour from the event inside it. */
-.nextEvent:has([data-hue='sky']) {
-  --hue: var(--sky);
-  --hue-rgb: var(--sky-rgb);
-  --hue-deep-rgb: var(--sky-deep-rgb);
-}
-
-.nextEvent:has([data-hue='iris']) {
-  --hue: var(--iris);
-  --hue-rgb: var(--iris-rgb);
-  --hue-deep-rgb: var(--iris-deep-rgb);
-}
-
-.nextEvent:has([data-hue='rose']) {
-  --hue: var(--rose);
-  --hue-rgb: var(--rose-rgb);
-  --hue-deep-rgb: var(--rose-deep-rgb);
-}
-
-/* Next up, small and in its night's colour, as its thread is, a light breathing beside it. */
-.nextLabel {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  color: var(--hue, var(--ink));
-  font-size: clamp(14px, 0.75vw, 19px);
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.nextLabel::before {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentColor;
-  box-shadow: 0 0 12px rgb(var(--hue-rgb, var(--frost-rgb)) / 0.9);
-  content: '';
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .nextLabel::before {
-    animation: breathe 2.2s ease-in-out infinite;
-  }
-}
-
-@keyframes breathe {
-  50% {
-    opacity: 0.35;
-  }
+  gap: clamp(28px, 4.4vh, 44px);
 }
 
 .nextHead {
@@ -153,21 +93,6 @@
 .event {
   display: grid;
   justify-items: start;
-  gap: 14px;
-}
-
-/* The next event, across its panel: when on the left, what on the right. */
-.eventSplit {
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: 24px clamp(40px, 5vw, 128px);
-}
-
-.eventWhen,
-.eventWhat {
-  display: grid;
-  justify-items: start;
-  align-content: start;
   gap: 14px;
 }
 
@@ -197,7 +122,7 @@
 
 .dateDay {
   color: var(--hue, var(--ink));
-  font-size: clamp(96px, 9vw, 220px);
+  font-size: clamp(96px, 11vw, 152px);
   font-weight: 200;
   letter-spacing: -0.06em;
   line-height: 0.76;
@@ -205,14 +130,19 @@
 }
 
 .dateRest {
-  font-size: clamp(16px, 0.85vw, 22px);
+  font-size: 16px;
   line-height: 1.4;
+}
+
+.soon {
+  color: var(--accent);
+  font-weight: 500;
 }
 
 .eventTitle {
   max-width: 18ch;
   margin: 0;
-  font-size: clamp(32px, 2.6vw, 66px);
+  font-size: clamp(32px, 3.4vw, 46px);
   font-weight: 400;
   letter-spacing: -0.03em;
   line-height: 1.04;
@@ -234,7 +164,7 @@
   flex-wrap: wrap;
   gap: 2px 1.2em;
   margin: 0;
-  font-size: clamp(16px, 0.85vw, 22px);
+  font-size: 16px;
 }
 
 .kind {
@@ -251,7 +181,7 @@
   max-width: 48ch;
   margin: 0;
   color: var(--ink-soft);
-  font-size: clamp(16px, 0.85vw, 22px);
+  font-size: 16px;
   line-height: 1.55;
   text-wrap: pretty;
 }
@@ -289,65 +219,22 @@
   font-size: 16px;
 }
 
-/* The deadlines: ruled rows, the days left large beside the name, when it closes, and a bar that
-   fills the closer it gets. A row slides a little toward you under the pointer. */
+/* The deadlines: ruled rows, the days left large beside the name and when it closes. */
 .deadlineList {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  column-gap: clamp(24px, 3vw, 64px);
   margin: 0;
   padding: 0;
   list-style: none;
+  border-bottom: 1px solid var(--rule);
 }
 
 .deadline {
   position: relative;
   display: grid;
-  grid-template-columns: clamp(96px, 9vw, 130px) minmax(0, 1fr);
+  grid-template-columns: clamp(96px, 9vw, 120px) minmax(0, 1fr);
   align-items: baseline;
   gap: 2px 20px;
-  padding: clamp(16px, 2.6vh, 22px) 0;
+  padding: clamp(18px, 3vh, 24px) 0;
   border-top: 1px solid var(--rule);
-  transition: transform 0.4s var(--ease-out);
-}
-
-@media (hover: hover) {
-  .deadline:has(.stretch:hover) {
-    transform: translateX(6px);
-  }
-}
-
-.urgency {
-  grid-column: 2;
-  display: block;
-  margin-top: 8px;
-  overflow: hidden;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.urgencyLit {
-  color: var(--hue);
-  text-shadow: 0 0 10px rgb(var(--hue-rgb) / 0.7);
-}
-
-.urgencyRest {
-  color: rgb(var(--frost-rgb) / 0.18);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .urgencyLit {
-    display: inline-block;
-    clip-path: inset(0 100% 0 0);
-    transition: clip-path 1.2s var(--ease-out) 0.25s;
-  }
-
-  .deadline[data-shown] .urgencyLit {
-    clip-path: inset(0 0 0 0);
-  }
 }
 
 .countdown {
@@ -356,7 +243,7 @@
   align-items: baseline;
   gap: 6px;
   color: var(--hue);
-  font-size: clamp(40px, 2.2vw, 64px);
+  font-size: 40px;
   font-weight: 300;
   letter-spacing: -0.03em;
   line-height: 1;
@@ -365,12 +252,12 @@
 
 .countdown small {
   color: var(--ink-soft);
-  font-size: clamp(14px, 0.7vw, 18px);
+  font-size: 14px;
   letter-spacing: 0;
 }
 
 .deadlineName {
-  font-size: clamp(19px, 1vw, 27px);
+  font-size: 19px;
   font-weight: 500;
   letter-spacing: -0.01em;
 }
@@ -378,7 +265,7 @@
 .deadlineDate {
   grid-column: 2;
   color: var(--ink-soft);
-  font-size: clamp(14px, 0.72vw, 19px);
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -409,11 +296,9 @@
 /* ---- Harbor, textured: the rhythm, the record and the names we build with ------------------- */
 
 .inkTextured {
-  /* Just tall enough for the light to rise through, so the ask comes straight after it. */
-  --dawn-h: clamp(280px, 40vh, 440px);
   isolation: isolate;
-  /* Room below for the dawn, where the field comes back in (DawnEdge). */
-  margin-bottom: var(--dawn-h);
+  /* Room below for the strip where the field fills back in. */
+  margin-bottom: 440px;
   padding-bottom: clamp(40px, 6vh, 72px);
 }
 
@@ -492,8 +377,7 @@
   display: grid;
   justify-items: center;
   gap: 22px;
-  /* Close under the dawn: the field it rises into is the ask's ground, not a gap before it. */
-  padding: clamp(16px, 3vh, 48px) 0 clamp(64px, 12vh, 120px);
+  padding: clamp(96px, 18vh, 200px) 0 clamp(64px, 12vh, 120px);
   text-align: center;
 }
 
@@ -535,10 +419,10 @@
 /* ---- Narrow screens ------------------------------------------------------------------------- */
 
 @media (max-width: 900px) {
-  /* Stacked: the next event's when over its what, and the deadlines one under another. */
-  .eventSplit,
-  .deadlineList {
+  /* Stacked: the next event, then the deadlines, with real room between. */
+  .next {
     grid-template-columns: minmax(0, 1fr);
+    gap: clamp(64px, 12vw, 88px);
   }
 }
 

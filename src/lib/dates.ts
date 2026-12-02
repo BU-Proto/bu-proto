@@ -47,39 +47,3 @@ export const formatMonth = (iso: string) => monthYear.format(parse(iso))
 
 /** Whole days from today until the date: 0 today, negative once it's past. */
 export const daysUntil = (iso: string) => Math.round((parse(iso).getTime() - today()) / DAY_MS)
-
-/** The first of each month from `start`'s month through `end`'s, as ISO days with a short name: "Jan". */
-export function monthsBetween(start: string, end: string): { iso: string; label: string }[] {
-  const from = parse(start)
-  const to = parse(end)
-  const months: { iso: string; label: string }[] = []
-  for (let year = from.getUTCFullYear(), index = from.getUTCMonth(); year < to.getUTCFullYear() || (year === to.getUTCFullYear() && index <= to.getUTCMonth()); index++) {
-    if (index > 11) {
-      index = 0
-      year++
-    }
-    const iso = `${year}-${String(index + 1).padStart(2, '0')}-01`
-    months.push({ iso, label: month.format(parse(iso)) })
-    if (months.length > 36) break
-  }
-  return months
-}
-
-/**
- * When a night starts, in the visitor's own clock: its day, at the first time its time line gives
- * ("6:00–7:30 PM" is 6 PM), or the start of the day when it gives none.
- */
-export function startsAt(date: string, time: string): number {
-  const [year = 1970, monthIndex = 1, day = 1] = date.split('-').map(Number)
-  const match = time.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i)
-  let hours = 0
-  let minutes = 0
-  if (match) {
-    hours = Number(match[1])
-    minutes = Number(match[2] ?? 0)
-    const meridiem = (match[3] ?? time.match(/\b(am|pm)\b/i)?.[1] ?? '').toLowerCase()
-    if (meridiem === 'pm' && hours < 12) hours += 12
-    if (meridiem === 'am' && hours === 12) hours = 0
-  }
-  return new Date(year, monthIndex - 1, day, hours, minutes).getTime()
-}

@@ -99,6 +99,14 @@ export const FOUNDERS_FORM = {
   },
 } as const
 
+/** The home page's quiet pointer to the Circle, after the groups. */
+export const FOUNDERS_TEASER = {
+  badge: 'By application',
+  title: CIRCLE_NAME,
+  text: 'A small group inside Proto for founders who are already building.',
+  link: { label: 'How to apply', href: '/founders' },
+} as const
+
 /** What an invite-only event says where the RSVP would be. */
 export const INVITE_ONLY = {
   tag: 'Invite only',
