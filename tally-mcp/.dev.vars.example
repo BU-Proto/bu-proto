@@ -1,0 +1,8 @@
+# Copy to .dev.vars for `npm run tally:dev`. Never commit .dev.vars.
+# Where TallyPrime answers. On the same PC as Tally: http://localhost:9000
+TALLY_URL=http://localhost:9000
+TALLY_ACCESS_CLIENT_ID=
+TALLY_ACCESS_CLIENT_SECRET=
+# Make one with: node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+MCP_TOKENS=
+MCP_READONLY_TOKENS=

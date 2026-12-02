@@ -8,15 +8,18 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "lint": "oxlint",
-    "test": "node --test \"src/**/*.test.ts\" \"worker/**/*.test.ts\"",
+    "test": "node --test \"src/**/*.test.ts\" \"worker/**/*.test.ts\" \"tally-mcp/**/*.test.ts\"",
     "preview": "npm run build && vite preview",
     "deploy": "npm run build && npm run db:migrate:remote && wrangler deploy",
     "db:migrate": "wrangler d1 migrations apply DB --local",
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
-    "cf-typegen": "wrangler types worker/worker-configuration.d.ts"
+    "cf-typegen": "wrangler types worker/worker-configuration.d.ts",
+    "tally:dev": "wrangler dev -c tally-mcp/wrangler.jsonc",
+    "tally:deploy": "wrangler deploy -c tally-mcp/wrangler.jsonc"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.10.0",
+    "@cloudflare/workers-oauth-provider": "^1.4.0",
     "hono": "^4.13.16",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
