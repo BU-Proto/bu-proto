@@ -12,9 +12,6 @@ export interface WinTally {
 // "1st Place", "First place overall", "Grand prize": not "Best First-Time Hacker".
 const FIRST = /\b(1st|first)[ -]place\b|\bgrand prize\b/i
 
-/** Whether a win was a first place (or a grand prize). */
-export const isFirst = (win: Win) => FIRST.test(win.placement)
-
 /**
  * Proto's record so far, from the published wins. Real wins only: sample rows count just while
  * there are no real ones, so the site never shows made-up numbers as if they were true.

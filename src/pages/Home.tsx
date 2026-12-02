@@ -21,7 +21,6 @@ import lui from '../components/landing.module.css'
 import ui from '../components/ui.module.css'
 import { LatestWins } from '../components/WinSheet'
 import { WaysIn } from '../components/WaysIn'
-import { WinTally } from '../components/WinTally'
 import type { LayoutOutlet } from '../components/Layout'
 import {
   HOME_EMPTY,
@@ -312,13 +311,8 @@ export function Home() {
           </div>
         </section>
 
-        {/* The record: the running tally, then the newest wins as a gallery of tiles. */}
+        {/* The record: the newest wins as a gallery of tiles (the running tally is on /wins). */}
         <section className={styles.wins} data-hue="rose" aria-labelledby="latest-wins">
-          <div className={styles.tally}>
-            <div className={lui.wrap}>
-              <WinTally wins={wins} />
-            </div>
-          </div>
           {latest.length === 0 ? (
             <div className={styles.tally}>
               <p className={`${lui.wrap} ${lui.body}`}>{WINS_EMPTY}</p>

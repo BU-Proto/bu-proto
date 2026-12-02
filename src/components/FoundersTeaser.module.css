@@ -3,102 +3,71 @@
   padding: clamp(32px, 6vh, 64px) 0 clamp(40px, 7vh, 80px);
 }
 
-/* One mint panel: the Circle's mark turning on the left, the words, the way to apply. The Circle
-   is the one place on the landing the accent fills a surface: mint means what's open. */
+/* One quiet panel: the words on the left, the Circle's own 3D field on the right, running out to
+   the panel's edge and fading in from behind the words. A hairline of mint is all the accent it
+   takes; the field carries the rest. */
 .teaser {
   position: relative;
   display: grid;
-  grid-template-columns: clamp(200px, 22vw, 320px) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: clamp(20px, 3vw, 56px);
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: stretch;
   width: min(var(--maxw, 1180px), 100% - 2 * max(16px, env(safe-area-inset-left, 0px)));
+  min-height: clamp(340px, 32vw, 600px);
   margin-inline: auto;
-  padding: clamp(16px, 2vw, 28px) clamp(24px, 3vw, 48px) clamp(16px, 2vw, 28px) clamp(12px, 1.5vw, 20px);
   overflow: hidden;
-  border: 1px solid rgb(var(--mint-rgb) / 0.22);
+  border: 1px solid rgb(var(--mint-rgb) / 0.16);
   border-radius: var(--radius);
-  background:
-    radial-gradient(70% 120% at 12% 55%, rgb(var(--mint-rgb) / 0.1), transparent 60%),
-    linear-gradient(90deg, rgb(var(--mint-rgb) / 0.035), transparent 70%),
-    rgb(var(--harbor-rgb) / 0.6);
-  box-shadow:
-    inset 0 1px 0 rgb(var(--mint-rgb) / 0.08),
-    0 40px 90px -60px rgb(var(--mint-rgb) / 0.55);
-  transition:
-    border-color 0.4s ease,
-    box-shadow 0.4s ease;
-}
-
-/* A sheen that crosses the panel once as it comes in, and again on hover. */
-.teaser::after {
-  position: absolute;
-  inset: 0;
-  content: '';
-  background: linear-gradient(105deg, transparent 35%, rgb(var(--mint-rgb) / 0.09) 50%, transparent 65%);
-  transform: translateX(-100%);
-  pointer-events: none;
+  background: var(--harbor);
+  transition: border-color 0.5s ease;
 }
 
 @media (hover: hover) {
   .teaser:hover {
-    border-color: rgb(var(--mint-rgb) / 0.42);
-    box-shadow:
-      inset 0 1px 0 rgb(var(--mint-rgb) / 0.14),
-      0 40px 100px -50px rgb(var(--mint-rgb) / 0.7);
+    border-color: rgb(var(--mint-rgb) / 0.32);
   }
 }
 
-.art {
-  position: relative;
-  aspect-ratio: 16 / 10;
-}
-
-.canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  font-family: var(--font-mono);
-}
-
 .words {
-  min-width: 0;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(28px, 3.4vw, 64px);
 }
 
-/* The label, with a mint light that breathes: applications are open. */
+/* The label, with a small steady mint point: applications are open. */
 .badge {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  margin: 0 0 10px;
+  margin: 0 0 16px;
   color: var(--mint);
-  font-size: 13px;
+  font-size: clamp(13px, 0.7vw, 16px);
   font-weight: 500;
   letter-spacing: 0.01em;
 }
 
-.pulse {
-  position: relative;
-  width: 7px;
-  height: 7px;
+.dot {
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--mint);
-  box-shadow: 0 0 10px rgb(var(--mint-rgb) / 0.8);
 }
 
 .title {
   margin: 0;
-  font-size: clamp(30px, 3vw, 76px);
+  font-size: clamp(34px, 3.6vw, 84px);
   font-weight: 300;
-  letter-spacing: -0.035em;
-  line-height: 1.05;
+  letter-spacing: -0.04em;
+  line-height: 1;
 }
 
 .text {
-  max-width: 44ch;
-  margin: 12px 0 0;
+  max-width: 34ch;
+  margin: 16px 0 0;
   color: var(--ink-soft);
-  font-size: clamp(15px, 0.95vw, 24px);
+  font-size: clamp(15px, 0.95vw, 22px);
   line-height: 1.5;
   text-wrap: pretty;
 }
@@ -107,13 +76,22 @@
 .link {
   display: inline-flex;
   align-items: center;
+  align-self: flex-start;
   gap: 10px;
-  padding: 10px 2px;
+  margin-top: clamp(20px, 2vw, 36px);
+  padding: 6px 0;
   color: var(--mint);
-  font-size: clamp(15px, 0.85vw, 21px);
+  font-size: clamp(15px, 0.85vw, 20px);
   font-weight: 500;
   white-space: nowrap;
   text-decoration: none;
+}
+
+/* The words' whole column opens the Circle; the field beside it stays free to play with. */
+.link::before {
+  position: absolute;
+  inset: 0;
+  content: '';
 }
 
 .linkLabel {
@@ -127,12 +105,11 @@
 }
 
 @media (hover: hover) {
-  .teaser:hover .arrow,
-  .link:focus-visible .arrow {
+  .words:hover .arrow {
     transform: translateX(4px);
   }
 
-  .link:hover .linkLabel {
+  .words:hover .linkLabel {
     background-size: 0% 1px;
     background-position: right bottom;
   }
@@ -144,62 +121,40 @@
   outline-offset: 2px;
 }
 
-/* The link covers the whole panel for the pointer, so anywhere on it opens the Circle. */
-.link::before {
+/* The field: from behind the words to the panel's right edge, fading in from its left and out at
+   its foot, so it never meets the words or the border with a hard line. */
+.field {
+  position: relative;
+  min-height: 280px;
+  margin-left: -18%;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 30%), linear-gradient(#000 70%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent, #000 30%), linear-gradient(#000 70%, transparent);
+  mask-composite: intersect;
+}
+
+.field > * {
   position: absolute;
-  z-index: 1;
   inset: 0;
-  content: '';
+  height: 100%;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .pulse::after {
-    position: absolute;
-    inset: 0;
-    content: '';
-    border-radius: 50%;
-    background: var(--mint);
-    animation: breathe 2.4s ease-out infinite;
-  }
-
-  .teaser[data-shown]::after,
-  .teaser:hover::after {
-    animation: sheen 1.6s var(--ease-out) 1;
-  }
-}
-
-@keyframes breathe {
-  from {
-    opacity: 0.7;
-    transform: scale(1);
-  }
-
-  to {
-    opacity: 0;
-    transform: scale(3.2);
-  }
-}
-
-@keyframes sheen {
-  to {
-    transform: translateX(100%);
-  }
-}
-
+/* Stacked on a phone: the field over the words. */
 @media (max-width: 760px) {
   .teaser {
     grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
-    padding: 8px 20px 22px;
+    min-height: 0;
   }
 
-  .art {
-    width: min(100%, 360px);
-    margin-inline: auto;
+  .field {
+    order: -1;
+    height: 260px;
+    margin-left: 0;
+    -webkit-mask-image: linear-gradient(#000 60%, transparent);
+    mask-image: linear-gradient(#000 60%, transparent);
   }
 
-  .link {
-    justify-self: start;
-    margin-top: 6px;
+  .words {
+    padding-top: 0;
   }
 }
