@@ -81,9 +81,9 @@
   transform-origin: top;
 }
 
-[data-hue='frost'] {
-  --hue: var(--frost);
-  --hue-rgb: var(--frost-rgb);
+[data-hue='mint'] {
+  --hue: var(--mint);
+  --hue-rgb: var(--mint-rgb);
 }
 
 /* The verb, in the landing's large light type: dim ahead, soft once it's behind, lit on it. */

@@ -2,13 +2,11 @@ import { useEffect, useMemo, type CSSProperties, type RefObject } from 'react'
 import { Link, useLoaderData, useOutletContext } from 'react-router'
 import type { ProtoEvent } from '../../shared/api'
 import { newestWins } from '../components/accolade'
-import { DawnEdge } from '../components/DawnEdge'
 import { GlyphEdge } from '../components/GlyphEdge'
 import { JourneyScene } from '../components/JourneyScene'
-import { EventRail } from '../components/EventRail'
+import { EventLedger } from '../components/EventLedger'
+import { FoundersTeaser } from '../components/FoundersTeaser'
 import { Hero } from '../components/Hero'
-import { Countdown } from '../components/Countdown'
-import { Decrypt } from '../components/motion/Decrypt'
 import { ScrubWords } from '../components/motion/ScrubWords'
 import { LogoBand } from '../components/LogoBand'
 import { RevealWords } from '../components/motion/RevealWords'
@@ -19,8 +17,10 @@ import { RsvpButton, RsvpForm } from '../components/Rsvp'
 import { SampleTag } from '../components/SampleTag'
 import lui from '../components/landing.module.css'
 import ui from '../components/ui.module.css'
+import { WinOrbit } from '../components/WinOrbit'
 import { LatestWins } from '../components/WinSheet'
 import { WaysIn } from '../components/WaysIn'
+import { WinTally } from '../components/WinTally'
 import type { LayoutOutlet } from '../components/Layout'
 import {
   HOME_EMPTY,
@@ -33,7 +33,7 @@ import { BRAND } from '../content/site'
 import { WINS_EMPTY } from '../content/wins'
 import { WHY } from '../content/about'
 import type { HomeData } from '../lib/content'
-import { dateParts, daysUntil, formatDay, startsAt } from '../lib/dates'
+import { dateParts, daysUntil, formatDay } from '../lib/dates'
 import { kindAddsInfo } from '../lib/events'
 import { useWheelEasing } from '../lib/smoothScroll'
 import { useRsvp } from '../lib/useRsvp'
@@ -46,82 +46,49 @@ import { eventPath } from '../lib/paths'
 const LEAD_BREAK = WHY.text.indexOf('. ') + 1
 const LEAD = { open: WHY.text.slice(0, LEAD_BREAK), rest: WHY.text.slice(LEAD_BREAK + 1) }
 
-/** How many of the newest wins the gallery shows: two rows of three on a laptop. */
-const GALLERY_SIZE = 6
-
 /** Staggers the parts of a block as it settles in. */
 const after = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
 
-/**
- * The next event, in its panel over the events' rail: on the left the date set large, decoding out
- * of the field's glyphs, with a live countdown to its start (which says how soon, so nothing else
- * does); on the right what, when and where, one line, and the RSVP. The rail's thread comes down
- * from the date to its place on the line, so the night has no card of its own there.
- */
+/** The next event: the date set large, then what, when and where, one line, and the RSVP. */
 function NextEvent({ event }: { event: ProtoEvent }) {
   const rsvp = useRsvp(event)
   const { day, monthLong, weekdayLong } = dateParts(event.date)
   return (
-    <article className={`${styles.event} ${styles.eventSplit}`} data-hue={KIND_HUE[event.kind]}>
-      <div className={styles.eventWhen}>
-        <p className={styles.date} data-reveal="rise">
-          <span className={styles.dateDay} data-thread-from>
-            <Decrypt text={String(day)} duration={900} />
-          </span>
-          <span className={styles.dateRest}>
-            {monthLong}
-            <br />
-            {weekdayLong}
-          </span>
+    <article className={styles.event} data-hue={KIND_HUE[event.kind]}>
+      <p className={styles.date} data-reveal="rise">
+        <span className={styles.dateDay}>{day}</span>
+        <span className={styles.dateRest}>
+          {monthLong}
+          <br />
+          {weekdayLong}
+          <br />
+          <span className={styles.soon}>{NEXT_EVENT.when(daysUntil(event.date))}</span>
+        </span>
+      </p>
+      <h4 className={styles.eventTitle} data-reveal="rise" style={after(80)}>
+        <Link to={eventPath(event)}>{event.title}</Link>
+        <SampleTag show={event.placeholder} />
+      </h4>
+      {/* Kind, time and place, set apart by space and tone rather than separators. */}
+      <p className={styles.eventMeta} data-reveal="rise" style={after(140)}>
+        {kindAddsInfo(event.kind, event.title) && <span className={styles.kind}>{event.kind}</span>}
+        <span>{event.time}</span>
+        <span className={styles.place}>{event.place}</span>
+      </p>
+      {event.text && (
+        <p className={styles.eventText} data-reveal="rise" style={after(200)}>
+          {event.text}
         </p>
-        <div data-reveal="rise" style={after(60)}>
-          <Countdown target={startsAt(event.date, event.time)} label={`${NEXT_EVENT.when(daysUntil(event.date))}, ${event.time}`} />
-        </div>
+      )}
+      <div className={styles.actions} data-reveal="rise" style={after(260)}>
+        <RsvpButton rsvp={rsvp} prominent />
+        <Link className={ui.textLink} to={eventPath(event)}>
+          {NEXT_EVENT.details}
+          <span className={ui.srOnly}> about {event.title}</span>
+        </Link>
       </div>
-      <div className={styles.eventWhat}>
-        <h4 className={styles.eventTitle} data-reveal="rise" style={after(80)}>
-          <Link to={eventPath(event)}>{event.title}</Link>
-          <SampleTag show={event.placeholder} />
-        </h4>
-        {/* Kind, time and place, set apart by space and tone rather than separators. */}
-        <p className={styles.eventMeta} data-reveal="rise" style={after(140)}>
-          {kindAddsInfo(event.kind, event.title) && <span className={styles.kind}>{event.kind}</span>}
-          <span>{event.time}</span>
-          <span className={styles.place}>{event.place}</span>
-        </p>
-        {event.text && (
-          <p className={styles.eventText} data-reveal="rise" style={after(200)}>
-            {event.text}
-          </p>
-        )}
-        <div className={styles.actions} data-reveal="rise" style={after(260)}>
-          <RsvpButton rsvp={rsvp} prominent />
-          <Link className={ui.textLink} to={eventPath(event)}>
-            {NEXT_EVENT.details}
-            <span className={ui.srOnly}> about {event.title}</span>
-          </Link>
-        </div>
-        <RsvpForm rsvp={rsvp} className={styles.rsvpForm} />
-      </div>
+      <RsvpForm rsvp={rsvp} className={styles.rsvpForm} />
     </article>
-  )
-}
-
-/** Cells in a deadline's bar, and the days out at which it starts to fill. */
-const URGENCY_CELLS = 24
-const URGENCY_DAYS = 42
-
-/**
- * How close a deadline is, as a bar of the field's glyphs: fuller the closer it gets, drawn in as
- * the row arrives. It repeats the days beside it, so screen readers skip it.
- */
-function Urgency({ days }: { days: number }) {
-  const lit = Math.max(1, Math.min(URGENCY_CELLS, Math.round((1 - days / URGENCY_DAYS) * URGENCY_CELLS)))
-  return (
-    <span className={styles.urgency} aria-hidden="true">
-      <span className={styles.urgencyLit}>{'#'.repeat(lit)}</span>
-      <span className={styles.urgencyRest}>{':'.repeat(URGENCY_CELLS - lit)}</span>
-    </span>
   )
 }
 
@@ -193,7 +160,7 @@ export function Home() {
     .filter((hackathon) => daysUntil(hackathon.applyBy) >= 0)
     .sort((a, b) => a.applyBy.localeCompare(b.applyBy))
     .slice(0, 3)
-  const latest = newestWins(wins, GALLERY_SIZE)
+  const latest = newestWins(wins, 12)
   const texture = useMemo(() => glyphTexture(GROUND.texture), [])
   const textureMask = useMemo(() => glyphTexture(GROUND.textureMask), [])
   const revealRef = useReveal<HTMLDivElement>()
@@ -206,7 +173,7 @@ export function Home() {
       <Hero />
 
       {/* Everything below the hero settles in as it comes up the screen (see motion/useReveal). */}
-      <div ref={revealRef} className={`${motion.reveal} ${styles.landing}`}>
+      <div ref={revealRef} className={motion.reveal}>
       {/* Harbor: the field drains into it, and the three ways in stand on it. */}
       <div className={`${styles.bleed} ${styles.ink} ${styles.afterHero}`}>
         <GlyphEdge color={GROUND.harbor} mode="drain" rows={44} cell={10} />
@@ -221,19 +188,7 @@ export function Home() {
         {/* Main's order: the three ways in, how a semester goes, then what's on. */}
         <WaysIn />
         <JourneyScene />
-        {/* What's on: the next night in a panel of its own, tied down to its place on the rail. */}
-        <EventRail
-          events={events}
-          nextId={nextEvent?.id}
-          next={
-            <section className={styles.nextEvent} aria-labelledby="next-event">
-              <h3 id="next-event" className={styles.nextLabel} data-reveal="rise">
-                {NEXT_UP.title}
-              </h3>
-              {nextEvent ? <NextEvent event={nextEvent} /> : <NoEvent />}
-            </section>
-          }
-        />
+        <EventLedger events={events} />
       </div>
 
       {/* Harbor still, now with the field frozen into it: the rhythm and what's next on it, then
@@ -259,74 +214,98 @@ export function Home() {
 
           <RhythmScore />
 
-          {/* The rhythm's next real beats beyond Proto's own nights: the hackathons' deadlines. */}
-          <section className={styles.applyBy} data-hue="iris" aria-labelledby="apply-by">
-            <div className={styles.nextHead} data-reveal="rise">
-              <h3 id="apply-by" className={styles.subTitle}>
-                {NEXT_UP.applyBy}
-              </h3>
-              <Link className={ui.textLink} to="/hackathons">
-                {NEXT_UP.allHackathons}
-              </Link>
-            </div>
-            {deadlines.length === 0 ? (
-              <p className={styles.quiet} data-reveal="rise">
-                {HOME_EMPTY.deadlines}
-              </p>
-            ) : (
-              <ol className={styles.deadlineList}>
-                {deadlines.map((hackathon, index) => {
-                  const days = daysUntil(hackathon.applyBy)
-                  return (
-                    <li
-                      key={hackathon.id}
-                      className={styles.deadline}
-                      data-reveal="rise"
-                      style={{ '--d': `${index * 90}ms` } as CSSProperties}
-                    >
-                      <span className={styles.countdown}>
-                        {days}
-                        <small>{days === 1 ? 'day' : 'days'}</small>
-                      </span>
-                      <span className={styles.deadlineName}>
-                        {/* Hackathons have no page of their own: straight to its site, else the list. */}
-                        {hackathon.href ? (
-                          <a className={styles.stretch} href={hackathon.href} target="_blank" rel="noopener noreferrer">
-                            {hackathon.name}
-                          </a>
-                        ) : (
-                          <Link className={styles.stretch} to="/hackathons">
-                            {hackathon.name}
-                          </Link>
-                        )}
-                        <SampleTag show={hackathon.placeholder} />
-                      </span>
-                      <span className={styles.deadlineDate}>
-                        {NEXT_UP.closes} {formatDay(hackathon.applyBy)}
-                      </span>
-                      <Urgency days={days} />
-                    </li>
-                  )
-                })}
-              </ol>
-            )}
-          </section>
+          {/* The rhythm's next real beat from the calendar, beside the next deadlines to go with it. */}
+          <div className={styles.next}>
+            <section className={styles.nextEvent} aria-labelledby="next-event">
+              <div className={styles.nextHead} data-reveal="rise">
+                <h3 id="next-event" className={styles.subTitle}>
+                  {NEXT_UP.title}
+                </h3>
+                <Link className={ui.textLink} to="/events">
+                  {NEXT_UP.allEvents}
+                </Link>
+              </div>
+              {nextEvent ? <NextEvent event={nextEvent} /> : <NoEvent />}
+            </section>
+
+            <section className={styles.applyBy} data-hue="iris" aria-labelledby="apply-by">
+              <div className={styles.nextHead} data-reveal="rise">
+                <h3 id="apply-by" className={styles.subTitle}>
+                  {NEXT_UP.applyBy}
+                </h3>
+                <Link className={ui.textLink} to="/hackathons">
+                  {NEXT_UP.allHackathons}
+                </Link>
+              </div>
+              {deadlines.length === 0 ? (
+                <p className={styles.quiet} data-reveal="rise">
+                  {HOME_EMPTY.deadlines}
+                </p>
+              ) : (
+                <ol className={styles.deadlineList}>
+                  {deadlines.map((hackathon, index) => {
+                    const days = daysUntil(hackathon.applyBy)
+                    return (
+                      <li
+                        key={hackathon.id}
+                        className={styles.deadline}
+                        data-reveal="rise"
+                        style={{ '--d': `${index * 90}ms` } as CSSProperties}
+                      >
+                        <span className={styles.countdown}>
+                          {days}
+                          <small>{days === 1 ? 'day' : 'days'}</small>
+                        </span>
+                        <span className={styles.deadlineName}>
+                          {/* Hackathons have no page of their own: straight to its site, else the list. */}
+                          {hackathon.href ? (
+                            <a className={styles.stretch} href={hackathon.href} target="_blank" rel="noopener noreferrer">
+                              {hackathon.name}
+                            </a>
+                          ) : (
+                            <Link className={styles.stretch} to="/hackathons">
+                              {hackathon.name}
+                            </Link>
+                          )}
+                          <SampleTag show={hackathon.placeholder} />
+                        </span>
+                        <span className={styles.deadlineDate}>
+                          {NEXT_UP.closes} {formatDay(hackathon.applyBy)}
+                        </span>
+                      </li>
+                    )
+                  })}
+                </ol>
+              )}
+            </section>
+          </div>
         </section>
 
-        {/* The record: the newest wins as a gallery of tiles (the running tally is on /wins). */}
+        {/* The record, as on main: the running tally, the wins in orbit, then the newest as cards. */}
         <section className={styles.wins} data-hue="rose" aria-labelledby="latest-wins">
+          <div className={styles.tally}>
+            <div className={lui.wrap}>
+              <WinTally wins={wins} />
+            </div>
+          </div>
           {latest.length === 0 ? (
             <div className={styles.tally}>
               <p className={`${lui.wrap} ${lui.body}`}>{WINS_EMPTY}</p>
             </div>
           ) : (
-            <LatestWins wins={latest} id="latest-wins" />
+            <>
+              <WinOrbit wins={latest} />
+              <LatestWins wins={latest.slice(0, 3)} id="latest-wins" />
+            </>
           )}
         </section>
 
+        {/* The one invite-only part: founders already building apply to the Circle. */}
+        <FoundersTeaser />
+
         <LogoBand />
-        {/* The dark gives way to the field for the last word: dawn, rising as the page comes down. */}
-        <DawnEdge />
+        {/* Harbor fills back up with the field for the last word. */}
+        <GlyphEdge color={GROUND.harbor} mode="drain" side="bottom" rows={44} cell={10} />
       </div>
       </div>
 
