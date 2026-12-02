@@ -5,7 +5,28 @@
  */
 
 .section {
-  padding-block: clamp(32px, 6vh, 72px);
+  /* Straight on from the section before: the stage's own top (the bar's clearance, and on a laptop
+     the steps centred in a screen) is room enough, so the section before's foot is taken back. */
+  margin-top: calc(var(--section-y, 96px) * -1);
+  padding-block: 0 clamp(32px, 6vh, 72px);
+}
+
+/* Side by side, the steps sit centred in a whole screen, which leaves more above them than a
+   section's gap: the stage starts a little way up into the section before, where only its empty
+   top is, and lets the pointer through to what's under it there. */
+@media (min-width: 861px) {
+  .section {
+    margin-top: calc(var(--section-y, 96px) * -1 - 7vh);
+  }
+
+  .stage {
+    pointer-events: none;
+  }
+
+  .words,
+  .scene {
+    pointer-events: auto;
+  }
 }
 
 /* A screen for the stage, and room after it to scroll through four steps. */
