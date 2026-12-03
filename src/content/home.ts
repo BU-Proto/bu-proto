@@ -151,11 +151,6 @@ export const NEXT_UP = {
 export const WINS_TITLE = 'Latest wins'
 
 export const HOME_EMPTY = {
-  next: {
-    title: 'Nothing on the calendar yet',
-    text: 'This semester’s build nights, talks and demo night are being planned now. Join Proto and we’ll email you before the first one.',
-    link: { label: 'Join to hear first', href: '/join' },
-  },
   deadlines: 'No open deadlines right now.',
 } as const
 

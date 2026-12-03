@@ -48,6 +48,9 @@ export const formatMonth = (iso: string) => monthYear.format(parse(iso))
 /** Whole days from today until the date: 0 today, negative once it's past. */
 export const daysUntil = (iso: string) => Math.round((parse(iso).getTime() - today()) / DAY_MS)
 
+/** The ISO day `days` from today (negative for before it). */
+export const isoInDays = (days: number) => new Date(today() + days * DAY_MS).toISOString().slice(0, 10)
+
 /** The first of each month from `start`'s month through `end`'s, as ISO days with a short name: "Jan". */
 export function monthsBetween(start: string, end: string): { iso: string; label: string }[] {
   const from = parse(start)

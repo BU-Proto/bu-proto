@@ -66,14 +66,10 @@
   padding-block: var(--section-y);
 }
 
-/* ---- Next up and Apply by ------------------------------------------------------------------- */
+/* ---- Apply by ------------------------------------------------------------------------------- */
 
-/* Two panels. Next up sits over the events' rail (EventRail brings it in), lit in its night's
-   colour, its date tied down to the line by a thread; Apply by is its own row under the rhythm,
-   in iris. */
-/* Two panels, one surface: navy on the harbor with a hairline rim, and no glow. Colour stays with
-   what means something inside them: the night's date and kind, the days left. */
-.nextEvent,
+/* Apply by, its own row under the rhythm, in iris: navy on the harbor with a hairline rim, and no
+   glow. Colour stays with what means something inside it: the days left. */
 .applyBy {
   position: relative;
   display: grid;
@@ -86,7 +82,7 @@
   background: var(--navy);
 }
 
-/* A panel's name, "Next up", "Apply by": small, in the soft ink, sentence case. */
+/* A panel's name, "Apply by": small, in the soft ink, sentence case. */
 .panelLabel {
   margin: 0;
   color: var(--ink-soft);
@@ -101,126 +97,6 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 12px 24px;
-}
-
-.event {
-  display: grid;
-  justify-items: start;
-  gap: 14px;
-}
-
-/* The next event, across its panel: when on the left, what on the right. */
-.eventSplit {
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: 24px clamp(40px, 5vw, 128px);
-}
-
-.eventWhen,
-.eventWhat {
-  display: grid;
-  justify-items: start;
-  align-content: start;
-  gap: 14px;
-}
-
-/* The day large, the month, weekday and how soon stacked beside its foot. */
-.date {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  align-items: flex-end;
-  gap: clamp(16px, 2vw, 24px);
-  /* The numeral's light top sits high in its line; this keeps it off the heading above. */
-  margin: 12px 0 clamp(14px, 2.4vh, 24px);
-}
-
-.dateDay {
-  color: var(--hue, var(--ink));
-  font-size: clamp(96px, 9vw, 220px);
-  font-weight: 200;
-  letter-spacing: -0.06em;
-  line-height: 0.76;
-  font-variant-numeric: tabular-nums;
-}
-
-.dateRest {
-  font-size: clamp(16px, 0.85vw, 22px);
-  line-height: 1.4;
-}
-
-.eventTitle {
-  max-width: 18ch;
-  margin: 0;
-  font-size: clamp(32px, 2.6vw, 66px);
-  font-weight: 400;
-  letter-spacing: -0.03em;
-  line-height: 1.04;
-  text-wrap: balance;
-}
-
-.eventTitle a {
-  text-decoration-thickness: 1px;
-  text-underline-offset: 6px;
-}
-
-.eventTitle a:hover {
-  text-decoration-line: underline;
-}
-
-/* Kind, time and place, set apart by space and tone rather than separators. */
-.eventMeta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 1.2em;
-  margin: 0;
-  font-size: clamp(16px, 0.85vw, 22px);
-}
-
-.kind {
-  color: var(--hue, var(--accent));
-  font-weight: 500;
-}
-
-.place {
-  color: var(--ink-soft);
-}
-
-/* The event's line (the portal asks for one or two), or the empty state's. */
-.eventText {
-  max-width: 48ch;
-  margin: 0;
-  color: var(--ink-soft);
-  font-size: clamp(16px, 0.85vw, 22px);
-  line-height: 1.55;
-  text-wrap: pretty;
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px 24px;
-  margin: 12px 0 0;
-}
-
-.rsvpForm {
-  justify-self: stretch;
-  max-width: 460px;
-  margin-top: 8px;
-  padding-top: 20px;
-  border-top: 1px solid var(--rule);
-}
-
-/* Nothing booked: a quiet line in the title's place, not an error. */
-.emptyTitle {
-  max-width: 16ch;
-  margin: 0;
-  font-size: clamp(32px, 3.4vw, 46px);
-  font-weight: 300;
-  letter-spacing: -0.03em;
-  line-height: 1.04;
-  text-wrap: balance;
 }
 
 .quiet {
@@ -462,8 +338,7 @@
 /* ---- Narrow screens ------------------------------------------------------------------------- */
 
 @media (max-width: 900px) {
-  /* Stacked: the next event's when over its what, and the deadlines one under another. */
-  .eventSplit,
+  /* Stacked: the deadlines one under another. */
   .deadlineList {
     grid-template-columns: minmax(0, 1fr);
   }

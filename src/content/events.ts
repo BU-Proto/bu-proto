@@ -30,17 +30,22 @@ export const NEXT_EVENT = {
 
 export const EVENTS_LATER = 'Also coming up'
 
-/** The landing's events: one line through the semester to scroll sideways, today marked on it. */
-export const EVENT_RAIL = {
+/** The landing's events: one line through the semester, each night rising off it in turn. */
+export const EVENT_LINE = {
   title: 'Events',
   lede: 'Build nights, talks and demo night, on one line through the semester.',
   allEvents: 'All events',
   today: 'Today',
-  empty: 'This semester’s nights are being planned now.',
+  next: 'Next up',
   inviteOnly: 'Invite only',
-  datesLabel: 'Jump to a night',
-  earlier: 'Earlier nights',
-  later: 'Later nights',
+  nightsLabel: 'Nights on the line',
+  earlier: 'Earlier night',
+  later: 'Later night',
+  empty: {
+    title: 'Nothing on the calendar yet',
+    text: "This semester's build nights, talks and demo night are being planned now. Join Proto and we'll email you before the first one.",
+    link: { label: 'Join to hear first', href: '/join' },
+  },
   /** How far off a night is, in words, from today: 0 is today, negative is past. */
   when: (days: number) =>
     days < 0 ? 'Past' : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days < 14 ? `In ${days} days` : `In ${Math.round(days / 7)} weeks`,
