@@ -64,9 +64,9 @@ const FROM: readonly (readonly [number, number])[] = [
 const TRACE_S = 0.7
 const KNOCK_S = 0.3
 /**
- * Build's timing, in seconds from when the story gets to it: the cuts close; then the mark is
- * built from its foot up a week at a time, each week a quick rise and a rest; after a few weeks it
- * stops while a patch is torn out and done again; and once it's built a light crosses it.
+ * Build's timing, in seconds from when the story gets to it: the cuts close; then the square is
+ * built from its foot to its top a week at a time, each week a quick rise and a rest; after a few
+ * weeks it stops while a patch is torn out and done again; and once it's built a light crosses it.
  */
 const BUILD_JOIN = 0.35
 const BUILD_WEEKS = 6
@@ -565,15 +565,24 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     const join = ease(buildT / BUILD_JOIN)
     const { level, week, redo } = builtTo(buildT)
     const dv = 1 / Math.max(4, Math.round(side / size.cellH))
-    // The line the build has got to: just under the figure before it starts, just over it at the end.
+    // The line the build has got to. It crosses the figure in even steps, a week at a time; the
+    // first week's rise brings it up from under the square and the last takes it out over the top,
+    // so by the end the whole square is built and white, not only as high as the figure goes.
     const foot = (fig?.bottom ?? 0.8) + dv
     const head = (fig?.top ?? 0.2) - dv
-    const lineV = foot - level * (foot - head)
+    const step = 1 / BUILD_WEEKS
+    const figureV = (q: number) => foot - q * (foot - head)
+    const lineV =
+      level < step
+        ? 1 + dv + (figureV(step) - (1 + dv)) * (level / step)
+        : level > 1 - step
+          ? figureV(1 - step) + (-dv - figureV(1 - step)) * ((level - (1 - step)) / step)
+          : figureV(level)
     const building = level > 0 && level < 1
     // A week begins: the line sparks where it's about to rise from.
     if (!still && fig && building && week !== state.buildWeek && week >= 0 && state.shipT <= 0) {
       for (let i = 0; i < 4; i++) {
-        throwSparks(cx - side / 2 + side * (fig.left + (fig.right - fig.left) * Math.random()), cy - side / 2 + side * lineV, 1, side * 0.07, FROST, 0, 1)
+        throwSparks(cx - side / 2 + side * Math.random(), cy - side / 2 + side * Math.min(1, lineV), 1, side * 0.07, FROST, 0, 1)
       }
     }
     state.buildWeek = week
@@ -639,10 +648,8 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
           if (built) paint(cell, fig?.solid ?? null, FROST, shown * solid, rough, white)
           else paint(cell, fig?.plan ?? null, PIECE_HUE[cell.piece]!, shown * solid, 0, white)
         }
-        // The line itself: a bright row across the figure, where the build has got to.
-        if (building && fig && Math.abs(cell.v - lineV) < dv * 0.5 && cell.u > fig.left - 0.04 && cell.u < fig.right + 0.04) {
-          put(cell.x, cell.y, 0.94, FROST, shown)
-        }
+        // The line itself: a bright row right across the square, where the build has got to.
+        if (building && Math.abs(cell.v - lineV) < dv * 0.5) put(cell.x, cell.y, 0.94, FROST, shown)
         // A light running the outline, over the cuts too: dense where it is, thinning out behind.
         const lit = lights && cell.edge ? lightAt(cell.piece, cell.u, cell.v) : 0
         if (lit > 0.02) put(cell.x, cell.y, 0.55 + 0.45 * lit, FROST, shown * lit)
