@@ -1,7 +1,7 @@
 // Plain values shared by the site, the portal and the Worker. No zod here, so public pages can
 // import these without shipping the validation library; shared/api.ts re-exports them.
 
-export const CONTENT_RESOURCES = ['events', 'hackathons', 'wins', 'board', 'roles'] as const
+export const CONTENT_RESOURCES = ['events', 'hackathons', 'wins', 'roles'] as const
 export type ContentResource = (typeof CONTENT_RESOURCES)[number]
 
 export const EVENT_KINDS = ['Build night', 'Why hackathons', 'Prep night', 'Panel', 'Workshop', 'Demo night'] as const
@@ -19,10 +19,6 @@ export const SKILLS = ['Code', 'Design', 'Business and ops', 'An idea', 'Just cu
 export type Skill = (typeof SKILLS)[number]
 
 export const FUND_AMOUNTS = ['$50–$100', '$100–$250', '$250–$500', 'Not sure yet'] as const
-
-/** The open board seats people can put themselves forward for, plus "Not sure yet". */
-export const BOARD_SEATS = ['Head of Partnerships', 'Head of the Fund', 'Head of Community', 'Head of Scouting', 'Not sure yet'] as const
-export type BoardSeat = (typeof BOARD_SEATS)[number]
 
 export const FUND_STATUSES = ['new', 'reviewing', 'approved', 'declined'] as const
 export type FundStatus = (typeof FUND_STATUSES)[number]

@@ -1,5 +1,4 @@
 import { Link, useLoaderData } from 'react-router'
-import type { Role } from '../../shared/api'
 import { RevealWords } from '../components/motion/RevealWords'
 import motion from '../components/motion/motion.module.css'
 import { useReveal } from '../components/motion/useReveal'
@@ -8,7 +7,8 @@ import { ABOUT_INTRO, OFFER, WHAT, WHO, WHY } from '../content/about'
 import { JOIN_CTA, TRACKS } from '../content/home'
 import { BRAND } from '../content/site'
 import { rolePath } from '../lib/paths'
-import { openSeats } from '../lib/roles'
+import type { BoardPageData } from '../lib/content'
+import { leaders, openSeats } from '../lib/roles'
 import styles from './About.module.css'
 
 /**
@@ -17,9 +17,11 @@ import styles from './About.module.css'
  * runs it, and the ask. The directory is the page's one big moment; the rest stays quiet.
  */
 export function About() {
-  // Without the roles (they couldn't load) there's no telling which seats are open, so none are listed.
-  const roles = useLoaderData<Role[] | null>()
-  const open = roles ? openSeats(roles) : []
+  // Without the board (it couldn't load) there's no telling who runs it or which seats are open,
+  // so neither is said.
+  const board = useLoaderData<BoardPageData | null>()
+  const open = board ? openSeats(board.seats.map((seat) => seat.role)) : []
+  const lead = board ? leaders(board.seats) : null
   const revealRef = useReveal<HTMLDivElement>()
 
   return (
@@ -105,7 +107,7 @@ export function About() {
           {WHO.title}
         </h2>
         <div className={styles.rowBody}>
-          <p className={styles.statement}>{WHO.text}</p>
+          <p className={styles.statement}>{WHO.text(lead, open.length > 0)}</p>
           {open.length > 0 && (
             <div className={styles.seats}>
               <h3 className={styles.seatsLead}>{WHO.openLead}</h3>

@@ -34,9 +34,12 @@ import {
   personInput,
   personPatch,
   previewEmailInput,
+  profileInput,
+  publicProfileInput,
   QUEUE_SOURCES,
   replyDraftInput,
   replySendInput,
+  roleHolderInput,
   RESOURCE_SPECS,
   sendAskInput,
   sendEmailInput,
@@ -200,7 +203,7 @@ function contentSummary(resource: ContentResource, row: Record<string, unknown>)
   const spec = RESOURCE_SPECS[resource]
   const summary: Record<string, unknown> = { id: row.id, [spec.titleKey]: row[spec.titleKey] }
   for (const key of spec.summaryKeys) summary[key] = row[key]
-  for (const key of ['date', 'starts', 'published', 'placeholder', 'filled', 'inviteOnly', 'rsvpCount']) if (key in row) summary[key] = row[key]
+  for (const key of ['date', 'starts', 'published', 'placeholder', 'filled', 'inviteOnly', 'rsvpCount', 'holderCount']) if (key in row) summary[key] = row[key]
   return summary
 }
 
@@ -214,12 +217,12 @@ const CONTENT: readonly { resource: ContentResource; one: string; gate: string; 
   },
   { resource: 'hackathons', one: 'hackathon', gate: 'Needs Community.', notes: 'starts, ends and applyBy are yyyy-mm-dd; ends can’t be before starts.' },
   { resource: 'wins', one: 'win', gate: 'Needs Scouting.', notes: 'A hackathon result by a BU team. `position` orders the list (lower first). Win pages live at the project name.' },
-  { resource: 'board', one: 'board member', gate: 'Owners and admins only.', notes: '`position` orders the board page (lower first).' },
   {
     resource: 'roles',
     one: 'role',
-    gate: 'Owners and admins only.',
-    notes: 'A role whose `team` is "Board" is also an open seat on /board until filled. applyBy is yyyy-mm-dd or "" for open until filled.',
+    gate: 'Presidents, owners and admins only.',
+    notes:
+      'A role is a position in Proto and the one place its name lives. tier: president (full access, can make roles and assign people), board (on /board; `areas` are the parts of the portal it can change: partnerships, fund, community, scouting) or team (shared work only). Whoever holds it (add_role_holder) gets that access. Presidents and board roles make up /board; an open one (filled: false) shows there as a seat to apply for. applyBy is yyyy-mm-dd or "" for open until filled. headline, own, gets, firstMonth and fit are the pitch on its page.',
   },
 ]
 
@@ -250,7 +253,8 @@ const contentTools: ToolSpec[] = CONTENT.flatMap(({ resource, one, gate, notes }
   ] satisfies ToolSpec[]
 })
 
-const resourceArg = z.enum(['events', 'hackathons', 'wins', 'board', 'roles']).describe('Which kind of site content.')
+const RESOURCES = ['events', 'hackathons', 'wins', 'roles'] as const
+const resourceArg = z.enum(RESOURCES).describe('Which kind of site content.')
 
 // ---- The catalogue -----------------------------------------------------------------------------
 
@@ -588,11 +592,11 @@ const SPECS: ToolSpec[] = [
   {
     name: 'list_content',
     title: 'List site content',
-    description: 'Events, hackathons, wins, board members or roles, drafts included, in the site’s order. Each row comes as a summary (id, title, key fields, published); full: true returns every field.',
+    description: 'Events, hackathons, wins or roles, drafts included, in the site’s order. Each row comes as a summary (id, title, key fields, published); full: true returns every field.',
     input: z.object({ resource: resourceArg, full: z.boolean().optional() }),
     kind: 'read',
     run: async (args, api) => {
-      const resource = oneOf(args, 'resource', ['events', 'hackathons', 'wins', 'board', 'roles'] as const)
+      const resource = oneOf(args, 'resource', RESOURCES)
       const { items } = (await api.get(`/api/admin/content/${resource}`)) as { items: Record<string, unknown>[] }
       return { items: args.full === true ? items : items.map((row) => contentSummary(resource, row)) }
     },
@@ -600,19 +604,19 @@ const SPECS: ToolSpec[] = [
   {
     name: 'get_content',
     title: 'Get site content',
-    description: 'One event, hackathon, win, board member or role with every field, drafts included.',
+    description: 'One event, hackathon, win or role with every field, drafts included.',
     input: z.object({ resource: resourceArg, id: idSchema }),
     kind: 'read',
-    run: async (args, api) => ({ item: await contentRow(api, oneOf(args, 'resource', ['events', 'hackathons', 'wins', 'board', 'roles'] as const), idArg(args)) }),
+    run: async (args, api) => ({ item: await contentRow(api, oneOf(args, 'resource', RESOURCES), idArg(args)) }),
   },
   ...contentTools,
   {
     name: 'delete_content',
     title: 'Delete site content',
-    description: 'Delete an event, hackathon, win, board member or role from the site. To hide one instead, update it with published: false. Events and hackathons need Community, wins Scouting, board and roles full access.',
+    description: 'Delete an event, hackathon, win or role from the site. To hide one instead, update it with published: false. Events and hackathons need Community, wins Scouting, roles full access. Deleting a role takes everyone out of it.',
     input: z.object({ resource: resourceArg, id: idSchema }),
     kind: 'destructive',
-    run: (args, api) => api.send('DELETE', `/api/admin/content/${oneOf(args, 'resource', ['events', 'hackathons', 'wins', 'board', 'roles'] as const)}/${idArg(args)}`),
+    run: (args, api) => api.send('DELETE', `/api/admin/content/${oneOf(args, 'resource', RESOURCES)}/${idArg(args)}`),
   },
 
   // Events: RSVPs and guests
@@ -709,10 +713,85 @@ const SPECS: ToolSpec[] = [
   {
     name: 'set_role_filled',
     title: 'Mark role filled',
-    description: 'Mark a role filled (it leaves /roles and its form closes) or open again. Owners and admins only.',
+    description: 'Mark a role filled (it leaves /roles and its form closes) or open again. Adding someone to a role fills it already. Presidents, owners and admins only.',
     input: z.object({ roleId: idSchema, filled: z.boolean() }),
     kind: 'write',
     run: (args, api) => api.send('PATCH', `/api/admin/roles/${idArg(args, 'roleId')}/filled`, { filled: args.filled }),
+  },
+
+  // Who holds each role, and the team
+  {
+    name: 'list_role_holders',
+    title: 'Who holds a role',
+    description: 'Everyone in a role, with the name, photo and links /board shows for them. A holder with email null isn’t linked to a portal account yet.',
+    input: z.object({ roleId: idSchema }),
+    kind: 'read',
+    run: (args, api) => api.get(`/api/admin/roles/${idArg(args, 'roleId')}/holders`),
+  },
+  {
+    name: 'add_role_holder',
+    title: 'Put someone in a role',
+    description:
+      'Give someone a role: they get its access at once, and show on /board if it’s a president or board role. Send their email (someone not in the portal yet is added as team and emailed an invite), or just a name for someone without an account. Fills the role. Presidents, owners and admins only.',
+    input: z.object({ roleId: idSchema, ...roleHolderInput.shape }),
+    kind: 'write',
+    run: (args, api) => api.send('POST', `/api/admin/roles/${idArg(args, 'roleId')}/holders`, bodyOf(args, 'roleId')),
+  },
+  {
+    name: 'update_role_holder',
+    title: 'Change a role holder',
+    description: 'Link a holder to a portal account (email), or change the name, photo or links an unlinked holder shows. Presidents, owners and admins only.',
+    input: z.object({
+      roleId: idSchema,
+      holderId: idSchema,
+      email: z.string().optional().describe('Their portal email, or "" to unlink.'),
+      name: z.string().optional(),
+      photo: z.string().optional(),
+      links: z.array(z.object({ label: z.string(), href: z.string() })).optional(),
+      position: z.number().int().optional(),
+    }),
+    kind: 'write',
+    run: (args, api) => api.send('PATCH', `/api/admin/roles/${idArg(args, 'roleId')}/holders/${idArg(args, 'holderId')}`, bodyOf(args, 'roleId', 'holderId')),
+  },
+  {
+    name: 'remove_role_holder',
+    title: 'Take someone out of a role',
+    description:
+      'Take someone out of a role: they lose what it gave them and leave /board. They stay in the portal. Proto always keeps a president, and only an owner takes themselves off one. Presidents, owners and admins only.',
+    input: z.object({ roleId: idSchema, holderId: idSchema }),
+    kind: 'destructive',
+    run: (args, api) => api.send('DELETE', `/api/admin/roles/${idArg(args, 'roleId')}/holders/${idArg(args, 'holderId')}`),
+  },
+  {
+    name: 'get_team',
+    title: 'Team contact sheet',
+    description:
+      'Everyone in the portal and everyone holding a role: name, roles, what they can change, portal email, BU and personal email, phone, Discord and links. For "who’s on the team", "everyone’s emails", adding people to a drive or calendar. These are teammates’ own details: use them for Proto work only.',
+    kind: 'read',
+    run: (_args, api) => api.get('/api/admin/team'),
+  },
+  {
+    name: 'get_my_profile',
+    title: 'My profile',
+    description: 'The signed-in teammate’s own profile: what /board shows (display name, photo, headline, links) and how to reach them (BU email, personal email, phone, Discord).',
+    kind: 'read',
+    run: (_args, api) => api.get('/api/admin/profile'),
+  },
+  {
+    name: 'update_my_profile',
+    title: 'Update my profile',
+    description: 'Change the signed-in teammate’s own profile. Send only the fields to change; links are replaced whole.',
+    input: profileInput.partial(),
+    kind: 'write',
+    run: (args, api) => api.send('PATCH', '/api/admin/profile', args),
+  },
+  {
+    name: 'update_profile',
+    title: 'Update someone’s public profile',
+    description: 'Change the public half of a teammate’s profile (display name, photo, headline, links), e.g. to fix their /board photo. How to reach someone is theirs to set. Presidents, owners and admins only.',
+    input: z.object({ email: z.string().describe('Their portal email.') }).extend(publicProfileInput.partial().shape),
+    kind: 'write',
+    run: (args, api) => api.send('PATCH', `/api/admin/profiles/${encodeURIComponent(String(args.email ?? ''))}`, bodyOf(args, 'email')),
   },
   {
     name: 'delete_application',
@@ -1024,7 +1103,7 @@ const SPECS: ToolSpec[] = [
   {
     name: 'list_admins',
     title: 'Portal access',
-    description: 'Everyone who can use the portal, with level, areas and seat. Changing access is done in the portal’s Access page, not here.',
+    description: 'Everyone who can use the portal: what they can change now (level, areas), what the Access page sets by hand (baseLevel, baseAreas), and the roles they hold. Changing who has access is done in the portal’s Access page, not here; roles are changed with add_role_holder and remove_role_holder.',
     kind: 'read',
     run: (_args, api) => api.get('/api/admin/admins'),
   },
@@ -1109,7 +1188,8 @@ export const INSTRUCTIONS = `This is the admin portal of Proto, a BU-sponsored h
 
 How the data fits together:
 - People are members (signed up on the site, key "m12") and contacts, leads and alums (key "c4"). Orgs are companies, VCs, campus offices. The Pipeline holds deals with orgs. Interactions, follow-ups and intros hang off people, orgs and deals.
-- Site content is events, hackathons, wins, board members and roles; unpublished rows are drafts only the portal sees.
+- Site content is events, hackathons, wins and roles; unpublished rows are drafts only the portal sees.
+- Roles are every position in Proto (Co-President, Head of Community, Scout…), and the only place their names live. Holding one gives its access; president and board roles make up /board. get_team is the contact sheet.
 - Email: list emails (Compose) go to an audience; one-to-one conversations are the Inbox; asks are emails to someone we need something from. Claude drafts from Proto facts and never invents a fact; what it doesn't know it asks.
 
 Rules:

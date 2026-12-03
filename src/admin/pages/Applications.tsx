@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { Link, useRevalidator, useSearchParams } from 'react-router'
-import type { ApplicationStatus, RoleApplication } from '../../../shared/api'
+import type { ApplicationStatus, InviteEmail, RoleApplication } from '../../../shared/api'
 import { APPLICATION_STATUSES } from '../../../shared/constants'
 import { api } from '../../lib/api'
 import ui from '../admin.module.css'
@@ -254,6 +254,30 @@ function Entry({ entry, onSaved, onRoleFilled, onDelete }: EntryProps) {
     }
   }
 
+  // Puts them in the role: they get its access (and the portal, if they weren't in it), they show
+  // on the board page for a board role, and the role is marked filled. Undone on the role's page.
+  const giveRole = async () => {
+    if (saving || entry.roleId === null) return
+    const roleId = entry.roleId
+    setSaving('role')
+    setError('')
+    try {
+      const { emailed } = await api<{ emailed: InviteEmail | null; filled: boolean }>(`/admin/roles/${roleId}/holders`, { body: { email: entry.email } })
+      onRoleFilled(roleId, true)
+      toast({
+        text: `${first} holds ${entry.roleTitle} now`,
+        detail:
+          emailed === 'sent'
+            ? `They weren’t in the portal, so they’re added and we emailed them the sign-in link for ${entry.email}.`
+            : 'The role is marked filled. Change who holds it on the role’s page.',
+      })
+    } catch (failure) {
+      setError(toApiError(failure).message)
+    } finally {
+      setSaving(null)
+    }
+  }
+
   // Marks the role filled (or open again, from the undo). The role leaves /roles and the board page.
   const fillRole = async (filled: boolean, undo = true) => {
     if (saving || entry.roleId === null) return
@@ -313,11 +337,17 @@ function Entry({ entry, onSaved, onRoleFilled, onDelete }: EntryProps) {
       {entry.status === 'accepted' && entry.roleFilled === false && (
         <div className={styles.fill}>
           <p>
-            <strong>{entry.roleTitle}</strong> is still open on the site. Mark it filled to take it off the roles list and the board page.
+            <strong>{entry.roleTitle}</strong> is still open on the site. Put {first} in it to give them its access and take it off the roles list,
+            or just mark it filled.
           </p>
-          <button type="button" className={`${ui.button} ${ui.small}`} disabled={saving !== null || locked.disabled} title={locked.title} onClick={() => fillRole(true)}>
-            {saving === 'role' ? 'Saving…' : 'Mark role filled'}
-          </button>
+          <span className={styles.fillActions}>
+            <button type="button" className={`${ui.ghost} ${ui.small}`} disabled={saving !== null || locked.disabled} title={locked.title} onClick={() => fillRole(true)}>
+              Just mark filled
+            </button>
+            <button type="button" className={`${ui.primary} ${ui.small}`} disabled={saving !== null || locked.disabled} title={locked.title} onClick={giveRole}>
+              {saving === 'role' ? 'Saving…' : `Put ${first} in the role`}
+            </button>
+          </span>
         </div>
       )}
 

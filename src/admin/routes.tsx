@@ -36,6 +36,16 @@ export const adminRoutes: RouteObject[] = [
           { path: 'activity', lazy: () => import('./pages/Activity') },
           { path: 'activity/follow-ups', lazy: () => import('./pages/Activity') },
           { path: 'activity/intros', lazy: () => import('./pages/Activity') },
+          // The team: everyone in the portal and every role holder, with how to reach them.
+          { path: 'team', lazy: () => import('./pages/Team') },
+          // Your own profile: the card /board shows, and how the team reaches you.
+          {
+            path: 'profile',
+            lazy: {
+              loader: async () => (await loaders()).profileLoader,
+              Component: async () => (await import('./pages/Profile')).Component,
+            },
+          },
           // MCP tokens: connect Claude (or any MCP client) to the portal. A tab of Access.
           { path: 'admins/claude', lazy: () => import('./pages/Claude') },
           {
@@ -69,7 +79,13 @@ export const adminRoutes: RouteObject[] = [
           { path: 'hackathons/import', lazy: () => import('./pages/HackathonImport') },
           { path: 'wins/import', lazy: () => import('./pages/WinImport') },
           { path: 'events/import', lazy: () => import('./pages/EventImport') },
-          { path: 'board/interest', lazy: () => import('./pages/BoardInterest') },
+          // The board is whoever holds a president or board role now: its members are edited on
+          // Roles. Old links land there; board interest is a tab of Roles.
+          { path: 'roles/interest', lazy: () => import('./pages/BoardInterest') },
+          { path: 'board', loader: () => redirect('/admin/roles') },
+          { path: 'board/new', loader: () => redirect('/admin/roles/new') },
+          { path: 'board/interest', loader: () => redirect('/admin/roles/interest') },
+          { path: 'board/:id', loader: () => redirect('/admin/roles') },
           { path: 'roles/applications', lazy: () => import('./pages/Applications') },
           // events | hackathons | wins | board | roles; anything else is a 404 from the loader.
           {
