@@ -112,19 +112,23 @@
   }
 }
 
-/* Filled as far as the scroll has come through its step: in the step's colour while it's the one
-   being told, and back to white once it's behind, with its name. */
+/* Filled as far as the scroll has come through its step, in the step's colour all the way down;
+   once its stretch is full it turns white, the white its name has gone back to by then. The mix
+   is all colour or all white (it flips as the stretch fills), and the change is eased. Where
+   color-mix isn't known, the line keeps its colour. */
 .fill {
   position: absolute;
   inset: 0;
   background: var(--hue);
+  background: color-mix(in srgb, var(--ink-soft) calc(clamp(0, (var(--q, 0) - var(--k) - 0.999) * 1000, 1) * 100%), var(--hue));
   transform: scaleY(clamp(0, calc(var(--q, 0) - var(--k)), 1));
   transform-origin: top;
   transition: background-color 0.5s ease;
 }
 
-.step[data-past] .fill {
-  background: var(--ink-soft);
+/* The last step stays lit when it's full: there's nothing after it to hand over to. */
+.step:last-child .fill {
+  background: var(--hue);
 }
 
 [data-hue='frost'] {
