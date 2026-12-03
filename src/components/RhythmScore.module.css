@@ -147,6 +147,14 @@
   opacity: 0.4;
 }
 
+/* A phone: one beat under another, like everything else on the page there. Two across, a name
+   or a line that wrapped stood out of step with the one beside it. */
+@media (max-width: 560px) {
+  ol.steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* When it is, in its colour, under its name. */
 .when {
   margin: 0 0 10px;
