@@ -1,10 +1,27 @@
-// The journey, live: one scene in the field's glyphs, told in four stages as the section scrolls.
-// The same dots are a loose crowd (show up), pull into teams that turn around one idea (team up),
-// stack what they make brick by brick, keeping some and knocking some off (build), and launch it
-// over the people who came to watch (ship). Pure drawing: JourneyScene.tsx runs it.
+// The journey, live: one jigsaw in the field's glyphs, told in four stages as the section scrolls.
+// Show up: your piece, on its own, a quarter of a picture, the rest of the square only an outline
+// of where other pieces could go. Team up: three more pieces, each its own colour, come in from
+// the edges and click into place, and the picture is whole: the Proto mark, read off its own file,
+// so far only drawn in outline, a plan of it. Build: the cuts close, and the plan is built: a line
+// rises through it a week at a time, and under the line the mark is solid and white, the four
+// colours gone into one thing; halfway up a patch of what's built is torn out and done again; and
+// when it's done a light crosses it. Like Ship, Build is played on the clock, so it's seen being
+// built however the page got there. Ship: the square shrinks to a piece's size and flies up; a bigger puzzle
+// gathers under it, eight finished projects coming in from every side to leave one gap; the square
+// hangs over the gap, then drops in. The puzzle takes the knock, and lights up piece by piece out
+// from the gap, each figure running through the field's glyphs as the light gets to it; then its
+// cuts close, and it's one thing, a light crossing it now and then. Ship is played rather than
+// scrubbed: it runs on the clock once the story reaches it, so it's seen whole however fast the
+// page was scrolled.
+//
+// A piece going in is a click, drawn the way the rest of the landing lights things: the square
+// takes the knock and settles, a light runs from the middle along the piece's cuts and round its
+// outline, and the seams it closed throw a few sparks. With the last one in, the light runs along
+// every cut and round the whole square at once. Nothing spreads out in a ring.
+// Pure drawing: JourneyScene.tsx runs it.
 
 import { hash } from './glyphArt'
-import { FROST, drawAtlas, drawSprite, noise, type Atlas } from './glyphAtlas'
+import { FROST, GLYPH_HUES, drawAtlas, drawSprite, glyphOf, noise, type Atlas } from './glyphAtlas'
 
 export interface JourneyOptions {
   /** Reduced motion: whole stages only, each one a still picture. */
@@ -16,924 +33,883 @@ export interface JourneyScene {
   resize(): void
   /** Draws the frame at `now` (ms). */
   frame(now: number): void
-  /** The crowd walks in. */
+  /** Your piece arrives. */
   begin(): void
+  /** Back to the start at once, a new piece arriving: for the story going round again on its own. */
+  restart(): void
   /** Where the story is, 0–3: whole numbers are the stages, in between a change under way. */
   story(at: number): void
   /** The pointer at (x, y) in CSS pixels from the canvas's top left, or null when it leaves. */
   pointer(x: number | null, y?: number): void
-  /** A press: a wave out from it, and whatever is there answers (a team spins, a build is cut, one launches). */
+  /** A press: sparks where it landed, and the piece under it lifts with its outline lit. */
   tap(x: number, y: number): void
 }
 
 export const STAGES = 4
-const SHOW = 0
-const TEAM = 1
-const BUILD = 2
-const SHIP = 3
 
-/** Ramp glyphs by name (glyphArt's FINE_RAMP). */
-const G = { dot: 1, colon: 3, semi: 4, tick: 5, dash: 6, tilde: 7, plus: 9, star: 12, x: 13, o: 14, pct: 15, hash: 16, at: 17 } as const
-const SKY = 0
-const IRIS = 1
-const ROSE = 2
+const SKY = GLYPH_HUES.indexOf('sky')
+const IRIS = GLYPH_HUES.indexOf('iris')
+const ROSE = GLYPH_HUES.indexOf('rose')
+/** Each piece's colour: yours (white) at the top left, then the top right, bottom left, bottom right. */
+const PIECE_HUE = [FROST, SKY, IRIS, ROSE] as const
+/** Where the other three come in from, in square widths from home. */
+const FROM: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [1.15, -0.75],
+  [-1.15, 0.85],
+  [1.05, 0.95],
+]
+
+/** How long the light takes to run a piece's outline (s), and the knock a click gives the square. */
+const TRACE_S = 0.7
+const KNOCK_S = 0.3
+/**
+ * Build's timing, in seconds from when the story gets to it: the cuts close; then the mark is
+ * built from its foot up a week at a time, each week a quick rise and a rest; after a few weeks it
+ * stops while a patch is torn out and done again; and once it's built a light crosses it.
+ */
+const BUILD_JOIN = 0.35
+const BUILD_WEEKS = 6
+const BUILD_WEEK = 0.42
+const BUILD_RISE = 0.2
+const BUILD_REDO_AFTER = 3
+const BUILD_REDO = 0.7
+const BUILD_END = BUILD_JOIN + BUILD_WEEKS * BUILD_WEEK + BUILD_REDO
+const BUILD_SHEEN = 0.9
+const BUILD_FULL = BUILD_END + BUILD_SHEEN
+
+/** How far up the mark is built, 0–1, and which week it's in, `buildT` seconds into Build. */
+function builtTo(buildT: number): { level: number; week: number; redo: number } {
+  const t = buildT - BUILD_JOIN
+  if (t <= 0) return { level: 0, week: -1, redo: -1 }
+  const before = BUILD_REDO_AFTER * BUILD_WEEK
+  const run = t <= before ? t : Math.max(before, t - BUILD_REDO)
+  const week = Math.min(BUILD_WEEKS, Math.floor(run / BUILD_WEEK + 1e-6))
+  const level = Math.min(1, (week + ease((run - week * BUILD_WEEK) / BUILD_RISE)) / BUILD_WEEKS)
+  return { level, week, redo: t > before && t < before + BUILD_REDO ? (t - before) / BUILD_REDO : -1 }
+}
 
 /**
- * What each team builds, as bricks a row from the floor up. Every one is TEAM_SIZE bricks, one for
- * each of the team's dots. A brick is three glyphs wide with one between, and rows alternate so
- * the joints don't line up.
+ * Ship's timing, in seconds from when the story gets to it: the square's flight up to wait over
+ * the gap; the others setting off, each a little after the one before and taking this long to come
+ * in; then the drop, and the moment it lands. Going back, it runs out three times as fast.
  */
-const SHAPES: readonly (readonly number[])[] = [
-  [4, 4, 4, 4, 4, 4, 3, 3, 3, 3, 3, 2, 2, 2, 2, 1],
-  [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
-  [4, 3, 4, 3, 4, 3, 4, 3, 4, 3, 4, 3, 2, 2, 1, 1],
-  [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
-  [2, 2, 3, 3, 4, 4, 4, 4, 4, 4, 4, 3, 3, 2, 2],
-]
-const TEAM_SIZE = 48
-const ARMS = 3
-/** Glyphs a team's widest build takes, and the room a team wants around it. */
-const BUILD_CELLS = 15
-const ZONE_CELLS = 17
-
-interface Slot {
-  /** The brick's middle glyph, in glyphs from the build's middle column. */
-  dx: number
-  row: number
-}
-
-const SLOTS: readonly (readonly Slot[])[] = SHAPES.map((widths) =>
-  widths.flatMap((width, row) =>
-    Array.from({ length: width }, (_, brick) => ({ dx: -2 * width + 4 * brick + 2 + (row % 2 ? 1 : -1), row })),
-  ),
-)
-
-/** Seconds a build takes to go up, have its top knocked off and go up again. */
-const BUILD_PERIOD = 7.5
-/** How much of a build always stands; the rest is what gets tried, cut and tried again. */
-const KEEP = 0.45
-/** How long (as a share of the build) a brick takes to fall into its place. */
-const DROP = 0.06
-/** Seconds between one team's launches. */
-const SHIP_PERIOD = 8
-/** How far a dot can lag the rest when the scene changes stage, so the change sweeps across. */
-const STAGGER = 0.32
-/** Where each team's launch is in the still picture: one rising, one bursting, the rest waiting. */
-const STILL_SHIP = [0.66, 0.3, 0.8, 0.25, 0.35]
-const MAX_SPARKS = 240
-/** The glyph size the scene's distances and speeds were set at; bigger screens scale from it. */
-const BASE_CELL = 15
-/** Canvas pixels at most, so a big screen at 2x doesn't cost more than it shows. */
-const PIXEL_BUDGET = 4.5e6
-const TAU = Math.PI * 2
+const SHIP_LIFT = 0.6
+const SHIP_GATHER = 0.2
+const SHIP_GATHER_STEP = 0.085
+const SHIP_GATHER_EACH = 0.6
+const SHIP_DROP_AT = 1.7
+const SHIP_DROP = 0.3
+const SHIP_LAND = SHIP_DROP_AT + SHIP_DROP
+/** A spark's glyphs, as ramp values: a dot, a tick, a plus, a star. */
+const SPARK_GLYPHS = [0.06, 0.3, 0.53, 0.71] as const
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
-const smooth = (v: number) => {
-  const x = clamp01(v)
+const ease = (q: number) => {
+  const x = clamp01(q)
   return x * x * (3 - 2 * x)
 }
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 const frac = (v: number) => v - Math.floor(v)
 
-/** A build's colour by height, as the field runs: sky at the foot, iris, then rose at the top. */
-const bandHue = (row: number, rows: number) => (row < rows * 0.34 ? SKY : row < rows * 0.67 ? IRIS : ROSE)
+/**
+ * The cut: four quarters of a square, each with one knob into a neighbour and one socket for
+ * another's, so each piece fits only where it goes. Knobs are [piece, centre u, centre v], the
+ * square being 1 on a side.
+ */
+const KNOB = 0.085
+const KNOBS: readonly (readonly [number, number, number])[] = [
+  [0, 0.5 + KNOB * 0.7, 0.25],
+  [1, 0.75, 0.5 + KNOB * 0.7],
+  [3, 0.5 - KNOB * 0.7, 0.75],
+  [2, 0.25, 0.5 - KNOB * 0.7],
+]
 
-/** One dot as a stage places it. */
-interface Place {
-  x: number
-  y: number
-  glyph: number
-  hue: number
-  alpha: number
-  glow: number
-  white: number
-  /** How much it's a brick (three glyphs wide) rather than a dot. */
-  brick: number
-  /** In the build stage, whether it's laid. */
-  laid: boolean
+/** Which piece (u, v) is on, or -1 off the square. */
+function owner(u: number, v: number): number {
+  if (u < 0 || v < 0 || u > 1 || v > 1) return -1
+  for (const [piece, ku, kv] of KNOBS) if (Math.hypot(u - ku, v - kv) < KNOB) return piece
+  return (v < 0.5 ? 0 : 2) + (u < 0.5 ? 0 : 1)
 }
 
-const place = (): Place => ({ x: 0, y: 0, glyph: 0, hue: 0, alpha: 0, glow: 0, white: 0, brick: 0, laid: false })
-
-interface Spark {
-  x: number
-  y: number
-  vx: number
-  vy: number
-  fall: number
-  life: number
-  span: number
-  hue: number
+/** A picture: how much ink is at (u, v), 0–1. */
+type Picture = (u: number, v: number) => number
+const stroke = (distance: number) => clamp01(1 - distance / 0.07)
+function toSegment(u: number, v: number, ax: number, ay: number, bx: number, by: number) {
+  const dx = bx - ax
+  const dy = by - ay
+  const along = clamp01(((u - ax) * dx + (v - ay) * dy) / (dx * dx + dy * dy))
+  return Math.hypot(u - ax - along * dx, v - ay - along * dy)
 }
+/** A ring, the field's own figure: what the pieces make if the Proto mark can't be read. */
+const RING: Picture = (u, v) => stroke(Math.abs(Math.hypot(u - 0.5, v - 0.5) - 0.28))
 
-interface Wave {
+/**
+ * What the four pieces make, two ways: `plan`, its outline, which is all they carry until it's
+ * built, and `solid`, the thing itself. With where it sits on the square (the build rises from its
+ * foot to its top, across its width) and a spot low down on it, for the patch that's done again.
+ */
+interface Figure {
+  plan: Picture
+  solid: Picture
+  left: number
+  right: number
+  top: number
+  bottom: number
+  redo: readonly [number, number]
+}
+const RING_FIGURE: Figure = { plan: RING, solid: RING, left: 0.19, right: 0.81, top: 0.19, bottom: 0.81, redo: [0.5, 0.78] }
+
+/** The Proto mark's file, the grid it's read onto, and how much of the square it's set across. */
+const MARK_FILE = '/proto-seal.svg'
+const MARK_GRID = 128
+const MARK_SPAN = 0.7
+
+/**
+ * The project's figure: the Proto mark, a part of it on each piece. Its path is filled on a small
+ * canvas and softened twice: a cell or so for the solid mark, so its edge runs down the ramp the
+ * way a drawn line's does, and a little more for the plan, whose line is where that softer one is
+ * half there. Fitted to the middle of the square. Resolves null if the file can't be read.
+ */
+async function loadMark(): Promise<Figure | null> {
+  try {
+    const response = await fetch(MARK_FILE)
+    if (!response.ok) return null
+    const svg = new DOMParser().parseFromString(await response.text(), 'image/svg+xml')
+    const shape = svg.querySelector('path')?.getAttribute('d')
+    const box = svg.documentElement.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number) ?? []
+    const [left, top, width, height] = box
+    if (!shape || left === undefined || top === undefined || !width || !height) return null
+
+    const n = MARK_GRID
+    const canvas = document.createElement('canvas')
+    canvas.width = n
+    canvas.height = n
+    const context = canvas.getContext('2d', { willReadFrequently: true })
+    if (!context) return null
+    const scale = n / Math.max(width, height)
+    context.setTransform(scale, 0, 0, scale, -left * scale, -top * scale)
+    context.fillStyle = '#fff'
+    context.fill(new Path2D(shape), 'evenodd')
+    const pixels = context.getImageData(0, 0, n, n).data
+
+    // How much of it is there, and where it sits on the grid.
+    const solid = new Float32Array(n * n)
+    const found = { x0: n, y0: n, x1: -1, y1: -1 }
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        const a = pixels[(y * n + x) * 4 + 3]! / 255
+        solid[y * n + x] = a
+        if (a < 0.5) continue
+        found.x0 = Math.min(found.x0, x)
+        found.y0 = Math.min(found.y0, y)
+        found.x1 = Math.max(found.x1, x)
+        found.y1 = Math.max(found.y1, y)
+      }
+    }
+    if (found.x1 < 0) return null
+
+    // Softened: each cell the average of the few round it, across and then down.
+    const softened = (reach: number) => {
+      const across = new Float32Array(n * n)
+      const soft = new Float32Array(n * n)
+      for (let y = 0; y < n; y++) {
+        for (let x = 0; x < n; x++) {
+          let sum = 0
+          for (let d = -reach; d <= reach; d++) sum += solid[y * n + Math.min(n - 1, Math.max(0, x + d))]!
+          across[y * n + x] = sum / (reach * 2 + 1)
+        }
+      }
+      for (let y = 0; y < n; y++) {
+        for (let x = 0; x < n; x++) {
+          let sum = 0
+          for (let d = -reach; d <= reach; d++) sum += across[Math.min(n - 1, Math.max(0, y + d)) * n + x]!
+          soft[y * n + x] = sum / (reach * 2 + 1)
+        }
+      }
+      return soft
+    }
+    const fine = softened(2)
+    const wide = softened(4)
+
+    // Its longer side set MARK_SPAN of the square across, its middle on the square's.
+    const per = Math.max(found.x1 - found.x0 + 1, found.y1 - found.y0 + 1) / MARK_SPAN
+    const midX = (found.x0 + found.x1 + 1) / 2
+    const midY = (found.y0 + found.y1 + 1) / 2
+    const read = (grid: Float32Array) => {
+      const at = (x: number, y: number) => (x < 0 || y < 0 || x >= n || y >= n ? 0 : grid[y * n + x]!)
+      return (u: number, v: number) => {
+        const gx = midX + (u - 0.5) * per - 0.5
+        const gy = midY + (v - 0.5) * per - 0.5
+        const x = Math.floor(gx)
+        const y = Math.floor(gy)
+        const fx = gx - x
+        const fy = gy - y
+        const here = at(x, y) * (1 - fx) + at(x + 1, y) * fx
+        const below = at(x, y + 1) * (1 - fx) + at(x + 1, y + 1) * fx
+        return clamp01(here * (1 - fy) + below * fy)
+      }
+    }
+    const whole = read(fine)
+    const edge = read(wide)
+    const toU = (x: number) => 0.5 + (x - midX) / per
+    const toV = (y: number) => 0.5 + (y - midY) / per
+
+    // A spot on the mark a quarter of the way up it: where the patch is torn out and done again.
+    const low = Math.round(found.y1 - (found.y1 - found.y0) * 0.25)
+    const spot = { x: Math.round(midX), reach: n }
+    for (let x = found.x0; x <= found.x1; x++) {
+      if (solid[low * n + x]! < 0.5 || Math.abs(x - midX) >= spot.reach) continue
+      spot.x = x
+      spot.reach = Math.abs(x - midX)
+    }
+    return {
+      plan: (u, v) => clamp01((1 - Math.abs(2 * edge(u, v) - 1)) * 1.7),
+      solid: whole,
+      left: toU(found.x0),
+      right: toU(found.x1 + 1),
+      top: toV(found.y0),
+      bottom: toV(found.y1 + 1),
+      redo: [toU(spot.x + 0.5), toV(low + 0.5)],
+    }
+  } catch {
+    return null
+  }
+}
+const CHEVRON: Picture = (u, v) => stroke(Math.min(toSegment(u, v, 0.34, 0.24, 0.66, 0.5), toSegment(u, v, 0.66, 0.5, 0.34, 0.76)))
+const BAR: Picture = (u, v) => stroke(toSegment(u, v, 0.24, 0.5, 0.76, 0.5))
+const DIAMOND: Picture = (u, v) => stroke(Math.abs(Math.abs(u - 0.5) + Math.abs(v - 0.5) - 0.28))
+const PLUS: Picture = (u, v) => stroke(Math.min(toSegment(u, v, 0.5, 0.24, 0.5, 0.76), toSegment(u, v, 0.24, 0.5, 0.76, 0.5)))
+const SLASH: Picture = (u, v) => stroke(toSegment(u, v, 0.28, 0.72, 0.72, 0.28))
+const DOT: Picture = (u, v) => stroke(Math.max(0, Math.hypot(u - 0.5, v - 0.5) - 0.12))
+const TRIANGLE: Picture = (u, v) =>
+  stroke(Math.min(toSegment(u, v, 0.5, 0.26, 0.76, 0.72), toSegment(u, v, 0.76, 0.72, 0.24, 0.72), toSegment(u, v, 0.24, 0.72, 0.5, 0.26)))
+const WAVE: Picture = (u, v) => (u < 0.2 || u > 0.8 ? 0 : stroke(Math.abs(v - 0.5 - 0.12 * Math.sin((u - 0.5) * 11))))
+
+/**
+ * Ship's bigger puzzle: three by three, cut like the first (a knob across every seam, each way
+ * chosen once), every place a finished project with its own figure and colour but one, the middle
+ * right, the gap this one goes into.
+ */
+const BIG = 3
+const GAP = 5
+const BIG_KNOB = KNOB / BIG
+const BIG_KNOBS: readonly (readonly [number, number, number])[] = (() => {
+  const knobs: [number, number, number][] = []
+  for (let ty = 0; ty < BIG; ty++) {
+    for (let tx = 0; tx < BIG; tx++) {
+      const here = ty * BIG + tx
+      if (tx < BIG - 1) {
+        const out = hash(tx * 7 + 1, ty * 3 + 5) < 0.5 ? 1 : -1
+        knobs.push([out > 0 ? here : here + 1, (tx + 1) / BIG + out * BIG_KNOB * 0.7, (ty + 0.5) / BIG])
+      }
+      if (ty < BIG - 1) {
+        const out = hash(tx * 5 + 9, ty * 11 + 2) < 0.5 ? 1 : -1
+        knobs.push([out > 0 ? here : here + BIG, (tx + 0.5) / BIG, (ty + 1) / BIG + out * BIG_KNOB * 0.7])
+      }
+    }
+  }
+  return knobs
+})()
+function bigOwner(u: number, v: number): number {
+  if (u < 0 || v < 0 || u > 1 || v > 1) return -1
+  for (const [piece, ku, kv] of BIG_KNOBS) if (Math.hypot(u - ku, v - kv) < BIG_KNOB) return piece
+  return Math.min(BIG - 1, Math.floor(v * BIG)) * BIG + Math.min(BIG - 1, Math.floor(u * BIG))
+}
+/** The order the others come in: the middle, then round the outside, the last one beside the gap. */
+const GATHER_ORDER = [4, 8, 7, 6, 3, 0, 1, 2] as const
+/** The others' figures, place by place (the gap's is whatever this one brings: see `figure`). */
+const BIG_PICTURES: readonly Picture[] = [BAR, CHEVRON, DIAMOND, PLUS, SLASH, RING, DOT, TRIANGLE, WAVE]
+
+interface Cell {
+  u: number
+  v: number
+  piece: number
+  /** On the piece's own outline (beside the square's edge or another piece). */
+  edge: boolean
+  /** On a cut: the cell beside it to the right or below is another piece's, so a gap is left. */
+  cut: boolean
+  col: number
+  row: number
   x: number
   y: number
-  at: number
 }
 
 export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOptions): JourneyScene | null {
   const context = canvas.getContext('2d')
   if (!context) return null
+  const ctx = context
   const { still } = options
-
-  const size = { width: 0, height: 0, dpr: 1, cellW: 0, cellH: 0, cols: 0, rows: 0, unit: 1 }
+  const size = { width: 0, height: 0, dpr: 1, cellW: 0, cellH: 0 }
+  /** The square's size and middle, and the bigger puzzle's: its size and, cell by cell, its cut. */
+  const layout = {
+    side: 0,
+    cx: 0,
+    cy: 0,
+    big: { side: 0, cols: 0, rows: 0, piece: new Int8Array(0), edge: new Uint8Array(0), cut: new Uint8Array(0) },
+  }
   let atlas: Atlas | null = null
-
-  // The layout: the floor's row, each team's room and middle column, and where it turns.
-  const geo = { floorRow: 0, floorY: 0, zoneW: 0, teams: 0, cx: [] as number[], tx: [] as number[], ty: [] as number[], reach: 0 }
-
-  // The dots: whose team each is in (-1 for the crowd that stays loose), its place in it, three
-  // evenly spread seeds, and the push the pointer gives it, easing back.
-  let count = 0
-  let team = new Int8Array(0)
-  let member = new Uint8Array(0)
-  let seedA = new Float32Array(0)
-  let seedB = new Float32Array(0)
-  let seedC = new Float32Array(0)
-  let ox = new Float32Array(0)
-  let oy = new Float32Array(0)
-  let vx = new Float32Array(0)
-  let vy = new Float32Array(0)
-  let px = new Float32Array(0)
-  let py = new Float32Array(0)
-  let laid = new Uint8Array(0)
-  // Where each dot was drawn last frame, and how fast it's going, for its trail.
-  let qx = new Float32Array(0)
-  let qy = new Float32Array(0)
-  let tvx = new Float32Array(0)
-  let tvy = new Float32Array(0)
-
-  // Per team: how far round it has turned, a spin from a tap, where its build and launch are.
-  const angle = new Float32Array(5)
-  const spin = new Float32Array(5)
-  const buildShift = new Float32Array(5)
-  const shipShift = new Float32Array(5)
-  const progress = new Float32Array(5)
-  const phase = new Float32Array(5)
-  const cheer = new Float32Array(5)
-  const cutting = new Uint8Array(5)
-
-  // The frame's glyphs, a cell each: the heaviest dot in a cell sets its glyph and colour.
-  let stamp = new Uint32Array(0)
-  let touched = new Int32Array(0)
-  let gGlyph = new Uint8Array(0)
-  let gHue = new Uint8Array(0)
-  let gAlpha = new Float32Array(0)
-  let gGlow = new Float32Array(0)
-  let gWhite = new Float32Array(0)
-  let touchedCount = 0
-  let frameNo = 0
-
-  const sparks: Spark[] = []
-  const waves: Wave[] = []
-  const random = (() => {
-    let seed = 11
-    return () => {
-      seed = (seed * 16807) % 2147483647
-      return (seed - 1) / 2147483646
-    }
-  })()
-
   const state = {
-    time: 0,
+    target: 0,
+    at: 0,
+    t: 0,
     last: 0,
     begun: still,
-    arriveAt: 0,
-    at: 0,
-    target: 0,
-    pointerOn: false,
-    pointerX: 0,
-    pointerY: 0,
-    /** The pointer's pull on the crowd's depth, -1 to 1 each way, easing after it. */
-    parX: 0,
-    parY: 0,
+    beganAt: -10,
+    px: null as number | null,
+    py: 0,
+    /** Lights running a piece's outline (every piece's, for -1) out from (u, v) on the square. */
+    traces: [] as { piece: number; u: number; v: number; t: number }[],
+    /** Sparks: thrown from (x, y) by (dx, dy), each its own glyph and colour. */
+    sparks: [] as { x: number; y: number; dx: number; dy: number; t: number; life: number; glyph: number; hue: number }[],
+    snapped: [true, false, false, false],
+    snapAt: [-10, -10, -10, -10],
+    liftAt: [-10, -10, -10, -10],
+    /** How far through Build's telling it is, in seconds (see BUILD_JOIN and the rest), and its week. */
+    buildT: 0,
+    buildWeek: -1,
+    /** How far through Ship's telling it is, in seconds (see SHIP_LIFT and the rest). */
+    shipT: 0,
+    /** When the finished square landed in the gap, or -1 before. */
+    landAt: -1,
+    /** When each place in the bigger puzzle was last pressed, and when its piece came to rest. */
+    pressAt: new Float32Array(BIG * BIG).fill(-10),
+    seatAt: new Float32Array(BIG * BIG).fill(-10),
+    seated: new Uint8Array(BIG * BIG),
+    /** Where the square has just been, newest last, for the lines it trails as it flies. */
+    wake: [] as { x: number; y: number; side: number; t: number }[],
   }
 
-  /** How much of a stage is on screen: 1 on it, falling to 0 a stage away. */
-  const presence = (stage: number) => clamp01(1 - Math.abs(state.at - stage))
-
-  function layout() {
-    const { width, height, cellW, cellH } = size
-    const teams = Math.max(2, Math.min(SHAPES.length, Math.floor(width / (ZONE_CELLS * cellW))))
-    geo.teams = teams
-    geo.zoneW = width / teams
-    geo.floorRow = size.rows - 5
-    geo.floorY = geo.floorRow * cellH
-    geo.cx = Array.from({ length: teams }, (_, j) => Math.round(((j + 0.5) * geo.zoneW) / cellW) * cellW)
-    // Turning, the teams stand in two rows, so each has room for its arms.
-    const top = Math.ceil(teams / 2)
-    geo.tx = Array.from({ length: teams }, (_, j) => (j < top ? (j + 0.5) / top : (j - top + 0.5) / (teams - top)) * width)
-    geo.ty = Array.from({ length: teams }, (_, j) => height * (j < top ? 0.27 : 0.62))
-    geo.reach = Math.min((width / top) * 0.36, height * 0.16)
-
-    const crowd = teams * 34
-    const total = teams * TEAM_SIZE + crowd
-    if (total !== count) {
-      count = total
-      team = new Int8Array(total)
-      member = new Uint8Array(total)
-      seedA = new Float32Array(total)
-      seedB = new Float32Array(total)
-      seedC = new Float32Array(total)
-      ox = new Float32Array(total)
-      oy = new Float32Array(total)
-      vx = new Float32Array(total)
-      vy = new Float32Array(total)
-      px = new Float32Array(total)
-      py = new Float32Array(total)
-      laid = new Uint8Array(total)
-      qx = new Float32Array(total)
-      qy = new Float32Array(total)
-      tvx = new Float32Array(total)
-      tvy = new Float32Array(total)
-      for (let i = 0; i < total; i++) {
-        const inTeam = i < teams * TEAM_SIZE
-        team[i] = inTeam ? Math.floor(i / TEAM_SIZE) : -1
-        member[i] = inTeam ? i % TEAM_SIZE : i - teams * TEAM_SIZE
-        // Evenly spread sequences, not random ones: no clumps and no holes in the crowd.
-        seedA[i] = frac(i * 0.618034 + 0.13)
-        seedB[i] = frac(i * 0.754878 + 0.41)
-        seedC[i] = frac(i * 0.56984 + 0.07)
-      }
-    }
-
-    const cells = size.cols * size.rows
-    if (stamp.length !== cells) {
-      stamp = new Uint32Array(cells)
-      touched = new Int32Array(cells)
-      gGlyph = new Uint8Array(cells)
-      gHue = new Uint8Array(cells)
-      gAlpha = new Float32Array(cells)
-      gGlow = new Float32Array(cells)
-      gWhite = new Float32Array(cells)
-    }
-  }
+  /**
+   * The bigger puzzle's places, worked out once a frame: how far each has come in and from where,
+   * how lit it is for good, the flash on it just now, and how far its figure is still running
+   * through glyphs.
+   */
+  const bigIn = new Float32Array(BIG * BIG)
+  const bigX = new Float32Array(BIG * BIG)
+  const bigY = new Float32Array(BIG * BIG)
+  const bigWhole = new Float32Array(BIG * BIG)
+  const bigFlash = new Float32Array(BIG * BIG)
+  const bigRun = new Float32Array(BIG * BIG)
+  /**
+   * What the four pieces make: the Proto mark once it's read (the ring if it can't be), and until
+   * then nothing, so the pieces never show one figure and change to another.
+   */
+  let figure: Figure | null = null
+  void loadMark().then((mark) => {
+    figure = mark ?? RING_FIGURE
+    if (still) render()
+  })
 
   function resize() {
     const width = canvas.clientWidth
     const height = canvas.clientHeight
     if (!width || !height) return
-    // Sharp up to 2x, within a budget of pixels on a big screen.
-    const dpr = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(PIXEL_BUDGET / (width * height)))
     size.width = width
     size.height = height
-    size.dpr = Math.max(1, dpr)
-    // The glyphs grow with the scene, by its width and its height, so a bigger screen shows the
-    // same picture bigger rather than more empty room around it.
-    size.cellH = Math.max(11, Math.min(26, width / 34, height / 38))
+    size.dpr = Math.min(2, window.devicePixelRatio || 1)
+    size.cellH = Math.max(10, Math.min(22, width / 50, height / 44))
     size.cellW = size.cellH * 0.6
-    size.unit = size.cellH / BASE_CELL
-    size.cols = Math.ceil(width / size.cellW)
-    size.rows = Math.floor(height / size.cellH)
     canvas.width = Math.round(width * size.dpr)
     canvas.height = Math.round(height * size.dpr)
-    layout()
-    step(0)
     const family = getComputedStyle(canvas).fontFamily || 'monospace'
-    atlas = drawAtlas(`${size.cellH}px ${family}`, size.cellW, size.cellH, size.dpr, Math.min(12, Math.max(3, size.cellH * 0.6)))
-    draw(0)
-  }
-
-  /** A team's build, 0–1: up from KEEP, held, then the top knocked back down to KEEP. */
-  function buildAt(j: number): number {
-    if (still) return 0.92
-    const u = frac((state.time + buildShift[j]!) / BUILD_PERIOD + j * 0.29)
-    if (u < 0.78) return KEEP + (1 - KEEP) * smooth(u / 0.78)
-    if (u < 0.84) return 1
-    return 1 - (1 - KEEP) * ((u - 0.84) / 0.16)
-  }
-
-  /** Where a team is in its launch, 0–1: rebuilt on the pad, waiting, shaking, rising, bursting. */
-  function shipAt(j: number): number {
-    if (still) return STILL_SHIP[j] ?? 0.3
-    return frac((state.time + shipShift[j]!) / SHIP_PERIOD + j / geo.teams)
-  }
-
-  /** A spark, its speeds given at the base glyph size and scaled to the scene's. */
-  /** How far a build of `rows` rises before it bursts: up to where its top stays in the scene. */
-  function liftOf(rows: number): number {
-    const half = (rows * size.cellH) / 2
-    return Math.max(0, geo.floorY - half - Math.max(size.height * 0.2, half + size.cellH * 2))
-  }
-
-  function spark(x: number, y: number, vx0: number, vy0: number, hue: number, span: number, fall = 0) {
-    if (sparks.length >= MAX_SPARKS) return
-    const u = size.unit
-    sparks.push({ x, y, vx: vx0 * u, vy: vy0 * u, fall: fall * u, life: span, span, hue })
-  }
-
-  /** Places dot i as `stage` has it now. */
-  function put(stage: number, i: number, o: Place) {
-    const t = state.time
-    const { width: W, height: H, cellW, cellH } = size
-    const a = seedA[i]!
-    const b = seedB[i]!
-    const c = seedC[i]!
-    const j = team[i]!
-    const k = member[i]!
-    o.brick = 0
-    o.white = 0
-    o.laid = false
-
-    // The crowd, loose: everyone at the start, and the ones not on a team yet once teams form. They
-    // stand in threes, talking, each three at its own depth: nearer ones bigger and brighter, and
-    // the pointer shifts the depths a little against each other.
-    if (stage === SHOW || (stage === TEAM && j < 0)) {
-      const unit = size.unit
-      const g = Math.floor(i / 3)
-      const ga = frac(g * 0.618034 + 0.13)
-      const gb = frac(g * 0.754878 + 0.41)
-      const gc = frac(g * 0.56984 + 0.07)
-      const depth = hash(g, 61)
-      const shift = depth - 0.4
-      const gx = W * (0.05 + 0.9 * ga) + 18 * unit * Math.sin(t * 0.27 + gc * TAU) + state.parX * shift * 30 * unit
-      const gy = H * (0.47 + (gb + gc - 1) * 0.38) + 11 * unit * Math.cos(t * 0.23 + gb * TAU) + state.parY * shift * 20 * unit
-      const seat = ((i % 3) * TAU) / 3 + g + t * 0.35 * (g % 2 ? 1 : -1)
-      const r = cellH * (0.85 + 0.15 * Math.sin(t * 1.3 + i))
-      o.x = gx + Math.cos(seat) * r * 1.5
-      o.y = gy + Math.sin(seat) * r * 0.8
-      o.hue = i % 3
-      if (stage === TEAM) {
-        o.glyph = depth > 0.5 ? G.colon : G.dot
-        o.alpha = 0.16 + 0.18 * depth
-        o.glow = 0
-      } else {
-        o.glyph = depth > 0.62 ? G.o : depth > 0.3 ? (hash(i, 5) < 0.6 ? G.o : G.plus) : G.colon
-        o.alpha = 0.3 + 0.6 * depth
-        o.glow = depth > 0.62 ? 0.3 : 0.04
-      }
-      return
-    }
-
-    // The crowd under the floor: people walking between the builds, then the ones who came to watch.
-    if (j < 0) {
-      const row = geo.floorRow + 1 + Math.floor(b * 3)
-      o.hue = i % 3
-      o.glyph = G.o
-      if (stage === BUILD) {
-        const span = W + 60
-        const speed = (16 + 26 * hash(i, 11)) * size.unit * (c < 0.5 ? 1 : -1)
-        o.x = (((a * span + speed * t) % span) + span) % span - 30
-        o.y = (row + 0.5) * cellH
-        const edge = clamp01(Math.min(o.x + 30, W + 30 - o.x) / 40)
-        o.alpha = (0.3 + 0.25 * hash(i, 7)) * edge
-        o.glow = 0.08
-        return
-      }
-      o.x = W * (0.02 + 0.96 * a)
-      let lit = 0
-      for (let other = 0; other < geo.teams; other++) {
-        lit += cheer[other]! * Math.exp(-(((o.x - geo.cx[other]!) / (geo.zoneW * 0.8)) ** 2))
-      }
-      lit = Math.min(1, lit)
-      o.y = (row + 0.5) * cellH - lit * cellH * 0.9 * Math.max(0, Math.sin(t * 10 + i * 1.7))
-      o.glyph = lit > 0.45 && hash(i, Math.floor(t * 6)) > 0.7 ? G.star : G.o
-      o.alpha = 0.4 + 0.5 * lit
-      o.glow = 0.08 + 0.6 * lit
-      return
-    }
-
-    // A team turning around its idea: three arms, one for each kind of work.
-    if (stage === TEAM) {
-      const arm = k % ARMS
-      const along = Math.floor(k / ARMS)
-      const last = TEAM_SIZE / ARMS - 1
-      const reach = geo.reach * (1 + 0.05 * Math.sin(t * 1.6 + j * 2))
-      const r = reach * (0.14 + (0.86 * along) / last)
-      const turn = angle[j]! + (arm * TAU) / ARMS + along * 0.15
-      o.x = geo.tx[j]! + Math.cos(turn) * r
-      o.y = geo.ty[j]! + Math.sin(turn) * r
-      o.glyph = along === last ? G.star : along % 2 ? G.plus : G.o
-      o.hue = arm
-      o.alpha = 0.95
-      // Every so often a light runs out from the idea along the arms, with the ring around it.
-      const front = frac(t * 0.38 + j * 0.29) * (last + 4)
-      const lit = Math.exp(-((along - front) ** 2) / 2)
-      o.glow = 0.3 + 0.35 * (1 - along / last) + 0.45 * lit
-      o.white = 0.35 * lit
-      return
-    }
-
-    const shape = j % SHAPES.length
-    const slots = SLOTS[shape]!
-    const slot = slots[k]!
-    const rows = SHAPES[shape]!.length
-    const sx = geo.cx[j]! + (slot.dx + 0.5) * cellW
-    const sy = (geo.floorRow - 1 - slot.row + 0.5) * cellH
-    const share = (k + 0.5) / TEAM_SIZE
-    o.hue = bandHue(slot.row, rows)
-    o.x = sx
-    o.y = sy
-    o.glyph = G.hash
-    o.brick = 1
-    o.alpha = 1
-
-    if (stage === BUILD) {
-      const p = progress[j]!
-      const down = clamp01((p - share) / DROP)
-      if (down >= 1) {
-        // Laid: the newest bricks still warm.
-        const fresh = clamp01(1 - (p - share) / 0.14)
-        // A line of light runs up the build now and then, checking it.
-        const scan = frac(t * 0.21 + j * 0.37) * (rows + 10) - 4
-        const checked = Math.exp(-((slot.row - scan) ** 2) / 1.4)
-        o.glow = 0.22 + 0.55 * fresh + 0.35 * checked
-        o.white = 0.22 * fresh + 0.3 * checked
-        o.laid = true
-        return
-      }
-      // Not yet laid: a part circling over the top of the build with the rest, then falling into
-      // its place. Knocked off, it flashes as it goes back up.
-      const front = slots[Math.min(TEAM_SIZE - 1, Math.floor(p * TEAM_SIZE))]!.row
-      const frontY = (geo.floorRow - 1 - front) * cellH
-      const round = t * 1.1 * (j % 2 ? -1 : 1) + k * 2.39996
-      const near = (Math.sin(round) + 1) / 2
-      const wx = geo.cx[j]! + Math.cos(round) * (BUILD_CELLS / 2) * cellW
-      const wy = frontY - 3.4 * cellH + Math.sin(round) * 1.1 * cellH
-      const fall = down * down
-      o.x = lerp(wx, sx, fall)
-      o.y = lerp(wy, sy, fall)
-      o.glyph = down > 0.5 ? G.hash : near > 0.5 ? G.x : G.plus
-      o.brick = down
-      o.alpha = lerp(0.35 + 0.5 * near, 1, down)
-      o.glow = 0.25 + 0.35 * near
-      o.white = cutting[j] ? 0.45 * (1 - down) * clamp01(down * 4) : 0
-      return
-    }
-
-    // Ship: rebuilt on the pad, a wait, a shake, up, and a burst over the crowd.
-    const towerH = rows * cellH
-    const padY = geo.floorY - towerH / 2
-    const lift = liftOf(rows)
-    const u = phase[j]!
-    o.glow = 0.4
-    if (u < 0.14) {
-      const down = clamp01((u - 0.12 * share) / 0.02)
-      o.y = sy - (1 - down) * (1 - down) * 5 * cellH
-      o.alpha = down
-    } else if (u < 0.42) {
-      o.glow = 0.4 + 0.15 * Math.sin(t * 3 + k * 0.7)
-    } else if (u < 0.5) {
-      const shake = (u - 0.42) / 0.08
-      o.x += (hash(k, Math.floor(t * 28)) - 0.5) * 3 * size.unit * shake
-      o.glow = 0.5 + 0.5 * shake
-      o.white = 0.2 * shake
-    } else if (u < 0.72) {
-      const rise = (u - 0.5) / 0.22
-      o.y -= lift * rise ** 2.2
-      o.x += Math.sin(rise * 8 + j) * 1.5
-      o.glow = 0.95
-      o.white = 0.15
-    } else if (u < 0.97) {
-      const burst = (u - 0.72) / 0.25
-      const seconds = burst * 0.25 * SHIP_PERIOD
-      const dx = sx - geo.cx[j]!
-      const dy = sy - padY
-      const length = Math.hypot(dx, dy) || 1
-      const bend = (hash(k, 13) - 0.5) * 0.8
-      const ux = dx / length
-      const uy = dy / length
-      const speed = (90 + 150 * hash(k, 17)) * size.unit * (1 - 0.35 * burst)
-      o.x = sx + (ux * Math.cos(bend) - uy * Math.sin(bend)) * speed * seconds * 0.8
-      o.y = sy - lift + (ux * Math.sin(bend) + uy * Math.cos(bend)) * speed * seconds + 60 * size.unit * seconds * seconds
-      const fade = 1 - burst
-      o.glyph = fade > 0.75 ? G.star : fade > 0.5 ? G.plus : fade > 0.25 ? G.tick : G.dot
-      o.brick = clamp01(1 - burst * 5)
-      o.alpha = fade
-      o.glow = fade
-    } else {
-      o.alpha = 0
-    }
-  }
-
-  function step(dt: number) {
-    const t = state.time
-    if (still) state.at = Math.round(state.target)
-    else state.at += (state.target - state.at) * (1 - Math.exp(-dt * 5))
-
-    for (let j = 0; j < geo.teams; j++) {
-      angle[j] = angle[j]! + dt * (0.5 + spin[j]!) * (j % 2 ? -1 : 1)
-      spin[j] = spin[j]! * Math.exp(-dt * 1.4)
-      progress[j] = buildAt(j)
-      cutting[j] = !still && frac((t + buildShift[j]!) / BUILD_PERIOD + j * 0.29) >= 0.84 ? 1 : 0
-      phase[j] = shipAt(j)
-      const u = phase[j]!
-      cheer[j] = u >= 0.5 && u < 0.72 ? ((u - 0.5) / 0.22) * 0.35 : u >= 0.72 && u < 0.97 ? 1 - ((u - 0.72) / 0.25) * 0.8 : 0
-    }
-    if (still || dt <= 0) return
-
-    const pull = 1 - Math.exp(-dt * 2.5)
-    const toX = state.pointerOn && size.width ? (state.pointerX / size.width) * 2 - 1 : 0
-    const toY = state.pointerOn && size.height ? (state.pointerY / size.height) * 2 - 1 : 0
-    state.parX += (toX - state.parX) * pull
-    state.parY += (toY - state.parY) * pull
-
-    // Ideas over the crowd: a spark here and there, rising.
-    const show = presence(SHOW)
-    if (state.begun && count && random() < dt * 2.6 * show) {
-      const i = Math.floor(random() * count)
-      spark(px[i]!, py[i]! - size.cellH, (random() - 0.5) * 10, -28 - random() * 20, FROST, 1.1 + random() * 0.6)
-    }
-    // A build shaking on the pad throws sparks off its foot.
-    const ship = presence(SHIP)
-    for (let j = 0; j < geo.teams; j++) {
-      const u = phase[j]!
-      if (ship > 0.5 && u >= 0.42 && u < 0.56 && random() < dt * 40) {
-        const side = random() < 0.5 ? -1 : 1
-        spark(geo.cx[j]! + side * random() * 7 * size.cellW, geo.floorY - size.cellH * 0.5, side * (30 + random() * 60), -10 - random() * 40, random() < 0.5 ? ROSE : FROST, 0.5 + random() * 0.4, 80)
+    atlas = drawAtlas(`${size.cellH.toFixed(1)}px ${family}`, size.cellW, size.cellH, size.dpr, Math.max(3, size.cellH * 0.5))
+    // The square a little below the middle, the caption under it.
+    const side = Math.min(width * 0.72, height * 0.62)
+    layout.side = side
+    layout.cx = width / 2
+    layout.cy = height * 0.56
+    // The bigger puzzle, round the same middle, a little larger; its cut worked out once, cell by cell.
+    const bigSide = Math.min(width * 0.86, height * 0.68)
+    const cols = Math.max(9, Math.round(bigSide / size.cellW))
+    const rows = Math.max(9, Math.round(bigSide / size.cellH))
+    const big = { side: bigSide, cols, rows, piece: new Int8Array(cols * rows), edge: new Uint8Array(cols * rows), cut: new Uint8Array(cols * rows) }
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const u = (col + 0.5) / cols
+        const v = (row + 0.5) / rows
+        const piece = bigOwner(u, v)
+        const right = bigOwner(u + 1 / cols, v)
+        const below = bigOwner(u, v + 1 / rows)
+        const k = row * cols + col
+        big.piece[k] = piece
+        big.edge[k] = right !== piece || below !== piece || bigOwner(u - 1 / cols, v) !== piece || bigOwner(u, v - 1 / rows) !== piece ? 1 : 0
+        big.cut[k] = (right >= 0 && right !== piece) || (below >= 0 && below !== piece) ? 1 : 0
       }
     }
-
-    for (let i = sparks.length - 1; i >= 0; i--) {
-      const s = sparks[i]!
-      s.life -= dt
-      s.x += s.vx * dt
-      s.y += s.vy * dt
-      s.vy += s.fall * dt
-      s.vx *= Math.exp(-dt * 1.2)
-      if (s.life <= 0) sparks.splice(i, 1)
-    }
-    for (let i = waves.length - 1; i >= 0; i--) if (t - waves[i]!.at > 0.9) waves.splice(i, 1)
+    layout.big = big
+    // Drawn again at once: sizing the canvas clears it, and a resize that lands after a frame's
+    // drawing (the steps beside it opening, on a phone) would otherwise show it empty for a frame.
+    render()
   }
 
-  function splat(x: number, y: number, glyph: number, hue: number, alpha: number, glow: number, white: number) {
-    if (alpha <= 0.02 || glyph <= 0) return
-    const col = Math.floor(x / size.cellW)
-    const row = Math.floor(y / size.cellH)
-    if (col < 0 || row < 0 || col >= size.cols || row >= size.rows) return
-    const at = row * size.cols + col
-    if (stamp[at] !== frameNo) {
-      stamp[at] = frameNo
-      touched[touchedCount++] = at
-      gGlyph[at] = glyph
-      gHue[at] = hue
-      gAlpha[at] = alpha
-      gGlow[at] = glow
-      gWhite[at] = white
-      return
+  /** One glyph, brighter where the pointer is. */
+  function put(x: number, y: number, value: number, hue: number, alpha: number, white = 0) {
+    if (!atlas) return
+    let v = value
+    let w = white
+    if (state.px !== null) {
+      const d = Math.hypot(x - state.px, y - state.py) / (size.cellH * 6)
+      if (d < 1) {
+        const light = (1 - d) * (1 - d)
+        v += 0.3 * light
+        w = Math.max(w, 0.55 * light)
+      }
     }
-    if (glyph > gGlyph[at]!) {
-      gGlyph[at] = glyph
-      gHue[at] = hue
-    }
-    gAlpha[at] = Math.min(1, Math.max(gAlpha[at]!, alpha) + 0.12)
-    gGlow[at] = Math.max(gGlow[at]!, glow)
-    gWhite[at] = Math.max(gWhite[at]!, white)
+    const glyph = glyphOf(v)
+    if (!glyph) return
+    drawSprite(ctx, atlas, size.dpr, hue, false, glyph, x, y, alpha)
+    if (w > 0.03) drawSprite(ctx, atlas, size.dpr, FROST, false, glyph, x, y, alpha * w)
   }
 
-  const A = place()
-  const B = place()
-  const cells: number[] = []
+  /** Every cell of a square drawn `side` wide from (left, top), or of one piece of it. */
+  function eachCell(left: number, top: number, side: number, only: number, look: (cell: Cell) => void) {
+    const cols = Math.max(4, Math.round(side / size.cellW))
+    const rows = Math.max(4, Math.round(side / size.cellH))
+    const du = 1 / cols
+    const dv = 1 / rows
+    let c0 = 0
+    let c1 = cols
+    let r0 = 0
+    let r1 = rows
+    if (only >= 0) {
+      const qu = only % 2 ? 0.5 : 0
+      const qv = only >= 2 ? 0.5 : 0
+      c0 = Math.max(0, Math.floor((qu - KNOB * 2) * cols))
+      c1 = Math.min(cols, Math.ceil((qu + 0.5 + KNOB * 2) * cols))
+      r0 = Math.max(0, Math.floor((qv - KNOB * 2) * rows))
+      r1 = Math.min(rows, Math.ceil((qv + 0.5 + KNOB * 2) * rows))
+    }
+    for (let row = r0; row < r1; row++) {
+      for (let col = c0; col < c1; col++) {
+        const u = (col + 0.5) * du
+        const v = (row + 0.5) * dv
+        const piece = owner(u, v)
+        if (piece < 0 || (only >= 0 && piece !== only)) continue
+        const right = owner(u + du, v)
+        const below = owner(u, v + dv)
+        const edge = right !== piece || below !== piece || owner(u - du, v) !== piece || owner(u, v - dv) !== piece
+        const cut = (right >= 0 && right !== piece) || (below >= 0 && below !== piece)
+        look({ u, v, piece, edge, cut, col, row, x: left + u * side, y: top + v * side })
+      }
+    }
+  }
 
-  function draw(dt: number) {
-    if (!atlas || !count) return
-    frameNo = (frameNo + 1) >>> 0 || 1
-    touchedCount = 0
-    const t = state.time
-    const { cellW, cellH } = size
-    const from = Math.min(STAGES - 1, Math.floor(state.at))
-    const between = from < STAGES - 1 ? state.at - from : 0
-    const building = presence(BUILD) > 0.95
-    const reach = cellH * 7
-    const physics = !still && dt > 0
+  /** How lit an outline cell at (u, v) of `piece` is just now, by the lights running through it. */
+  function lightAt(piece: number, u: number, v: number) {
+    let lit = 0
+    for (const trace of state.traces) {
+      if (trace.piece >= 0 && trace.piece !== piece) continue
+      const q = (state.t - trace.t) / TRACE_S
+      // The front runs out from where the light started; each cell lights as it passes and fades behind it.
+      const behind = q * 1.25 - Math.hypot(u - trace.u, v - trace.v) / 0.72
+      if (behind < 0) continue
+      lit = Math.max(lit, clamp01(1 - behind / 0.3) * clamp01((1.5 - q) / 0.3))
+    }
+    return lit
+  }
 
+  /** Throws `count` sparks from (x, y): out along (nx, ny) if it's given, any way if not. */
+  function throwSparks(x: number, y: number, count: number, reach: number, hue: number, nx = 0, ny = 0) {
     for (let i = 0; i < count; i++) {
-      if (!state.begun) break
-      // Each dot changes stage a little after or before the rest, so a change sweeps through.
-      const mine = between > 0 ? smooth((between - STAGGER * hash(i, 91)) / (1 - STAGGER)) : 0
-      put(from, i, A)
-      if (mine > 0) {
-        put(from + 1, i, B)
-        const swoop = Math.sin(Math.PI * mine) * 22 * size.unit * hash(i, 23)
-        A.x = lerp(A.x, B.x, mine)
-        A.y = lerp(A.y, B.y, mine) - swoop
-        A.alpha = lerp(A.alpha, B.alpha, mine)
-        A.glow = lerp(A.glow, B.glow, mine)
-        A.white = lerp(A.white, B.white, mine)
-        A.brick = lerp(A.brick, B.brick, mine)
-        if (mine >= 0.5) {
-          A.glyph = B.glyph
-          A.hue = B.hue
-          A.laid = B.laid
-        }
-      }
+      const aimed = nx !== 0 || ny !== 0
+      const side = Math.random() < 0.5 ? -1 : 1
+      const angle = aimed ? Math.atan2(ny * side, nx * side) + (Math.random() - 0.5) * 1.3 : Math.random() * Math.PI * 2
+      const far = reach * (0.35 + 0.65 * Math.random())
+      state.sparks.push({
+        x,
+        y,
+        dx: Math.cos(angle) * far,
+        dy: Math.sin(angle) * far,
+        t: state.t + Math.random() * 0.08,
+        life: 0.45 + Math.random() * 0.35,
+        glyph: SPARK_GLYPHS[Math.floor(Math.random() * SPARK_GLYPHS.length)]!,
+        hue: Math.random() < 0.5 ? FROST : hue,
+      })
+    }
+  }
 
-      // Walking in from the left, the nearer side first, each three together.
-      if (!still) {
-        const walk = clamp01((t - state.arriveAt - 0.15 - 1.4 * frac(Math.floor(i / 3) * 0.618034 + 0.13)) / 1.2)
-        if (walk < 1) {
-          const ease = 1 - (1 - walk) ** 3
-          A.x = lerp(-(40 + 90 * hash(i, 31)) * size.unit, A.x, ease)
-          A.alpha *= clamp01(walk * 2)
-        }
-      }
+  /** A piece has clicked in: its outline lights from the middle, and the two seams it closed spark. */
+  function click(piece: number, cx: number, cy: number, side: number) {
+    const t = state.t
+    state.snapAt[piece] = t
+    state.traces.push({ piece, u: 0.5, v: 0.5, t })
+    const left = cx - side / 2
+    const top = cy - side / 2
+    const qu = piece % 2 ? 0.5 : 0
+    const qv = piece >= 2 ? 0.5 : 0
+    for (let i = 0; i < 3; i++) {
+      // Down its upright seam, thrown across it; along its level seam, thrown up and down.
+      throwSparks(left + side * 0.5, top + side * (qv + 0.08 + 0.34 * Math.random()), 1, side * 0.16, PIECE_HUE[piece]!, 1, 0)
+      throwSparks(left + side * (qu + 0.08 + 0.34 * Math.random()), top + side * 0.5, 1, side * 0.16, PIECE_HUE[piece]!, 0, 1)
+    }
+    // The last one in: every cut and the whole outline light together.
+    if (state.snapped.every(Boolean)) state.traces.push({ piece: -1, u: 0.5, v: 0.5, t })
+  }
 
-      // The pointer pushes dots aside; they spring back.
-      if (physics) {
-        let fx = -70 * ox[i]! - 11 * vx[i]!
-        let fy = -70 * oy[i]! - 11 * vy[i]!
-        if (state.pointerOn) {
-          const dx = A.x + ox[i]! - state.pointerX
-          const dy = A.y + oy[i]! - state.pointerY
-          const d2 = dx * dx + dy * dy
-          if (d2 < reach * reach) {
-            const d = Math.sqrt(d2) || 1
-            const push = (1 - d / reach) ** 2 * 3200 * size.unit
-            fx += (dx / d) * push
-            fy += (dy / d) * push
-          }
-        }
-        vx[i] = vx[i]! + fx * dt
-        vy[i] = vy[i]! + fy * dt
-        ox[i] = ox[i]! + vx[i]! * dt
-        oy[i] = oy[i]! + vy[i]! * dt
-      }
-      const x = A.x + ox[i]!
-      const y = A.y + oy[i]!
-      px[i] = x
-      py[i] = y
+  /** How torn a patch round (pu, pv) is at (u, v), `q` of the way through being torn out and done again. */
+  function tornAt(u: number, v: number, pu: number, pv: number, q: number) {
+    const inside = clamp01((0.13 - Math.hypot(u - pu, v - pv)) / 0.04)
+    if (!inside) return 0
+    return inside * (q < 0.3 ? ease(q / 0.1) : 1 - ease((q - 0.3) / 0.55))
+  }
 
-      // How fast it's going, eased, from where it was drawn last; a jump (a dot wrapping round,
-      // or the scene laid out again) isn't speed.
-      if (physics) {
-        const mx = x - qx[i]!
-        const my = y - qy[i]!
-        if (Math.abs(mx) + Math.abs(my) > cellH * 8) {
-          tvx[i] = 0
-          tvy[i] = 0
-        } else {
-          const ease = 1 - Math.exp(-dt * 16)
-          tvx[i] = tvx[i]! + (mx / dt - tvx[i]!) * ease
-          tvy[i] = tvy[i]! + (my / dt - tvy[i]!) * ease
-        }
-      }
-      qx[i] = x
-      qy[i] = y
-      // Anything moving fast leaves a short trail behind it: falling bricks, launches, bursts, and
-      // every dot on its way from one stage to the next.
-      const speed = Math.hypot(tvx[i]!, tvy[i]!)
-      if (speed > cellH * 7 && A.alpha > 0.05) {
-        const gap = cellH * 0.7
-        const steps = Math.min(5, Math.floor(Math.min(cellH * 4.5, speed * 0.07) / gap))
-        const backX = -tvx[i]! / speed
-        const backY = -tvy[i]! / speed
-        for (let m = 1; m <= steps; m++) {
-          const fade = 1 - m / (steps + 1)
-          splat(x + backX * gap * m, y + backY * gap * m, m === 1 ? G.colon : m === 2 ? G.tick : G.dot, A.hue, A.alpha * 0.6 * fade, A.glow * 0.6 * fade, 0)
-        }
-      }
-
-      // A brick landing knocks off a spark or two; one lifted off the top throws one up.
-      const now = A.laid ? 1 : 0
-      if (now !== laid[i]) {
-        if (building && physics) {
-          if (now) {
-            spark(x, y, -30 - random() * 30, -20 - random() * 20, A.hue, 0.5, 90)
-            spark(x, y, 30 + random() * 30, -20 - random() * 20, A.hue, 0.5, 90)
-          } else spark(x, y, (random() - 0.5) * 30, -50 - random() * 30, FROST, 0.6, 40)
-        }
-        laid[i] = now
-      }
-
-      splat(x, y, A.glyph, A.hue, A.alpha, A.glow, A.white)
-      if (A.brick > 0.05) {
-        splat(x - cellW, y, G.pct, A.hue, A.alpha * A.brick, A.glow * A.brick, A.white * A.brick)
-        splat(x + cellW, y, G.pct, A.hue, A.alpha * A.brick, A.glow * A.brick, A.white * A.brick)
+  /**
+   * The project: four pieces, each at its own place on the way in, then one square. Until it's
+   * built the pieces carry the figure's plan, each in its own colour; Build closes the cuts and
+   * raises a line through it, under which it's the thing itself, solid and white.
+   */
+  function drawProject(cx: number, cy: number, side: number, team: number, alpha: number) {
+    const t = state.t
+    const fig = figure
+    const buildT = state.buildT
+    const join = ease(buildT / BUILD_JOIN)
+    const { level, week, redo } = builtTo(buildT)
+    const dv = 1 / Math.max(4, Math.round(side / size.cellH))
+    // The line the build has got to: just under the figure before it starts, just over it at the end.
+    const foot = (fig?.bottom ?? 0.8) + dv
+    const head = (fig?.top ?? 0.2) - dv
+    const lineV = foot - level * (foot - head)
+    const building = level > 0 && level < 1
+    // A week begins: the line sparks where it's about to rise from.
+    if (!still && fig && building && week !== state.buildWeek && week >= 0 && state.shipT <= 0) {
+      for (let i = 0; i < 4; i++) {
+        throwSparks(cx - side / 2 + side * (fig.left + (fig.right - fig.left) * Math.random()), cy - side / 2 + side * lineV, 1, side * 0.07, FROST, 0, 1)
       }
     }
-
-    // Each team's idea, at the middle of its turn.
-    const turning = presence(TEAM)
-    if (turning > 0.02 && state.begun) {
-      const last = TEAM_SIZE / ARMS - 1
-      for (let j = 0; j < geo.teams; j++) {
-        const pulse = 0.75 + 0.25 * Math.sin(t * 3 + j)
-        splat(geo.tx[j]!, geo.ty[j]!, G.at, FROST, turning * pulse, turning, 0.35 * turning)
-        // A faint ring goes out with the light on the arms, as if the idea were pulling them round.
-        const age = frac(t * 0.38 + j * 0.29)
-        const r = geo.reach * (0.14 + (0.86 * age * (last + 4)) / last)
-        const fade = (1 - age) * 0.4 * turning
-        if (still || fade < 0.02) continue
-        const steps = Math.ceil((TAU * r) / (cellW * 1.4))
-        for (let s = 0; s < steps; s++) {
-          const turn = (s / steps) * TAU + angle[j]!
-          splat(geo.tx[j]! + Math.cos(turn) * r, geo.ty[j]! + Math.sin(turn) * r, G.dot, FROST, fade, fade * 0.6, 0)
+    state.buildWeek = week
+    // Once it's built: the light that crosses it, corner to corner; and, left on Build, a patch
+    // torn out and done again every few seconds, somewhere on the figure.
+    const done = buildT - BUILD_END
+    const sheen = still || done <= 0 || done >= BUILD_SHEEN ? -9 : (done / BUILD_SHEEN) * 2.6 - 0.3
+    const resting = !still && buildT >= BUILD_FULL && state.shipT <= 0 && state.target < 2.5
+    const round = Math.floor(t / 3.4)
+    const again: [number, number] = [0.5, 0.5]
+    if (resting && fig) {
+      for (let tries = 0; tries < 8; tries++) {
+        again[0] = fig.left + (fig.right - fig.left) * hash(round, 11 + tries)
+        again[1] = fig.top + (fig.bottom - fig.top) * hash(round, 23 + tries)
+        if (fig.solid(again[0], again[1]) > 0.6) break
+      }
+    }
+    // The knock: each piece going in pushes the square a little the way it came, and it settles back.
+    let knockX = 0
+    let knockY = 0
+    for (let piece = 1; piece < 4; piece++) {
+      const q = (t - state.snapAt[piece]!) / KNOCK_S
+      if (q <= 0 || q >= 1) continue
+      const [fx, fy] = FROM[piece]!
+      const push = (Math.sin(q * Math.PI) * side * 0.014) / Math.hypot(fx, fy)
+      knockX -= fx * push
+      knockY -= fy * push
+    }
+    for (let piece = 0; piece < 4; piece++) {
+      let ox = knockX
+      let oy = knockY
+      let shown = alpha
+      if (piece === 0) {
+        const arrive = state.begun ? ease((t - state.beganAt) / 1.2) : 0
+        shown *= arrive
+        oy += (1 - arrive) * side * 0.08 + Math.sin(t * 1.3) * side * 0.012 * (1 - team)
+      } else {
+        const p = ease((team - (piece - 1) * 0.12) / 0.76)
+        if (p <= 0) continue
+        if (!still && p >= 0.995 && !state.snapped[piece]) {
+          state.snapped[piece] = true
+          click(piece, cx, cy, side)
+        } else if (p < 0.98) state.snapped[piece] = false
+        ox += FROM[piece]![0] * side * (1 - p)
+        oy += FROM[piece]![1] * side * (1 - p)
+        shown *= clamp01(p * 2.5)
+      }
+      const lift = Math.sin(clamp01((t - state.liftAt[piece]!) / 0.55) * Math.PI)
+      oy -= lift * side * 0.05
+      if (shown <= 0.01) continue
+      const flash = clamp01(1 - (t - state.snapAt[piece]!) / 0.6)
+      const lights = state.traces.length > 0
+      eachCell(cx - side / 2 + ox, cy - side / 2 + oy, side, piece, (cell) => {
+        const built = level > 0 && cell.v >= lineV
+        const rough = !built || !fig ? 0 : redo >= 0 ? tornAt(cell.u, cell.v, fig.redo[0], fig.redo[1], redo) : resting ? tornAt(cell.u, cell.v, again[0], again[1], frac(t / 3.4)) : 0
+        // The cuts are gaps until it's one thing, then fill in like the rest.
+        const solid = cell.cut ? join * (1 - rough) : 1
+        if (solid > 0.02) {
+          // Just built, a cell is white-hot; the crossing light brightens it again at the end.
+          const fresh = built && building ? clamp01(1 - (cell.v - lineV) / (dv * 4)) * 0.7 : 0
+          const across = sheen < -1 ? 0 : clamp01(1 - Math.abs(cell.u + cell.v - sheen) / 0.14) * 0.8
+          const white = Math.max(flash * 0.6, fresh, built ? across : 0)
+          if (built) paint(cell, fig?.solid ?? null, FROST, shown * solid, rough, white)
+          else paint(cell, fig?.plan ?? null, PIECE_HUE[cell.piece]!, shown * solid, 0, white)
         }
+        // The line itself: a bright row across the figure, where the build has got to.
+        if (building && fig && Math.abs(cell.v - lineV) < dv * 0.5 && cell.u > fig.left - 0.04 && cell.u < fig.right + 0.04) {
+          put(cell.x, cell.y, 0.94, FROST, shown)
+        }
+        // A light running the outline, over the cuts too: dense where it is, thinning out behind.
+        const lit = lights && cell.edge ? lightAt(cell.piece, cell.u, cell.v) : 0
+        if (lit > 0.02) put(cell.x, cell.y, 0.55 + 0.45 * lit, FROST, shown * lit)
+      })
+    }
+  }
+
+  /**
+   * A cell of a piece: its grain, faint, in its colour, and over it the picture's line in dense
+   * glyphs. A rough patch thins to dots.
+   */
+  function paint(cell: Cell, picture: Picture | null, hue: number, alpha: number, rough = 0, white = 0, run = 0) {
+    const ink = picture ? picture(cell.u, cell.v) * (1 - rough) : 0
+    const grain = 0.13 + 0.15 * noise(cell.u * 9 + cell.piece * 5.3, cell.v * 9 + state.t * 0.15)
+    if (ink > 0.12) {
+      // Still running: the line's glyphs change about twenty times a second, settling as it ends.
+      const set = 0.7 + 0.3 * ink
+      const loose = 0.42 + 0.58 * hash(cell.col * 13 + Math.floor(state.t * 22), cell.row * 7 + cell.piece)
+      put(cell.x, cell.y, run > 0.02 ? set + (loose - set) * run : set, hue, alpha, white)
+    } else put(cell.x, cell.y, grain * (1 - rough * 0.6), hue, alpha * 0.55, white * 0.5)
+  }
+
+  /** Where the rest of the square would go: its cuts, faintly. */
+  function drawSlots(cx: number, cy: number, side: number, alpha: number) {
+    if (alpha <= 0.01) return
+    for (let piece = 1; piece < 4; piece++) {
+      eachCell(cx - side / 2, cy - side / 2, side, piece, (cell) => {
+        if (cell.edge) put(cell.x, cell.y, 0.06, FROST, alpha * 0.28)
+      })
+    }
+  }
+
+  /**
+   * Ship's bigger puzzle, `shipT` seconds into Ship's telling: each finished project in its own
+   * colour, faint, with gaps along its cuts, coming in from its own side of the square in turn and
+   * glinting as it comes to rest, round a dotted outline where the gap is. With `filled`, what this
+   * one brought is in the gap. `landed` seconds after it went in (-1 before): the puzzle takes the
+   * knock; the pieces light up one after another, out from the gap to the ones beside it and on to
+   * the corners, each outline flashing white and each figure running through glyphs before it
+   * settles; then the cuts close; and after that a light crosses the whole of it now and then.
+   */
+  function drawBig(shipT: number, filled: number, landed: number) {
+    const { side: bigSide, cols, rows, piece, edge, cut } = layout.big
+    const t = state.t
+    const left = layout.cx - bigSide / 2
+    const knock = landed >= 0 && landed < 0.32 ? Math.sin((landed / 0.32) * Math.PI) * (bigSide / BIG) * 0.05 : 0
+    const top = layout.cy - bigSide / 2 + knock
+    const fuse = still ? filled : landed < 0 ? 0 : ease((landed - 0.6) / 0.9)
+    // The light that crosses it once it's whole: corner to corner, every few seconds.
+    const band = still || landed < 1.6 ? -9 : frac((landed - 1.6) / 2.8) * 2.9 - 0.4
+    const cell = { u: 0, v: 0, piece: 0, edge: false, cut: false, col: 0, row: 0, x: 0, y: 0 }
+    // Place by place: where it is on its way in, how far it's lit for good, and the flash on it now.
+    for (let place = 0; place < BIG * BIG; place++) {
+      const order = GATHER_ORDER.indexOf(place as (typeof GATHER_ORDER)[number])
+      const come = still || order < 0 ? 1 : ease((shipT - SHIP_GATHER - order * SHIP_GATHER_STEP) / SHIP_GATHER_EACH)
+      // From its own side of the square (the middle one from below), about a puzzle's width out.
+      const fromX = (place % BIG) - 1
+      const fromY = place === 4 ? 1 : Math.floor(place / BIG) - 1
+      const far = (bigSide * 0.85 * (1 - come)) / Math.max(1, Math.hypot(fromX, fromY))
+      bigIn[place] = come
+      bigX[place] = fromX * far
+      bigY[place] = fromY * far
+      if (!still && come >= 0.995 && !state.seated[place]) {
+        state.seated[place] = 1
+        state.seatAt[place] = t
+      } else if (come < 0.9) state.seated[place] = 0
+      const steps = Math.abs((place % BIG) - (GAP % BIG)) + Math.abs(Math.floor(place / BIG) - Math.floor(GAP / BIG))
+      const since = landed < 0 ? -1 : landed - steps * 0.14
+      bigWhole[place] = still ? filled : since <= 0 ? 0 : ease(since / 0.6)
+      const pressed = clamp01(1 - (t - state.pressAt[place]!) / 0.7)
+      const rested = place === GAP ? 0 : clamp01(1 - (t - state.seatAt[place]!) / 0.4) * 0.5
+      bigFlash[place] = still ? 0 : Math.max(pressed, rested, since <= 0 ? 0 : clamp01(1 - since / 0.8))
+      bigRun[place] = still || since <= 0 ? 0 : clamp01(1 - since / 0.55)
+    }
+    const waiting = clamp01((shipT - SHIP_GATHER) / 0.5) * (0.5 + 0.2 * Math.sin(t * 5))
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const k = row * cols + col
+        const at = piece[k]!
+        if (at < 0) continue
+        const mine = at === GAP
+        const come = mine ? 1 : bigIn[at]!
+        if (come <= 0.01) continue
+        const x = left + ((col + 0.5) / cols) * bigSide + (mine ? 0 : bigX[at]!)
+        const y = top + ((row + 0.5) / rows) * bigSide + (mine ? 0 : bigY[at]!)
+        if (mine && filled <= 0) {
+          // The gap, waiting: its outline, breathing a little.
+          if (edge[k]) put(x, y, 0.08, FROST, still ? 0.7 : waiting)
+          continue
+        }
+        // The cuts are gaps until the puzzle's whole, then close like the rest.
+        const joined = cut[k] ? fuse : 1
+        if (joined <= 0.02) continue
+        cell.u = ((col + 0.5) / cols) * BIG - (at % BIG)
+        cell.v = ((row + 0.5) / rows) * BIG - Math.floor(at / BIG)
+        cell.piece = at
+        cell.col = col
+        cell.row = row
+        cell.x = x
+        cell.y = y
+        const whole = bigWhole[at]!
+        const flash = bigFlash[at]!
+        const across = band < -1 ? 0 : clamp01(1 - Math.abs((col + 0.5) / cols + (row + 0.5) / rows - band) / 0.16)
+        const hue = mine ? FROST : PIECE_HUE[at % 4]!
+        const shown = (mine ? 1 : clamp01(come * 2.2) * (0.5 + 0.5 * whole)) * joined
+        paint(cell, mine ? (figure?.solid ?? null) : BIG_PICTURES[at]!, hue, shown, 0, Math.max(across * 0.5, mine ? Math.max(flash, 0.25 * whole) : 0.45 * flash), bigRun[at]!)
+        // Its outline glints as the light gets to it: quick, and quieter than the picture.
+        if (edge[k] && flash > 0.02) put(x, y, 0.55 + 0.45 * flash, FROST, shown * flash * 0.6)
+        // The crossing light, on the grain as well as the figures: a few cells wide, soft-edged.
+        if (across > 0.02) put(x, y, 0.2 + 0.25 * across, FROST, shown * across * 0.5)
       }
     }
+  }
 
-    // The floor the builds stand on.
-    const floor = clamp01(state.at - 1)
-    if (floor > 0.02) {
-      const y = geo.floorY + cellH * 0.5
-      for (let col = 0; col < size.cols; col++) {
-        const x = (col + 0.5) * cellW
-        let under = 0
-        for (let j = 0; j < geo.teams; j++) if (Math.abs(x - geo.cx[j]!) <= (BUILD_CELLS / 2 + 1) * cellW) under = 1
-        splat(x, y, G.dash, FROST, floor * (0.14 + 0.22 * under), 0, 0)
+  function render() {
+    if (!atlas || !size.width) return
+    const { width, height, dpr } = size
+    const { side, cx, cy, big } = layout
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.globalAlpha = 1
+    ctx.clearRect(0, 0, width * dpr, height * dpr)
+    const team = clamp01(state.at)
+    const shipT = state.shipT
+
+    // Show up: the slots the others could fill.
+    drawSlots(cx, cy, side, (1 - team) * (state.begun ? ease((state.t - state.beganAt) / 1.2) : 0))
+
+    // Ship: the square shrinks to a piece's size and flies up to hang over the gap, a touch larger
+    // than a piece, as if nearer; the bigger puzzle gathers under it; it draws back a little, then
+    // falls faster and faster into the gap, trailing lines, and lands.
+    const piece = big.side / BIG
+    const gapX = cx - big.side / 2 + piece * ((GAP % BIG) + 0.5)
+    const gapY = cy - big.side / 2 + piece * (Math.floor(GAP / BIG) + 0.5)
+    const hangY = Math.max(piece * 0.6, cy - big.side / 2 - piece * 0.62)
+    const lift = ease(shipT / SHIP_LIFT)
+    const fall = clamp01((shipT - SHIP_DROP_AT) / SHIP_DROP)
+    const drop = fall * fall
+    const back = ease((shipT - (SHIP_DROP_AT - 0.24)) / 0.24) * (1 - clamp01(fall * 5))
+    if (shipT < SHIP_LAND) state.landAt = -1
+    else if (!still && state.landAt < 0) {
+      state.landAt = state.t
+      // It lands: its four sides spark, into the pieces it now sits between.
+      for (const [sx, sy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        throwSparks(gapX + (sx * piece) / 2, gapY + (sy * piece) / 2, 4, piece * 0.6, FROST, sx, sy)
       }
     }
-
-    const ship = presence(SHIP)
-    if (ship > 0.02) {
-      // The sky comes out over the launches: stars, twinkling.
-      const stars = Math.floor(size.cols * size.rows * 0.008)
-      for (let s = 0; s < stars; s++) {
-        const twinkle = 0.5 + 0.5 * Math.sin(t * (0.7 + 1.8 * hash(s, 79)) + s * 1.7)
-        const kind = hash(s, 83)
-        splat(
-          hash(s, 71) * size.width,
-          hash(s, 73) * geo.floorY * 0.78,
-          kind > 0.93 ? G.plus : kind > 0.75 ? G.tick : G.dot,
-          hash(s, 89) > 0.7 ? SKY : FROST,
-          ship * (0.1 + 0.45 * twinkle * twinkle),
-          ship * 0.35 * twinkle,
-          0,
-        )
+    const filled = shipT >= SHIP_LAND ? 1 : 0
+    if (shipT > SHIP_GATHER * 0.5) drawBig(shipT, filled, still ? (filled ? 9 : -1) : state.landAt < 0 ? -1 : state.t - state.landAt)
+    if (!filled) {
+      const hanging = lift * (1 - fall)
+      const projectSide = side + (piece * (1 + 0.14 * (1 - drop)) - side) * lift
+      const projectX = cx + (gapX - cx) * lift
+      const bob = Math.sin(state.t * 3.6) * piece * 0.014 * hanging
+      const projectY = cy + (hangY - cy) * lift + (gapY - hangY) * drop - back * piece * 0.09 + bob
+      // The lines it trails: where it's just been, drawn thin and fading, only while it's moving fast.
+      const wake = state.wake
+      if (shipT <= 0 || still) wake.length = 0
+      else if (!wake.length || state.t - wake[wake.length - 1]!.t > 0.012) {
+        wake.push({ x: projectX, y: projectY, side: projectSide, t: state.t })
+        if (wake.length > 10) wake.shift()
       }
-      for (let j = 0; j < geo.teams; j++) {
-        const u = phase[j]!
-        // Smoke rolls out along the floor from the shake, and thins once it's up.
-        if (u >= 0.42 && u < 0.84) {
-          const age = (u - 0.42) * SHIP_PERIOD
-          const thin = u < 0.72 ? 1 : 1 - (u - 0.72) / 0.12
-          const spread = Math.min(1, age / 1.6) * 11
-          for (let row = 0; row < 3; row++) {
-            const reachCells = spread * (1 - row * 0.3)
-            const y = geo.floorY - (row + 0.5) * cellH
-            for (let d = -Math.ceil(reachCells); d <= Math.ceil(reachCells); d++) {
-              const edge = 1 - Math.abs(d) / (reachCells + 0.5)
-              if (edge <= 0) continue
-              const puff = noise(d * 0.45 + t * 1.3 * (d < 0 ? 1 : -1) + j * 5, row * 0.9 - t * 0.7) * edge
-              if (puff < 0.26) continue
-              const glyph = puff > 0.6 ? G.tilde : puff > 0.42 ? G.colon : G.dot
-              splat(geo.cx[j]! + (d + 0.5) * cellW, y, glyph, FROST, puff * 0.65 * thin * ship, puff * 0.25 * thin * ship, 0)
+      const before = wake[wake.length - 2]
+      if (before) {
+        const dx = projectX - before.x
+        const dy = projectY - before.y
+        const speed = Math.hypot(dx, dy) / Math.max(0.008, state.t - before.t)
+        const fast = clamp01((speed - size.cellH * 22) / (size.cellH * 40))
+        if (fast > 0.02) {
+          const len = Math.hypot(dx, dy) || 1
+          for (let i = wake.length - 2; i >= 0; i--) {
+            const was = wake[i]!
+            const age = (wake.length - 1 - i) / wake.length
+            for (let lane = -2; lane <= 2; lane++) {
+              const off = lane * was.side * 0.2
+              put(was.x + (-dy / len) * off, was.y + (dx / len) * off, 0.3 - 0.22 * age, FROST, fast * (1 - age) * 0.55)
             }
           }
         }
-        // The burst opens with a flash, a ring going out fast.
-        if (u >= 0.72 && u < 0.79) {
-          const age = (u - 0.72) / 0.07
-          const rows = SHAPES[j % SHAPES.length]!.length
-          const centreY = geo.floorY - (rows * cellH) / 2 - liftOf(rows)
-          const r = cellH * (1 + 7 * (1 - (1 - age) ** 2))
-          const fade = (1 - age) * 0.85 * ship
-          const steps = Math.ceil((TAU * r) / (cellW * 1.6))
-          for (let s = 0; s < steps; s++) {
-            const turn = (s / steps) * TAU
-            splat(geo.cx[j]! + Math.cos(turn) * r, centreY + Math.sin(turn) * r * 0.85, age < 0.5 ? G.star : G.plus, s % 2 ? ROSE : FROST, fade, fade, fade * 0.4)
-          }
-          if (age < 0.4) splat(geo.cx[j]!, centreY, G.at, FROST, 1 - age, 1, 0.8)
-        }
       }
-    }
+      drawProject(projectX, projectY, projectSide, team, 1)
+    } else state.wake.length = 0
 
-    // A build on its way up leaves a trail.
-    if (ship > 0.02) {
-      for (let j = 0; j < geo.teams; j++) {
-        const u = phase[j]!
-        if (u < 0.5 || u >= 0.76) continue
-        const rows = SHAPES[j % SHAPES.length]!.length
-        const lift = liftOf(rows)
-        const rise = Math.min(1, (u - 0.5) / 0.22)
-        const climbed = lift * rise ** 2.2
-        const fading = u < 0.72 ? 1 : 1 - (u - 0.72) / 0.04
-        const length = Math.min(18, Math.floor(climbed / cellH))
-        for (let m = 0; m < length; m++) {
-          const y = geo.floorY - climbed + (m + 0.5) * cellH
-          const spread = 1 + Math.floor(m * 0.45)
-          for (let d = -spread; d <= spread; d++) {
-            const x = geo.cx[j]! + (d + 0.5) * cellW
-            if (hash(d + j * 31, m + Math.floor(t * 20)) < 0.3 + m * 0.035) continue
-            const glyph = m < 2 ? G.star : m < 5 ? G.plus : m < 9 ? G.colon : G.dot
-            const fade = (1 - m / length) * 0.85 * ship * fading
-            splat(x, y, glyph, (m + d) % 2 ? ROSE : FROST, fade, fade, 0)
-          }
-        }
-      }
+    // Sparks: thrown fast, slowing as they go, gone in under a second. Lights that have run out go too.
+    state.traces = state.traces.filter((trace) => state.t - trace.t < TRACE_S * 1.5)
+    state.sparks = state.sparks.filter((spark) => state.t - spark.t < spark.life)
+    for (const spark of state.sparks) {
+      const q = (state.t - spark.t) / spark.life
+      if (q < 0) continue
+      const out = 1 - (1 - q) * (1 - q)
+      put(spark.x + spark.dx * out, spark.y + spark.dy * out, spark.glyph, spark.hue, 1 - q * q)
     }
-
-    // A tap's wave.
-    for (const wave of waves) {
-      const age = (t - wave.at) / 0.9
-      if (age < 0 || age >= 1) continue
-      const r = (24 + 230 * (1 - (1 - age) ** 3)) * size.unit
-      const steps = Math.max(12, Math.ceil((TAU * r) / cellW))
-      const fade = (1 - age) * 0.55
-      for (let s = 0; s < steps; s++) {
-        const turn = (s / steps) * TAU
-        splat(wave.x + Math.cos(turn) * r, wave.y + Math.sin(turn) * r, age < 0.4 ? G.plus : G.colon, FROST, fade, fade, 0)
-      }
-    }
-
-    for (const s of sparks) {
-      const fade = s.life / s.span
-      const glyph = fade > 0.7 ? G.star : fade > 0.45 ? G.plus : fade > 0.2 ? G.tick : G.dot
-      splat(s.x, s.y, glyph, s.hue, 0.25 + fade * 0.75, 0.9 * fade, fade * 0.2)
-    }
-
-    // Gathered into sprites, the pointer's light on them.
-    cells.length = 0
-    const light = cellH * 4.2
-    for (let n = 0; n < touchedCount; n++) {
-      const at = touched[n]!
-      const col = at % size.cols
-      const row = (at - col) / size.cols
-      const x = (col + 0.5) * cellW
-      const y = (row + 0.5) * cellH
-      const near = state.pointerOn ? Math.exp(-((x - state.pointerX) ** 2 + (y - state.pointerY) ** 2) / (2 * light * light)) : 0
-      cells.push(gHue[at]!, gGlyph[at]!, x, y, gAlpha[at]! + near * 0.35, gGlow[at]! + near * 0.6, gWhite[at]! + near * 0.3)
-    }
-
-    context!.setTransform(1, 0, 0, 1, 0, 0)
-    context!.globalAlpha = 1
-    context!.clearRect(0, 0, canvas.width, canvas.height)
-    const sheet = atlas
-    const dpr = size.dpr
-    // Glows first, then the glyphs, then a little white where the light runs through them.
-    for (let i = 0; i < cells.length; i += 7) {
-      if (cells[i + 5]! > 0.02) drawSprite(context!, sheet, dpr, cells[i]!, true, cells[i + 1]!, cells[i + 2]!, cells[i + 3]!, cells[i + 5]!)
-    }
-    for (let i = 0; i < cells.length; i += 7) drawSprite(context!, sheet, dpr, cells[i]!, false, cells[i + 1]!, cells[i + 2]!, cells[i + 3]!, cells[i + 4]!)
-    for (let i = 0; i < cells.length; i += 7) {
-      if (cells[i + 6]! > 0.03) drawSprite(context!, sheet, dpr, FROST, false, cells[i + 1]!, cells[i + 2]!, cells[i + 3]!, cells[i + 6]!)
-    }
+    ctx.globalAlpha = 1
   }
-
-  /** The team whose room x is in. */
-  const teamAt = (x: number) => Math.max(0, Math.min(geo.teams - 1, Math.floor(x / (geo.zoneW || 1))))
 
   return {
     resize,
-    frame(now: number) {
-      const seconds = now / 1000
-      const dt = state.last ? Math.min(1 / 20, Math.max(0, seconds - state.last)) : 0
-      state.last = seconds
-      if (!still) state.time += dt
-      step(dt)
-      draw(dt)
+    frame(now) {
+      if (!size.width) resize()
+      const t = now / 1000
+      const dt = state.last ? Math.min(0.1, t - state.last) : 0
+      state.last = t
+      state.t = t
+      state.at = still ? Math.round(state.target) : state.at + (state.target - state.at) * Math.min(1, dt * 5)
+      // Build runs on the clock once the story's reached it and the pieces are all in; if the story
+      // has gone on to Ship it hurries to finish; and it runs back out, quickly, if the story goes
+      // back (once Ship has run back out itself).
+      if (still) state.buildT = state.at >= 2 ? BUILD_FULL : 0
+      else if (state.target >= 2.5) state.buildT = Math.min(BUILD_FULL, state.buildT + dt * (state.buildT < BUILD_END ? 5 : 1))
+      else if (state.target >= 1.5) state.buildT = state.snapped.every(Boolean) ? Math.min(BUILD_FULL, state.buildT + dt) : state.buildT
+      else if (state.shipT <= 0) state.buildT = Math.max(0, state.buildT - dt * 3)
+      // Ship runs on the clock once the story's reached it and the thing is built, and back out
+      // quickly if the story goes back.
+      if (still) state.shipT = state.at >= STAGES - 1 ? SHIP_LAND : 0
+      else if (state.target >= 2.5 && state.buildT >= BUILD_END) state.shipT = Math.min(SHIP_LAND, state.shipT + dt)
+      else state.shipT = Math.max(0, state.shipT - dt * 3)
+      render()
     },
     begin() {
       if (state.begun) return
       state.begun = true
-      state.arriveAt = state.time
+      state.beganAt = state.t || performance.now() / 1000
+    },
+    restart() {
+      state.at = 0
+      state.target = 0
+      state.begun = true
+      state.beganAt = state.t || performance.now() / 1000
+      state.snapped = [true, false, false, false]
+      state.buildT = 0
+      state.buildWeek = -1
+      state.shipT = 0
+      state.landAt = -1
+      state.seated.fill(0)
+      state.wake = []
+      state.traces = []
+      state.sparks = []
     },
     story(at) {
-      state.target = Math.max(0, Math.min(STAGES - 1, at))
+      state.target = at
       if (still) {
-        step(0)
-        draw(0)
+        state.at = Math.round(at)
+        state.buildT = state.at >= 2 ? BUILD_FULL : 0
+        state.shipT = state.at >= STAGES - 1 ? SHIP_LAND : 0
+        render()
       }
     },
-    pointer(x, y) {
-      if (still) return
-      if (x === null || y === undefined) {
-        state.pointerOn = false
-        return
-      }
-      state.pointerOn = true
-      state.pointerX = x
-      state.pointerY = y
+    pointer(x, y = 0) {
+      state.px = x
+      state.py = y
     },
     tap(x, y) {
-      if (still || !state.begun) return
-      const t = state.time
-      waves.push({ x, y, at: t })
-      const radius = 220 * size.unit
-      for (let i = 0; i < count; i++) {
-        const dx = px[i]! - x
-        const dy = py[i]! - y
-        const d = Math.hypot(dx, dy)
-        if (d > radius) continue
-        const kick = (1 - d / radius) ** 1.5 * 700 * size.unit
-        vx[i] = vx[i]! + (dx / (d || 1)) * kick
-        vy[i] = vy[i]! + (dy / (d || 1)) * kick
+      if (still) return
+      throwSparks(x, y, 7, layout.side * 0.16, FROST)
+      // On the bigger puzzle, the place pressed flashes its outline.
+      if (state.at > 2.5) {
+        const { side: bigSide } = layout.big
+        const place = bigOwner((x - layout.cx) / bigSide + 0.5, (y - layout.cy) / bigSide + 0.5)
+        if (place >= 0) state.pressAt[place] = state.t
+        return
       }
-      const j = teamAt(x)
-      const stage = Math.round(state.at)
-      if (stage === SHOW) {
-        for (let s = 0; s < 12; s++) {
-          const turn = (s / 12) * TAU
-          spark(x, y, Math.cos(turn) * 90, Math.sin(turn) * 90 - 20, s % 3, 0.9)
-        }
-      } else if (stage === TEAM) {
-        let near = 0
-        for (let other = 1; other < geo.teams; other++) {
-          if (Math.hypot(geo.tx[other]! - x, geo.ty[other]! - y) < Math.hypot(geo.tx[near]! - x, geo.ty[near]! - y)) near = other
-        }
-        spin[near] = spin[near]! + 5
-      } else if (stage === BUILD) {
-        // Cut it: the top comes off from where it stands now.
-        const p = progress[j]!
-        const u = frac((t + buildShift[j]!) / BUILD_PERIOD + j * 0.29)
-        const cut = 0.84 + ((1 - p) / (1 - KEEP)) * 0.16
-        if (u < 0.84 && p > KEEP + 0.05) buildShift[j] = buildShift[j]! + (cut - u) * BUILD_PERIOD
-      } else {
-        // Launch it now, if it's waiting on the pad.
-        const u = phase[j]!
-        if (u >= 0.14 && u < 0.42) shipShift[j] = shipShift[j]! + (0.42 - u) * SHIP_PERIOD
-      }
+      // On the square, the piece pressed lifts, and a light runs its outline out from the press.
+      const u = (x - layout.cx) / layout.side + 0.5
+      const v = (y - layout.cy) / layout.side + 0.5
+      const piece = owner(u, v)
+      if (piece < 0 || state.at >= 1.5) return
+      state.liftAt[piece] = state.t
+      if (piece === 0 || state.snapped[piece]) state.traces.push({ piece, u, v, t: state.t })
     },
   }
 }

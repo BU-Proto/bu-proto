@@ -48,7 +48,9 @@ export function LogoBand({ showLink = true }: { showLink?: boolean }) {
 
   return (
     <section className={styles.band} aria-label={LOGO_BAND.label}>
-      <div className={styles.head}>
+      {/* On the landing the heading settles in as it comes up the screen, like every other one
+          (motion/useReveal); anywhere else the attribute does nothing. */}
+      <div className={styles.head} data-reveal="rise">
         <p className={styles.title} data-fog-clear>
           {LOGO_BAND.title}
         </p>

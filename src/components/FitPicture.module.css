@@ -1,0 +1,22 @@
+/* A picture in its frame (FitPicture.tsx): filling it, or whole on a blur of itself. */
+
+.picture,
+.backdrop {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.picture[data-whole] {
+  object-fit: contain;
+}
+
+/* The same picture, filling the frame behind it: blurred, dimmed and a little larger than the
+   frame, so the blur's soft edge stays outside it. */
+.backdrop {
+  filter: blur(18px) saturate(1.25) brightness(0.55);
+  transform: scale(1.18);
+}

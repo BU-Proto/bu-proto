@@ -4,8 +4,16 @@ import { STAGES, createJourneyScene } from '../lib/journeyScene'
 import { reducedMotion } from '../lib/useInView'
 import styles from './JourneyScene.module.css'
 
-/** Each step's colour when it's lit, on its line and behind the scene: the field's three, then the site's accent. */
-const HUES = ['sky', 'iris', 'rose', 'mint'] as const
+/** Each step's colour when it's lit, on its line and behind the scene: the field's three, then white. */
+const HUES = ['sky', 'iris', 'rose', 'frost'] as const
+
+/**
+ * Left alone on the section, how long the story rests on each step before moving on by itself (ms):
+ * Build long enough for the mark to be built week by week and the light to cross it; Ship longer,
+ * for the bigger puzzle to gather, the square to go in, the puzzle to light up and close, and the
+ * light to cross it once.
+ */
+const AUTO_MS = [4200, 4500, 5400, 7000] as const
 
 /** Step numbers as the rest of the landing shows them: 01, 02. */
 const stepNumber = (index: number) => String(index + 1).padStart(2, '0')
@@ -23,8 +31,10 @@ function storyAt(q: number): number {
 
 /**
  * Show up, team up, build, ship: one scene that holds the screen while the page scrolls past it,
- * the same dots going from a loose crowd to teams to builds to launches (see lib/journeyScene),
- * beside the four steps, the one it's on lit and told. Screen readers get the steps.
+ * a puzzle in glyphs (see lib/journeyScene): your piece, then the others' fitting to it, the four
+ * turning into one thing, and that going into the gap in something bigger and finishing it. Beside it the
+ * four steps, the one it's on lit and told, and under it a line saying what the picture shows.
+ * Screen readers get the steps.
  */
 export function JourneyScene() {
   const trackRef = useRef<HTMLDivElement>(null)
@@ -49,8 +59,28 @@ export function JourneyScene() {
     if (!engine) return
 
     const loop = { id: 0, onScreen: false }
+    // The story on its own: while the stage holds the screen and the page is left where it is, it
+    // moves on a step at a time, round to Show up after Ship, and the rail fills with its time. Any
+    // scroll hands it back to the scroll.
+    const auto = { step: -1, since: performance.now(), q: -1, pinned: false }
+    const shown = { step: -1 }
+    const show = (step: number) => {
+      if (step === shown.step) return
+      shown.step = step
+      setActive(step)
+    }
     const tick = (now: number) => {
       loop.id = requestAnimationFrame(tick)
+      const on = auto.step >= 0 ? auto.step : Math.max(0, shown.step)
+      if (auto.pinned && now - auto.since > AUTO_MS[on]!) {
+        const next = (on + 1) % STAGES
+        if (next === 0) engine.restart()
+        engine.story(next)
+        auto.step = next
+        auto.since = now
+        show(next)
+      }
+      if (auto.step >= 0) rail.style.setProperty('--q', (auto.step + Math.min(1, (now - auto.since) / AUTO_MS[auto.step]!)).toFixed(3))
       engine.frame(now)
     }
     const sync = () => {
@@ -63,20 +93,22 @@ export function JourneyScene() {
     }
 
     // Where the page is in the section sets where the story is, and fills the rail.
-    const shown = { step: -1 }
     const read = () => {
       const box = track.getBoundingClientRect()
       const room = box.height - stage.offsetHeight
       const through = room > 0 ? Math.min(1, Math.max(0, -box.top / room)) : 0
       const q = through * STAGES
+      auto.pinned = box.top <= 1 && box.bottom >= stage.offsetHeight - 1
+      if (Math.abs(q - auto.q) > 0.0005) {
+        auto.q = q
+        auto.step = -1
+        auto.since = performance.now()
+      }
+      if (auto.step >= 0) return
       const at = storyAt(q)
       engine.story(at)
       rail.style.setProperty('--q', q.toFixed(3))
-      const step = Math.round(at)
-      if (step !== shown.step) {
-        shown.step = step
-        setActive(step)
-      }
+      show(Math.round(at))
     }
     const scroll = { id: 0 }
     const onScroll = () => {
@@ -103,7 +135,7 @@ export function JourneyScene() {
       sync()
     })
     screen.observe(canvas)
-    // The crowd walks in once the scene is well up the screen, so it's seen arriving.
+    // Your piece comes in once the scene is well up the screen, so it's seen arriving.
     const arrival = new IntersectionObserver(
       ([entry]) => {
         if (!entry?.isIntersecting) return
@@ -216,6 +248,13 @@ export function JourneyScene() {
 
           <div ref={sceneRef} className={styles.scene} data-hue={HUES[active]} data-moving={moving || undefined}>
             <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />
+            <p className={styles.caption} aria-hidden="true">
+              {JOURNEY.steps.map((step, index) => (
+                <span key={step.name} data-on={index === active || undefined}>
+                  {step.scene}
+                </span>
+              ))}
+            </p>
           </div>
         </div>
       </div>

@@ -57,15 +57,12 @@
 
 /* The week the playhead is on, or the pointer, lights in its night's colour. */
 .axis span {
-  transition:
-    color 0.45s ease,
-    text-shadow 0.45s ease;
+  transition: color 0.45s ease;
 }
 
 .axis span[data-on],
 .axis span[data-hover] {
   color: var(--hue);
-  text-shadow: 0 0 10px rgb(var(--hue-deep-rgb) / 0.9);
   transition-duration: 0.06s;
 }
 
@@ -148,6 +145,14 @@
 
 .steps[data-week] .beat:not([data-lit]) {
   opacity: 0.4;
+}
+
+/* A phone: one beat under another, like everything else on the page there. Two across, a name
+   or a line that wrapped stood out of step with the one beside it. */
+@media (max-width: 560px) {
+  ol.steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* When it is, in its colour, under its name. */
