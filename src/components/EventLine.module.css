@@ -25,8 +25,7 @@
 /* ---- The line ---- */
 
 .list {
-  /* Where the line runs (on the column's edge, where the journey's rail runs under it), and where
-     the nights start past it. */
+  /* Where the line runs (on the column's edge), and where the nights start past it. */
   --rail: 0px;
   --indent: clamp(48px, 4.4vw, 88px);
 

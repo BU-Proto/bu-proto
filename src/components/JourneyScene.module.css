@@ -1,7 +1,8 @@
 /*
  * The journey: a tall track the page scrolls through, and in it a stage that holds the screen the
- * whole way, the four steps on the left and the scene on the right (stacked on a phone). The
- * scroll through the track moves the story on (JourneyScene.tsx).
+ * whole way, the scene on the left and the four steps on the right (stacked on a phone, the steps
+ * first). The sections round it keep their words to the left, so here the picture leads and the
+ * page changes sides. The scroll through the track moves the story on (JourneyScene.tsx).
  */
 
 .section {
@@ -51,6 +52,30 @@
   padding: var(--bar-clear) var(--gutter) clamp(24px, 5vh, 56px);
 }
 
+/* Side by side, the scene is on the left and the steps on the right; the steps come first in the
+   page all the same, as the heading they are. The scene's column is only as wide as the puzzle
+   itself, so the steps stand close beside it, a little left of the page's middle; its canvas runs
+   out past the column on both sides (into the page's margin, and a little way under the steps), so
+   the puzzle is drawn as large as a wide column would have it and pieces still have room to come
+   in from. */
+@media (min-width: 861px) {
+  .stage {
+    grid-template-columns: minmax(0, 39fr) minmax(0, 61fr);
+  }
+
+  .scene {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .words {
+    position: relative;
+    z-index: 1;
+    grid-row: 1;
+    grid-column: 2;
+  }
+}
+
 .words {
   /* Sizes that grow with the screen: the number's, and the room between it and the verb. */
   --num: clamp(13px, 0.75vw, 20px);
@@ -75,8 +100,8 @@
   list-style: none;
 }
 
-/* Each step stands beside its own stretch of a line down the left: the events' line again (the
-   same hairline on the same edge, EventLine.module.css), so the one above reads as carrying on. */
+/* Each step stands beside its own stretch of a line down its left: the events' line again, the
+   same hairline (EventLine.module.css), now on the other side of the page. */
 .step {
   position: relative;
   padding: clamp(6px, 0.45vw, 12px) 0 clamp(6px, 0.45vw, 12px) clamp(24px, 1.7vw, 44px);
@@ -93,7 +118,7 @@
 
 /* Side by side, where the steps stand centred with room round them, the line comes up out of the
    dark above the first step and goes back into it under the last, as the events' line does at its
-   foot: the one line, surfacing again. */
+   foot. */
 @media (min-width: 861px) {
   .steps {
     --run: clamp(48px, 9vh, 104px);
@@ -114,21 +139,23 @@
 
 /* Filled as far as the scroll has come through its step, in the step's colour all the way down;
    once its stretch is full it turns white, the white its name has gone back to by then. The mix
-   is all colour or all white (it flips as the stretch fills), and the change is eased. Where
-   color-mix isn't known, the line keeps its colour. */
+   is all colour or all white (it flips as the stretch fills), and the change is eased. */
 .fill {
   position: absolute;
   inset: 0;
   background: var(--hue);
-  background: color-mix(in srgb, var(--ink-soft) calc(clamp(0, (var(--q, 0) - var(--k) - 0.999) * 1000, 1) * 100%), var(--hue));
   transform: scaleY(clamp(0, calc(var(--q, 0) - var(--k)), 1));
   transform-origin: top;
   transition: background-color 0.5s ease;
 }
 
-/* The last step stays lit when it's full: there's nothing after it to hand over to. */
-.step:last-child .fill {
-  background: var(--hue);
+/* Only where color-mix is known: a value with var() in it is never thrown out as the sheet is
+   read, so anywhere else it would leave the line with no colour at all instead of its own. The
+   last step stays lit when it's full: there's nothing after it to hand over to. */
+@supports (background: color-mix(in srgb, red 50%, blue)) {
+  .step:not(:last-child) .fill {
+    background: color-mix(in srgb, var(--ink-soft) calc(clamp(0, (var(--q, 0) - var(--k) - 0.999) * 1000, 1) * 100%), var(--hue));
+  }
 }
 
 [data-hue='frost'] {
@@ -293,6 +320,14 @@
   height: 100%;
   font-family: var(--font-mono);
   pointer-events: none;
+}
+
+/* Side by side, the canvas is half as wide again as the scene's column, centred on it. */
+@media (min-width: 861px) {
+  .canvas {
+    left: -24.7%;
+    width: 149.4%;
+  }
 }
 
 /* Stacked: the steps, then the scene in the rest of the screen. */
