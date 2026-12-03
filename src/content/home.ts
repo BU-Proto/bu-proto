@@ -153,6 +153,8 @@ export const SEMESTER = {
 export const NEXT_UP = {
   title: 'Next up',
   applyBy: 'Apply by',
+  /** Beside the heading: what the rows are, and the order they're in. */
+  applyLede: 'Hackathons taking applications now, soonest deadline first.',
   allHackathons: 'Every hackathon',
   closes: 'Closes',
   /** In the days-left column on a deadline's last day, in place of "0 days". */
