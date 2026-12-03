@@ -20,13 +20,13 @@ import { WaysIn } from '../components/WaysIn'
 import type { LayoutOutlet } from '../components/Layout'
 import {
   HOME_EMPTY,
+  HOME_LEAD,
   JOIN_CTA,
   NEXT_UP,
   RHYTHM_INTRO,
 } from '../content/home'
 import { BRAND } from '../content/site'
 import { WINS_EMPTY } from '../content/wins'
-import { WHY } from '../content/about'
 import type { HomeData } from '../lib/content'
 import { daysUntil, formatDay } from '../lib/dates'
 import { useWheelEasing } from '../lib/smoothScroll'
@@ -34,33 +34,11 @@ import { glyphTexture } from '../lib/glyphArt'
 import { GROUND } from '../lib/pageGround'
 import styles from './Home.module.css'
 
-/** The opening lead: the first sentence in full ink, the rest in the softer second voice. */
-const LEAD_BREAK = WHY.text.indexOf('. ') + 1
-const LEAD = { open: WHY.text.slice(0, LEAD_BREAK), rest: WHY.text.slice(LEAD_BREAK + 1) }
-
 /** How many of the newest wins the gallery shows: two rows of three on a laptop. */
 const GALLERY_SIZE = 6
 
 /** Staggers the parts of a block as it settles in. */
 const after = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
-
-/** Cells in a deadline's bar, and the days out at which it starts to fill. */
-const URGENCY_CELLS = 24
-const URGENCY_DAYS = 42
-
-/**
- * How close a deadline is, as a bar of the field's glyphs: fuller the closer it gets, drawn in as
- * the row arrives. It repeats the days beside it, so screen readers skip it.
- */
-function Urgency({ days }: { days: number }) {
-  const lit = Math.max(1, Math.min(URGENCY_CELLS, Math.round((1 - days / URGENCY_DAYS) * URGENCY_CELLS)))
-  return (
-    <span className={styles.urgency} aria-hidden="true">
-      <span className={styles.urgencyLit}>{'#'.repeat(lit)}</span>
-      <span className={styles.urgencyRest}>{':'.repeat(URGENCY_CELLS - lit)}</span>
-    </span>
-  )
-}
 
 /**
  * The landing. The hero keeps the field; below it the field drains into one long harbor ground,
@@ -128,11 +106,11 @@ export function Home() {
       {/* Harbor: the field drains into it, and the three ways in stand on it. */}
       <div className={`${styles.bleed} ${styles.ink} ${styles.afterHero}`}>
         <GlyphEdge color={GROUND.harbor} mode="drain" rows={44} cell={10} />
-        {/* The opening lead, as on main: what Proto is for, in two voices. */}
+        {/* The opening lead: who Proto is for, in two voices, the first sentence in full ink. */}
         <div className={lui.tight}>
           <div className={lui.wrap}>
             <p className={lui.lead} data-reveal="rise">
-              {LEAD.open} <em>{LEAD.rest}</em>
+              {HOME_LEAD.open} <em>{HOME_LEAD.rest}</em>
             </p>
           </div>
         </div>
@@ -230,7 +208,6 @@ export function Home() {
                     <span className={styles.deadlineDate}>
                       {NEXT_UP.closes} {formatDay(hackathon.applyBy)}
                     </span>
-                    <Urgency days={days} />
                   </li>
                 )
               })}
