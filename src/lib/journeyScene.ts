@@ -41,10 +41,13 @@ export interface JourneyScene {
   story(at: number): void
   /**
    * For a page where answers bring the pieces in (the join form) instead of the story: how many of
-   * the others are in, 0–3, each coming in its turn, and how far Build may run once they all are,
-   * 0–1 (part way, it rests with its line across the square). The story still tells Ship.
+   * the others are in, 0–3, each coming in its turn; how far Build may run once they all are, 0–1
+   * (part way, it rests with its line across the square); and whether it's `set` to go, the last
+   * answer in, which sets the built square off once: the others' colours run back through it, its
+   * sides spark and it hops, and its outline lights now and then while it waits. The story still
+   * tells Ship.
    */
-  fill(pieces: number, built: number): void
+  fill(pieces: number, built: number, set?: boolean): void
   /** The pointer at (x, y) in CSS pixels from the canvas's top left, or null when it leaves. */
   pointer(x: number | null, y?: number): void
   /** A press: sparks where it landed, and the piece under it lifts with its outline lit. */
@@ -58,6 +61,10 @@ const IRIS = GLYPH_HUES.indexOf('iris')
 const ROSE = GLYPH_HUES.indexOf('rose')
 /** Each piece's colour: yours (white) at the top left, then the top right, bottom left, bottom right. */
 const PIECE_HUE = [FROST, SKY, IRIS, ROSE] as const
+/** The bands of colour that cross the square when it's set to go, front to back, and how wide each is (in u + v). */
+const SET_HUES = [SKY, IRIS, ROSE] as const
+const SET_BANDS = SET_HUES.length
+const SET_BAND = 0.24
 /** Where the other three come in from, in square widths from home. */
 const FROM: readonly (readonly [number, number])[] = [
   [0, 0],
@@ -107,6 +114,13 @@ const SHIP_GATHER_EACH = 0.6
 const SHIP_DROP_AT = 1.7
 const SHIP_DROP = 0.3
 const SHIP_LAND = SHIP_DROP_AT + SHIP_DROP
+/**
+ * Set to go (the join form's last answer): how long the colours take to cross the built square,
+ * how long its hop lasts, and how often its outline lights again while it waits to be sent.
+ */
+const SET_S = 1.6
+const SET_HOP_S = 0.5
+const SET_AGAIN_S = 2.8
 /** A spark's glyphs, as ramp values: a dot, a tick, a plus, a star. */
 const SPARK_GLYPHS = [0.06, 0.3, 0.53, 0.71] as const
 
@@ -371,7 +385,10 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     snapAt: [-10, -10, -10, -10],
     liftAt: [-10, -10, -10, -10],
     /** Set by fill(): what's been answered, in place of the story's say on Team up and Build. */
-    fill: null as { pieces: number; built: number } | null,
+    fill: null as { pieces: number; built: number; set: boolean } | null,
+    /** When the built square was set off (-10 before), and when its outline last lit while it waits. */
+    setAt: -10,
+    setLit: -10,
     /** Under fill(), how far in each of the others has come, 0–1. */
     came: [1, 0, 0, 0],
     /** How far through Build's telling it is, in seconds (see BUILD_JOIN and the rest), and its week. */
@@ -610,6 +627,11 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
         if (fig.solid(again[0], again[1]) > 0.6) break
       }
     }
+    // Set to go: the colours the others brought run back through the white square, corner to
+    // corner, in three bands behind a bright front, the glyphs running as they pass; and it hops.
+    const since = still ? -1 : t - state.setAt
+    const wave = since >= 0 && since < SET_S ? (since / SET_S) * 3.1 - 0.5 : -9
+    const hop = since >= 0 && since < SET_HOP_S ? Math.sin((since / SET_HOP_S) * Math.PI) * side * 0.035 : 0
     // The knock: each piece going in pushes the square a little the way it came, and it settles back.
     let knockX = 0
     let knockY = 0
@@ -641,7 +663,7 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
         shown *= clamp01(p * 2.5)
       }
       const lift = Math.sin(clamp01((t - state.liftAt[piece]!) / 0.55) * Math.PI)
-      oy -= lift * side * 0.05
+      oy -= lift * side * 0.05 + hop
       if (shown <= 0.01) continue
       const flash = clamp01(1 - (t - state.snapAt[piece]!) / 0.6)
       const lights = state.traces.length > 0
@@ -655,7 +677,12 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
           const fresh = built && building ? clamp01(1 - (cell.v - lineV) / (dv * 4)) * 0.7 : 0
           const across = sheen < -1 ? 0 : clamp01(1 - Math.abs(cell.u + cell.v - sheen) / 0.14) * 0.8
           const white = Math.max(flash * 0.6, fresh, built ? across : 0)
-          if (built) paint(cell, fig?.solid ?? null, FROST, shown * solid, rough, white)
+          // How far behind the wave's front this cell is: just behind it, one of the three colours.
+          const behind = wave < -1 || !built ? -1 : wave - (cell.u + cell.v)
+          if (behind >= 0 && behind < SET_BANDS * SET_BAND) {
+            const band = Math.min(SET_BANDS - 1, Math.floor(behind / SET_BAND))
+            paint(cell, fig?.solid ?? null, SET_HUES[band]!, shown * solid, rough, Math.max(white, clamp01(1 - behind / 0.07) * 0.85), 1 - behind / (SET_BANDS * SET_BAND))
+          } else if (built) paint(cell, fig?.solid ?? null, FROST, shown * solid, rough, white)
           else paint(cell, fig?.plan ?? null, PIECE_HUE[cell.piece]!, shown * solid, 0, white)
         }
         // The line itself: a bright row right across the square, where the build has got to.
@@ -893,6 +920,27 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
         else if (state.shipT <= 0) state.buildT = Math.max(to, state.buildT - dt * 3)
       } else if (state.target >= 1.5) state.buildT = state.snapped.every(Boolean) ? Math.min(BUILD_FULL, state.buildT + dt) : state.buildT
       else if (state.shipT <= 0) state.buildT = Math.max(0, state.buildT - dt * 3)
+      // Set to go: once, when the last answer is in and the square stands built (after the build, if
+      // they came together). Its sides spark in the others' colours and its outline lights; while
+      // it waits to be sent, the outline lights again now and then. An answer taken back unsets it.
+      if (!fill?.set) state.setAt = -10
+      else if (!still && state.shipT <= 0 && state.target < 2.5 && state.buildT >= BUILD_FULL) {
+        const { side, cx, cy } = layout
+        if (state.setAt < 0) {
+          state.setAt = t
+          state.setLit = t
+          state.traces.push({ piece: -1, u: 0.5, v: 0.5, t })
+          for (const [nx, ny] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+            for (let i = 0; i < 6; i++) {
+              const along = (Math.random() - 0.5) * side * 0.9
+              throwSparks(cx + (nx * side) / 2 + ny * along, cy + (ny * side) / 2 + nx * along, 1, side * 0.24, SET_HUES[i % SET_BANDS]!, nx, ny)
+            }
+          }
+        } else if (t - state.setLit > SET_AGAIN_S) {
+          state.setLit = t
+          state.traces.push({ piece: -1, u: 0.5, v: 0.5, t })
+        }
+      }
       // Ship runs on the clock once the story's reached it and the thing is built, and back out
       // quickly if the story goes back.
       if (still) state.shipT = state.at >= STAGES - 1 ? SHIP_LAND : 0
@@ -929,8 +977,8 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
         render()
       }
     },
-    fill(pieces, built) {
-      state.fill = { pieces: Math.max(0, Math.min(3, Math.round(pieces))), built: clamp01(built) }
+    fill(pieces, built, set = false) {
+      state.fill = { pieces: Math.max(0, Math.min(3, Math.round(pieces))), built: clamp01(built), set }
     },
     pointer(x, y = 0) {
       state.px = x
