@@ -26,6 +26,23 @@ const LETTER_MS = 26
 const BUILD_MS = 13
 const BUILD_AFTER = { who: 380, offer: 640, step: 200 }
 
+/**
+ * How small the pin may be set to hold all of it on a short screen: the line, the words under it
+ * and the rows. Past this it holds just the rows.
+ */
+const FIT_MIN = 0.6
+/** Room left above and below the pin, together, when it's been made smaller to fit. */
+const FIT_AIR = 28
+/** The room the pin holds for, in screens: 55svh a way, three ways (WaysIn.module.css, .room). */
+const ROOM_SCREENS = 0.55 * 3
+
+/** Gives every row's body the room the tallest one needs at this width, so every open row is one height. */
+function level(list: HTMLElement) {
+  list.style.setProperty('--content-h', '0px')
+  const bodies = [...list.querySelectorAll<HTMLElement>(`.${styles.content}`)]
+  list.style.setProperty('--content-h', `${Math.max(0, ...bodies.map((body) => body.offsetHeight))}px`)
+}
+
 /** The line's next ending from `at` on that's one of a way's, or `at` if it's that way's already. */
 function nextFor(at: number, way: number): number {
   if (SEQUENCE[at]?.way === way) return at
@@ -237,11 +254,7 @@ export function WaysIn() {
   useEffect(() => {
     const list = listRef.current
     if (!list) return
-    const fit = () => {
-      list.style.setProperty('--content-h', '0px')
-      const bodies = [...list.querySelectorAll<HTMLElement>(`.${styles.content}`)]
-      list.style.setProperty('--content-h', `${Math.max(0, ...bodies.map((body) => body.offsetHeight))}px`)
-    }
+    const fit = () => level(list)
     const sizes = new ResizeObserver(fit)
     sizes.observe(list, { box: 'content-box' })
     void document.fonts?.ready.then(fit, () => undefined)
@@ -256,8 +269,9 @@ export function WaysIn() {
   }, [moving, inView, held, beat])
 
   // The scroll: the header and rows (the pin) hold the screen while the page scrolls through the
-  // room after them, a third of it to each way. The pin is held centred under the bar if it fits,
-  // or with its rows just under the bar if they do, the line above them gone off the top.
+  // room after them, a third of it to each way. The pin is held centred under the bar, the line and
+  // its changing ending in view with the rows; on a short screen all of it is set smaller (--fit)
+  // until it fits, and only past FIT_MIN is it held with just its rows under the bar.
   useEffect(() => {
     const section = ref.current
     const pin = pinRef.current
@@ -280,6 +294,26 @@ export function WaysIn() {
       setStep((now) => nextFor(now, key))
       setBeat((n) => n + 1)
     }
+    // The screen the pin is sized for: its smallest height (a phone's with its address bar showing,
+    // read off the room, which is ROOM_SCREENS of it), so it isn't resized as that bar comes and goes.
+    const sizedFor = { key: '' }
+    const screenRoom = () =>
+      Math.min(window.innerHeight, room.offsetHeight / ROOM_SCREENS || window.innerHeight) - (parseFloat(getComputedStyle(pin).scrollMarginTop) || 0) - 10
+    // Sets the pin's size for this screen: full size, then smaller by what it's over, a few times
+    // over (lines rewrap as they shrink), every open row levelled again each time.
+    const fit = () => {
+      const screen = screenRoom()
+      sizedFor.key = `${window.innerWidth}:${Math.round(screen)}`
+      const space = screen - FIT_AIR
+      let scale = 1
+      section.style.setProperty('--fit', '1')
+      level(list)
+      for (let pass = 0; pass < 6 && pin.offsetHeight > space && scale > FIT_MIN; pass++) {
+        scale = Math.max(FIT_MIN, (scale * space) / pin.offsetHeight - 0.01)
+        section.style.setProperty('--fit', scale.toFixed(3))
+        level(list)
+      }
+    }
     const place = () => {
       const bar = parseFloat(getComputedStyle(pin).scrollMarginTop) || 0
       const height = pin.offsetHeight
@@ -300,16 +334,27 @@ export function WaysIn() {
         read()
       })
     }
+    // Sized again when the screen changes and once the type is in; placed again whenever the pin
+    // changes size.
+    const refit = () => {
+      fit()
+      place()
+    }
+    const resized = () => {
+      if (`${window.innerWidth}:${Math.round(screenRoom())}` !== sizedFor.key) fit()
+      place()
+    }
     const sizes = new ResizeObserver(place)
     sizes.observe(pin)
     window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', place)
-    place()
+    window.addEventListener('resize', resized)
+    refit()
+    void document.fonts?.ready.then(refit, () => undefined)
     return () => {
       cancelAnimationFrame(frame.id)
       sizes.disconnect()
       window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', place)
+      window.removeEventListener('resize', resized)
     }
   }, [moving, ref])
 

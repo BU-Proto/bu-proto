@@ -7,14 +7,17 @@
 }
 
 /* The header and rows, held on screen while the page scrolls through the room after them (WaysIn
-   sets --pin-top, and reads the bar's clearance off scroll-margin-top). */
+   sets --pin-top, and reads the bar's clearance off scroll-margin-top). On a short screen WaysIn
+   sets --fit under 1, and the type in it is set that much smaller, so the line, the words under
+   it and the rows all hold the screen together. */
 .pin {
   position: sticky;
   top: var(--pin-top, 0px);
   scroll-margin-top: var(--bar-clear, 0px);
 }
 
-/* A stretch of scroll for each way to hold for, three in all. */
+/* A stretch of scroll for each way to hold for, three in all (WaysIn reads the small screen's
+   height off it, as ROOM_SCREENS of it). */
 .room {
   --way-hold: 55vh;
   --way-hold: 55svh;
@@ -29,7 +32,7 @@
 }
 
 .head {
-  margin-bottom: min(var(--head-gap, 48px), 4vh);
+  margin-bottom: calc(min(var(--head-gap, 48px), 4vh) * var(--fit, 1));
   transition: opacity 0.35s ease;
 }
 
@@ -43,7 +46,7 @@
 .line {
   margin: 0;
   /* The landing's title size, and never so big that an ending won't fit one line of the column. */
-  font-size: min(var(--title-size, clamp(44px, 5.4vw, 120px)), var(--maxw) / 15);
+  font-size: calc(min(var(--title-size, clamp(44px, 5.4vw, 120px)), var(--maxw) / 15) * var(--fit, 1));
   font-weight: 300;
   letter-spacing: -0.04em;
   line-height: 1.02;
@@ -62,9 +65,9 @@
 
 .lede {
   max-width: 46ch;
-  margin: calc(var(--cell) * 1.5) 0 0;
+  margin: calc(var(--cell) * 1.5 * var(--fit, 1)) 0 0;
   color: var(--ink-soft);
-  font-size: var(--lede-size, clamp(16px, 1.1vw, 22px));
+  font-size: max(15px, var(--lede-size, clamp(16px, 1.1vw, 22px)) * var(--fit, 1));
   line-height: 1.5;
 }
 
@@ -86,8 +89,8 @@
 
 .way {
   /* Never so large on a short screen that the line and the rows won't all hold the screen together. */
-  --name-size: clamp(52px, min(7.6vw, 10vh), 176px);
-  --pad: clamp(18px, 2.6vh, 32px);
+  --name-size: calc(clamp(52px, min(7.6vw, 10vh), 176px) * var(--fit, 1));
+  --pad: calc(clamp(18px, 2.6vh, 32px) * var(--fit, 1));
   --indent: calc(clamp(13px, 0.75vw, 17px) * 2.4 + clamp(16px, 2vw, 32px));
 
   position: relative;
@@ -280,7 +283,7 @@
   max-width: 30ch;
   margin: 0;
   color: var(--ink);
-  font-size: clamp(18px, 1.5vw, 32px);
+  font-size: max(15px, clamp(18px, 1.5vw, 32px) * var(--fit, 1));
   font-weight: 300;
   letter-spacing: -0.01em;
   line-height: 1.35;
@@ -289,7 +292,7 @@
 /* What it gets, one to a line, as large as the room beside the word allows, centred top to bottom
    on the word and the line under it, the minus at the row's end kept clear. */
 .offers {
-  --offer-size: clamp(20px, 1.9vw, 44px);
+  --offer-size: max(16px, clamp(20px, 1.9vw, 44px) * var(--fit, 1));
 
   grid-area: offers;
   align-self: center;
@@ -368,7 +371,7 @@
 
 @media (max-width: 860px) {
   .way {
-    --name-size: clamp(48px, 14vw, 72px);
+    --name-size: calc(clamp(48px, 14vw, 72px) * var(--fit, 1));
   }
 
   .tag {
@@ -386,10 +389,10 @@
   }
 
   .offers {
-    --offer-size: 20px;
+    --offer-size: max(16px, 20px * var(--fit, 1));
 
     align-self: start;
-    padding: 12px 0 0;
+    padding: calc(12px * var(--fit, 1)) 0 0;
   }
 }
 

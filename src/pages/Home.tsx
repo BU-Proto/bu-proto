@@ -218,9 +218,8 @@ export function Home() {
             </p>
           </div>
         </div>
-        {/* Main's order: the three ways in, how a semester goes, then what's on. */}
+        {/* The three ways in, what's on, then how it goes from showing up to shipping. */}
         <WaysIn />
-        <JourneyScene />
         {/* What's on: the next night in a panel of its own, tied down to its place on the rail. */}
         <EventRail
           events={events}
@@ -234,6 +233,7 @@ export function Home() {
             </section>
           }
         />
+        <JourneyScene />
       </div>
 
       {/* Harbor still, now with the field frozen into it: the rhythm and what's next on it, then
