@@ -112,13 +112,19 @@
   }
 }
 
-/* Filled as far as the scroll has come through its step, in the step's colour. */
+/* Filled as far as the scroll has come through its step: in the step's colour while it's the one
+   being told, and back to white once it's behind, with its name. */
 .fill {
   position: absolute;
   inset: 0;
   background: var(--hue);
   transform: scaleY(clamp(0, calc(var(--q, 0) - var(--k)), 1));
   transform-origin: top;
+  transition: background-color 0.5s ease;
+}
+
+.step[data-past] .fill {
+  background: var(--ink-soft);
 }
 
 [data-hue='frost'] {
@@ -320,6 +326,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .fill,
   .jump,
   .number,
   .more,
