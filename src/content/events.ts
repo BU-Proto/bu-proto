@@ -34,8 +34,8 @@ export const EVENTS_LATER = 'Also coming up'
 export const EVENT_LINE = {
   title: 'Events',
   /** The way to the rest, at the line's foot, and how many more are coming. */
-  allEvents: 'See all events',
-  more: (n: number) => `${n} more`,
+  allEvents: 'All events',
+  more: (n: number) => `${n} more coming up`,
   today: 'Today',
   next: 'Next up',
   inviteOnly: 'Invite only',

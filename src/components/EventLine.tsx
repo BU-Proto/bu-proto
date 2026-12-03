@@ -261,11 +261,17 @@ export function EventLine({ events, nextId }: { events: readonly ProtoEvent[]; n
           {shown.map((night) => (
             <Night key={night.id} night={night} next={night.id === nextId} />
           ))}
-          {/* The line ends at the way to all of them, on the events page. */}
+          {/* The line ends at the way to all of them, on the events page: words, not a button,
+              writing themselves in like the nights, with how many more are coming. */}
           <li className={styles.more} data-light>
             <Node glyph="+" />
-            <Link className={ui.secondary} to="/events">
-              {EVENT_LINE.allEvents}
+            <Link className={styles.all} to="/events">
+              <span className={styles.allLabel}>
+                <Built text={EVENT_LINE.allEvents} />
+              </span>
+              <span className={styles.arrow} aria-hidden="true">
+                →
+              </span>
               {more > 0 && <span className={styles.count}>{EVENT_LINE.more(more)}</span>}
             </Link>
           </li>

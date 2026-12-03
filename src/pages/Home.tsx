@@ -143,8 +143,9 @@ export function Home() {
         <JourneyScene />
       </div>
 
-      {/* Harbor still, now with the field frozen into it: the rhythm and what's next on it, then
-          the record. The field comes back by degrees: plain harbor, its texture, then the field. */}
+      {/* Harbor still, now with the field frozen into it: the rhythm, then the record and the
+          deadlines to apply by. The field comes back by degrees: plain harbor, its texture, then the
+          field. */}
       <div
         className={`${styles.bleed} ${styles.ink} ${styles.inkTextured}`}
         style={
@@ -165,65 +166,6 @@ export function Home() {
           </header>
 
           <RhythmScore />
-
-          {/* The rhythm's next real beats beyond Proto's own nights: the hackathons' deadlines. */}
-          <section className={styles.applyBy} data-hue="iris" aria-labelledby="apply-by">
-            <div className={styles.nextHead} data-reveal="rise">
-              <h3 id="apply-by" className={styles.panelLabel}>
-                {NEXT_UP.applyBy}
-              </h3>
-              <Link className={ui.textLink} to="/hackathons">
-                {NEXT_UP.allHackathons}
-              </Link>
-            </div>
-            {deadlines.length === 0 ? (
-              <p className={styles.quiet} data-reveal="rise">
-                {HOME_EMPTY.deadlines}
-              </p>
-            ) : (
-              <ol className={styles.deadlineList}>
-                {deadlines.map((hackathon, index) => {
-                  const days = daysUntil(hackathon.applyBy)
-                  return (
-                    <li
-                      key={hackathon.id}
-                      className={styles.deadline}
-                      data-reveal="rise"
-                      style={{ '--d': `${index * 90}ms` } as CSSProperties}
-                    >
-                      <span className={styles.countdown} data-today={days === 0 || undefined}>
-                        {days === 0 ? (
-                          NEXT_UP.lastDay
-                        ) : (
-                          <>
-                            {days}
-                            <small>{days === 1 ? 'day' : 'days'}</small>
-                          </>
-                        )}
-                      </span>
-                      <span className={styles.deadlineName}>
-                        {/* Hackathons have no page of their own: straight to its site, else the list. */}
-                        {hackathon.href ? (
-                          <a className={styles.stretch} href={hackathon.href} target="_blank" rel="noopener noreferrer">
-                            {hackathon.name}
-                          </a>
-                        ) : (
-                          <Link className={styles.stretch} to="/hackathons">
-                            {hackathon.name}
-                          </Link>
-                        )}
-                        <SampleTag show={hackathon.placeholder} />
-                      </span>
-                      <span className={styles.deadlineDate}>
-                        {NEXT_UP.closes} {formatDay(hackathon.applyBy)}
-                      </span>
-                      <Urgency days={days} />
-                    </li>
-                  )
-                })}
-              </ol>
-            )}
-          </section>
         </section>
 
         {/* The record: the newest wins as a gallery of tiles (the running tally is on /wins). */}
@@ -234,6 +176,65 @@ export function Home() {
             </div>
           ) : (
             <LatestWins wins={latest} id="latest-wins" />
+          )}
+        </section>
+
+        {/* Under the wins, the next ones to go for: the hackathons' deadlines. */}
+        <section className={`${styles.applyBy} ${styles.applyRow}`} data-hue="iris" aria-labelledby="apply-by">
+          <div className={styles.nextHead} data-reveal="rise">
+            <h3 id="apply-by" className={styles.panelLabel}>
+              {NEXT_UP.applyBy}
+            </h3>
+            <Link className={ui.textLink} to="/hackathons">
+              {NEXT_UP.allHackathons}
+            </Link>
+          </div>
+          {deadlines.length === 0 ? (
+            <p className={styles.quiet} data-reveal="rise">
+              {HOME_EMPTY.deadlines}
+            </p>
+          ) : (
+            <ol className={styles.deadlineList}>
+              {deadlines.map((hackathon, index) => {
+                const days = daysUntil(hackathon.applyBy)
+                return (
+                  <li
+                    key={hackathon.id}
+                    className={styles.deadline}
+                    data-reveal="rise"
+                    style={{ '--d': `${index * 90}ms` } as CSSProperties}
+                  >
+                    <span className={styles.countdown} data-today={days === 0 || undefined}>
+                      {days === 0 ? (
+                        NEXT_UP.lastDay
+                      ) : (
+                        <>
+                          {days}
+                          <small>{days === 1 ? 'day' : 'days'}</small>
+                        </>
+                      )}
+                    </span>
+                    <span className={styles.deadlineName}>
+                      {/* Hackathons have no page of their own: straight to its site, else the list. */}
+                      {hackathon.href ? (
+                        <a className={styles.stretch} href={hackathon.href} target="_blank" rel="noopener noreferrer">
+                          {hackathon.name}
+                        </a>
+                      ) : (
+                        <Link className={styles.stretch} to="/hackathons">
+                          {hackathon.name}
+                        </Link>
+                      )}
+                      <SampleTag show={hackathon.placeholder} />
+                    </span>
+                    <span className={styles.deadlineDate}>
+                      {NEXT_UP.closes} {formatDay(hackathon.applyBy)}
+                    </span>
+                    <Urgency days={days} />
+                  </li>
+                )
+              })}
+            </ol>
           )}
         </section>
 

@@ -68,8 +68,8 @@
 
 /* ---- Apply by ------------------------------------------------------------------------------- */
 
-/* Apply by, its own row under the rhythm, in iris: navy on the harbor with a hairline rim, and no
-   glow. Colour stays with what means something inside it: the days left. */
+/* Apply by, its own row under the latest wins, in iris: navy on the harbor with a hairline rim,
+   and no glow. Colour stays with what means something inside it: the days left. */
 .applyBy {
   position: relative;
   display: grid;
@@ -80,6 +80,12 @@
   border: 1px solid var(--slab-edge);
   border-radius: var(--radius);
   background: var(--navy);
+}
+
+/* In the page column, tucked up under the wins (their sheet ends in a section's room). */
+.applyRow {
+  width: min(var(--maxw), 100% - 2 * var(--gutter));
+  margin: calc(var(--section-y) * -0.45) auto calc(var(--section-y) * 0.6);
 }
 
 /* A panel's name, "Apply by": small, in the soft ink, sentence case. */
