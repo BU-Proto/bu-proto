@@ -30,7 +30,7 @@ export const NEXT_EVENT = {
 
 export const EVENTS_LATER = 'Also coming up'
 
-/** The landing's events: one line through the semester, each night rising off it in turn. */
+/** The landing's events: the nights coming up, on one line down the page from today. */
 export const EVENT_LINE = {
   title: 'Events',
   lede: 'Build nights, talks and demo night, on one line through the semester.',
@@ -38,9 +38,6 @@ export const EVENT_LINE = {
   today: 'Today',
   next: 'Next up',
   inviteOnly: 'Invite only',
-  nightsLabel: 'Nights on the line',
-  earlier: 'Earlier night',
-  later: 'Later night',
   empty: {
     title: 'Nothing on the calendar yet',
     text: "This semester's build nights, talks and demo night are being planned now. Join Proto and we'll email you before the first one.",

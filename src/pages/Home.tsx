@@ -138,7 +138,7 @@ export function Home() {
         </div>
         {/* The three ways in, what's on, then how it goes from showing up to shipping. */}
         <WaysIn />
-        {/* What's on: one line through the semester, the next night standing up off it. */}
+        {/* What's on: the nights coming up, on one line down the page, lit as it's read. */}
         <EventLine events={events} nextId={nextEvent?.id} />
         <JourneyScene />
       </div>
