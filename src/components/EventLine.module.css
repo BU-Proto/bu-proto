@@ -1,11 +1,15 @@
 /*
- * The events' line (EventLine.tsx): the heading, then the nights coming up on one line down the
- * page, from today on. A hairline runs down the column's left edge, each night a glyph on it; the
- * line fills down as the page is read, and each night lights up as the fill reaches it.
+ * The events' line (EventLine.tsx): the heading, then the next three nights on one line down the
+ * page, from today on, and at its foot the button that opens the whole calendar in place. A
+ * hairline runs down the column's left edge, each night a glyph on it; the line fills down as the
+ * page is read, and each night lights up as the fill reaches it: its glyph pops and throws sparks,
+ * a light runs out to it and along the rule over it, and its date and name write themselves in.
  */
 
 .section {
   position: relative;
+  /* The sparks never make the page scroll sideways on a phone. */
+  overflow-x: clip;
   padding-block: var(--section-y, calc(var(--cell) * 7));
 }
 
@@ -33,8 +37,8 @@
   list-style: none;
 }
 
-/* The hairline, and over it the fill: as far down as the page has been read. Both fade out after
-   the last night, so the line runs on into the rest of the semester. */
+/* The hairline, and over it the fill: as far down as the page has been read. Both fade out at the
+   foot, into the button that opens the rest of the semester. */
 .list::before,
 .list::after {
   position: absolute;
@@ -43,8 +47,8 @@
   left: calc(var(--gutter) + var(--rail));
   width: 1px;
   content: '';
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 82%, transparent 100%);
-  mask-image: linear-gradient(180deg, #000 0%, #000 82%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 140px), transparent);
+  mask-image: linear-gradient(180deg, #000 calc(100% - 140px), transparent);
 }
 
 .list::before {
@@ -57,8 +61,8 @@
   transform-origin: top;
 }
 
-/* A glyph on the line, cut out of it: dim until the fill reaches it, then it pops and takes its
-   colour. */
+/* A glyph on the line, cut out of it: dim until the fill reaches it, then it pops, throws its
+   sparks and takes its colour. */
 .node {
   position: absolute;
   left: calc(var(--rail) - 12px);
@@ -77,6 +81,9 @@
 
 [data-lit] > .node {
   color: var(--hue, var(--ink));
+}
+
+[data-lit] > .node > .glyph {
   animation: pop 0.6s var(--ease-out);
 }
 
@@ -86,7 +93,7 @@
   }
 
   45% {
-    transform: scale(1.7);
+    transform: scale(1.8);
   }
 
   100% {
@@ -95,8 +102,41 @@
 }
 
 /* The big night's glyph is a low bar: raised, it lies across the line. */
-.row[data-hue='rose'] > .node {
-  padding-bottom: 9px;
+.row[data-hue='rose'] .glyph {
+  translate: 0 -4.5px;
+}
+
+/* The sparks: small glyphs that fly out from it all round as it lights, and go. */
+.spark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  color: var(--hue, var(--ink));
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-lit] > .node > .spark {
+  animation: spark 0.9s var(--ease-out) calc(var(--k) * 14ms) both;
+}
+
+@keyframes spark {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--a)) translateX(6px) rotate(calc(var(--a) * -1));
+  }
+
+  18% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--a)) translateX(48px) rotate(calc(var(--a) * -1));
+  }
 }
 
 /* ---- Today, where the line starts ---- */
@@ -165,6 +205,60 @@
   top: calc(clamp(28px, 4.4vh, 52px) + var(--day-size) * 0.1);
 }
 
+/* The light that runs out of the line to the night as it lights, then along the rule over it, and
+   goes. */
+.branch,
+.sweep {
+  position: absolute;
+  height: 1px;
+  background: var(--hue);
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: left;
+  pointer-events: none;
+}
+
+.branch {
+  top: calc(clamp(28px, 4.4vh, 52px) + var(--day-size) * 0.1 + 12px);
+  left: 12px;
+  width: calc(var(--indent) - 20px);
+}
+
+.sweep {
+  top: -1px;
+  right: 0;
+  left: var(--indent);
+}
+
+.today + .row > .sweep {
+  display: none;
+}
+
+.row[data-lit] > .branch {
+  animation: run 0.75s var(--ease-out) 0.08s both;
+}
+
+.row[data-lit] > .sweep {
+  animation: run 1.3s var(--ease-out) 0.3s both;
+}
+
+@keyframes run {
+  0% {
+    opacity: 1;
+    transform: scaleX(0);
+  }
+
+  55% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scaleX(1);
+  }
+}
+
 /* Until it's reached, a night waits a little low and faint; reached, it rises into place. */
 .date,
 .words,
@@ -204,6 +298,30 @@
 
 .row[data-lit] .day {
   color: var(--hue);
+}
+
+/* A night that's gone, in the whole calendar: quieter. */
+.row[data-past][data-lit] .day {
+  color: rgb(var(--hue-rgb) / 0.5);
+}
+
+.row[data-past] .title {
+  color: var(--ink-soft);
+}
+
+/* Words that write themselves in: the twin holds the finished shape, the live copy writes over it. */
+.built {
+  position: relative;
+  display: inline-block;
+}
+
+.twin {
+  visibility: hidden;
+}
+
+.live {
+  position: absolute;
+  inset: 0;
 }
 
 .dateRest {
@@ -251,8 +369,10 @@
   text-underline-offset: 6px;
 }
 
-.title a:hover {
+.title a:hover .live {
   text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
 }
 
 /* Kind, time and place, set apart by space and tone rather than separators. */
@@ -308,7 +428,49 @@
   background: rgb(var(--frost-rgb) / 0.04);
 }
 
-/* ---- Nothing coming up ---- */
+/* ---- The line's foot: the button that opens the whole calendar, and closes it ---- */
+
+.more {
+  --more-pad: clamp(28px, 4.4vh, 52px);
+
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: var(--more-pad) 0 var(--more-pad) var(--indent);
+}
+
+.more::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: var(--indent);
+  border-top: 1px solid var(--rule);
+  content: '';
+}
+
+/* Its glyph on the line, level with the button: a plus, turning to a minus as it opens. */
+.more > .node {
+  top: calc(50% - 12px);
+  color: var(--ink-soft);
+}
+
+.more .glyph {
+  animation: pop 0.5s var(--ease-out);
+}
+
+.count {
+  margin-left: 6px;
+  color: var(--ink-dim);
+  font-family: var(--font-mono);
+  font-weight: 400;
+}
+
+/* Nothing more coming up, after today. */
+.none {
+  padding: clamp(20px, 3vh, 36px) 0 clamp(28px, 4.4vh, 52px) var(--indent);
+}
+
+/* ---- Nothing on the calendar ---- */
 
 .empty {
   display: grid;
@@ -369,7 +531,14 @@
     transition: none;
   }
 
-  [data-lit] > .node {
+  [data-lit] > .node > .glyph,
+  .more .glyph {
     animation: none;
+  }
+
+  .spark,
+  .branch,
+  .sweep {
+    display: none;
   }
 }
