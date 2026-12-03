@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
-import { AREA_LABELS, ROLE_TIER_LABELS, type RoleTier } from '../../../shared/access'
+import { AREA_LABELS, type RoleTier } from '../../../shared/access'
 import type { InviteEmail, RoleHolder, TeamMember } from '../../../shared/api'
 import { api, ApiError } from '../../lib/api'
 import ui from '../admin.module.css'
@@ -73,8 +73,7 @@ export function RoleHolders({ roleId, roleTitle, tier, areas = [] }: { roleId: n
     setAddError('')
   }
 
-  async function add(event: FormEvent) {
-    event.preventDefault()
+  async function add() {
     const address = (pick === NEW_EMAIL ? email : pick).trim().replace(/^.*<([^>]+)>\s*$/, '$1')
     // Someone new by email can come with a name, so the board doesn't show their address's first half.
     const body = pick === NAME_ONLY ? { name: name.trim() } : { email: address, ...(pick === NEW_EMAIL && name.trim() ? { name: name.trim() } : {}) }
@@ -107,8 +106,7 @@ export function RoleHolders({ roleId, roleTitle, tier, areas = [] }: { roleId: n
     }
   }
 
-  async function link(event: FormEvent) {
-    event.preventDefault()
+  async function link() {
     if (!linking) return
     setLinkError('')
     try {
@@ -137,6 +135,14 @@ export function RoleHolders({ roleId, roleTitle, tier, areas = [] }: { roleId: n
       if (guard(failure)) return
       setLinkError(messageFor(failure))
     }
+  }
+
+  // The panel sits inside the role's own form, so these aren't forms: Enter in a field runs the
+  // row's action instead of saving the role.
+  const onEnter = (run: () => void) => (event: KeyboardEvent) => {
+    if (event.key !== 'Enter' || (event.target as HTMLElement).tagName === 'BUTTON') return
+    event.preventDefault()
+    run()
   }
 
   async function remove() {
@@ -171,10 +177,7 @@ export function RoleHolders({ roleId, roleTitle, tier, areas = [] }: { roleId: n
           <h2 id={`holders-${roleId}`} className={ui.panelTitle}>
             People in this role <span className={ui.count}>{holders.length}</span>
           </h2>
-          <p className={ui.hint}>
-            {ROLE_TIER_LABELS[tier as RoleTier] ?? 'Team'} role. {grants(tier as RoleTier, areas)} Save the role first if you’ve just changed its
-            tier.
-          </p>
+          <p className={ui.hint}>{grants(tier as RoleTier, areas)}</p>
         </div>
         <div className={ui.flushStatus} />
         {!adding && (
@@ -185,7 +188,7 @@ export function RoleHolders({ roleId, roleTitle, tier, areas = [] }: { roleId: n
       </div>
 
       {adding && (
-        <form className={styles.add} onSubmit={add} noValidate>
+        <div className={styles.add} role="group" aria-label="Add someone to this role" onKeyDown={onEnter(() => void add())}>
           <div className={styles.field}>
             <label className={ui.label} htmlFor={`holder-pick-${roleId}`}>
               Who
@@ -202,15 +205,15 @@ export function RoleHolders({ roleId, roleTitle, tier, areas = [] }: { roleId: n
                 </optgroup>
               )}
               <optgroup label="Someone else">
-                <option value={NEW_EMAIL}>Someone new, by email (adds them to the portal)</option>
-                <option value={NAME_ONLY}>Just a name, no account</option>
+                <option value={NEW_EMAIL}>New person, by email</option>
+                <option value={NAME_ONLY}>Name only, no account</option>
               </optgroup>
             </select>
           </div>
           {pick === NEW_EMAIL && (
             <div className={styles.field}>
               <label className={ui.label} htmlFor={`holder-email-${roleId}`}>
-                Their Google email
+                Google email
               </label>
               <input
                 id={`holder-email-${roleId}`}
@@ -228,7 +231,7 @@ export function RoleHolders({ roleId, roleTitle, tier, areas = [] }: { roleId: n
           {(pick === NAME_ONLY || pick === NEW_EMAIL) && (
             <div className={styles.field}>
               <label className={ui.label} htmlFor={`holder-name-${roleId}`}>
-                {pick === NEW_EMAIL ? 'Their name (optional)' : 'Name'}
+                {pick === NEW_EMAIL ? 'Name (optional)' : 'Name'}
               </label>
               <input
                 id={`holder-name-${roleId}`}
@@ -240,18 +243,27 @@ export function RoleHolders({ roleId, roleTitle, tier, areas = [] }: { roleId: n
               />
             </div>
           )}
-          <div className={styles.actions}>
-            <button type="button" className={ui.ghost} onClick={reset} disabled={saving}>
-              Cancel
-            </button>
-            <button type="submit" className={ui.primary} disabled={saving || gated.disabled}>
-              {saving ? 'Adding…' : 'Add'}
-            </button>
+          <div className={styles.addFoot}>
+            <p className={ui.hint}>
+              {pick === NEW_EMAIL
+                ? 'They’re added to the portal and emailed the sign-in link.'
+                : pick === NAME_ONLY
+                  ? 'They show on the site but can’t sign in until you link them to an account.'
+                  : 'They get what this role gives straight away.'}
+            </p>
+            <div className={styles.actions}>
+              <button type="button" className={ui.ghost} onClick={reset} disabled={saving}>
+                Cancel
+              </button>
+              <button type="button" className={ui.primary} onClick={() => void add()} disabled={saving || gated.disabled}>
+                {saving ? 'Adding…' : 'Add'}
+              </button>
+            </div>
           </div>
           <p className={`${ui.error} ${styles.addError}`} role="alert" hidden={!addError}>
             {addError}
           </p>
-        </form>
+        </div>
       )}
 
       {error && !data ? (
@@ -318,7 +330,7 @@ export function RoleHolders({ roleId, roleTitle, tier, areas = [] }: { roleId: n
                 </button>
               </span>
               {linking?.id === holder.id && (
-                <form className={styles.link} onSubmit={link} noValidate>
+                <div className={styles.link} role="group" aria-label={`Link ${holder.name} to an account`} onKeyDown={onEnter(() => void link())}>
                   <label className={ui.label} htmlFor={`link-${holder.id}`}>
                     {holder.name}’s Google email
                   </label>
@@ -346,7 +358,7 @@ export function RoleHolders({ roleId, roleTitle, tier, areas = [] }: { roleId: n
                     <button type="button" className={ui.ghost} onClick={() => setLinking(null)}>
                       Cancel
                     </button>
-                    <button type="submit" className={ui.primary} disabled={!linkEmail.trim()}>
+                    <button type="button" className={ui.primary} onClick={() => void link()} disabled={!linkEmail.trim()}>
                       Link
                     </button>
                   </div>
@@ -357,7 +369,7 @@ export function RoleHolders({ roleId, roleTitle, tier, areas = [] }: { roleId: n
                   <p className={ui.error} role="alert" hidden={!linkError}>
                     {linkError}
                   </p>
-                </form>
+                </div>
               )}
             </li>
           ))}

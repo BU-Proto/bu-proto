@@ -51,11 +51,13 @@ const COPIES = [
   {
     key: 'email',
     label: 'Copy sign-in emails',
+    short: 'Sign-in emails',
     of: (member: TeamMember) => member.email ?? '',
   },
   {
     key: 'bu',
     label: 'Copy BU emails',
+    short: 'BU emails',
     of: (member: TeamMember) => member.buEmail,
   },
 ] as const
@@ -145,7 +147,8 @@ export function Component() {
           <>
             {COPIES.map((which) => (
               <button key={which.key} type="button" className={admin.button} onClick={() => copy(which)} disabled={!data}>
-                <CopyIcon /> {which.label}
+                <CopyIcon /> <span className={styles.full}>{which.label}</span>
+                <span className={styles.short}>{which.short}</span>
               </button>
             ))}
             <button type="button" className={admin.ghost} onClick={download} disabled={!data}>

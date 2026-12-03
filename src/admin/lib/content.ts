@@ -244,7 +244,7 @@ const SECTIONS: Partial<Record<ContentResource, SectionPlan[]>> = {
     { title: 'Publishing', keys: ['position', 'placeholder', 'published'] },
   ],
   roles: [
-    { title: 'Basics', keys: ['title', 'tier', 'areas', 'team', 'summary', 'commitment', 'applyBy', 'filled'] },
+    { title: 'Basics', keys: ['title', 'tier', 'team', 'areas', 'summary', 'commitment', 'applyBy', 'filled'] },
     {
       title: 'Pitch',
       hint: 'For seats: the headline on /roles and the rows on the role’s page. Leave it empty for a plain role; any part you fill in shows.',

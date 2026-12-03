@@ -47,3 +47,18 @@
     overflow-wrap: normal;
   }
 }
+
+/* The copy buttons ride in the page's bar: on a phone they drop "Copy" so all three fit. */
+.short {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .full {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
+}

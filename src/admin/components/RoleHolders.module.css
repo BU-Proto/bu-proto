@@ -2,16 +2,21 @@
 
 .head {
   display: grid;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
 }
 
+.head p {
+  margin: 0;
+  max-width: 62ch;
+}
+
 .add {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px 12px;
-  padding: 14px 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: end;
+  gap: 12px;
+  padding: 16px;
   border-bottom: 1px solid var(--line-strong);
   background: var(--hover);
 }
@@ -19,17 +24,33 @@
 .field {
   display: grid;
   gap: 6px;
-  flex: 1 1 200px;
   min-width: 0;
+}
+
+/* Under the fields: what picking this does on the left, the buttons on the right. */
+.addFoot {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.addFoot p {
+  flex: 1 1 220px;
+  margin: 0;
 }
 
 .actions {
   display: flex;
   gap: 8px;
+  margin-left: auto;
 }
 
 .addError {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
+  margin: 0;
 }
 
 .pad {
@@ -47,7 +68,7 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px 12px;
-  padding: 12px 16px;
+  padding: 14px 16px;
   border-top: 1px solid var(--line);
 }
 
@@ -85,8 +106,16 @@
 .link {
   grid-column: 1 / -1;
   display: grid;
-  gap: 6px;
-  padding: 10px 0 2px;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--hover);
+}
+
+.link p {
+  margin: 0;
 }
 
 .linkRow {
