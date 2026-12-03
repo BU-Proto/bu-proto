@@ -136,8 +136,28 @@ async function asciiPicture(art: HTMLElement, box: DOMRect, dpr: number) {
   return canvas
 }
 
+/**
+ * Hosts that won't share a picture's pixels with the page (they send no CORS headers), so there's
+ * no use asking: the request only fails, after fetching the picture a second time for nothing, and
+ * leaves two errors in the console for every cover. Devpost's image host, where most wins' covers
+ * live, is one. Their covers stay DOM pictures, as they did when the request failed.
+ */
+const KEEPS_ITS_PIXELS = ['d112y698adiu2z.cloudfront.net']
+
+function sharesPixels(src: string) {
+  try {
+    return !KEEPS_ITS_PIXELS.includes(new URL(src, window.location.href).hostname)
+  } catch {
+    return false
+  }
+}
+
 function photoPicture(src: string) {
   return new Promise<HTMLImageElement | null>((resolve) => {
+    if (!sharesPixels(src)) {
+      resolve(null)
+      return
+    }
     const image = new Image()
     image.crossOrigin = 'anonymous'
     image.onload = () => resolve(image)
