@@ -138,8 +138,9 @@ const NOTHING: Answers = { name: false, email: false, year: false, track: '', sk
 /**
  * Joining, told with the landing's puzzle: you bring a piece. The scene is on the left and the
  * sign-up beside it, plain ruled rows with words to pick. Each of the first three answers brings
- * another piece in, the last two build the square, and sending it drops it into the bigger puzzle:
- * "You're in." Under that, what a member gets. All on the landing's dark ground, in its type.
+ * another piece in, the fourth builds the square, the last sets it off with the others' colours
+ * running back through it, and sending it drops it into the bigger puzzle: "You're in." Under that,
+ * what a member gets. All on the landing's dark ground, in its type.
  */
 export function Join() {
   const [answers, setAnswers] = useState<Answers>(NOTHING)
@@ -176,8 +177,12 @@ export function Join() {
     window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' })
   }, [sent])
 
+  // The first three answers each bring a piece in. Of the other two, whichever comes first builds
+  // the square, the whole way, and the second sets it off, ready to send.
   const pieces = Number(answers.name) + Number(answers.email) + Number(answers.year)
-  const built = (answers.track ? 0.5 : 0) + (answers.skill ? 0.5 : 0)
+  const made = Number(answers.track !== '') + Number(answers.skill)
+  const built = made > 0 ? 1 : 0
+  const ready = pieces === 3 && made === 2
   // Under the tracks: what the one picked is for, in the landing's words.
   const way = WAYS.find((track) => track.name === answers.track)
   const trackNote = way ? way.tag : answers.track ? JOIN_FORM.notSure : ''
@@ -208,7 +213,7 @@ export function Join() {
           )}
 
           <div className={styles.picture}>
-            <JoinPiece pieces={pieces} built={built} sent={sent !== null} />
+            <JoinPiece pieces={pieces} built={built} ready={ready} sent={sent !== null} />
           </div>
 
           {!sent && (
