@@ -1,7 +1,7 @@
 // The journey, live: one jigsaw in the field's glyphs, told in four stages as the section scrolls.
 // Show up: your piece, on its own, a quarter of a picture, the rest of the square only an outline
 // of where other pieces could go. Team up: three more pieces, each its own colour, come in from
-// the edges and click into place, and the picture (a ring, the field's own figure) is whole.
+// the edges and click into place, and the picture is whole: the Proto mark, read off its own file.
 // Build: the seams close and the four colours mix into one thing; now and then a patch goes rough
 // and is done again. Ship: the square shrinks to a piece's size and lifts; a bigger puzzle comes
 // together under it, eight finished projects and one empty gap; the square drops into the gap, and
@@ -95,8 +95,96 @@ function toSegment(u: number, v: number, ax: number, ay: number, bx: number, by:
   const along = clamp01(((u - ax) * dx + (v - ay) * dy) / (dx * dx + dy * dy))
   return Math.hypot(u - ax - along * dx, v - ay - along * dy)
 }
-/** The project's picture: a ring, the field's own figure. */
+/** A ring, the field's own figure: what the pieces make if the Proto mark can't be read. */
 const RING: Picture = (u, v) => stroke(Math.abs(Math.hypot(u - 0.5, v - 0.5) - 0.28))
+
+/** The Proto mark's file, the grid it's read onto, and how much of the square it's set across. */
+const MARK_FILE = '/proto-seal.svg'
+const MARK_GRID = 128
+const MARK_SPAN = 0.7
+
+/**
+ * The project's picture: the Proto mark, a part of it on each piece. Its path is filled on a small
+ * canvas, softened a cell or so, so its edge runs down the ramp the way a drawn line's does, and
+ * fitted to the middle of the square. Resolves null if the file can't be read.
+ */
+async function loadMark(): Promise<Picture | null> {
+  try {
+    const response = await fetch(MARK_FILE)
+    if (!response.ok) return null
+    const svg = new DOMParser().parseFromString(await response.text(), 'image/svg+xml')
+    const shape = svg.querySelector('path')?.getAttribute('d')
+    const box = svg.documentElement.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number) ?? []
+    const [left, top, width, height] = box
+    if (!shape || left === undefined || top === undefined || !width || !height) return null
+
+    const n = MARK_GRID
+    const canvas = document.createElement('canvas')
+    canvas.width = n
+    canvas.height = n
+    const context = canvas.getContext('2d', { willReadFrequently: true })
+    if (!context) return null
+    const scale = n / Math.max(width, height)
+    context.setTransform(scale, 0, 0, scale, -left * scale, -top * scale)
+    context.fillStyle = '#fff'
+    context.fill(new Path2D(shape), 'evenodd')
+    const pixels = context.getImageData(0, 0, n, n).data
+
+    // How much of it is there, and where it sits on the grid.
+    const solid = new Float32Array(n * n)
+    const found = { x0: n, y0: n, x1: -1, y1: -1 }
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        const a = pixels[(y * n + x) * 4 + 3]! / 255
+        solid[y * n + x] = a
+        if (a < 0.5) continue
+        found.x0 = Math.min(found.x0, x)
+        found.y0 = Math.min(found.y0, y)
+        found.x1 = Math.max(found.x1, x)
+        found.y1 = Math.max(found.y1, y)
+      }
+    }
+    if (found.x1 < 0) return null
+
+    // Softened: each cell the average of the few round it, across and then down.
+    const reach = 2
+    const across = new Float32Array(n * n)
+    const soft = new Float32Array(n * n)
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        let sum = 0
+        for (let d = -reach; d <= reach; d++) sum += solid[y * n + Math.min(n - 1, Math.max(0, x + d))]!
+        across[y * n + x] = sum / (reach * 2 + 1)
+      }
+    }
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        let sum = 0
+        for (let d = -reach; d <= reach; d++) sum += across[Math.min(n - 1, Math.max(0, y + d)) * n + x]!
+        soft[y * n + x] = sum / (reach * 2 + 1)
+      }
+    }
+
+    // Its longer side set MARK_SPAN of the square across, its middle on the square's.
+    const per = Math.max(found.x1 - found.x0 + 1, found.y1 - found.y0 + 1) / MARK_SPAN
+    const midX = (found.x0 + found.x1 + 1) / 2
+    const midY = (found.y0 + found.y1 + 1) / 2
+    const at = (x: number, y: number) => (x < 0 || y < 0 || x >= n || y >= n ? 0 : soft[y * n + x]!)
+    return (u, v) => {
+      const gx = midX + (u - 0.5) * per - 0.5
+      const gy = midY + (v - 0.5) * per - 0.5
+      const x = Math.floor(gx)
+      const y = Math.floor(gy)
+      const fx = gx - x
+      const fy = gy - y
+      const here = at(x, y) * (1 - fx) + at(x + 1, y) * fx
+      const below = at(x, y + 1) * (1 - fx) + at(x + 1, y + 1) * fx
+      return clamp01(here * (1 - fy) + below * fy)
+    }
+  } catch {
+    return null
+  }
+}
 const CHEVRON: Picture = (u, v) => stroke(Math.min(toSegment(u, v, 0.34, 0.24, 0.66, 0.5), toSegment(u, v, 0.66, 0.5, 0.34, 0.76)))
 const BAR: Picture = (u, v) => stroke(toSegment(u, v, 0.24, 0.5, 0.76, 0.5))
 const DIAMOND: Picture = (u, v) => stroke(Math.abs(Math.abs(u - 0.5) + Math.abs(v - 0.5) - 0.28))
@@ -137,7 +225,7 @@ function bigOwner(u: number, v: number): number {
   for (const [piece, ku, kv] of BIG_KNOBS) if (Math.hypot(u - ku, v - kv) < BIG_KNOB) return piece
   return Math.min(BIG - 1, Math.floor(v * BIG)) * BIG + Math.min(BIG - 1, Math.floor(u * BIG))
 }
-/** The others' figures, place by place (the gap's is the ring this one brings). */
+/** The others' figures, place by place (the gap's is whatever this one brings: see `figure`). */
 const BIG_PICTURES: readonly Picture[] = [BAR, CHEVRON, DIAMOND, PLUS, SLASH, RING, DOT, TRIANGLE, WAVE]
 
 interface Cell {
@@ -193,6 +281,15 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
   /** The bigger puzzle's places, worked out once a frame: lit for good, and flashing just now. */
   const bigWhole = new Float32Array(BIG * BIG)
   const bigFlash = new Float32Array(BIG * BIG)
+  /**
+   * What the four pieces make: the Proto mark once it's read (the ring if it can't be), and until
+   * then nothing, so the pieces never show one figure and change to another.
+   */
+  let figure: Picture | null = null
+  void loadMark().then((mark) => {
+    figure = mark ?? RING
+    if (still) render()
+  })
 
   function resize() {
     const width = canvas.clientWidth
@@ -399,7 +496,7 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
         if (solid > 0.02) {
           const mixed = hash(cell.col * 7 + 3, cell.row * 13 + 1) < merge * (1 - rough)
           const hue = mixed ? FROST : PIECE_HUE[cell.piece]!
-          paint(cell, RING, hue, shown * solid, rough, Math.max(flash * 0.6, mixed ? merge * 0.25 : 0))
+          paint(cell, figure, hue, shown * solid, rough, Math.max(flash * 0.6, mixed ? merge * 0.25 : 0))
         }
         // A light running the outline, over the cuts too: dense where it is, thinning out behind.
         const lit = lights && cell.edge ? lightAt(cell.piece, cell.u, cell.v) : 0
@@ -412,8 +509,8 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
    * A cell of a piece: its grain, faint, in its colour, and over it the picture's line in dense
    * glyphs. A rough patch thins to dots.
    */
-  function paint(cell: Cell, picture: Picture, hue: number, alpha: number, rough = 0, white = 0) {
-    const ink = picture(cell.u, cell.v) * (1 - rough)
+  function paint(cell: Cell, picture: Picture | null, hue: number, alpha: number, rough = 0, white = 0) {
+    const ink = picture ? picture(cell.u, cell.v) * (1 - rough) : 0
     const grain = 0.13 + 0.15 * noise(cell.u * 9 + cell.piece * 5.3, cell.v * 9 + state.t * 0.15)
     if (ink > 0.12) put(cell.x, cell.y, 0.7 + 0.3 * ink, hue, alpha, white)
     else put(cell.x, cell.y, grain * (1 - rough * 0.6), hue, alpha * 0.55, white * 0.5)
@@ -431,7 +528,7 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
 
   /**
    * Ship's bigger puzzle: each finished project in its own colour, faint, with gaps along its cuts
-   * and a dotted outline round the empty gap; with `filled` the ring this one brought is in the gap.
+   * and a dotted outline round the empty gap; with `filled` what this one brought is in the gap.
    * `landed` seconds after it went in (-1 before), the pieces light up one after another, out from
    * the gap to the ones beside it and on to the corners, each with its outline flashing white.
    */
@@ -472,7 +569,7 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
         const flash = bigFlash[at]!
         const hue = mine ? FROST : PIECE_HUE[at % 4]!
         const shown = mine ? 1 : alpha * (0.5 + 0.5 * whole)
-        paint(cell, BIG_PICTURES[at]!, hue, shown, 0, mine ? Math.max(flash, 0.25 * whole) : 0.45 * flash)
+        paint(cell, mine ? figure : BIG_PICTURES[at]!, hue, shown, 0, mine ? Math.max(flash, 0.25 * whole) : 0.45 * flash)
         // Its outline glints as the light gets to it: quick, and quieter than the picture.
         if (edge[k] && flash > 0.02) put(x, y, 0.55 + 0.45 * flash, FROST, shown * flash * 0.6)
       }
