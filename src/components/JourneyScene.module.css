@@ -1,7 +1,8 @@
 /*
  * The journey: a tall track the page scrolls through, and in it a stage that holds the screen the
- * whole way, the scene on the left and the four steps on the right (stacked on a phone, the steps
- * first). The sections round it keep their words to the left, so here the picture leads and the
+ * whole way, the scene on the left and the four steps on the right (stacked on a phone held
+ * upright, the steps first; a phone on its side is too short to stack them, so it gets the two
+ * side by side like a laptop, set smaller). The sections round it keep their words to the left, so here the picture leads and the
  * page changes sides: the steps stand against the page's right edge, their line on it, as the
  * events' line stands on the left one. The scroll through the track moves the story on
  * (JourneyScene.tsx).
@@ -17,7 +18,7 @@
 /* Side by side, the steps sit centred in a whole screen, which leaves more above them than a
    section's gap: the stage starts a little way up into the section before, where only its empty
    top is, and lets the pointer through to what's under it there. */
-@media (min-width: 861px) {
+@media (min-width: 861px), (min-width: 560px) and (max-height: 640px) {
   .section {
     margin-top: calc(var(--section-y, 96px) * -1 - 7vh);
   }
@@ -56,7 +57,7 @@
 
 /* Side by side, the scene takes the wider column, on the left, and the steps the right; the steps
    come first in the page all the same, as the heading they are. */
-@media (min-width: 861px) {
+@media (min-width: 861px), (min-width: 560px) and (max-height: 640px) {
   .stage {
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   }
@@ -115,7 +116,7 @@
 /* Side by side, where the steps stand centred with room round them, the line comes up out of the
    dark above the first step and goes back into it under the last, as the events' line does at its
    foot. */
-@media (min-width: 861px) {
+@media (min-width: 861px), (min-width: 560px) and (max-height: 640px) {
   .steps {
     --run: clamp(48px, 9vh, 104px);
   }
@@ -322,7 +323,7 @@
    The mirror of the events' line: the steps' line runs down the page's right edge, the same
    margin from it as the events' line keeps from the left, and everything is set from it, right to
    left: the line, the step's number, its name, with what happens under the name. */
-@media (min-width: 861px) {
+@media (min-width: 861px), (min-width: 560px) and (max-height: 640px) {
   .words {
     text-align: right;
   }
@@ -354,7 +355,7 @@
 }
 
 /* Stacked: the steps, then the scene in the rest of the screen. */
-@media (max-width: 860px) {
+@media (max-width: 559px), (max-width: 860px) and (min-height: 641px) {
   .stage {
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
@@ -384,6 +385,29 @@
 
   .hint {
     margin-top: 10px;
+  }
+}
+
+/* Side by side on a short screen (a phone on its side, a low window): the steps set smaller and
+   closer, and no hint, so the four of them and the one that's open fit under the bar. */
+@media (min-width: 560px) and (max-height: 520px) {
+  .step {
+    padding-block: 2px;
+  }
+
+  .name {
+    font-size: clamp(22px, 7.4vh, 34px);
+  }
+
+  .text {
+    min-height: calc(1.45em * 3);
+    margin-block: 4px;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  .hint {
+    display: none;
   }
 }
 
