@@ -130,8 +130,10 @@ export function JourneyScene() {
       () => engine.resize(),
       () => undefined,
     )
-    const screen = new IntersectionObserver(([entry]) => {
-      loop.onScreen = entry?.isIntersecting ?? false
+    // The newest word on it: a batch can hold an older entry too (the page jumping as it's laid
+    // out again), and going by that one would stop the scene while it's on screen.
+    const screen = new IntersectionObserver((entries) => {
+      loop.onScreen = entries[entries.length - 1]?.isIntersecting ?? false
       sync()
     })
     screen.observe(canvas)

@@ -40,6 +40,9 @@ const GALLERY_SIZE = 6
 /** Staggers the parts of a block as it settles in. */
 const after = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
 
+/** Each deadline's colour, in turn across the row, as the events take them down their line. */
+const DEADLINE_HUES = ['sky', 'iris', 'rose'] as const
+
 /**
  * The landing. The hero keeps the field; below it the field drains into one long harbor ground,
  * which takes on a frozen texture of the field partway down and fills back up with the live field
@@ -157,16 +160,20 @@ export function Home() {
           )}
         </section>
 
-        {/* Under the wins, the next ones to go for: the hackathons' deadlines. */}
-        <section className={`${styles.applyBy} ${styles.applyRow}`} data-hue="iris" aria-labelledby="apply-by">
-          <div className={styles.nextHead} data-reveal="rise">
-            <h3 id="apply-by" className={styles.smallHead}>
-              {NEXT_UP.applyBy}
-            </h3>
-            <Link className={ui.textLink} to="/hackathons">
-              {NEXT_UP.allHackathons}
-            </Link>
-          </div>
+        {/* Under the wins, the next ones to go for: the hackathons' deadlines, a section of its own
+            with the page's heading so nobody scrolls past it, each deadline in its own colour. */}
+        <section className={`${styles.applyBy} ${styles.applyRow}`} aria-labelledby="apply-by">
+          <header className={lui.sectionHead}>
+            <h2 id="apply-by" className={lui.sectionTitle} data-reveal="words">
+              <RevealWords text={NEXT_UP.applyBy} />
+            </h2>
+            <div className={lui.sectionAside} data-reveal="rise" style={after(220)}>
+              <p className={lui.sectionLede}>{NEXT_UP.applyLede}</p>
+              <Link className={ui.textLink} to="/hackathons">
+                {NEXT_UP.allHackathons}
+              </Link>
+            </div>
+          </header>
           {deadlines.length === 0 ? (
             <p className={styles.quiet} data-reveal="rise">
               {HOME_EMPTY.deadlines}
@@ -179,6 +186,7 @@ export function Home() {
                   <li
                     key={hackathon.id}
                     className={styles.deadline}
+                    data-hue={DEADLINE_HUES[index % DEADLINE_HUES.length]}
                     data-reveal="rise"
                     style={{ '--d': `${index * 90}ms` } as CSSProperties}
                   >

@@ -1,0 +1,48 @@
+/* The landing's puzzle on the join page: the canvas fills its box, and the line saying what it
+   shows sits at its foot, as under the journey (JourneyScene.module.css). */
+
+.scene {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  cursor: pointer;
+  /* A finger can still scroll the page over it; a tap sets it off. */
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-family: var(--font-mono);
+  pointer-events: none;
+}
+
+/* What the picture shows, changing over as the answers come (stacked, so the line never moves). */
+.caption {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  margin: 0;
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: clamp(12px, 0.72vw, 17px);
+  letter-spacing: 0.01em;
+  text-align: center;
+  pointer-events: none;
+}
+
+.caption span {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.caption span[data-on] {
+  opacity: 1;
+  transition: opacity 0.6s ease 0.2s;
+}
