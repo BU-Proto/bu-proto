@@ -1,6 +1,6 @@
 /*
  * The events' line (EventLine.tsx): the heading, then the next three nights on one line down the
- * page, from today on, and at its foot the button that opens the whole calendar in place. A
+ * page, from today on, and at its foot the way to all of them on the events page. A
  * hairline runs down the column's left edge, each night a glyph on it; the line fills down as the
  * page is read, and each night lights up as the fill reaches it: its glyph pops and throws sparks,
  * a light runs out to it and along the rule over it, and its date and name write themselves in.
@@ -38,7 +38,7 @@
 }
 
 /* The hairline, and over it the fill: as far down as the page has been read. Both fade out at the
-   foot, into the button that opens the rest of the semester. */
+   foot, into the way to the rest of them. */
 .list::before,
 .list::after {
   position: absolute;
@@ -300,15 +300,6 @@
   color: var(--hue);
 }
 
-/* A night that's gone, in the whole calendar: quieter. */
-.row[data-past][data-lit] .day {
-  color: rgb(var(--hue-rgb) / 0.5);
-}
-
-.row[data-past] .title {
-  color: var(--ink-soft);
-}
-
 /* Words that write themselves in: the twin holds the finished shape, the live copy writes over it. */
 .built {
   position: relative;
@@ -428,7 +419,7 @@
   background: rgb(var(--frost-rgb) / 0.04);
 }
 
-/* ---- The line's foot: the button that opens the whole calendar, and closes it ---- */
+/* ---- The line's foot: the way to all of them, on the events page ---- */
 
 .more {
   --more-pad: clamp(28px, 4.4vh, 52px);
@@ -448,14 +439,9 @@
   content: '';
 }
 
-/* Its glyph on the line, level with the button: a plus, turning to a minus as it opens. */
+/* Its glyph on the line, level with the link. */
 .more > .node {
   top: calc(50% - 12px);
-  color: var(--ink-soft);
-}
-
-.more .glyph {
-  animation: pop 0.5s var(--ease-out);
 }
 
 .count {
@@ -463,11 +449,6 @@
   color: var(--ink-dim);
   font-family: var(--font-mono);
   font-weight: 400;
-}
-
-/* Nothing more coming up, after today. */
-.none {
-  padding: clamp(20px, 3vh, 36px) 0 clamp(28px, 4.4vh, 52px) var(--indent);
 }
 
 /* ---- Nothing on the calendar ---- */
@@ -531,8 +512,7 @@
     transition: none;
   }
 
-  [data-lit] > .node > .glyph,
-  .more .glyph {
+  [data-lit] > .node > .glyph {
     animation: none;
   }
 

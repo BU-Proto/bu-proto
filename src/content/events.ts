@@ -30,32 +30,23 @@ export const NEXT_EVENT = {
 
 export const EVENTS_LATER = 'Also coming up'
 
-/** The landing's events: the nights coming up, on one line down the page from today. */
+/** The landing's events: the next three nights, on one line down the page from today. */
 export const EVENT_LINE = {
   title: 'Events',
-  lede: 'Build nights, talks and demo night, on one line through the semester.',
-  allEvents: 'All events',
+  /** The way to the rest, at the line's foot, and how many more are coming. */
+  allEvents: 'See all events',
+  more: (n: number) => `${n} more`,
   today: 'Today',
   next: 'Next up',
   inviteOnly: 'Invite only',
-  /** The button at the line's foot: it opens the whole calendar in place, and closes it again. */
-  whole: 'See the whole calendar',
-  fewer: 'Back to the next three',
-  more: (n: number) => `${n} more`,
   empty: {
     title: 'Nothing on the calendar yet',
     text: "This semester's build nights, talks and demo night are being planned now. Join Proto and we'll email you before the first one.",
     link: { label: 'Join to hear first', href: '/join' },
   },
-  /** How far off a night is, in words, from today: 0 is today, negative is past. */
-  when: (days: number) => {
-    if (days === 0) return 'Today'
-    if (days === 1) return 'Tomorrow'
-    if (days === -1) return 'Yesterday'
-    const far = Math.abs(days)
-    const span = far < 14 ? `${far} days` : `${Math.round(far / 7)} weeks`
-    return days > 0 ? `In ${span}` : `${span} ago`
-  },
+  /** How far off a night is, in words, from today: 0 is today. */
+  when: (days: number) =>
+    days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days < 14 ? `In ${days} days` : `In ${Math.round(days / 7)} weeks`,
 } as const
 
 /**
