@@ -106,8 +106,9 @@
   font-size: 16px;
 }
 
-/* The deadlines: ruled rows, the days left large beside the name, when it closes, and a bar that
-   fills the closer it gets. A row slides a little toward you under the pointer. */
+/* The deadlines: ruled rows, the days left large beside the name and when it closes. The days say
+   how close it is, so nothing else in the row does. A row slides a little toward you under the
+   pointer. */
 .deadlineList {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -131,38 +132,6 @@
 @media (hover: hover) {
   .deadline:has(.stretch:hover) {
     transform: translateX(6px);
-  }
-}
-
-.urgency {
-  grid-column: 2;
-  display: block;
-  margin-top: 8px;
-  overflow: hidden;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.urgencyLit {
-  color: var(--hue);
-}
-
-.urgencyRest {
-  color: rgb(var(--frost-rgb) / 0.18);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .urgencyLit {
-    display: inline-block;
-    clip-path: inset(0 100% 0 0);
-    transition: clip-path 1.2s var(--ease-out) 0.25s;
-  }
-
-  .deadline[data-shown] .urgencyLit {
-    clip-path: inset(0 0 0 0);
   }
 }
 

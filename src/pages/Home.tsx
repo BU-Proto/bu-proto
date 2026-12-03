@@ -44,24 +44,6 @@ const GALLERY_SIZE = 6
 /** Staggers the parts of a block as it settles in. */
 const after = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
 
-/** Cells in a deadline's bar, and the days out at which it starts to fill. */
-const URGENCY_CELLS = 24
-const URGENCY_DAYS = 42
-
-/**
- * How close a deadline is, as a bar of the field's glyphs: fuller the closer it gets, drawn in as
- * the row arrives. It repeats the days beside it, so screen readers skip it.
- */
-function Urgency({ days }: { days: number }) {
-  const lit = Math.max(1, Math.min(URGENCY_CELLS, Math.round((1 - days / URGENCY_DAYS) * URGENCY_CELLS)))
-  return (
-    <span className={styles.urgency} aria-hidden="true">
-      <span className={styles.urgencyLit}>{'#'.repeat(lit)}</span>
-      <span className={styles.urgencyRest}>{':'.repeat(URGENCY_CELLS - lit)}</span>
-    </span>
-  )
-}
-
 /**
  * The landing. The hero keeps the field; below it the field drains into one long harbor ground,
  * which takes on a frozen texture of the field partway down and fills back up with the live field
@@ -230,7 +212,6 @@ export function Home() {
                     <span className={styles.deadlineDate}>
                       {NEXT_UP.closes} {formatDay(hackathon.applyBy)}
                     </span>
-                    <Urgency days={days} />
                   </li>
                 )
               })}
