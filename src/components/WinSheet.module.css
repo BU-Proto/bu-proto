@@ -479,6 +479,12 @@
   font-size: min(clamp(20px, 1.9vw, 28px), calc(100cqw / (var(--n) * 0.54 + 1.6)));
 }
 
+/* Side by side, every tag line keeps room for two lines, so the names along a row stand level
+   whether or not the line over them wraps. */
+.latest .tag {
+  /* Two of its lines, and the row gap between them. */
+  min-height: calc(2 * 1.4em + 0.15em);
+}
 
 @media (max-width: 980px) {
   .latest .grid {
@@ -489,5 +495,20 @@
 @media (max-width: 812px) {
   .latest .grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* One under another, a tag is as tall as its own words. */
+  .latest .tag {
+    min-height: 0;
+  }
+
+  /* The heading stacks as the landing's other headings do on a phone (landing.module.css
+     .sectionHead): the lede a short step under the title, not the /wins sheet's wide margins. */
+  .latest .head {
+    display: flex;
+  }
+
+  .latest .headAside {
+    margin: 0;
   }
 }
