@@ -9,10 +9,11 @@ const HUES = ['sky', 'iris', 'rose', 'frost'] as const
 
 /**
  * Left alone on the section, how long the story rests on each step before moving on by itself (ms):
- * Ship longer, for the bigger puzzle to gather, the square to go in, the puzzle to light up and
- * close, and the light to cross it once.
+ * Build long enough for the mark to be built week by week and the light to cross it; Ship longer,
+ * for the bigger puzzle to gather, the square to go in, the puzzle to light up and close, and the
+ * light to cross it once.
  */
-const AUTO_MS = [4200, 4500, 4500, 7000] as const
+const AUTO_MS = [4200, 4500, 5400, 7000] as const
 
 /** Step numbers as the rest of the landing shows them: 01, 02. */
 const stepNumber = (index: number) => String(index + 1).padStart(2, '0')
