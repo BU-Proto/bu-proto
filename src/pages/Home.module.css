@@ -88,13 +88,12 @@
   margin: calc(var(--section-y) * -0.45) auto calc(var(--section-y) * 0.6);
 }
 
-/* A panel's name, "Apply by": small, in the soft ink, sentence case. */
+/* A small heading, "Apply by": the lede's size in the ink, sentence case. "Built with" under it is
+   set the same (LogoBand.module.css .title). */
 .panelLabel {
   margin: 0;
-  color: var(--ink-soft);
   font-size: var(--lede-size, 17px);
   font-weight: 500;
-  letter-spacing: -0.005em;
 }
 
 .nextHead {

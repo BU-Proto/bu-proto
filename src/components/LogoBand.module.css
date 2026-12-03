@@ -20,9 +20,10 @@
   text-shadow: var(--on-field-shadow);
 }
 
+/* The landing's small heading (its lede size, as "Apply by" over it has); 17px anywhere else. */
 .title {
   margin: 0;
-  font-size: 17px;
+  font-size: var(--lede-size, 17px);
   font-weight: 500;
 }
 
