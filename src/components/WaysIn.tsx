@@ -23,8 +23,8 @@ const TAP_HOLD_MS = 7000
 const DECODE_GLYPHS = ".,:;'-~=+<>*xo%#@"
 const LETTER_MS = 26
 /** How fast an open row's words build, a letter at a time, and when each starts after it opens. */
-const BUILD_MS = 13
-const BUILD_AFTER = { who: 380, offer: 640, step: 200 }
+const BUILD_MS = 8
+const BUILD_AFTER = { who: 160, offer: 300, step: 110 }
 
 /**
  * How small the pin may be set to hold all of it on a short screen: the line, the words under it

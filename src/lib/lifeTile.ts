@@ -32,6 +32,8 @@ const BESIDE = 4
 const WORD_AT = 1
 /** The board moves on a generation this often. */
 const TICK_MS = 120
+/** While the word is still sweeping in, it moves on this often instead, so the word is there in about half a second. */
+const SWEEP_MS = 36
 /** How quickly a trail fades, each tick. */
 const FADE = 0.74
 /** About how long the pointer's light takes to fade out, in ms. */
@@ -330,7 +332,8 @@ export function createLifeTile(canvas: HTMLCanvasElement, options: { stage: Life
       let ticked = false
       while (now >= state.due) {
         tick()
-        state.due += TICK_MS
+        // Two columns a tick: quick until the whole word is in, then the board's own pace.
+        state.due += state.phase === 'word' && state.t * 2 < text.length * 6 ? SWEEP_MS : TICK_MS
         ticked = true
       }
       if (ticked || state.dirty) draw()
