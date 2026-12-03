@@ -231,7 +231,9 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       }
     }
     layout.big = big
-    if (still) render()
+    // Drawn again at once: sizing the canvas clears it, and a resize that lands after a frame's
+    // drawing (the steps beside it opening, on a phone) would otherwise show it empty for a frame.
+    render()
   }
 
   /** One glyph, brighter where the pointer is. */
