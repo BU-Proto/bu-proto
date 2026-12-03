@@ -421,8 +421,8 @@
 
 /* ---- The line's foot: the way to all of them, on the events page ----
    Words, set like a night's name, with an arrow and how many more are coming. Reached, they rise
-   and write themselves in like the nights, and a rule draws in under them; under the pointer the
-   arrow moves on, the rule brightens and the plus on the line turns. */
+   into place and a rule draws in under them; under the pointer the arrow moves on, the rule
+   brightens and the plus on the line turns. */
 
 .more {
   --more-pad: clamp(28px, 4.4vh, 52px);
