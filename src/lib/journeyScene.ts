@@ -5,7 +5,13 @@
 // Build: the seams close and the four colours mix into one thing; now and then a patch goes rough
 // and is done again. Ship: the square shrinks to a piece's size and lifts; a bigger puzzle comes
 // together under it, eight finished projects and one empty gap; the square drops into the gap, and
-// as it lands the whole bigger puzzle lights up. Pure drawing: JourneyScene.tsx runs it.
+// as it lands the bigger puzzle lights up piece by piece, out from the gap.
+//
+// A piece going in is a click, drawn the way the rest of the landing lights things: the square
+// takes the knock and settles, a light runs from the middle along the piece's cuts and round its
+// outline, and the seams it closed throw a few sparks. With the last one in, the light runs along
+// every cut and round the whole square at once. Nothing spreads out in a ring.
+// Pure drawing: JourneyScene.tsx runs it.
 
 import { hash } from './glyphArt'
 import { FROST, GLYPH_HUES, drawAtlas, drawSprite, glyphOf, noise, type Atlas } from './glyphAtlas'
@@ -28,7 +34,7 @@ export interface JourneyScene {
   story(at: number): void
   /** The pointer at (x, y) in CSS pixels from the canvas's top left, or null when it leaves. */
   pointer(x: number | null, y?: number): void
-  /** A press: a ripple out from it, and the piece under it lifts. */
+  /** A press: sparks where it landed, and the piece under it lifts with its outline lit. */
   tap(x: number, y: number): void
 }
 
@@ -46,6 +52,12 @@ const FROM: readonly (readonly [number, number])[] = [
   [-1.15, 0.85],
   [1.05, 0.95],
 ]
+
+/** How long the light takes to run a piece's outline (s), and the knock a click gives the square. */
+const TRACE_S = 0.7
+const KNOCK_S = 0.3
+/** A spark's glyphs, as ramp values: a dot, a tick, a plus, a star. */
+const SPARK_GLYPHS = [0.06, 0.3, 0.53, 0.71] as const
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
 const ease = (q: number) => {
@@ -165,13 +177,22 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     beganAt: -10,
     px: null as number | null,
     py: 0,
-    ripples: [] as { x: number; y: number; t: number; reach: number }[],
+    /** Lights running a piece's outline (every piece's, for -1) out from (u, v) on the square. */
+    traces: [] as { piece: number; u: number; v: number; t: number }[],
+    /** Sparks: thrown from (x, y) by (dx, dy), each its own glyph and colour. */
+    sparks: [] as { x: number; y: number; dx: number; dy: number; t: number; life: number; glyph: number; hue: number }[],
     snapped: [true, false, false, false],
     snapAt: [-10, -10, -10, -10],
     liftAt: [-10, -10, -10, -10],
     /** When the finished square landed in the row, or -1 before. */
     landAt: -1,
+    /** When each place in the bigger puzzle was last pressed. */
+    pressAt: new Float32Array(BIG * BIG).fill(-10),
   }
+
+  /** The bigger puzzle's places, worked out once a frame: lit for good, and flashing just now. */
+  const bigWhole = new Float32Array(BIG * BIG)
+  const bigFlash = new Float32Array(BIG * BIG)
 
   function resize() {
     const width = canvas.clientWidth
@@ -265,6 +286,58 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     }
   }
 
+  /** How lit an outline cell at (u, v) of `piece` is just now, by the lights running through it. */
+  function lightAt(piece: number, u: number, v: number) {
+    let lit = 0
+    for (const trace of state.traces) {
+      if (trace.piece >= 0 && trace.piece !== piece) continue
+      const q = (state.t - trace.t) / TRACE_S
+      // The front runs out from where the light started; each cell lights as it passes and fades behind it.
+      const behind = q * 1.25 - Math.hypot(u - trace.u, v - trace.v) / 0.72
+      if (behind < 0) continue
+      lit = Math.max(lit, clamp01(1 - behind / 0.3) * clamp01((1.5 - q) / 0.3))
+    }
+    return lit
+  }
+
+  /** Throws `count` sparks from (x, y): out along (nx, ny) if it's given, any way if not. */
+  function throwSparks(x: number, y: number, count: number, reach: number, hue: number, nx = 0, ny = 0) {
+    for (let i = 0; i < count; i++) {
+      const aimed = nx !== 0 || ny !== 0
+      const side = Math.random() < 0.5 ? -1 : 1
+      const angle = aimed ? Math.atan2(ny * side, nx * side) + (Math.random() - 0.5) * 1.3 : Math.random() * Math.PI * 2
+      const far = reach * (0.35 + 0.65 * Math.random())
+      state.sparks.push({
+        x,
+        y,
+        dx: Math.cos(angle) * far,
+        dy: Math.sin(angle) * far,
+        t: state.t + Math.random() * 0.08,
+        life: 0.45 + Math.random() * 0.35,
+        glyph: SPARK_GLYPHS[Math.floor(Math.random() * SPARK_GLYPHS.length)]!,
+        hue: Math.random() < 0.5 ? FROST : hue,
+      })
+    }
+  }
+
+  /** A piece has clicked in: its outline lights from the middle, and the two seams it closed spark. */
+  function click(piece: number, cx: number, cy: number, side: number) {
+    const t = state.t
+    state.snapAt[piece] = t
+    state.traces.push({ piece, u: 0.5, v: 0.5, t })
+    const left = cx - side / 2
+    const top = cy - side / 2
+    const qu = piece % 2 ? 0.5 : 0
+    const qv = piece >= 2 ? 0.5 : 0
+    for (let i = 0; i < 3; i++) {
+      // Down its upright seam, thrown across it; along its level seam, thrown up and down.
+      throwSparks(left + side * 0.5, top + side * (qv + 0.08 + 0.34 * Math.random()), 1, side * 0.16, PIECE_HUE[piece]!, 1, 0)
+      throwSparks(left + side * (qu + 0.08 + 0.34 * Math.random()), top + side * 0.5, 1, side * 0.16, PIECE_HUE[piece]!, 0, 1)
+    }
+    // The last one in: every cut and the whole outline light together.
+    if (state.snapped.every(Boolean)) state.traces.push({ piece: -1, u: 0.5, v: 0.5, t })
+  }
+
   /** How rough a patch of the build is just now: torn out, then done again, every few seconds. */
   function roughAt(u: number, v: number, building: number) {
     if (building <= 0) return 0
@@ -282,39 +355,53 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
   function drawProject(cx: number, cy: number, side: number, team: number, merge: number, alpha: number) {
     const t = state.t
     const building = clamp01(1 - Math.abs(state.at - 2) / 0.45)
+    // The knock: each piece going in pushes the square a little the way it came, and it settles back.
+    let knockX = 0
+    let knockY = 0
+    for (let piece = 1; piece < 4; piece++) {
+      const q = (t - state.snapAt[piece]!) / KNOCK_S
+      if (q <= 0 || q >= 1) continue
+      const [fx, fy] = FROM[piece]!
+      const push = (Math.sin(q * Math.PI) * side * 0.014) / Math.hypot(fx, fy)
+      knockX -= fx * push
+      knockY -= fy * push
+    }
     for (let piece = 0; piece < 4; piece++) {
-      let ox = 0
-      let oy = 0
+      let ox = knockX
+      let oy = knockY
       let shown = alpha
       if (piece === 0) {
         const arrive = state.begun ? ease((t - state.beganAt) / 1.2) : 0
         shown *= arrive
-        oy = (1 - arrive) * side * 0.08 + Math.sin(t * 1.3) * side * 0.012 * (1 - team)
+        oy += (1 - arrive) * side * 0.08 + Math.sin(t * 1.3) * side * 0.012 * (1 - team)
       } else {
         const p = ease((team - (piece - 1) * 0.12) / 0.76)
         if (p <= 0) continue
         if (!still && p >= 0.995 && !state.snapped[piece]) {
           state.snapped[piece] = true
-          state.snapAt[piece] = t
-          // One ripple, even when a quick scroll clicks them all in at once.
-          if (!state.ripples.some((ripple) => t - ripple.t < 0.25)) state.ripples.push({ x: cx, y: cy, t, reach: side * 0.7 })
+          click(piece, cx, cy, side)
         } else if (p < 0.98) state.snapped[piece] = false
-        ox = FROM[piece]![0] * side * (1 - p)
-        oy = FROM[piece]![1] * side * (1 - p)
+        ox += FROM[piece]![0] * side * (1 - p)
+        oy += FROM[piece]![1] * side * (1 - p)
         shown *= clamp01(p * 2.5)
       }
       const lift = Math.sin(clamp01((t - state.liftAt[piece]!) / 0.55) * Math.PI)
       oy -= lift * side * 0.05
       if (shown <= 0.01) continue
       const flash = clamp01(1 - (t - state.snapAt[piece]!) / 0.6)
+      const lights = state.traces.length > 0
       eachCell(cx - side / 2 + ox, cy - side / 2 + oy, side, piece, (cell) => {
         const rough = roughAt(cell.u, cell.v, building)
         // The cuts are gaps until it's one thing, then fill in like the rest.
         const solid = cell.cut ? merge * (1 - rough) : 1
-        if (solid <= 0.02) return
-        const mixed = hash(cell.col * 7 + 3, cell.row * 13 + 1) < merge * (1 - rough)
-        const hue = mixed ? FROST : PIECE_HUE[cell.piece]!
-        paint(cell, RING, hue, shown * solid, rough, Math.max(flash * 0.6, mixed ? merge * 0.25 : 0))
+        if (solid > 0.02) {
+          const mixed = hash(cell.col * 7 + 3, cell.row * 13 + 1) < merge * (1 - rough)
+          const hue = mixed ? FROST : PIECE_HUE[cell.piece]!
+          paint(cell, RING, hue, shown * solid, rough, Math.max(flash * 0.6, mixed ? merge * 0.25 : 0))
+        }
+        // A light running the outline, over the cuts too: dense where it is, thinning out behind.
+        const lit = lights && cell.edge ? lightAt(cell.piece, cell.u, cell.v) : 0
+        if (lit > 0.02) put(cell.x, cell.y, 0.55 + 0.45 * lit, FROST, shown * lit)
       })
     }
   }
@@ -342,14 +429,23 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
 
   /**
    * Ship's bigger puzzle: each finished project in its own colour, faint, with gaps along its cuts
-   * and a dotted outline round the empty gap; with `filled` the ring this one brought is in the gap,
-   * and as it comes `whole` every piece lights up, a flash of white (`glow`) going over them.
+   * and a dotted outline round the empty gap; with `filled` the ring this one brought is in the gap.
+   * `landed` seconds after it went in (-1 before), the pieces light up one after another, out from
+   * the gap to the ones beside it and on to the corners, each with its outline flashing white.
    */
-  function drawBig(alpha: number, filled: number, whole: number, glow: number) {
+  function drawBig(alpha: number, filled: number, landed: number) {
     const { side: bigSide, cols, rows, piece, edge, cut } = layout.big
     const left = layout.cx - bigSide / 2
     const top = layout.cy - bigSide / 2
     const cell = { u: 0, v: 0, piece: 0, edge: false, cut: false, col: 0, row: 0, x: 0, y: 0 }
+    // Place by place: how far it's lit for good, and the flash going over it now.
+    for (let place = 0; place < BIG * BIG; place++) {
+      const steps = Math.abs((place % BIG) - (GAP % BIG)) + Math.abs(Math.floor(place / BIG) - Math.floor(GAP / BIG))
+      const since = landed < 0 ? -1 : landed - steps * 0.14
+      bigWhole[place] = still ? filled : since <= 0 ? 0 : ease(since / 0.6)
+      const pressed = clamp01(1 - (state.t - state.pressAt[place]!) / 0.7)
+      bigFlash[place] = still ? 0 : Math.max(pressed, since <= 0 ? 0 : clamp01(1 - since / 0.8))
+    }
     for (let row = 0; row < rows; row++) {
       for (let col = 0; col < cols; col++) {
         const k = row * cols + col
@@ -370,9 +466,13 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
         cell.x = x
         cell.y = y
         const mine = at === GAP
+        const whole = bigWhole[at]!
+        const flash = bigFlash[at]!
         const hue = mine ? FROST : PIECE_HUE[at % 4]!
         const shown = mine ? 1 : alpha * (0.5 + 0.5 * whole)
-        paint(cell, BIG_PICTURES[at]!, hue, shown, 0, mine ? Math.max(glow, 0.25 * whole) : 0.45 * glow * whole)
+        paint(cell, BIG_PICTURES[at]!, hue, shown, 0, mine ? Math.max(flash, 0.25 * whole) : 0.45 * flash)
+        // Its outline glints as the light gets to it: quick, and quieter than the picture.
+        if (edge[k] && flash > 0.02) put(x, y, 0.55 + 0.45 * flash, FROST, shown * flash * 0.6)
       }
     }
   }
@@ -404,12 +504,13 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     if (ship < 0.9) state.landAt = -1
     else if (!still && drop > 0.995 && state.landAt < 0) {
       state.landAt = state.t
-      state.ripples.push({ x: gapX, y: gapY, t: state.t, reach: big.side * 0.9 })
+      // It lands: its four sides spark, into the pieces it now sits between.
+      for (const [sx, sy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        throwSparks(gapX + (sx * piece) / 2, gapY + (sy * piece) / 2, 3, piece * 0.5, FROST, sx, sy)
+      }
     }
     const filled = still ? (ship >= 1 ? 1 : 0) : state.landAt < 0 ? 0 : 1
-    const whole = still ? filled : state.landAt < 0 ? 0 : ease((state.t - state.landAt) / 0.7)
-    const glow = still || state.landAt < 0 ? 0 : clamp01(1 - (state.t - state.landAt) / 1.6)
-    if (around > 0) drawBig(around, filled, whole, glow)
+    if (around > 0) drawBig(around, filled, state.landAt < 0 ? -1 : state.t - state.landAt)
     if (!filled) {
       const projectSide = side + (piece - side) * shrink
       const projectX = cx + (gapX - cx) * shrink
@@ -417,16 +518,14 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       drawProject(projectX, projectY, projectSide, team, merge, 1)
     }
 
-    // Ripples: from a click, and from each piece as it clicks in.
-    state.ripples = state.ripples.filter((ripple) => state.t - ripple.t < 0.9)
-    for (const ripple of state.ripples) {
-      const q = (state.t - ripple.t) / 0.9
-      const r = ripple.reach * ease(q)
-      const steps = Math.max(12, Math.ceil((Math.PI * 2 * r) / (size.cellW * 1.6)))
-      for (let s = 0; s < steps; s++) {
-        const a = (s / steps) * Math.PI * 2
-        put(ripple.x + Math.cos(a) * r, ripple.y + Math.sin(a) * r, 0.1, FROST, (1 - q) * 0.6)
-      }
+    // Sparks: thrown fast, slowing as they go, gone in under a second. Lights that have run out go too.
+    state.traces = state.traces.filter((trace) => state.t - trace.t < TRACE_S * 1.5)
+    state.sparks = state.sparks.filter((spark) => state.t - spark.t < spark.life)
+    for (const spark of state.sparks) {
+      const q = (state.t - spark.t) / spark.life
+      if (q < 0) continue
+      const out = 1 - (1 - q) * (1 - q)
+      put(spark.x + spark.dx * out, spark.y + spark.dy * out, spark.glyph, spark.hue, 1 - q * q)
     }
     ctx.globalAlpha = 1
   }
@@ -454,7 +553,8 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       state.beganAt = state.t || performance.now() / 1000
       state.snapped = [true, false, false, false]
       state.landAt = -1
-      state.ripples = []
+      state.traces = []
+      state.sparks = []
     },
     story(at) {
       state.target = at
@@ -469,11 +569,21 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     },
     tap(x, y) {
       if (still) return
-      state.ripples.push({ x, y, t: state.t, reach: layout.side * 0.45 })
-      const left = layout.cx - layout.side / 2
-      const top = layout.cy - layout.side / 2
-      const piece = owner((x - left) / layout.side, (y - top) / layout.side)
-      if (piece >= 0 && state.at < 1.5) state.liftAt[piece] = state.t
+      throwSparks(x, y, 7, layout.side * 0.16, FROST)
+      // On the bigger puzzle, the place pressed flashes its outline.
+      if (state.at > 2.5) {
+        const { side: bigSide } = layout.big
+        const place = bigOwner((x - layout.cx) / bigSide + 0.5, (y - layout.cy) / bigSide + 0.5)
+        if (place >= 0) state.pressAt[place] = state.t
+        return
+      }
+      // On the square, the piece pressed lifts, and a light runs its outline out from the press.
+      const u = (x - layout.cx) / layout.side + 0.5
+      const v = (y - layout.cy) / layout.side + 0.5
+      const piece = owner(u, v)
+      if (piece < 0 || state.at >= 1.5) return
+      state.liftAt[piece] = state.t
+      if (piece === 0 || state.snapped[piece]) state.traces.push({ piece, u, v, t: state.t })
     },
   }
 }
