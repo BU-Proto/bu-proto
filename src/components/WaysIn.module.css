@@ -345,13 +345,14 @@
   font-family: var(--font-mono);
 }
 
-/* The time till the line moves on: a hairline in the way's colour, drawn along the row's foot. */
+/* The time till the line moves on: a hairline in the way's colour, drawn along the rule at the
+   row's foot, at the rule's own weight (as the events' line and the journey's rail fill theirs). */
 .timer {
   position: absolute;
   bottom: -1px;
   left: 0;
   width: 100%;
-  height: 2px;
+  height: 1px;
   background: var(--hue);
   transform-origin: left;
   animation: run var(--hold, 3400ms) linear forwards;
