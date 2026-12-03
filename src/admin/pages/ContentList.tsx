@@ -47,12 +47,12 @@ export function Component() {
     return words.every((word) => text.includes(word))
   }
   const rows = items.filter(active.test).filter(matches)
-  // The one figure a row carries beyond its own columns: an event's RSVPs, a role's applications.
+  // The one figure a row carries beyond its own columns: an event's RSVPs, how many hold a role.
   const tally =
     resource === 'events'
       ? { label: 'RSVPs', of: (row: ContentRow) => row.rsvpCount ?? 0 }
       : resource === 'roles'
-        ? { label: 'Applications', of: (row: ContentRow) => row.applicationCount ?? 0 }
+        ? { label: 'People', of: (row: ContentRow) => row.holderCount ?? 0 }
         : null
   const lower = spec.label.toLowerCase()
   // A link can't be disabled, so someone who can't add one gets a button that says who can.

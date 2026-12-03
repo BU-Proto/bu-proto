@@ -1,6 +1,6 @@
-// Copy for the board page. The members live in D1 and are edited in the portal at /admin. The
-// open seats are roles too: every published role with the team Board that isn't filled yet, each
-// linking to its own page on /roles, where the application is.
+// Copy for the board page. Who's on it comes from the roles in the portal: every president and
+// board role, with whoever holds it, and the open ones (not filled) as seats to apply for. Names
+// and titles are never typed here, so renaming a role or adding someone changes the page.
 
 import { CONTACT_EMAIL } from './legal'
 import type { PageIntro } from './types'
@@ -22,11 +22,16 @@ const SEAT_COUNTS: Record<number, string> = { 2: 'two', 3: 'three', 4: 'four', 5
 /** Shown above the seats while any are open. */
 export const BOARD_FORMING = {
   title: 'The first board is forming',
-  /** `open` is how many seats are still open, at least one. */
-  text: (open: number) =>
-    open === 1
-      ? 'Andres and Jose are in place as co-presidents. We’re now choosing the person for the last seat. If it fits what you already do, we’d like to hear from you.'
-      : `Andres and Jose are in place as co-presidents. We’re now choosing the people for ${SEAT_COUNTS[open] ?? open} seats. If one fits what you already do, we’d like to hear from you.`,
+  /**
+   * `open` is how many seats are still open, at least one; `leaders` is who's in the president
+   * roles, from the portal ("Andres and Jose", "co-presidents"), or null when nobody is yet.
+   */
+  text: (open: number, leaders: { names: string; title: string } | null) => {
+    const lead = leaders ? `${leaders.names} ${leaders.names.includes(' and ') ? 'are' : 'is'} in place as ${leaders.title}. ` : ''
+    return open === 1
+      ? `${lead}We’re now choosing the person for the last seat. If it fits what you already do, we’d like to hear from you.`
+      : `${lead}We’re now choosing the people for ${SEAT_COUNTS[open] ?? open} seats. If one fits what you already do, we’d like to hear from you.`
+  },
   /** Read out in place of the title once every seat is filled. */
   filledTitle: 'Who’s on the board',
 } as const

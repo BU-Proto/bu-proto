@@ -1,0 +1,108 @@
+/* Your profile: the two halves down the page (public, then team only), and beside them how your
+   card reads on the board page. Laid out like the content editor so it feels like the same tool. */
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  align-items: start;
+  gap: 20px;
+  min-width: 0;
+}
+
+.main {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.section {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--rim);
+}
+
+.grid {
+  display: grid;
+  gap: 16px;
+  margin-top: 10px;
+  min-width: 0;
+}
+
+.pairs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.saveState {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.rail {
+  position: sticky;
+  top: 16px;
+  display: grid;
+  gap: 10px;
+}
+
+/* A small copy of the board page's card: portrait, name, role. */
+.card {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--rim);
+}
+
+.portrait {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 5;
+  margin-bottom: 8px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--hover);
+  color: var(--ink-soft);
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cardName {
+  margin: 0;
+  font-weight: 600;
+}
+
+.cardRole {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rail {
+    position: static;
+    max-width: 260px;
+  }
+}
+
+@media (max-width: 560px) {
+  .pairs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -7,13 +7,14 @@ import { RowState } from '../components/bits'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ContentField } from '../components/ContentField'
 import { EventGuests } from '../components/EventGuests'
+import { RoleHolders } from '../components/RoleHolders'
 import { ArrowOutIcon, TrashIcon } from '../components/icons'
 import { PageHeader } from '../components/PageHeader'
 import { RsvpPanel } from '../components/RsvpPanel'
 import { useGated } from '../lib/access'
 import { useToast } from '../lib/toast'
 import { SAVE_KEYS, useSaveShortcut } from '../lib/keys'
-import { layoutFor, sectionsFor, sitePathFor, specFor, toForm, toPayload, type ContentRow, type FieldSection, type FormValues } from '../lib/content'
+import { fieldShows, layoutFor, sectionsFor, sitePathFor, specFor, toForm, toPayload, type ContentRow, type FieldSection, type FormValues } from '../lib/content'
 import { formatRelative, formatTimestamp } from '../lib/format'
 import { messageFor, useAuthGuard } from '../lib/session'
 import type { contentEditorLoader } from '../loaders'
@@ -147,7 +148,7 @@ function Editor({ resource, item, rsvps }: Loaded) {
   function renderGrid(section: FieldSection) {
     return (
       <div className={styles.grid}>
-        {section.fields.map((field) => {
+        {section.fields.filter((field) => fieldShows(resource, field.key, values)).map((field) => {
           const layout = layoutFor(resource, field.key)
           const wide = layout.wide || WIDE_TYPES.has(field.type) || field.key === spec.titleKey
           return (
@@ -272,6 +273,12 @@ function Editor({ resource, item, rsvps }: Loaded) {
       {resource === 'events' && row && (
         <div className={styles.below}>
           <EventGuests eventId={row.id} inviteOnly={row.inviteOnly === true} />
+        </div>
+      )}
+
+      {resource === 'roles' && row && (
+        <div className={styles.below}>
+          <RoleHolders roleId={row.id} roleTitle={String(row.title ?? '')} tier={String(row.tier ?? 'team')} areas={Array.isArray(row.areas) ? row.areas.map(String) : []} />
         </div>
       )}
 

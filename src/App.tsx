@@ -4,7 +4,7 @@ import { Layout } from './components/Layout'
 import { LoadError, PageLoading } from './components/RouteStates'
 import { PLAYBOOK_HREF } from './content/guides/links'
 import { ORGS } from './content/resourcesHub'
-import { fetchBoardPage, fetchContent, fetchEventPage, fetchHome, fetchRolePage, fetchWinPage } from './lib/content'
+import { fetchAbout, fetchBoardPage, fetchContent, fetchEventPage, fetchHome, fetchRolePage, fetchWinPage } from './lib/content'
 import { eventPath, rolePath, winPath } from './lib/paths'
 import { Board } from './pages/Board'
 import { EventDetail, EventLoadError } from './pages/EventDetail'
@@ -96,9 +96,10 @@ const router = createBrowserRouter([
       },
       {
         path: 'about',
-        // The open seats it lists come from the roles. If those can't load, the page still shows,
-        // just without them: it's mostly words, so a failed fetch shouldn't cost the whole page.
-        loader: ({ request }) => fetchContent('roles', request.signal).catch(() => null),
+        // Who runs Proto and the open seats it lists come from the board's roles. If those can't
+        // load, the page still shows, just without them: it's mostly words, so a failed fetch
+        // shouldn't cost the whole page.
+        loader: ({ request }) => fetchAbout(request.signal).catch(() => null),
         lazy: { Component: async () => (await import('./pages/About')).About },
         HydrateFallback: PageLoading,
       },

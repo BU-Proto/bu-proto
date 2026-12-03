@@ -27,7 +27,8 @@ export function specFor(resource: string): ResourceSpec {
 export function adminSelect(spec: ResourceSpec): string {
   if (spec.resource === 'events') return `*, (SELECT COUNT(*) FROM rsvps WHERE rsvps.event_id = ${spec.table}.id) AS rsvp_count`
   if (spec.resource === 'roles') {
-    return `*, (SELECT COUNT(*) FROM role_applications WHERE role_applications.role_id = ${spec.table}.id) AS application_count`
+    return `*, (SELECT COUNT(*) FROM role_applications WHERE role_applications.role_id = ${spec.table}.id) AS application_count,
+      (SELECT COUNT(*) FROM role_holders WHERE role_holders.role_id = ${spec.table}.id) AS holder_count`
   }
   return '*'
 }
@@ -43,9 +44,17 @@ function fromColumn(field: FieldSpec, value: unknown): unknown {
     case 'people':
     case 'images':
       return parseList(value)
+    case 'checks':
+      return parseChecks(field, value)
     default:
       return value ?? null
   }
+}
+
+/** "partnerships,fund" → the options it names, in the options' order, ignoring anything unknown. */
+function parseChecks(field: FieldSpec, value: unknown): string[] {
+  const picked = new Set(String(value ?? '').split(',').map((part) => part.trim()))
+  return (field.options ?? []).filter((option) => picked.has(option))
 }
 
 // A hand-edited row with bad JSON shouldn't take the whole list down.
@@ -67,12 +76,14 @@ function toColumn(field: FieldSpec, value: unknown): string | number | null {
     case 'people':
     case 'images':
       return JSON.stringify(value ?? [])
+    case 'checks':
+      return Array.isArray(value) ? [...new Set(value.map(String))].join(',') : ''
     default:
       return (value as string | number | null | undefined) ?? null
   }
 }
 
-/** A D1 row as the API object: field keys, plus id/createdAt/updatedAt (and rsvpCount or applicationCount when selected). */
+/** A D1 row as the API object: field keys, plus id/createdAt/updatedAt (and rsvpCount, applicationCount or holderCount when selected). */
 export function rowToItem(spec: ResourceSpec, row: DbRow): Item {
   const item: Item = { id: row.id }
   for (const field of spec.fields) item[field.key] = fromColumn(field, row[field.column])
@@ -80,6 +91,7 @@ export function rowToItem(spec: ResourceSpec, row: DbRow): Item {
   item.updatedAt = row.updated_at
   if ('rsvp_count' in row) item.rsvpCount = Number(row.rsvp_count)
   if ('application_count' in row) item.applicationCount = Number(row.application_count)
+  if ('holder_count' in row) item.holderCount = Number(row.holder_count)
   return item
 }
 

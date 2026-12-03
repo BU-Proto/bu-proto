@@ -10,6 +10,8 @@ export type ContentRow = Record<string, unknown> & {
   updatedAt: string
   rsvpCount?: number
   applicationCount?: number
+  /** Roles: how many people hold it. */
+  holderCount?: number
 }
 
 /** The spec for /admin/:resource, or a 404 for anything that isn't a content type. */
@@ -62,10 +64,14 @@ function emptyValue(resource: ContentResource, field: FieldSpec): FormValue {
     case 'number':
       return '0'
     case 'select':
-      return resource === 'events' && field.key === 'kind' ? 'Build night' : (field.options?.[0] ?? '')
+      if (resource === 'events' && field.key === 'kind') return 'Build night'
+      // A new role starts with the least access; a president picks more on purpose.
+      if (resource === 'roles' && field.key === 'tier') return 'team'
+      return field.options?.[0] ?? ''
     case 'links':
     case 'people':
     case 'images':
+    case 'checks':
       return []
     default:
       return ''
@@ -105,6 +111,7 @@ export function toForm(spec: ResourceSpec, row: ContentRow | null): FormValues {
           : []
         break
       case 'images':
+      case 'checks':
         values[field.key] = Array.isArray(value) ? value.map(String) : []
         break
       default:
@@ -146,6 +153,9 @@ export function toPayload(spec: ResourceSpec, values: FormValues): Record<string
       case 'images':
         payload[field.key] = (value as string[]).map((src) => src.trim())
         break
+      case 'checks':
+        payload[field.key] = [...(value as string[])]
+        break
       case 'boolean':
         payload[field.key] = Boolean(value)
         break
@@ -167,6 +177,8 @@ export function issueFor(issues: Record<string, string>, key: string): string | 
 export function displayValue(field: FieldSpec | undefined, value: unknown): string {
   if (value === null || value === undefined || value === '') return '—'
   if (field?.type === 'boolean') return value ? 'Yes' : 'No'
+  if (field?.optionLabels && typeof value === 'string') return field.optionLabels[value] ?? value
+  if (field?.type === 'checks' && Array.isArray(value)) return value.map((item) => field.optionLabels?.[String(item)] ?? String(item)).join(', ') || '—'
   if (Array.isArray(value)) {
     if (value.length === 0) return '—'
     // People and links are objects; show the name or label.
@@ -232,7 +244,12 @@ const SECTIONS: Partial<Record<ContentResource, SectionPlan[]>> = {
     { title: 'Publishing', keys: ['position', 'placeholder', 'published'] },
   ],
   roles: [
-    { title: 'Basics', keys: ['title', 'team', 'summary', 'commitment', 'applyBy'] },
+    { title: 'Basics', keys: ['title', 'tier', 'areas', 'team', 'summary', 'commitment', 'applyBy', 'filled'] },
+    {
+      title: 'Pitch',
+      hint: 'For seats: the headline on /roles and the rows on the role’s page. Leave it empty for a plain role; any part you fill in shows.',
+      keys: ['headline', 'own', 'gets', 'firstMonth', 'fit'],
+    },
     { title: 'Role page', hint: 'The write-up on the role’s own page, above the application.', keys: ['description'] },
     {
       title: 'Application',
@@ -264,6 +281,8 @@ const LAYOUT: Partial<Record<ContentResource, Record<string, FieldLayout>>> = {
   },
   roles: {
     summary: { wide: true },
+    headline: { wide: true },
+    fit: { wide: true },
     description: { rows: 12 },
     questions: { rows: 5 },
   },
@@ -290,6 +309,12 @@ export function sectionsFor(spec: ResourceSpec): FieldSection[] {
   return sections.filter((section) => section.fields.length > 0)
 }
 
+/** Whether a field applies to what's in the form now: a role's areas only mean something on the board. */
+export function fieldShows(resource: ContentResource, key: string, values: FormValues): boolean {
+  if (resource === 'roles' && key === 'areas') return values.tier === 'board'
+  return true
+}
+
 export function layoutFor(resource: ContentResource, key: string): FieldLayout {
   return LAYOUT[resource]?.[key] ?? {}
 }
@@ -297,7 +322,6 @@ export function layoutFor(resource: ContentResource, key: string): FieldLayout {
 /** Where a saved row lives on the public site, for resources that have their own page. */
 export function sitePathFor(resource: ContentResource, row: ContentRow | null): string | null {
   if (!row?.published) return null
-  if (resource === 'board') return null
   // Hackathons have no page of their own any more; their card is on the list.
   return resource === 'hackathons' ? '/hackathons' : `/${resource}/${row.id}`
 }

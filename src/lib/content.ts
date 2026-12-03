@@ -1,7 +1,7 @@
-// The site's content (events, hackathons, wins, the board, roles) lives in D1 and is edited in the
-// portal. Route loaders in App.tsx fetch it through here.
+// The site's content (events, hackathons, wins, roles, and the board: who holds the president and
+// board roles) lives in D1 and is edited in the portal. Route loaders in App.tsx fetch it through here.
 
-import type { BoardMember, ContentTypes, Hackathon, ProtoEvent, Role, Win } from '../../shared/api'
+import type { BoardData, BoardSeat, ContentTypes, Hackathon, ProtoEvent, Role, Win } from '../../shared/api'
 import type { ContentResource } from '../../shared/constants'
 import { api } from './api'
 import { imageRatio } from './imageRatio'
@@ -84,12 +84,16 @@ export async function fetchRolePage(param: string | undefined, signal?: AbortSig
 }
 
 export interface BoardPageData {
-  board: BoardMember[]
-  /** Every published role: the open seats are the Board ones not yet filled. */
-  roles: Role[]
+  /** President and board roles, presidents first, each with whoever holds it. */
+  seats: BoardSeat[]
 }
 
 export async function fetchBoardPage(signal?: AbortSignal): Promise<BoardPageData> {
-  const [board, roles] = await Promise.all([fetchContent('board', signal), fetchContent('roles', signal)])
-  return { board, roles }
+  const { seats } = await api<BoardData>('/board', { signal })
+  return { seats }
+}
+
+/** The About page: the open seats it lists and who runs Proto, both from the board's roles. */
+export async function fetchAbout(signal?: AbortSignal): Promise<BoardPageData> {
+  return fetchBoardPage(signal)
 }
