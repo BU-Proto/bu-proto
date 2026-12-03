@@ -43,14 +43,6 @@ export const AREA_LABELS: Record<Area, string> = {
   scouting: 'Scouting',
 }
 
-/** The seat that usually holds an area. */
-export const AREA_SEATS: Record<Area, string> = {
-  partnerships: 'Head of Partnerships',
-  fund: 'Head of the Fund',
-  community: 'Head of Community',
-  scouting: 'Head of Scouting',
-}
-
 /** What an area covers, in a few words, for the Access page. */
 export const AREA_COVERS: Record<Area, string> = {
   partnerships: 'Pipeline and logo walls',
@@ -75,19 +67,22 @@ export function canChange(access: Access, gate: Gate): boolean {
   return access.level === 'board' && access.areas.includes(gate)
 }
 
-/** Who may make a change behind this gate, for a disabled button's title: "Only the Head of Community and admins can change this." */
+/**
+ * Who may make a change behind this gate, for a disabled button's title: "Only people whose role
+ * covers Community, and admins, can change this." Seat names aren't written here: roles are rows in
+ * the portal, and which ones cover an area is set on each role.
+ */
 export function whoCanChange(gate: Gate): string {
   if (gate === 'shared') return 'Anyone in the portal can change this.'
-  if (gate === 'admin') return 'Only owners and admins can change this.'
-  return `Only the ${AREA_SEATS[gate]} (or whoever holds ${AREA_LABELS[gate]}) and admins can change this.`
+  if (gate === 'admin') return 'Only presidents, owners and admins can change this.'
+  return `Only people whose role covers ${AREA_LABELS[gate]}, and admins, can change this.`
 }
 
-/** What changing each kind of site content needs. The board page and roles are seats, so admin. */
+/** What changing each kind of site content needs. Roles are seats and grant access, so admin. */
 export const CONTENT_GATES: Record<ContentResource, Gate> = {
   events: 'community',
   hackathons: 'community',
   wins: 'scouting',
-  board: 'admin',
   roles: 'admin',
 }
 
@@ -95,4 +90,55 @@ export const CONTENT_GATES: Record<ContentResource, Gate> = {
 export function parseAreas(value: string | null | undefined): Area[] {
   const known = new Set<string>(AREAS)
   return [...new Set(String(value ?? '').split(',').map((part) => part.trim()))].filter((part): part is Area => known.has(part))
+}
+
+// ---- Roles: where access comes from ----------------------------------------------------------
+// Every position in Proto is a row in `roles` (the portal's Roles page): its title, its tier, and
+// for the board the areas it looks after. Holding a role (role_holders) is what gives someone
+// their access, on top of whatever level the Access page sets for them by hand.
+
+/** How senior a role is. A president runs Proto (full access); the board holds areas; the team helps. */
+export const ROLE_TIERS = ['president', 'board', 'team'] as const
+export type RoleTier = (typeof ROLE_TIERS)[number]
+
+export const ROLE_TIER_LABELS: Record<RoleTier, string> = {
+  president: 'President',
+  board: 'Board',
+  team: 'Team',
+}
+
+/** What each tier lets its holders change. */
+export const ROLE_TIER_LEVELS: Record<RoleTier, AdminLevel> = {
+  president: 'admin',
+  board: 'board',
+  team: 'team',
+}
+
+/** Tiers that sit on the board page: presidents first, then the board. */
+export const BOARD_TIERS: readonly RoleTier[] = ['president', 'board']
+
+const LEVEL_RANK: Record<AdminLevel, number> = { team: 0, board: 1, admin: 2 }
+
+/** A role someone holds, as far as access cares. */
+export interface HeldRole {
+  tier: RoleTier
+  /** Only a board role's areas count; a president changes everything and the team holds none. */
+  areas: readonly Area[]
+}
+
+/**
+ * What someone can change, from the level and areas set for them on the Access page plus every
+ * role they hold. The highest level wins, and on the board the areas add up. Owners don't come
+ * through here: they always change everything.
+ */
+export function effectiveAccess(base: { level: AdminLevel; areas: readonly Area[] }, held: readonly HeldRole[]): Access {
+  let level = base.level
+  for (const role of held) {
+    const fromRole = ROLE_TIER_LEVELS[role.tier]
+    if (LEVEL_RANK[fromRole] > LEVEL_RANK[level]) level = fromRole
+  }
+  if (level !== 'board') return { level, areas: [] }
+  const areas = new Set<Area>(base.level === 'board' ? base.areas : [])
+  for (const role of held) if (role.tier === 'board') for (const area of role.areas) areas.add(area)
+  return { level, areas: AREAS.filter((area) => areas.has(area)) }
 }

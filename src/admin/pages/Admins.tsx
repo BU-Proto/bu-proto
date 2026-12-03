@@ -1,11 +1,10 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { useLoaderData, useRevalidator } from 'react-router'
+import { Link, useLoaderData, useRevalidator } from 'react-router'
 import {
   ADMIN_LEVEL_LABELS,
   ADMIN_LEVELS,
   AREA_COVERS,
   AREA_LABELS,
-  AREA_SEATS,
   AREAS,
   type AccessLevel,
   type AdminLevel,
@@ -54,8 +53,8 @@ function inviteStatus(email: string, emailed: InviteEmail, added: boolean): { to
 const LEVEL_NOTES: Record<AccessLevel, string> = {
   owner: 'Changes everything. Set in the Worker’s ADMIN_EMAILS, so nobody can lock them out from here.',
   admin: 'Changes everything, including who has access.',
-  board: 'Shared work, plus the areas their seat looks after.',
-  team: 'Shared work only. For scouts, event helpers and anyone helping without a seat.',
+  board: 'Shared work, plus the areas their board role looks after.',
+  team: 'Shared work only. For scouts, event helpers and anyone helping without a board seat.',
 }
 
 /** The level's dot: owners and admins in mint, the board in sky, the team plain. */
@@ -75,6 +74,22 @@ function canChangeText(row: Pick<Admin, 'level' | 'areas'>): string {
   if (row.level === 'owner' || row.level === 'admin') return 'Everything, including Access'
   if (row.level === 'team') return 'Shared work'
   return row.areas.length ? ['Shared work', ...row.areas.map((area) => AREA_LABELS[area])].join(', ') : 'Shared work, no area yet'
+}
+
+/** The roles someone holds, each a link to the role in the portal. */
+function RoleLinks({ roles }: { roles: Admin['roles'] }) {
+  return (
+    <>
+      {roles.map((role, index) => (
+        <span key={role.id}>
+          {index > 0 && ', '}
+          <Link className={admin.link} to={`/admin/roles/${role.id}`}>
+            {role.title}
+          </Link>
+        </span>
+      ))}
+    </>
+  )
 }
 
 /** An initial, from their Google name when we have it. */
@@ -120,7 +135,7 @@ export function Component() {
       <PageHeader
         title="Access"
         count={count}
-        lede="Everyone here signs in with Google and can read everything. Their level decides what they can change."
+        lede="Everyone here signs in with Google and can read everything. What they can change comes from the roles they hold (Roles), on top of the level set here."
         actions={
           <button type="button" className={admin.primary} onClick={() => setEditing('new')} {...locked}>
             <PlusIcon /> Add someone
@@ -134,7 +149,7 @@ export function Component() {
             <tr>
               <th scope="col">Name</th>
               <th scope="col">Level</th>
-              <th scope="col">Seat</th>
+              <th scope="col">Roles</th>
               <th scope="col">Can change</th>
               <th scope="col">Last seen</th>
               <th scope="col" className={admin.rowGo}>
@@ -176,8 +191,12 @@ export function Component() {
                   <td data-label="Level">
                     <LevelState level={row.level} />
                   </td>
-                  <td data-label="Seat" className={admin.soft}>
-                    {row.seat || <span className={admin.dim}>{row.isOwner ? 'Set in ADMIN_EMAILS' : 'No seat'}</span>}
+                  <td data-label="Roles" className={admin.soft}>
+                    {row.roles.length ? (
+                      <RoleLinks roles={row.roles} />
+                    ) : (
+                      <span className={admin.dim}>{row.isOwner ? 'Owner (ADMIN_EMAILS)' : 'No role'}</span>
+                    )}
                   </td>
                   <td data-label="Can change" className={`${admin.soft} ${styles.changes}`}>
                     {canChangeText(row)}
@@ -283,9 +302,9 @@ function AccessDialog({ row, self, onClose, onDone, onRemove }: AccessDialogProp
   const guard = useAuthGuard()
 
   const [email, setEmail] = useState('')
-  const [level, setLevel] = useState<AdminLevel>(row && row.level !== 'owner' ? row.level : 'admin')
-  const [areas, setAreas] = useState<Area[]>(row?.areas ?? [])
-  const [seat, setSeat] = useState(row?.seat ?? '')
+  // The level and areas set here by hand, not what their roles add on top.
+  const [level, setLevel] = useState<AdminLevel>(row?.baseLevel ?? 'team')
+  const [areas, setAreas] = useState<Area[]>(row?.baseAreas ?? [])
   const [issues, setIssues] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<'save' | 'invite' | null>(null)
   const [message, setMessage] = useState<{ tone: StatusTone; text: string }>({ tone: 'info', text: '' })
@@ -305,16 +324,19 @@ function AccessDialog({ row, self, onClose, onDone, onRemove }: AccessDialogProp
     const chosen = level === 'board' ? areas : []
     try {
       if (row) {
-        // Your own level and areas stay put (the server says so too), so only the seat goes.
-        const body = self ? { seat } : { level, areas: chosen, seat }
-        await api<{ item: Admin }>(`/admin/admins/${encodeURIComponent(row.email)}`, { method: 'PATCH', body })
+        // Your own level and areas stay put (the server says so too): there's nothing to save.
+        if (self) {
+          onClose()
+          return
+        }
+        await api<{ item: Admin }>(`/admin/admins/${encodeURIComponent(row.email)}`, { method: 'PATCH', body: { level, areas: chosen } })
         onDone({ tone: 'ok', text: `Saved ${row.name?.trim() || row.email}.` })
       } else {
         // People paste "Name <name@bu.edu>" from mail clients; the API wants the bare address.
         const value = email.trim().replace(/^.*<([^>]+)>\s*$/, '$1').trim()
         const { item, emailed } = await api<{ item: Admin; emailed: InviteEmail }>('/admin/admins', {
           method: 'POST',
-          body: { email: value, level, areas: chosen, seat },
+          body: { email: value, level, areas: chosen },
         })
         onDone(inviteStatus(item.email, emailed, true))
       }
@@ -383,7 +405,7 @@ function AccessDialog({ row, self, onClose, onDone, onRemove }: AccessDialogProp
           )}
 
           <fieldset className={styles.fieldset} disabled={self}>
-            <legend className={admin.label}>Level</legend>
+            <legend className={admin.label}>Level without a role</legend>
             <SegmentGroup label="Level">
               {ADMIN_LEVELS.map((value) => (
                 <button key={value} type="button" className={admin.tab} aria-pressed={level === value} onClick={() => setLevel(value)}>
@@ -391,7 +413,9 @@ function AccessDialog({ row, self, onClose, onDone, onRemove }: AccessDialogProp
                 </button>
               ))}
             </SegmentGroup>
-            <p className={admin.hint}>{self ? 'You can’t change your own level. Another admin can.' : LEVEL_NOTES[level]}</p>
+            <p className={admin.hint}>
+              {self ? 'You can’t change your own level. Another admin can.' : `${LEVEL_NOTES[level]} Their roles can add to this, never take away.`}
+            </p>
             {issues.level && <p className={admin.error}>{issues.level}</p>}
           </fieldset>
 
@@ -403,7 +427,7 @@ function AccessDialog({ row, self, onClose, onDone, onRemove }: AccessDialogProp
                   <li key={area}>
                     <label className={styles.area}>
                       <input type="checkbox" checked={areas.includes(area)} onChange={() => toggleArea(area)} />
-                      <span>{AREA_SEATS[area]}</span>
+                      <span>{AREA_LABELS[area]}</span>
                       <span className={admin.dim}>{AREA_COVERS[area]}</span>
                     </label>
                   </li>
@@ -413,20 +437,23 @@ function AccessDialog({ row, self, onClose, onDone, onRemove }: AccessDialogProp
             </fieldset>
           )}
 
-          <Field label="Seat" hint="Shown next to their name, like Head of Community or Scout. Optional." error={issues.seat}>
-            {(control) => (
-              <input
-                {...control}
-                className={admin.input}
-                type="text"
-                maxLength={80}
-                autoComplete="off"
-                placeholder={level === 'board' && areas.length === 1 ? AREA_SEATS[areas[0]] : ''}
-                value={seat}
-                onChange={(event) => setSeat(event.target.value)}
-              />
+          <div className={styles.fieldset}>
+            <p className={admin.label}>Roles</p>
+            {row?.roles.length ? (
+              <p className={admin.hint}>
+                Holds <RoleLinks roles={row.roles} />. With {row.roles.length === 1 ? 'that' : 'those'}, they can change: {canChangeText(row)}.
+                People go in and out of roles on each role’s page.
+              </p>
+            ) : (
+              <p className={admin.hint}>
+                {row ? 'No role yet. ' : ''}Put them in one from its page under{' '}
+                <Link className={admin.link} to="/admin/roles">
+                  Roles
+                </Link>
+                . Adding someone there adds them to the portal too.
+              </p>
             )}
-          </Field>
+          </div>
         </div>
 
         <div className={styles.dialogStatus}>
@@ -453,9 +480,11 @@ function AccessDialog({ row, self, onClose, onDone, onRemove }: AccessDialogProp
           <button type="button" className={admin.button} onClick={onClose} disabled={busy !== null}>
             Cancel
           </button>
-          <button type="submit" className={admin.primary} disabled={busy !== null || (!row && !email.trim())}>
-            {busy === 'save' ? 'Saving…' : row ? 'Save' : 'Add and email them'}
-          </button>
+          {!self && (
+            <button type="submit" className={admin.primary} disabled={busy !== null || (!row && !email.trim())}>
+              {busy === 'save' ? 'Saving…' : row ? 'Save' : 'Add and email them'}
+            </button>
+          )}
         </div>
       </form>
     </dialog>
