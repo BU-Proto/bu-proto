@@ -182,7 +182,7 @@ export function Home() {
         {/* Under the wins, the next ones to go for: the hackathons' deadlines. */}
         <section className={`${styles.applyBy} ${styles.applyRow}`} data-hue="iris" aria-labelledby="apply-by">
           <div className={styles.nextHead} data-reveal="rise">
-            <h3 id="apply-by" className={styles.panelLabel}>
+            <h3 id="apply-by" className={styles.smallHead}>
               {NEXT_UP.applyBy}
             </h3>
             <Link className={ui.textLink} to="/hackathons">

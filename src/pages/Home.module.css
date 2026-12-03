@@ -68,29 +68,25 @@
 
 /* ---- Apply by ------------------------------------------------------------------------------- */
 
-/* Apply by, its own row under the latest wins, in iris: navy on the harbor with a hairline rim,
-   and no glow. Colour stays with what means something inside it: the days left. */
+/* Apply by, its own rows under the latest wins, in iris, straight on the ground: no panel round
+   it, so its heading and rows stand on the page's edge like everything over and under them. Colour
+   stays with what means something in it: the days left. */
 .applyBy {
-  position: relative;
   display: grid;
   align-content: start;
   gap: clamp(24px, 3.6vh, 40px);
-  overflow: hidden;
-  padding: clamp(24px, 2.6vw, 44px);
-  border: 1px solid var(--slab-edge);
-  border-radius: var(--radius);
-  background: var(--navy);
 }
 
-/* In the page column, tucked up under the wins (their sheet ends in a section's room). */
+/* In the page column, a little way up into the room the wins' sheet ends in, so it reads as what
+   comes of them rather than a section of its own. */
 .applyRow {
   width: min(var(--maxw), 100% - 2 * var(--gutter));
-  margin: calc(var(--section-y) * -0.45) auto calc(var(--section-y) * 0.6);
+  margin: calc(var(--section-y) * -0.2) auto calc(var(--section-y) * 0.6);
 }
 
 /* A small heading, "Apply by": the lede's size in the ink, sentence case. "Built with" under it is
    set the same (LogoBand.module.css .title). */
-.panelLabel {
+.smallHead {
   margin: 0;
   font-size: var(--lede-size, 17px);
   font-weight: 500;
