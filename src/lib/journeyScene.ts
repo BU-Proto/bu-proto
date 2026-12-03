@@ -39,6 +39,12 @@ export interface JourneyScene {
   restart(): void
   /** Where the story is, 0–3: whole numbers are the stages, in between a change under way. */
   story(at: number): void
+  /**
+   * For a page where answers bring the pieces in (the join form) instead of the story: how many of
+   * the others are in, 0–3, each coming in its turn, and how far Build may run once they all are,
+   * 0–1 (part way, it rests with its line across the square). The story still tells Ship.
+   */
+  fill(pieces: number, built: number): void
   /** The pointer at (x, y) in CSS pixels from the canvas's top left, or null when it leaves. */
   pointer(x: number | null, y?: number): void
   /** A press: sparks where it landed, and the piece under it lifts with its outline lit. */
@@ -364,6 +370,10 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     snapped: [true, false, false, false],
     snapAt: [-10, -10, -10, -10],
     liftAt: [-10, -10, -10, -10],
+    /** Set by fill(): what's been answered, in place of the story's say on Team up and Build. */
+    fill: null as { pieces: number; built: number } | null,
+    /** Under fill(), how far in each of the others has come, 0–1. */
+    came: [1, 0, 0, 0],
     /** How far through Build's telling it is, in seconds (see BUILD_JOIN and the rest), and its week. */
     buildT: 0,
     buildWeek: -1,
@@ -620,7 +630,7 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
         shown *= arrive
         oy += (1 - arrive) * side * 0.08 + Math.sin(t * 1.3) * side * 0.012 * (1 - team)
       } else {
-        const p = ease((team - (piece - 1) * 0.12) / 0.76)
+        const p = state.fill ? ease(state.came[piece]!) : ease((team - (piece - 1) * 0.12) / 0.76)
         if (p <= 0) continue
         if (!still && p >= 0.995 && !state.snapped[piece]) {
           state.snapped[piece] = true
@@ -676,8 +686,11 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
   function drawSlots(cx: number, cy: number, side: number, alpha: number) {
     if (alpha <= 0.01) return
     for (let piece = 1; piece < 4; piece++) {
+      // Under fill(), a slot stays until its own piece is in.
+      const left = state.fill ? alpha * (1 - ease(state.came[piece]!)) : alpha
+      if (left <= 0.01) continue
       eachCell(cx - side / 2, cy - side / 2, side, piece, (cell) => {
-        if (cell.edge) put(cell.x, cell.y, 0.06, FROST, alpha * 0.28)
+        if (cell.edge) put(cell.x, cell.y, 0.06, FROST, left * 0.28)
       })
     }
   }
@@ -771,11 +784,11 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.globalAlpha = 1
     ctx.clearRect(0, 0, width * dpr, height * dpr)
-    const team = clamp01(state.at)
+    const team = state.fill ? (state.came[1]! + state.came[2]! + state.came[3]!) / 3 : clamp01(state.at)
     const shipT = state.shipT
 
     // Show up: the slots the others could fill.
-    drawSlots(cx, cy, side, (1 - team) * (state.begun ? ease((state.t - state.beganAt) / 1.2) : 0))
+    drawSlots(cx, cy, side, (state.fill ? 1 : 1 - team) * (state.begun ? ease((state.t - state.beganAt) / 1.2) : 0))
 
     // Ship: the square shrinks to a piece's size and flies up to hang over the gap, a touch larger
     // than a piece, as if nearer; the bigger puzzle gathers under it; it draws back a little, then
@@ -853,12 +866,32 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       state.last = t
       state.t = t
       state.at = still ? Math.round(state.target) : state.at + (state.target - state.at) * Math.min(1, dt * 5)
+      // Under fill(), the others come in one after another as they're answered for, each waiting
+      // for the one before to be well on its way, and go back out faster if an answer is taken back.
+      const fill = state.fill
+      if (fill) {
+        for (let piece = 1; piece < 4; piece++) {
+          const to = piece <= fill.pieces ? 1 : 0
+          const was = state.came[piece]!
+          if (still) state.came[piece] = to
+          else if (to > was) state.came[piece] = piece === 1 || state.came[piece - 1]! > 0.35 ? Math.min(1, was + dt / 0.9) : was
+          else if (to < was) state.came[piece] = Math.max(0, was - dt / 0.5)
+        }
+      }
       // Build runs on the clock once the story's reached it and the pieces are all in; if the story
       // has gone on to Ship it hurries to finish; and it runs back out, quickly, if the story goes
-      // back (once Ship has run back out itself).
-      if (still) state.buildT = state.at >= 2 ? BUILD_FULL : 0
-      else if (state.target >= 2.5) state.buildT = Math.min(BUILD_FULL, state.buildT + dt * (state.buildT < BUILD_END ? 5 : 1))
-      else if (state.target >= 1.5) state.buildT = state.snapped.every(Boolean) ? Math.min(BUILD_FULL, state.buildT + dt) : state.buildT
+      // back (once Ship has run back out itself). Under fill() it runs as far as it's been let,
+      // resting on the week before the patch is done again until the last answer is in.
+      const letTo = !fill || fill.pieces < 3 ? 0 : fill.built >= 1 ? BUILD_FULL : fill.built > 0 ? BUILD_JOIN + Math.min(fill.built * BUILD_WEEKS, BUILD_REDO_AFTER) * BUILD_WEEK : 0
+      if (still) state.buildT = fill && state.target < 2.5 ? letTo : state.at >= 2 ? BUILD_FULL : 0
+      else if (state.target >= 2.5) {
+        // Under fill() the pieces may still be on their way (sent with the scene off screen): it waits for them.
+        if (!fill || state.snapped.every(Boolean)) state.buildT = Math.min(BUILD_FULL, state.buildT + dt * (state.buildT < BUILD_END ? 5 : 1))
+      } else if (fill) {
+        const to = state.snapped.every(Boolean) ? letTo : 0
+        if (state.buildT < to) state.buildT = Math.min(to, state.buildT + dt)
+        else if (state.shipT <= 0) state.buildT = Math.max(to, state.buildT - dt * 3)
+      } else if (state.target >= 1.5) state.buildT = state.snapped.every(Boolean) ? Math.min(BUILD_FULL, state.buildT + dt) : state.buildT
       else if (state.shipT <= 0) state.buildT = Math.max(0, state.buildT - dt * 3)
       // Ship runs on the clock once the story's reached it and the thing is built, and back out
       // quickly if the story goes back.
@@ -895,6 +928,9 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
         state.shipT = state.at >= STAGES - 1 ? SHIP_LAND : 0
         render()
       }
+    },
+    fill(pieces, built) {
+      state.fill = { pieces: Math.max(0, Math.min(3, Math.round(pieces))), built: clamp01(built) }
     },
     pointer(x, y = 0) {
       state.px = x
