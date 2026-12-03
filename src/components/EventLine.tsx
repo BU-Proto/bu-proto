@@ -18,6 +18,11 @@ import styles from './EventLine.module.css'
 
 /** Each size of night, by its glyph from the trail: small ○, medium >, big _. */
 const HUE_GLYPH = { sky: '○', iris: '>', rose: '_' } as const
+/**
+ * The nights' colours, down the line: the field's three in turn, as the three ways over it and the
+ * journey's steps under it take them. A night's size still shows in its glyph.
+ */
+const LINE_HUES = ['sky', 'iris', 'rose'] as const
 
 const LUMA_UPLOADS = 'https://images.lumacdn.com/uploads/'
 
@@ -89,11 +94,16 @@ function Built({ text, ahead = 5, slow = false }: { text: string; ahead?: number
   )
 }
 
-/** A night's place on the line: its glyph, and the sparks it throws as it lights. */
-function Node({ glyph }: { glyph: string }) {
+/**
+ * A night's place on the line: its glyph, and the sparks it throws as it lights. `low` is for the
+ * bar, which is drawn at the foot of its cell and gets raised to lie across the line.
+ */
+function Node({ glyph, low = false }: { glyph: string; low?: boolean }) {
   return (
     <span className={styles.node} data-node aria-hidden="true">
-      <span className={styles.glyph}>{glyph}</span>
+      <span className={styles.glyph} data-low={low || undefined}>
+        {glyph}
+      </span>
       {SPARKS.map((angle, index) => (
         <span key={angle} className={styles.spark} style={{ '--a': `${angle}deg`, '--k': index } as CSSProperties}>
           {SPARK_GLYPHS[index % SPARK_GLYPHS.length]}
@@ -108,17 +118,18 @@ function Node({ glyph }: { glyph: string }) {
  * is, when and where, and the RSVP. The next one is set larger, with its line about it, the
  * countdown, and its cover at the end if it has one.
  */
-function Night({ night, next }: { night: ProtoEvent; next: boolean }) {
+function Night({ night, next, place }: { night: ProtoEvent; next: boolean; place: number }) {
   const rsvp = useRsvp(night)
   const [broken, setBroken] = useState(false)
   const days = daysUntil(night.date)
-  const hue = KIND_HUE[night.kind]
+  const hue = LINE_HUES[place % LINE_HUES.length]!
+  const size = KIND_HUE[night.kind]
   const { day, monthLong, weekdayLong } = dateParts(night.date)
   const kicker = next ? EVENT_LINE.next : night.inviteOnly ? EVENT_LINE.inviteOnly : EVENT_LINE.when(days)
 
   return (
     <li className={styles.row} data-hue={hue} data-next={next || undefined} data-light>
-      <Node glyph={HUE_GLYPH[hue]} />
+      <Node glyph={HUE_GLYPH[size]} low={size === 'rose'} />
       {/* The light runs out of the line to the night, and on along the rule over it. */}
       <span className={styles.branch} aria-hidden="true" />
       <span className={styles.sweep} aria-hidden="true" />
@@ -168,8 +179,9 @@ function Night({ night, next }: { night: ProtoEvent; next: boolean }) {
 
 /**
  * Proto's nights on one line down the page. It shows the next three, from today on: each night a
- * glyph on the line in its colour, the date set large beside it, the next one largest. The line
- * ends at the way to all of them, on the events page.
+ * glyph on the line, the date set large beside it, the next one largest, and each in its own
+ * colour, the field's three in turn down the line. The line ends at the way to all of them, on the
+ * events page.
  *
  * It's read as the page scrolls, like the rest of the landing: the line fills down as far as the
  * page has come, and each night lights up as it gets there. Its glyph pops and throws sparks, a
@@ -258,8 +270,8 @@ export function EventLine({ events, nextId }: { events: readonly ProtoEvent[]; n
             <Node glyph="@" />
             <span className={styles.todayLabel}>{EVENT_LINE.today}</span>
           </li>
-          {shown.map((night) => (
-            <Night key={night.id} night={night} next={night.id === nextId} />
+          {shown.map((night, place) => (
+            <Night key={night.id} night={night} next={night.id === nextId} place={place} />
           ))}
           {/* The line ends at the way to all of them, on the events page: words, not a button,
               with how many more are coming. */}

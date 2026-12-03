@@ -102,7 +102,7 @@
 }
 
 /* The big night's glyph is a low bar: raised, it lies across the line. */
-.row[data-hue='rose'] .glyph {
+.glyph[data-low] {
   translate: 0 -4.5px;
 }
 
