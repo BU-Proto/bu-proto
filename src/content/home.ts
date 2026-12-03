@@ -7,6 +7,16 @@ export const HERO_COPY = {
   headline: 'Proto is the home base for building things at BU',
 } as const
 
+/**
+ * The lead under the hero, in two voices: the first sentence in full ink, the rest softer. It says
+ * who Proto is for by where they are with what they're making: someone with an idea who wants to
+ * learn how to build it, and someone already building.
+ */
+export const HOME_LEAD = {
+  open: 'Building something is easier with people to ask.',
+  rest: "If you have an idea and want to learn how to build it, or you're already building, Proto is where you work on it each week with other BU builders.",
+} as const
+
 export type NoteIconName = 'grants' | 'handoff'
 
 /** The fund, said once, beside the trips it would pay for. Coming soon: it isn't funded yet. */
@@ -16,8 +26,9 @@ export const FUND_NOTE: { text: string; link: Link } = {
 }
 
 // The tracks only say what's particular to each one: build night and demo night are for everyone,
-// and the hero and the rhythm already say so. The landing leads with how it feels to be each one
-// (`feelings`), not with majors or titles: whoever feels that way is who it's for.
+// and the hero and the rhythm already say so. Each speaks to where someone is with what they're
+// making (an idea they want to learn to build, a thing they're already building, a company), and
+// the landing leads with how that feels (`feelings`), not with majors or titles.
 export interface Track {
   name: TrackName
   /** One of the trail's own glyphs, drawn large behind the card. */
@@ -46,18 +57,18 @@ export const TRACKS: readonly Track[] = [
     name: 'Start',
     glyph: '○',
     hue: 'sky',
-    who: 'Any major, any year, no experience needed. Bring an idea, or just the itch to make something.',
-    tag: 'New builders, any major',
-    feelings: ["has an idea they can't shake", 'is curious where it could go', "hasn't built anything, yet"],
-    offers: ['Workshops for first-time builders', 'Your first hackathon, on a team with a veteran', 'Help with your project and your resume'],
+    who: "You have an idea and want to learn how to build it. You don't need any experience, in any major or year.",
+    tag: 'For an idea you want to learn to build',
+    feelings: ["has an idea they can't shake", 'wants to learn how to build it', "hasn't built anything, yet"],
+    offers: ['Workshops that take you from an idea to a first version', "Your first hackathon, on a team with someone who's done one", 'Help from builders when you get stuck'],
   },
   {
     name: 'Build',
     glyph: '>',
     hue: 'iris',
-    who: "Designers, engineers, writers, artists: if you like making things, there's a team of builders for you.",
-    tag: 'A team for whatever you make',
-    feelings: ["can't stop tinkering", 'would rather just build it', 'loses track of time building'],
+    who: "You're already building. Bring what you're working on and find people to build it with.",
+    tag: "For what you're already building",
+    feelings: ["can't stop tinkering", 'is already building something', 'loses track of time building'],
     offers: ['Team matching with other builders', 'Group trips to hackathons at other schools'],
   },
   {
@@ -91,17 +102,17 @@ export const JOURNEY = {
   steps: [
     {
       name: 'Show up',
-      text: 'Come to a build night. Any major, any year, with an idea or without one. No coding needed.',
+      text: "Come to a build night with an idea, or with something you've already started. You don't have to know how to build it yet.",
       scene: 'You bring a piece. Any piece.',
     },
     {
       name: 'Team up',
-      text: 'Find people to make it with. Engineers, designers and business students each bring a piece.',
+      text: 'Find people to build it with. Some are just starting and some have shipped before, and each brings a piece.',
       scene: 'Others bring theirs, and they fit.',
     },
     {
       name: 'Build',
-      text: "Work on it every week. Keep what works, fix what doesn't, and ask around when you're stuck.",
+      text: "Work on it every week, and learn each part as you get to it. When you're stuck, ask the room.",
       scene: 'Week by week it turns into one thing.',
     },
     {
@@ -120,7 +131,7 @@ export const RHYTHM_INTRO = {
 } as const
 
 export const RHYTHM: readonly Beat[] = [
-  { when: 'Weekly', what: 'Build night', detail: 'Open to everyone, with food.', weeks: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], hue: 'sky' },
+  { when: 'Weekly', what: 'Build night', detail: "Bring what you're building, or come to learn how to start. There's food.", weeks: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], hue: 'sky' },
   { when: 'About monthly', what: 'Hackathon trip', detail: 'We go as a group.', weeks: [4, 8, 12], hue: 'iris' },
   { when: 'Each semester', what: 'Demo night', detail: 'Anyone can show anything.', weeks: [14], hue: 'rose' },
   { when: 'Year two', what: 'Our own hackathon', detail: 'A BU hackathon, run by us.', later: true, weeks: [], hue: 'rose' },
@@ -165,7 +176,7 @@ export const JOIN_CTA: {
 } = {
   title: 'Come build with us',
   tag: 'Proto',
-  lede: 'No application and no experience needed. Tell us your track and we’ll see you at build night.',
+  lede: "There's no application. Bring an idea you want to learn to build, or what you're already working on, and we'll see you at build night.",
   hint: 'No application needed',
   aside: ['Nobody arrives ready.', 'We said come anyway.', 'They built something.'],
   footnote: ['* Build night,', 'every week'],

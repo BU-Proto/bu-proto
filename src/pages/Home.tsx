@@ -20,23 +20,19 @@ import { WaysIn } from '../components/WaysIn'
 import type { LayoutOutlet } from '../components/Layout'
 import {
   HOME_EMPTY,
+  HOME_LEAD,
   JOIN_CTA,
   NEXT_UP,
   RHYTHM_INTRO,
 } from '../content/home'
 import { BRAND } from '../content/site'
 import { WINS_EMPTY } from '../content/wins'
-import { WHY } from '../content/about'
 import type { HomeData } from '../lib/content'
 import { daysUntil, formatDay } from '../lib/dates'
 import { useWheelEasing } from '../lib/smoothScroll'
 import { glyphTexture } from '../lib/glyphArt'
 import { GROUND } from '../lib/pageGround'
 import styles from './Home.module.css'
-
-/** The opening lead: the first sentence in full ink, the rest in the softer second voice. */
-const LEAD_BREAK = WHY.text.indexOf('. ') + 1
-const LEAD = { open: WHY.text.slice(0, LEAD_BREAK), rest: WHY.text.slice(LEAD_BREAK + 1) }
 
 /** How many of the newest wins the gallery shows: two rows of three on a laptop. */
 const GALLERY_SIZE = 6
@@ -110,11 +106,11 @@ export function Home() {
       {/* Harbor: the field drains into it, and the three ways in stand on it. */}
       <div className={`${styles.bleed} ${styles.ink} ${styles.afterHero}`}>
         <GlyphEdge color={GROUND.harbor} mode="drain" rows={44} cell={10} />
-        {/* The opening lead, as on main: what Proto is for, in two voices. */}
+        {/* The opening lead: who Proto is for, in two voices, the first sentence in full ink. */}
         <div className={lui.tight}>
           <div className={lui.wrap}>
             <p className={lui.lead} data-reveal="rise">
-              {LEAD.open} <em>{LEAD.rest}</em>
+              {HOME_LEAD.open} <em>{HOME_LEAD.rest}</em>
             </p>
           </div>
         </div>
