@@ -75,7 +75,8 @@
   list-style: none;
 }
 
-/* Each step stands beside its own stretch of a line down the left. */
+/* Each step stands beside its own stretch of a line down the left: the events' line again (the
+   same hairline on the same edge, EventLine.module.css), so the one above reads as carrying on. */
 .step {
   position: relative;
   padding: clamp(6px, 0.45vw, 12px) 0 clamp(6px, 0.45vw, 12px) clamp(24px, 1.7vw, 44px);
@@ -83,21 +84,39 @@
 
 .line {
   position: absolute;
-  top: 4px;
-  bottom: 4px;
+  top: 0;
+  bottom: 0;
   left: 0;
-  width: clamp(2px, 0.13vw, 3px);
-  border-radius: 2px;
-  background: rgb(var(--frost-rgb) / 0.14);
+  width: 1px;
+  background: var(--rule-strong);
 }
 
-/* Filled as far as the scroll has come through its step. */
+/* Side by side, where the steps stand centred with room round them, the line comes up out of the
+   dark above the first step and goes back into it under the last, as the events' line does at its
+   foot: the one line, surfacing again. */
+@media (min-width: 861px) {
+  .steps {
+    --run: clamp(48px, 9vh, 104px);
+  }
+
+  .step:first-child .line {
+    top: calc(var(--run) * -1);
+    -webkit-mask-image: linear-gradient(transparent, #000 var(--run));
+    mask-image: linear-gradient(transparent, #000 var(--run));
+  }
+
+  .step:last-child .line {
+    bottom: calc(var(--run) * -1);
+    -webkit-mask-image: linear-gradient(#000 calc(100% - var(--run)), transparent);
+    mask-image: linear-gradient(#000 calc(100% - var(--run)), transparent);
+  }
+}
+
+/* Filled as far as the scroll has come through its step, in the step's colour. */
 .fill {
   position: absolute;
   inset: 0;
-  border-radius: inherit;
   background: var(--hue);
-  box-shadow: 0 0 10px rgb(var(--hue-rgb) / 0.6);
   transform: scaleY(clamp(0, calc(var(--q, 0) - var(--k)), 1));
   transform-origin: top;
 }
@@ -129,9 +148,7 @@
   letter-spacing: inherit;
   text-align: left;
   cursor: pointer;
-  transition:
-    color 0.5s ease,
-    text-shadow 0.5s ease;
+  transition: color 0.5s ease;
 }
 
 .step[data-past] .jump {
@@ -144,9 +161,9 @@
   }
 }
 
+/* Lit in its colour alone: nothing on the landing glows. */
 .step[data-on] .jump {
   color: var(--hue);
-  text-shadow: 0 0 28px rgb(var(--hue-rgb) / 0.4);
 }
 
 .jump:focus-visible {
@@ -162,7 +179,6 @@
   font-size: var(--num);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
-  text-shadow: none;
   transition: color 0.5s ease;
 }
 
