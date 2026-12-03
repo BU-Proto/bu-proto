@@ -7,18 +7,20 @@
 // comes down from overhead, the field lights outward from the center and the ring rises.
 //
 // The field builds things. Run after run, thousands of points near the center (and a few thousand
-// kept hidden in the floor just for this) spiral up and assemble. Each run opens on the Proto mark,
-// read from /proto-seal.svg and built as a solid, printed in from the bottom up with a mint line at
-// its edge, then held while a band of light crosses it. Then the everyday shapes (Saturn and its
-// ring, a trefoil knot, a spiral galaxy, a double helix, a rocket with a flickering flame), each
-// blooming outward and swirling into the next, before it all pours back down into the field. The
-// camera circles slowly on its own and looks up at whatever is being built.
+// kept hidden in the floor just for this) spiral up and assemble. No two visits get the same show:
+// each run is a handful of builds drawn at random, in no order, from everything the field can make.
+// That's the everyday shapes (Saturn and its ring, a trefoil knot, a spiral galaxy, a double helix,
+// a rocket with a flickering flame) and the finds (see FINDS): a chip, Boston's skyline, a graphics
+// card with its fans spinning, the Zakim, the Lorenz attractor, a black hole. Somewhere among them,
+// once a run, is the Proto mark, read from /proto-seal.svg and built as a solid; when it comes
+// first it's printed in from the bottom up with a mint line at its edge, then held while a band of
+// light crosses it. Each build blooms outward and swirls into the next, before it all pours back
+// down into the field. The camera circles slowly on its own and looks up at whatever is being built.
 //
-// Now and then a run brings a find (see FINDS): a chip, Boston's skyline, a graphics card with its
-// fans spinning, the Zakim, the Lorenz attractor, a black hole, a launch, the Game of Life played on
-// the floor. The rarer the find, the better the build. Typing a find's word anywhere on the page
-// builds it next; so do five quick clicks on the field (a rare one) and a charge held well past
-// full (an epic or legendary one).
+// The rarer a find, the better the build and the less often it's drawn; the rarest (a launch, the
+// Game of Life played on the floor) come only now and then. Typing a find's word anywhere on the
+// page builds it next; so do five quick clicks on the field (a rare one) and a charge held well
+// past full (an epic or legendary one).
 //
 // It answers the pointer. The points under it rise into a glowing hill. Pressing and holding
 // charges: the points there spiral up into a turning column, and letting go sends a shockwave out
@@ -56,14 +58,17 @@ const SPIN_FRICTION = 2.4
 const SPIN_MAX = 6
 
 /**
- * What the field builds. Each run opens on the Proto mark (LOGO, printed in from the bottom up),
- * then the everyday shapes, each by its id in the shader and how many seconds it holds, with MORPH
- * seconds between; then it all pours back down and rests REST seconds before the next run.
+ * What the field builds. Each run is RUN_BUILDS builds drawn at random (see DRAW_WEIGHT), each by
+ * its id in the shader and how many seconds it holds, with MORPH seconds between, and the Proto
+ * mark (LOGO) at a place of its own among them; then it all pours back down and rests REST seconds
+ * before the next run.
  */
 interface Stage {
   id: number
   hold: number
 }
+/** How many builds a run draws, besides the Proto mark. */
+const RUN_BUILDS = 5
 /** The Proto mark's id: past every shape's, so the shader can tell it apart. */
 const LOGO = 40
 /** Saturn, the trefoil knot, the galaxy, the double helix, the rocket (shapeAt in the shader). */
@@ -74,6 +79,8 @@ const SHAPE_STAGES: readonly Stage[] = [
   { id: 3, hold: 4.4 },
   { id: 4, hold: 4.6 },
 ]
+/** The rocket's id: the launch, when it comes, takes its place. */
+const ROCKET = 4
 const LOGO_HOLD = 6.2
 const REST = 5
 /** The first run starts as soon as the arrival is done. */
@@ -94,8 +101,9 @@ const LOGO_DEPTH = 0.26
  * The finds: shapes the field only builds now and then, or when asked. The rarer the tier, the
  * better the build: the uncommon ones are good-looking objects, the rare ones have something moving
  * in them, the epic ones are all motion, and the legendary ones change what the field itself does.
- * Each run rolls for one (FIND_ODDS); typing one of its words anywhere on the page (outside a form)
- * builds it next. LIFE isn't a shape: it plays the Game of Life on the floor.
+ * Each run draws them among its builds as often as their tier allows (DRAW_WEIGHT); typing one of
+ * its words anywhere on the page (outside a form) builds it next. LIFE isn't a shape: it plays the
+ * Game of Life on the floor.
  */
 export type FindTier = 'uncommon' | 'rare' | 'epic' | 'legendary' | 'seasonal'
 export type FindKey =
@@ -144,13 +152,14 @@ const FINDS: readonly Find[] = [
   { key: 'life', id: LIFE, tier: 'legendary', hold: 0, words: ['life', 'conway'] },
   { key: 'pumpkin', id: 25, tier: 'seasonal', hold: 6.5, words: ['pumpkin', 'spooky'] },
 ]
-/** Each run's chance of a find, by tier, rarest first. Seasonal ones come only on their day. */
-const FIND_ODDS: readonly [FindTier, number][] = [
-  ['legendary', 0.012],
-  ['epic', 0.035],
-  ['rare', 0.09],
-  ['uncommon', 0.18],
-]
+/**
+ * How likely a find is to be drawn for a run, by tier, against an everyday shape's 1: about two of
+ * a run's five builds are finds, the rarer the less often. The legendary ones aren't drawn like
+ * the rest (they change the run itself): each run rolls LEGENDARY_ODDS for one. Seasonal ones come
+ * only on their day.
+ */
+const DRAW_WEIGHT: Partial<Record<FindTier, number>> = { uncommon: 0.5, rare: 0.3, epic: 0.12 }
+const LEGENDARY_ODDS = 0.012
 
 /** The Lorenz attractor's path, sampled into a 64 by 64 texture. */
 const LORENZ_SIDE = 64
@@ -1135,18 +1144,27 @@ function seasonalFind(): Find | null {
 
 const findOf = (key: FindKey) => FINDS.find((find) => find.key === key)!
 
-/** A run's roll for a find: rarest tier first, then any find in the tier that hit. */
-function rollFind(next: () => number): Find | null {
-  const roll = next()
-  let floor = 0
-  for (const [tier, odds] of FIND_ODDS) {
-    floor += odds
-    if (roll < floor) {
-      const pool = FINDS.filter((find) => find.tier === tier)
-      return pool[Math.floor(next() * pool.length)] ?? null
+/**
+ * Draws `count` of `pool` at random, each as likely as its weight and none twice, in the order
+ * they came out: so a run is in no order, and the likelier ones aren't always first.
+ */
+function drawWeighted<T extends { weight: number }>(pool: readonly T[], count: number, next: () => number): T[] {
+  const left = [...pool]
+  const drawn: T[] = []
+  while (drawn.length < count && left.length > 0) {
+    const total = left.reduce((sum, item) => sum + item.weight, 0)
+    let at = next() * total
+    let pick = left.length - 1
+    for (let i = 0; i < left.length; i++) {
+      at -= left[i]!.weight
+      if (at < 0) {
+        pick = i
+        break
+      }
     }
+    drawn.push(...left.splice(pick, 1))
   }
-  return null
+  return drawn
 }
 
 /** Shown once per visit in the browser's console, for whoever looks. */
@@ -1208,7 +1226,9 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, label
 
   const { geometry, count } = phone ? fieldGeometry(PHONE.step, PHONE.extras, PHONE.far) : fieldGeometry(0.32, EXTRA_BUILDERS)
   const pulses = Array.from({ length: PULSES }, () => new THREE.Vector4(0, 0, -100, 0))
-  const chance = random(Date.now() % 100000)
+  // This visit's own dice: seeded off the browser's, not the clock, so two loads a moment apart
+  // (a reload, a second tab) still get different shows.
+  const chance = random(Math.floor(Math.random() * 4294967296))
 
   // What some finds read in the shader: the Lorenz path, the blocks' stack, the Game of Life.
   const lorenz = lorenzTexture()
@@ -1261,10 +1281,10 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, label
   scene.add(new THREE.Points(geometry, material))
 
   // ---- The show: what the field builds, run after run ----------------------------------------
-  // Each run opens on the Proto mark (once it has loaded; if it can't be read, runs start on
-  // Saturn), then the everyday shapes, with maybe a find among them; then it all pours back down
-  // and rests. The Game of Life plays in place of a rest. A find that's asked for (typed, or
-  // summoned on the field) builds next.
+  // Each run is a few builds drawn at random, in no order, with the Proto mark somewhere among them
+  // (once it has loaded; if it can't be read, runs go without it); then it all pours back down and
+  // rests. The Game of Life plays in place of a rest. A find that's asked for (typed, or summoned
+  // on the field) builds next.
   interface RunStage {
     id: number
     hold: number
@@ -1288,6 +1308,8 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, label
     lifeNext: false,
     lifeTimer: 0,
     queued: null as RunStage | null,
+    /** What the last run drew, so the next one draws from the rest. */
+    drawn: new Set<number>(),
   }
   const stageOf = (find: Find): RunStage => ({ id: find.id, hold: find.hold, find })
   const logoStage = (): RunStage => ({ id: LOGO, hold: LOGO_HOLD })
@@ -1303,20 +1325,37 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, label
     onFind?.({ key: stage.find.key, tier: stage.find.tier })
   }
 
+  /** Everything a run can draw: the everyday shapes, and the finds as often as their tier allows. */
+  const builds: readonly { stage: RunStage; weight: number }[] = [
+    ...SHAPE_STAGES.map((stage) => ({ stage, weight: 1 })),
+    ...FINDS.flatMap((find) => {
+      const weight = DRAW_WEIGHT[find.tier]
+      return weight ? [{ stage: stageOf(find), weight }] : []
+    }),
+  ]
+
   const planRun = (): RunStage[] => {
-    const run: RunStage[] = logoReady.value ? [logoStage()] : []
-    for (const stage of SHAPE_STAGES) run.push({ ...stage })
-    // A find goes somewhere after the Proto mark and the first shape.
-    const insert = (stage: RunStage) => {
-      const from = run[0]?.id === LOGO ? 2 : 1
-      run.splice(from + Math.floor(chance() * (run.length - from + 1)), 0, stage)
+    // A new draw each run, from what the last run left out, in the order it comes out.
+    const fresh = builds.filter((build) => !show.drawn.has(build.stage.id))
+    const run: RunStage[] = drawWeighted(fresh.length >= RUN_BUILDS ? fresh : builds, RUN_BUILDS, chance).map((build) => ({ ...build.stage }))
+    show.drawn = new Set(run.map((stage) => stage.id))
+    // Something else goes in at a place of its own, anywhere in the run.
+    const insert = (stage: RunStage) => run.splice(Math.floor(chance() * (run.length + 1)), 0, stage)
+    if (logoReady.value) insert(logoStage())
+    if (seasonal && !run.some((stage) => stage.id === seasonal.id)) insert(stageOf(seasonal))
+    if (chance() < LEGENDARY_ODDS) {
+      const legendary = FINDS.filter((find) => find.tier === 'legendary')
+      const find = legendary[Math.floor(chance() * legendary.length)]
+      if (find?.key === 'life') show.lifeNext = true
+      // The launch goes last, in place of what was there (and of the rocket, its other self, if
+      // that was drawn too), so it leaves and the run comes down behind it.
+      else if (find) {
+        const rocket = run.findIndex((stage) => stage.id === ROCKET)
+        if (rocket >= 0) run.splice(rocket, 1)
+        else run.pop()
+        run.push(stageOf(find))
+      }
     }
-    if (seasonal) insert(stageOf(seasonal))
-    const find = rollFind(chance)
-    if (find?.key === 'life') show.lifeNext = true
-    // The launch takes the rocket's place, last, so it leaves and the run comes down behind it.
-    else if (find?.key === 'liftoff') run[run.length - 1] = stageOf(find)
-    else if (find) insert(stageOf(find))
     return run
   }
 
