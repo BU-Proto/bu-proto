@@ -1,71 +1,358 @@
-.layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-  gap: 32px clamp(32px, 5vw, 72px);
-  align-items: start;
-}
-
 /*
- * Perks go straight on the field as a ruled list, no panel. The top padding matches the sign-up
- * panel's, so "What you get" and "Sign up" share a baseline.
+ * The join page, in the landing's look: its dark ground from the top bar down, its type and
+ * hairlines, and its puzzle (JoinPiece) on the left with the sign-up beside it. Nothing is boxed:
+ * the form is ruled rows, an answer large on each, and choices are words along the row.
  */
-.perks {
-  display: grid;
-  gap: 10px;
-  padding-top: clamp(18px, 2.6vw, 28px);
+
+.page {
+  /* The landing's measure, type and spacing (Home.module.css .landing), so the two read as one. */
+  --maxw: clamp(1176px, 80vw, 2240px);
+  --title-size: clamp(44px, 5.4vw, 120px);
+  --lede-size: clamp(16px, 1.1vw, 22px);
+  --section-y: clamp(96px, 13vh, 168px);
+  --head-gap: clamp(36px, 5.5vh, 64px);
+  /* An answer's size on its row. */
+  --answer: clamp(20px, 1.5vw, 34px);
+  /* No mint here either: what's acted on is iris, as on the landing. */
+  --act: var(--iris);
+  --act-rgb: var(--iris-rgb);
+
+  position: relative;
+  /* Up under the top bar and out to the screen's edges, so the whole page is the dark ground. */
+  margin-top: calc(-1 * (var(--bar-top) + var(--bar-h)) - 6px);
+  margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
+  margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+  padding-top: calc(var(--bar-top) + var(--bar-h) + 6px);
+  background: var(--harbor);
 }
 
-.perkList {
+/* A mark with no size at the page's top edge, where the site's background ends (see Layout). */
+.groundEnd {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+
+/* ---- The stage: the puzzle on the left, the sign-up on the right ----------------------------- */
+
+.stage {
+  padding-top: clamp(12px, 3.4vh, 56px);
+}
+
+.inner {
   display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  grid-template-rows: auto 1fr;
+  column-gap: clamp(28px, 4vw, 96px);
+  width: min(var(--maxw), 100% - 2 * var(--gutter));
+  margin: 0 auto;
+}
+
+.head {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.head:focus {
+  outline: none;
+}
+
+/* The puzzle holds the screen while the rows beside it scroll, on a screen too short for them. */
+.picture {
+  position: sticky;
+  top: var(--bar-clear);
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  align-self: start;
+  height: min(calc(100svh - var(--bar-clear) - clamp(12px, 3.4vh, 56px)), 900px);
+  min-height: 360px;
+}
+
+.sheet {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.title {
+  margin: 0;
+  /* One line beside the puzzle at any width that sets them side by side. */
+  font-size: clamp(36px, min(3.8vw, 7.6vh), 92px);
+  font-weight: 300;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+}
+
+.lede {
+  max-width: 26em;
+  margin: clamp(14px, 2vh, 24px) 0 0;
+  color: var(--ink-soft);
+  font-size: var(--lede-size);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+/* ---- Sent: "You're in." beside the puzzle, large ---------------------------------------------- */
+
+.inner[data-sent] .head {
+  grid-row: 1 / span 2;
+  align-self: center;
+  padding-bottom: 8vh;
+}
+
+.inner[data-sent] .title {
+  font-size: clamp(56px, min(6.8vw, 13vh), 150px);
+}
+
+.inner[data-sent] .lede {
+  font-size: clamp(17px, 1.3vw, 26px);
+}
+
+.more {
+  margin: clamp(20px, 3vh, 32px) 0 0;
+  font-size: var(--lede-size);
+}
+
+/* ---- The rows --------------------------------------------------------------------------------- */
+
+/* The form itself (Form.module.css lays it out in two columns): one column of ruled rows. */
+.sheet .fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  margin-top: clamp(20px, 3.2vh, 36px);
+  border-top: 1px solid var(--rule);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 2.6em minmax(0, 1fr);
+  align-content: start;
+  row-gap: 2px;
+  padding: clamp(10px, 1.6vh, 16px) 0 clamp(11px, 1.7vh, 17px);
+  border-bottom: 1px solid var(--rule);
+  transition: border-color 0.3s ease;
+}
+
+.num {
+  grid-column: 1;
+  grid-row: 1 / span 4;
+  padding-top: 0.15em;
+  color: var(--ink-dim);
+  font-size: clamp(12px, 0.72vw, 15px);
+  font-variant-numeric: tabular-nums;
+  transition: color 0.3s ease;
+}
+
+.label {
+  grid-column: 2;
+  color: var(--ink-dim);
+  font-size: clamp(13px, 0.8vw, 16px);
+  transition: color 0.3s ease;
+}
+
+/* The row being answered: its hairline, number and label in full ink. */
+.row:focus-within {
+  border-bottom-color: var(--frost);
+}
+
+.row:focus-within .num,
+.row:focus-within .label {
+  color: var(--ink);
+}
+
+.input {
+  grid-column: 2;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--answer);
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  outline: none;
+}
+
+.input::placeholder {
+  color: rgb(var(--frost-rgb) / 0.34);
+}
+
+/* A browser's own filling-in keeps to the ground and the ink. */
+.input:-webkit-autofill {
+  -webkit-text-fill-color: var(--frost);
+  caret-color: var(--frost);
+  box-shadow: 0 0 0 100px var(--harbor) inset;
+}
+
+/* Only complain once someone has typed something and moved on. */
+.row:has(.input:user-invalid),
+.row:has([aria-invalid='true']) {
+  border-bottom-color: var(--coral);
+}
+
+.choices {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 clamp(14px, 1.3vw, 28px);
+  font-size: var(--answer);
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+
+/* A choice: a word, faint until it's the one picked. Its radio lies over it, unseen. */
+.choice {
+  position: relative;
+  padding: 3px 0;
+  color: rgb(var(--frost-rgb) / 0.34);
+  cursor: pointer;
+  transition: color 0.25s ease;
+}
+
+.choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .choice:hover {
+    color: rgb(var(--frost-rgb) / 0.66);
+  }
+}
+
+.choice:has(input:checked) {
+  color: var(--hue, var(--frost));
+}
+
+.choice:has(input:focus-visible) {
+  outline: 2px solid var(--frost);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* A line about the choice picked, its room kept so the rows under it don't move when it comes. */
+.note {
+  grid-column: 2;
+  min-height: 1.5em;
+  color: var(--ink-soft);
+  font-size: clamp(13px, 0.86vw, 17px);
+  line-height: 1.5;
+}
+
+.issue {
+  grid-column: 2;
+  color: var(--coral);
+  font-size: 13px;
+}
+
+/* The foot of the form (Form's own row of buttons, laid from the right): the button on the left
+   here, under the answers, with the privacy line beside it. */
+.sheet .fields > div:last-child {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px 22px;
+  padding-top: clamp(20px, 3.2vh, 32px);
+}
+
+.sheet .fields button[type='submit'] {
+  padding: 14px 24px;
+  font-size: 14px;
+}
+
+.privacy {
+  flex: 1 1 16em;
+  max-width: 26em;
+  margin: 0;
+}
+
+/* ---- What you get ----------------------------------------------------------------------------- */
+
+.get {
+  display: grid;
+  gap: var(--head-gap);
+  width: min(var(--maxw), 100% - 2 * var(--gutter));
+  margin: 0 auto;
+  padding-block: var(--section-y);
+}
+
+.perks {
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--rule-strong);
+  border-top: 1px solid var(--rule);
 }
 
 .perk {
   display: grid;
-  gap: 4px;
-  padding: 18px 0;
-  border-bottom: 1px solid var(--rule-strong);
-  text-shadow: var(--on-field-shadow);
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  column-gap: clamp(24px, 4vw, 96px);
+  align-items: baseline;
+  padding: clamp(16px, 2.6vh, 28px) 0;
+  border-bottom: 1px solid var(--rule);
 }
 
 .perkTitle {
   margin: 0;
-  font-size: clamp(20px, 2.4vw, 26px);
+  font-size: clamp(22px, 1.9vw, 40px);
   font-weight: 300;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   line-height: 1.15;
 }
 
 .perkText {
-  max-width: 52ch;
+  max-width: 34em;
   margin: 0;
-  color: var(--ink);
-  opacity: 0.88;
+  color: var(--ink-soft);
+  font-size: var(--lede-size);
+  line-height: 1.5;
   text-wrap: pretty;
 }
 
-.side {
-  display: grid;
-  gap: 28px;
-}
+/* ---- Narrow screens: the heading, the puzzle, then the rows ----------------------------------- */
 
-.formTitle {
-  margin-bottom: 18px;
-}
-
-.privacy {
-  margin-top: 16px;
-}
-
-@media (max-width: 900px) {
-  .layout {
+@media (max-width: 860px) {
+  .inner {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
   }
 
-  .perks {
-    padding-top: 0;
+  .head,
+  .picture,
+  .sheet,
+  .inner[data-sent] .head {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .picture {
+    position: relative;
+    top: auto;
+    height: clamp(270px, 44svh, 440px);
+    min-height: 0;
+  }
+
+  .inner[data-sent] .head {
+    padding-bottom: 0;
+  }
+
+  .sheet .fields {
+    margin-top: 8px;
+  }
+
+  .perk {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 6px;
   }
 }

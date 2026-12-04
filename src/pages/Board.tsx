@@ -1,6 +1,6 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useLoaderData } from 'react-router'
-import type { BoardMember, Role } from '../../shared/api'
+import type { BoardPerson, Role } from '../../shared/api'
 import { PageIntro } from '../components/PageIntro'
 import { SampleTag } from '../components/SampleTag'
 import ui from '../components/ui.module.css'
@@ -9,10 +9,13 @@ import { PROTO_LINKEDIN } from '../content/site'
 import type { BoardPageData } from '../lib/content'
 import { glyphTexture } from '../lib/glyphArt'
 import { rolePath } from '../lib/paths'
-import { openSeats } from '../lib/roles'
+import { leaders, openSeats } from '../lib/roles'
 import styles from './Board.module.css'
 
-type MemberLink = BoardMember['links'][number]
+type MemberLink = BoardPerson['links'][number]
+
+/** Someone on the board as a card shows them: the person, and the role they hold. */
+type Member = BoardPerson & { role: string; placeholder: boolean }
 
 // Faint enough that the empty frame reads as a gap in the board, not a picture.
 const EMPTY_INK = 'rgba(246, 251, 255, 0.4)'
@@ -107,7 +110,7 @@ function LinkGlyph({ kind }: { kind: LinkKind }) {
 }
 
 /** A portrait, or the member's initials on a quiet gradient when there's none or it won't load. */
-function Portrait({ member }: { member: BoardMember }) {
+function Portrait({ member }: { member: Member }) {
   const [failed, setFailed] = useState(false)
   const showPhoto = member.photo && !failed
 
@@ -132,7 +135,7 @@ function Portrait({ member }: { member: BoardMember }) {
   )
 }
 
-function Member({ member }: { member: BoardMember }) {
+function MemberCard({ member }: { member: Member }) {
   // LinkedIn first: it's the link people come here for.
   const links = [...member.links].sort((a, b) => Number(isLinkedIn(b)) - Number(isLinkedIn(a)))
 
@@ -145,6 +148,7 @@ function Member({ member }: { member: BoardMember }) {
           <SampleTag show={member.placeholder} />
         </h3>
         <p className={styles.role}>{member.role}</p>
+        {member.headline && <p className={styles.detail}>{member.headline}</p>}
         {links.length > 0 && (
           <ul className={styles.links} aria-label={`${member.name}’s links`}>
             {links.map((link) => {
@@ -200,10 +204,15 @@ function Vacancy({ seat, texture }: { seat: Role; texture: string }) {
 }
 
 export function Board() {
-  const { board, roles } = useLoaderData<BoardPageData>()
+  const { seats } = useLoaderData<BoardPageData>()
   const texture = useMemo(() => glyphTexture(EMPTY_INK), [])
-  // A seat is open until its role is marked filled in the portal.
-  const open = openSeats(roles)
+  // Everyone in a president or board role, presidents first, as the portal orders them.
+  const members: Member[] = seats.flatMap((seat) =>
+    seat.people.map((person) => ({ ...person, role: seat.role.title, placeholder: seat.role.placeholder })),
+  )
+  // A seat is open until its role is marked filled in the portal (adding someone to it does that).
+  const open = openSeats(seats.map((seat) => seat.role))
+  const lead = leaders(seats, true)
 
   return (
     <div className={ui.page}>
@@ -234,7 +243,7 @@ export function Board() {
               {BOARD_FORMING.title}
             </h2>
             <p className={styles.leadText} data-fog-clear>
-              {BOARD_FORMING.text(open.length)}
+              {BOARD_FORMING.text(open.length, lead)}
             </p>
           </div>
         ) : (
@@ -244,8 +253,8 @@ export function Board() {
         )}
 
         <ul className={styles.grid}>
-          {board.map((member) => (
-            <Member key={member.id} member={member} />
+          {members.map((member) => (
+            <MemberCard key={member.id} member={member} />
           ))}
           {open.map((item) => (
             <Vacancy key={item.id} seat={item} texture={texture} />

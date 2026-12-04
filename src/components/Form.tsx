@@ -63,6 +63,22 @@ export function Field({ label, hint, wide, children }: FieldProps) {
   )
 }
 
+/**
+ * For a control that isn't one input in a <Field> (a row of choices, a field with its own look):
+ * hands its children the server's message for `name`, if there is one, and the id to describe the
+ * control by.
+ */
+export function FieldIssue({
+  name,
+  children,
+}: {
+  name: string
+  children: (issue: string | undefined, issueId: string) => ReactNode
+}) {
+  const { issues, idPrefix } = use(IssuesContext)
+  return children(issues[name], `${idPrefix}-${name}-issue`)
+}
+
 export type FormValues = Record<string, string>
 
 interface FormProps {

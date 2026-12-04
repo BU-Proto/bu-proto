@@ -12,11 +12,10 @@
 
 import { z } from 'zod'
 // Local imports carry their .ts extension so `npm test` can load this file straight from Node.
-import { ADMIN_LEVELS, AREAS, type AccessLevel, type Area } from './access.ts'
+import { ADMIN_LEVELS, AREA_LABELS, AREAS, ROLE_TIER_LABELS, ROLE_TIERS, type AccessLevel, type AdminLevel, type Area, type RoleTier } from './access.ts'
 import {
   APPLICATION_STATUSES,
   ASK_STATUSES,
-  BOARD_SEATS,
   EVENT_KINDS,
   FOUNDER_COMMITMENTS,
   FOUNDER_STAGES,
@@ -149,19 +148,18 @@ export const winInput = z.object({
 
 export const linkInput = z.object({ label: text(40), href: z.url('Must be a full URL') })
 
-export const boardMemberInput = z.object({
-  name: text(80),
-  role: text(80),
-  photo: optionalImage,
-  links: z.array(linkInput).max(6),
-  position: z.number().int(),
-  ...flags,
-})
-
-/** A piece of Proto that needs someone: listed on /roles, applied for on its own page. */
+/**
+ * A position in Proto: the one place its name lives. Its tier says how senior it is and what its
+ * holders can change (shared/access.ts); president and board roles make up /board. Open ones are
+ * listed on /roles and applied for on their own page.
+ */
 export const roleInput = z.object({
   title: text(80),
-  /** The part of Proto it belongs to, e.g. Events or Design. Optional. */
+  /** President, board or team: what holding it lets someone change, and whether it's on /board. */
+  tier: z.enum(ROLE_TIERS).default('team'),
+  /** For a board role, the parts of the portal its holders look after. Ignored for other tiers. */
+  areas: z.array(z.enum(AREAS)).max(AREAS.length).default([]),
+  /** The part of Proto it belongs to, e.g. Events or Scouting, shown as a label. Optional. */
   team: optionalText(40),
   /** One or two lines for the list. */
   summary: optionalText(300),
@@ -173,6 +171,16 @@ export const roleInput = z.object({
   description: optionalText(8000),
   /** Questions of its own the application asks, on top of the usual ones. */
   questions: z.array(text(200)).max(MAX_ROLE_QUESTIONS, `Up to ${MAX_ROLE_QUESTIONS} questions`),
+  /** The pitch on the role's page, for seats that have one: the line under the title… */
+  headline: optionalText(160).default(''),
+  /** …what the seat is in charge of… */
+  own: z.array(text(160)).max(8).default([]),
+  /** …what the person in it walks away with… */
+  gets: z.array(text(160)).max(8).default([]),
+  /** …what they'll have done in their first month… */
+  firstMonth: z.array(text(160)).max(8).default([]),
+  /** …and who it suits, finishing "Good fit if …". */
+  fit: optionalText(200).default(''),
   /** Someone has taken it: it leaves the list, and its page stays up without the form. */
   filled: z.boolean(),
   position: z.number().int(),
@@ -182,7 +190,6 @@ export const roleInput = z.object({
 export type EventInput = z.input<typeof eventInput>
 export type HackathonInput = z.input<typeof hackathonInput>
 export type WinInput = z.input<typeof winInput>
-export type BoardMemberInput = z.input<typeof boardMemberInput>
 export type RoleInput = z.input<typeof roleInput>
 
 interface Row {
@@ -194,7 +201,6 @@ interface Row {
 export type ProtoEvent = z.output<typeof eventInput> & Row
 export type Hackathon = z.output<typeof hackathonInput> & Row
 export type Win = z.output<typeof winInput> & Row
-export type BoardMember = z.output<typeof boardMemberInput> & Row
 export type Role = z.output<typeof roleInput> & Row
 
 /** GET /api/content/:resource/:id → { item }: one published row, or 404. */
@@ -202,7 +208,6 @@ export interface ContentTypes {
   events: ProtoEvent
   hackathons: Hackathon
   wins: Win
-  board: BoardMember
   roles: Role
 }
 
@@ -210,7 +215,6 @@ export const CONTENT_INPUTS = {
   events: eventInput,
   hackathons: hackathonInput,
   wins: winInput,
-  board: boardMemberInput,
   roles: roleInput,
 } as const
 
@@ -233,6 +237,8 @@ export type FieldType =
   | 'people'
   /** string[] of image URLs or /paths, stored as JSON, shown with previews */
   | 'images'
+  /** string[] picked from `options`, stored comma-joined, shown as checkboxes */
+  | 'checks'
 
 export interface FieldSpec {
   /** Key in the API object. */
@@ -242,6 +248,8 @@ export interface FieldSpec {
   label: string
   type: FieldType
   options?: readonly string[]
+  /** What to call each option in the portal, when its stored value isn't readable on its own. */
+  optionLabels?: Readonly<Record<string, string>>
   hint?: string
 }
 
@@ -384,45 +392,41 @@ export const RESOURCE_SPECS: Record<ContentResource, ResourceSpec> = {
       ...FLAG_FIELDS,
     ],
   },
-  board: {
-    resource: 'board',
-    table: 'board_members',
-    label: 'Board',
-    singular: 'Board member',
-    titleKey: 'name',
-    summaryKeys: ['role'],
-    orderBy: 'position ASC, id ASC',
-    fields: [
-      { key: 'name', column: 'name', label: 'Name', type: 'text' },
-      { key: 'role', column: 'role', label: 'Role', type: 'text' },
-      {
-        key: 'photo',
-        column: 'photo',
-        label: 'Photo',
-        type: 'image',
-        hint: 'Upload a portrait, or paste a full URL. It shows cropped to a 4:5 portrait, so keep the face near the middle.',
-      },
-      { key: 'links', column: 'links', label: 'Links', type: 'links', hint: 'GitHub, LinkedIn, a personal site…' },
-      { key: 'position', column: 'position', label: 'Order', type: 'number', hint: 'Lower shows first.' },
-      ...FLAG_FIELDS,
-    ],
-  },
   roles: {
     resource: 'roles',
     table: 'roles',
     label: 'Roles',
     singular: 'Role',
     titleKey: 'title',
-    summaryKeys: ['team', 'applyBy'],
-    orderBy: 'position ASC, id ASC',
+    summaryKeys: ['tier', 'team', 'applyBy'],
+    // Presidents, then the board, then the team; the portal's order inside each.
+    orderBy: "CASE tier WHEN 'president' THEN 0 WHEN 'board' THEN 1 ELSE 2 END, position ASC, id ASC",
     fields: [
-      { key: 'title', column: 'title', label: 'Title', type: 'text', hint: 'What the person would be, e.g. Head of Partnerships.' },
+      { key: 'title', column: 'title', label: 'Title', type: 'text', hint: 'What the person is called, everywhere: the board page, the portal, emails. Rename it here and it changes everywhere.' },
+      {
+        key: 'tier',
+        column: 'tier',
+        label: 'Tier',
+        type: 'select',
+        options: ROLE_TIERS,
+        optionLabels: ROLE_TIER_LABELS,
+        hint: 'What holding it gives. President: everything, including roles. Board: a seat on /board and the areas ticked below. Team: shared work only.',
+      },
+      {
+        key: 'areas',
+        column: 'areas',
+        label: 'Looks after',
+        type: 'checks',
+        options: AREAS,
+        optionLabels: AREA_LABELS,
+        hint: 'The parts of the portal whoever holds this role can change.',
+      },
       {
         key: 'team',
         column: 'team',
-        label: 'Team',
+        label: 'Part of Proto',
         type: 'text',
-        hint: 'Optional: the part of Proto it belongs to, e.g. Events. A Board role is also an open seat on the board page until it’s filled.',
+        hint: 'Optional label, e.g. Scouting or Events.',
       },
       { key: 'summary', column: 'summary', label: 'One or two lines', type: 'textarea', hint: 'Shown on the list of roles and under the title on the role’s page.' },
       { key: 'commitment', column: 'commitment', label: 'Time it takes', type: 'text', hint: 'In words, e.g. About 3 hours a week, or One trip a semester.' },
@@ -452,8 +456,13 @@ export const RESOURCE_SPECS: Record<ContentResource, ResourceSpec> = {
         column: 'filled',
         label: 'Filled',
         type: 'boolean',
-        hint: 'Someone’s taken it. It leaves the list of roles (and the board page, for a Board role), and its page stays up saying it’s filled, without the form. Accepting an application offers to tick this for you.',
+        hint: 'Not taking applications. It leaves the list of roles (and the open seats on the board page), and its page stays up saying it’s filled, without the form. Adding the first person to it ticks this for you.',
       },
+      { key: 'headline', column: 'headline', label: 'Headline', type: 'text', hint: 'One line under the title on /roles and the role’s page. Leave empty to use the summary.' },
+      { key: 'own', column: 'own', label: 'What you own', type: 'list' },
+      { key: 'gets', column: 'gets', label: 'What you get', type: 'list' },
+      { key: 'firstMonth', column: 'first_month', label: 'First 30 days', type: 'list', hint: 'One per line: what they’ll have shipped by the end of their first month.' },
+      { key: 'fit', column: 'fit', label: 'Good fit if…', type: 'text', hint: 'Finishes the sentence, e.g. “you already DM founders for fun.”' },
       { key: 'position', column: 'position', label: 'Order', type: 'number', hint: 'Lower shows first.' },
       ...FLAG_FIELDS,
     ],
@@ -501,7 +510,8 @@ export const boardInterestInput = z.object({
   name: text(80),
   email: buEmail,
   year: z.enum(YEARS),
-  role: z.enum(BOARD_SEATS),
+  /** A role's title, or "Not sure yet". Free text: the seats are rows in `roles`, not a fixed list. */
+  role: text(80),
   /** What they'd take on. Optional. */
   note: optionalText(1000).default(''),
   ...honeypot,
@@ -690,9 +700,9 @@ export interface Me {
   isOwner: boolean
   /** What they can change (see shared/access.ts). Owners are 'owner'. */
   level: AccessLevel
-  /** On the board, the areas their seat looks after. Empty for everyone else. */
+  /** On the board, the areas their roles look after. Empty for everyone else. */
   areas: Area[]
-  /** What they're called in the portal ("Head of Community"), or ''. */
+  /** The titles of the roles they hold, joined ("Co-President"), or ''. */
   seat: string
 }
 
@@ -700,13 +710,18 @@ export interface Me {
 export interface Admin {
   email: string
   isOwner: boolean
-  /** What they can change (see shared/access.ts). Owners are 'owner'. */
+  /** What they can change now, from the Access page and their roles together (see shared/access.ts). Owners are 'owner'. */
   level: AccessLevel
-  /** On the board, the areas their seat looks after. Empty for everyone else. */
+  /** On the board, the areas they can change now. Empty for everyone else. */
   areas: Area[]
-  /** What they're called in the portal ("Head of Community"), or ''. Owners have none stored. */
+  /** What the Access page sets by hand, before their roles add to it. Null for owners. */
+  baseLevel: AdminLevel | null
+  baseAreas: Area[]
+  /** The roles they hold. Their titles joined are `seat`. */
+  roles: HeldRoleRef[]
+  /** The titles of the roles they hold, joined, or ''. */
   seat: string
-  /** Name and picture from their latest Google sign-in; null until they've signed in. */
+  /** Name and picture: their profile's, else their latest Google sign-in's; null until they've signed in. */
   name: string | null
   avatarUrl: string | null
   /** Email of the admin who added them; null for owners. */
@@ -723,11 +738,10 @@ export type InviteEmail = 'sent' | 'logged' | 'failed'
 
 const adminLevel = z.enum(ADMIN_LEVELS, 'Pick admin, board or team')
 const adminAreas = z.array(z.enum(AREAS, 'Unknown area')).max(AREAS.length)
-const adminSeat = z.string().trim().max(80, 'Keep it under 80 characters')
-
 /**
- * POST /api/admin/admins { email, level?, areas?, seat? } → 201 { item: Admin, emailed: InviteEmail },
- * and emails them. Level defaults to admin; areas only count for the board.
+ * POST /api/admin/admins { email, level?, areas? } → 201 { item: Admin, emailed: InviteEmail },
+ * and emails them. Level defaults to team: what someone can change mostly comes from the roles
+ * they hold (Roles in the portal); this is the floor under that. Areas only count for the board.
  * POST /api/admin/admins/:email/invite → 200 { emailed: InviteEmail }: sends that email again,
  * at most once every 10 minutes per admin (429 sooner). Not for owners.
  * DELETE /api/admin/admins/:email → 204.
@@ -737,21 +751,170 @@ export const addAdminInput = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email('Not an email address').max(254)),
   level: adminLevel.optional(),
   areas: adminAreas.optional(),
-  seat: adminSeat.optional(),
 })
 
 export type AddAdminInput = z.input<typeof addAdminInput>
 
 /**
- * PATCH /api/admin/admins/:email { level?, areas?, seat? } → 200 { item: Admin }. Owners can't be
+ * PATCH /api/admin/admins/:email { level?, areas? } → 200 { item: Admin }. Owners can't be
  * changed, and nobody changes their own level or areas (so nobody locks themselves out). Areas are
  * kept only while they're on the board.
  */
 export const updateAdminInput = z
-  .object({ level: adminLevel.optional(), areas: adminAreas.optional(), seat: adminSeat.optional() })
-  .refine((input) => input.level !== undefined || input.areas !== undefined || input.seat !== undefined, 'Nothing to change')
+  .object({ level: adminLevel.optional(), areas: adminAreas.optional() })
+  .refine((input) => input.level !== undefined || input.areas !== undefined, 'Nothing to change')
 
 export type UpdateAdminInput = z.input<typeof updateAdminInput>
+
+// ---- Portal: roles, the people in them, and profiles ------------------------------------------
+// Roles are site content (RESOURCE_SPECS.roles). Who holds each one lives in role_holders, and
+// everyone in the portal has a profile: the public half (name, photo, headline, links) is what
+// /board shows, the rest (emails, phone, Discord) only the team sees, on the Team page.
+
+/** A role someone holds, in a line. */
+export interface HeldRoleRef {
+  id: number
+  title: string
+  tier: RoleTier
+}
+
+const optionalEmail = z.union([z.literal(''), z.string().trim().toLowerCase().pipe(z.email('Not an email address').max(254))])
+
+/** The half of a profile the public site may show. */
+export const publicProfileInput = z.object({
+  /** What they go by. Empty uses their Google name. */
+  displayName: z.string().trim().max(80),
+  /** A portrait: an upload, a full URL or a /path. Empty uses their Google picture in the portal and initials on the site. */
+  photo: optionalImage,
+  /** One line under their name, e.g. "CS ’28 · building Sapling". */
+  headline: z.string().trim().max(120),
+  links: z.array(linkInput).max(6),
+})
+
+/** PATCH /api/admin/profile → { item: Profile }: your own, any fields. */
+export const profileInput = publicProfileInput.extend({
+  buEmail: optionalEmail,
+  personalEmail: optionalEmail,
+  phone: z.string().trim().max(40),
+  /** Their Discord username. */
+  discord: z.string().trim().max(40),
+})
+export const profilePatch = profileInput.partial().refine((input) => Object.keys(input).length > 0, 'Nothing to change')
+export type ProfileInput = z.input<typeof profilePatch>
+
+/** PATCH /api/admin/profiles/:email → { item: Profile }: someone else's public fields. Presidents and admins only. */
+export const publicProfilePatch = publicProfileInput.partial().refine((input) => Object.keys(input).length > 0, 'Nothing to change')
+export type PublicProfileInput = z.input<typeof publicProfilePatch>
+
+/** GET /api/admin/profile → { item: Profile }: the signed-in teammate's, filled from Google until they save it. */
+export interface Profile {
+  email: string
+  displayName: string
+  photo: string | null
+  headline: string
+  links: { label: string; href: string }[]
+  buEmail: string
+  personalEmail: string
+  phone: string
+  discord: string
+  /** Google's name and picture, for placeholders and the fallback. */
+  googleName: string | null
+  googleAvatar: string | null
+  updatedAt: string | null
+}
+
+/**
+ * Someone in a role. Linked holders (with an email) take their name, photo and links from their
+ * profile; a holder without one (a board card from before profiles) keeps its own.
+ */
+export interface RoleHolder {
+  id: number
+  roleId: number
+  /** Their portal email, or null while nobody has linked them to an account. */
+  email: string | null
+  /** What shows: the profile's, else the holder row's own. */
+  name: string
+  photo: string | null
+  links: { label: string; href: string }[]
+  headline: string
+  position: number
+}
+
+/**
+ * POST /api/admin/roles/:id/holders → 201 { item: RoleHolder }. With an email, that teammate holds
+ * it (and is added to the portal as team if they weren't in it). Without one, a name: someone
+ * not linked to an account yet. The first holder ticks the role's Filled.
+ * GET /api/admin/roles/:id/holders → { items: RoleHolder[] }. Presidents and admins change these.
+ */
+export const roleHolderInput = z
+  .object({
+    email: optionalEmail.optional(),
+    name: z.string().trim().max(80).optional(),
+    position: z.number().int().optional(),
+  })
+  .refine((input) => Boolean(input.email) || Boolean(input.name), { message: 'Pick someone, or type a name.', path: ['email'] })
+export type RoleHolderInput = z.input<typeof roleHolderInput>
+
+/**
+ * PATCH /api/admin/roles/:id/holders/:holderId → { item: RoleHolder }: link them to an account
+ * (email), or change what an unlinked holder shows. DELETE → 204.
+ */
+export const roleHolderPatch = z
+  .object({
+    email: optionalEmail,
+    name: z.string().trim().max(80),
+    photo: optionalImage,
+    links: z.array(linkInput).max(6),
+    position: z.number().int(),
+  })
+  .partial()
+  .refine((input) => Object.keys(input).length > 0, 'Nothing to change')
+export type RoleHolderPatch = z.input<typeof roleHolderPatch>
+
+/** One row of the Team page: everyone in the portal and everyone holding a role, with how to reach them. */
+export interface TeamMember {
+  /** Their portal email; null for a role holder not linked to an account yet. */
+  email: string | null
+  name: string
+  photo: string | null
+  headline: string
+  /** What they can change now. Null for an unlinked holder, who can't sign in. */
+  level: AccessLevel | null
+  roles: HeldRoleRef[]
+  buEmail: string
+  personalEmail: string
+  phone: string
+  discord: string
+  links: { label: string; href: string }[]
+  /** For an unlinked holder: which holder row, so a president can link it. */
+  holderId: number | null
+}
+
+/** GET /api/admin/team → { items: TeamMember[] }: the contact sheet. Anyone in the portal can read it. */
+export interface TeamList {
+  items: TeamMember[]
+}
+
+/** Someone on /board, as the public site sees them: never an email or a phone number. */
+export interface BoardPerson {
+  /** The holder row's id, stable for React keys. */
+  id: number
+  name: string
+  photo: string | null
+  headline: string
+  links: { label: string; href: string }[]
+}
+
+/** A president or board role on /board, with whoever holds it. */
+export interface BoardSeat {
+  role: Role
+  people: BoardPerson[]
+}
+
+/** GET /api/board → { seats }: president and board roles, presidents first, published only. */
+export interface BoardData {
+  seats: BoardSeat[]
+}
 
 // ---- Portal: MCP tokens -----------------------------------------------------------------------
 // Personal tokens for the portal's MCP server at /api/mcp (worker/routes/mcp.ts), so Claude Code,

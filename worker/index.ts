@@ -20,6 +20,7 @@ import people from './routes/people'
 import pipeline from './routes/pipeline'
 import publicForms from './routes/public'
 import relationships from './routes/relationships'
+import team from './routes/team'
 import today from './routes/today'
 import uploads from './routes/uploads'
 import type { AppEnv } from './types'
@@ -55,6 +56,7 @@ app.route('/', relationships) // /api/admin/people*, /api/admin/orgs* (the CRM: 
 app.route('/', pipeline) //     /api/admin/deals*
 app.route('/', activity) //     /api/admin/interactions*, /follow-ups*, /intros*, /events/:id/guests*
 app.route('/', today) //        /api/admin/today, /api/admin/queue*
+app.route('/', team) //         /api/board, /api/admin/team, /api/admin/profile*, /api/admin/roles/:id/holders*
 app.route('/', pages) //        /privacy, /terms rendered for crawlers
 // /api/mcp (the portal as an MCP server, bearer token) and /api/admin/mcp-tokens. Its tools call
 // the routes above in-process, through this same app, as the token's teammate.

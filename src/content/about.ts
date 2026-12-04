@@ -83,7 +83,15 @@ export const OFFER = {
 
 export const WHO = {
   title: 'Who runs it',
-  text: 'Proto is run by BU students who build things themselves. Andres Lopez and Jose Cruz are co-presidents, and the first board is forming now.',
+  /** `leaders` is who holds the president roles in the portal, or null before anyone does. */
+  text: (leaders: { names: string; title: string } | null, forming: boolean) =>
+    [
+      'Proto is run by BU students who build things themselves.',
+      leaders && `${leaders.names} ${leaders.names.includes(' and ') ? 'are' : 'is'} ${leaders.title}${forming ? ', and the first board is forming now.' : '.'}`,
+      !leaders && forming && 'The first board is forming now.',
+    ]
+      .filter(Boolean)
+      .join(' '),
   /** Before the seats still open, which come from the board page's own list. */
   openLead: 'Seats still open',
   board: { label: 'Meet the board', href: '/board' } satisfies Link,

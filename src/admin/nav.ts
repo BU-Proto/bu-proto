@@ -13,6 +13,7 @@ import {
   MailIcon,
   OrgIcon,
   PeopleIcon,
+  PersonIcon,
   PipelineIcon,
   RocketIcon,
   SeatIcon,
@@ -120,23 +121,9 @@ export const NAV: readonly NavGroup[] = [
         tabs: [
           { to: '/admin/roles', label: 'All roles' },
           { to: '/admin/roles/applications', label: 'Applications', command: 'Role applications' },
+          { to: '/admin/roles/interest', label: 'Board interest', command: 'Board interest' },
         ],
         create: { to: '/admin/roles/new', label: 'New role' },
-      },
-    ],
-  },
-  {
-    label: 'Site',
-    items: [
-      {
-        to: '/admin/board',
-        label: 'Board',
-        icon: SeatIcon,
-        tabs: [
-          { to: '/admin/board', label: 'Board members' },
-          { to: '/admin/board/interest', label: 'Interest', command: 'Board interest' },
-        ],
-        create: { to: '/admin/board/new', label: 'New board member' },
       },
     ],
   },
@@ -161,6 +148,8 @@ export const NAV: readonly NavGroup[] = [
   {
     label: 'Portal',
     items: [
+      { to: '/admin/team', label: 'Team', icon: SeatIcon },
+      { to: '/admin/profile', label: 'Your profile', icon: PersonIcon },
       {
         to: '/admin/admins',
         label: 'Access',
