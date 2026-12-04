@@ -13,7 +13,7 @@ export const EVENTS_INTRO: PageIntro = {
 /** The weekly beat beside the intro. No day or time: build night's slot isn't booked yet. */
 export const BUILD_NIGHT = {
   title: 'Build night is every week',
-  text: 'Open to everyone, with food. Bring what you’re working on, or nothing at all, and meet whoever’s there.',
+  text: 'Open to everyone, with food. It starts with a quick round: what you’re working on, and what you need. Bring code, a deck, a design or just an idea.',
   next: 'The next one is',
 } as const
 
@@ -34,17 +34,33 @@ export const FIRESIDES = {
 /** The next event, set large at the top of the page. */
 export const NEXT_EVENT = {
   details: 'Details',
+  /** The live countdown's units, and what it says once the night has started. */
+  units: { days: 'd', hours: 'h', minutes: 'm', seconds: 's' },
+  starts: 'Starts in',
+  started: 'On now',
   /** How far off it is, in words: the one line that says "this is the next one". */
   when: (days: number) => (days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`),
 } as const
 
 export const EVENTS_LATER = 'Also coming up'
 
-/** The landing's events section: the giant words behind it, and its heading. */
-export const EVENT_LEDGER = {
+/** The landing's events: the next three nights, on one line down the page from today. */
+export const EVENT_LINE = {
   title: 'Events',
-  words: ['Hack', 'Build', 'Ship', 'Demo', 'Repeat'],
-  empty: 'This semester’s nights are being planned now.',
+  /** The way to the rest, at the line's foot, and how many more are coming. */
+  allEvents: 'All events',
+  more: (n: number) => `${n} more coming up`,
+  today: 'Today',
+  next: 'Next up',
+  inviteOnly: 'Invite only',
+  empty: {
+    title: 'Nothing on the calendar yet',
+    text: "This semester's build nights, firesides and demo night are being planned now. Join Proto and we'll email you before the first one.",
+    link: { label: 'Join to hear first', href: '/join' },
+  },
+  /** How far off a night is, in words, from today: 0 is today. */
+  when: (days: number) =>
+    days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days < 14 ? `In ${days} days` : `In ${Math.round(days / 7)} weeks`,
 } as const
 
 /**

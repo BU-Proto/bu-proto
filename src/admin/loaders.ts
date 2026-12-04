@@ -3,7 +3,7 @@
 // per-property lazy), and so the component files only export components.
 
 import { data, type LoaderFunctionArgs, type ShouldRevalidateFunction } from 'react-router'
-import type { Admin, Me, Rsvp, Stats } from '../../shared/api'
+import type { Admin, Me, Profile, Rsvp, Stats } from '../../shared/api'
 import { api } from '../lib/api'
 import { specFor, type ContentRow } from './lib/content'
 import { isUnauthorized } from './lib/session'
@@ -52,6 +52,11 @@ export async function contentEditorLoader({ params, request }: LoaderFunctionArg
 export async function adminsLoader({ request }: LoaderFunctionArgs) {
   const { items } = await api<{ items: Admin[] }>('/admin/admins', { signal: request.signal })
   return items
+}
+
+export async function profileLoader({ request }: LoaderFunctionArgs) {
+  const { item } = await api<{ item: Profile }>('/admin/profile', { signal: request.signal })
+  return item
 }
 
 export function notFoundLoader(): never {

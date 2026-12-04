@@ -14,7 +14,7 @@ export const ABOUT_INTRO = {
 /** The tracks themselves come from the landing's TRACKS, so the two never disagree. */
 export const WHAT = {
   title: 'What Proto is',
-  text: 'A place for anyone in Boston who wants to make things, wherever they’re starting from. You don’t need an idea, a team or any experience. It’s free, with no application.',
+  text: 'A place for anyone in Boston who wants to make things, wherever they’re starting from. Engineers, designers and business people all have a seat. You don’t need an idea, a team, any experience or to code. It’s free, with no application.',
   tracksLead: 'Three tracks, from first-timers to founders. Pick the one that fits today and move whenever you like.',
 } as const
 
@@ -41,7 +41,7 @@ export const OFFER = {
   items: [
     {
       name: 'Build nights',
-      text: 'Every week, open to everyone, with food and people to ask. Bring a project or just come.',
+      text: 'Every week, open to everyone, with food. It opens with a quick round of what everyone’s working on and what they need, and a pitch deck or a round of customer calls counts as much as code. Bring a project or just come.',
       where: { label: 'Events', href: '/events' },
       hue: 'sky',
     },
@@ -59,7 +59,7 @@ export const OFFER = {
     },
     {
       name: 'Demo night',
-      text: 'Each semester. Anyone can show anything, finished or not.',
+      text: 'Each semester. Anyone can show anything: a prototype, a startup idea or a pitch, finished or not.',
       where: { label: 'Events', href: '/events' },
       hue: 'rose',
     },
@@ -94,7 +94,15 @@ export const OFFER = {
 
 export const WHO = {
   title: 'Who runs it',
-  text: 'Proto is run by BU students who build things themselves. Andres Lopez and Jose Cruz are co-presidents, and the first board is forming now.',
+  /** `leaders` is who holds the president roles in the portal, or null before anyone does. */
+  text: (leaders: { names: string; title: string } | null, forming: boolean) =>
+    [
+      'Proto is run by BU students who build things themselves.',
+      leaders && `${leaders.names} ${leaders.names.includes(' and ') ? 'are' : 'is'} ${leaders.title}${forming ? ', and the first board is forming now.' : '.'}`,
+      !leaders && forming && 'The first board is forming now.',
+    ]
+      .filter(Boolean)
+      .join(' '),
   /** Before the seats still open, which come from the board page's own list. */
   openLead: 'Seats still open',
   board: { label: 'Meet the board', href: '/board' } satisfies Link,

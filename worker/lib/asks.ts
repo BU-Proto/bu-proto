@@ -112,8 +112,22 @@ export async function protoContext(
 ): Promise<{ facts: DraftContext['facts']; events: DraftContext['events']; board: DraftContext['board'] }> {
   const [facts, events, board] = await db.batch([
     db.prepare('SELECT label, value, source FROM facts ORDER BY label COLLATE NOCASE'),
-    db.prepare(`SELECT title, date, time, place FROM events WHERE published = 1 AND placeholder = 0 AND date >= ? ORDER BY date, id LIMIT 8`).bind(today),
-    db.prepare('SELECT name, role FROM board_members WHERE published = 1 AND placeholder = 0 ORDER BY position, id'),
+    // An invite-only event says so in its title, so Claude never offers it to just anyone.
+    db
+      .prepare(
+        `SELECT CASE WHEN invite_only = 1 THEN title || ' (invite only)' ELSE title END AS title, date, time, place
+         FROM events WHERE published = 1 AND placeholder = 0 AND date >= ? ORDER BY date, id LIMIT 8`,
+      )
+      .bind(today),
+    // The board is whoever holds a president or board role (lib/roles.ts), by the name they go by.
+    db.prepare(
+      `SELECT COALESCE(NULLIF(p.display_name, ''), NULLIF(h.name, ''),
+                (SELECT s.name FROM admin_sessions s WHERE s.email = h.email ORDER BY s.last_seen_at DESC LIMIT 1), h.email) AS name,
+              r.title AS role
+       FROM role_holders h JOIN roles r ON r.id = h.role_id LEFT JOIN profiles p ON p.email = h.email
+       WHERE r.tier IN ('president', 'board') AND r.published = 1 AND r.placeholder = 0
+       ORDER BY CASE r.tier WHEN 'president' THEN 0 ELSE 1 END, r.position, h.position, h.id`,
+    ),
   ])
   return {
     facts: facts.results as DraftContext['facts'],

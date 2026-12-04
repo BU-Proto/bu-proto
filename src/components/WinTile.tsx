@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from '
 import { Link } from 'react-router'
 import type { Win } from '../../shared/api'
 import { WIN_SHEET, WIN_SHOWCASE } from '../content/wins'
+import { createCoverDecode } from '../lib/coverDecode'
 import { asciiWord } from '../lib/glyphArt'
 import { reducedMotion, useInView } from '../lib/useInView'
 import { accoladeOf, hackathonName, teamParts } from './accolade'
 import { BuMark } from './BuMark'
+import { FitPicture } from './FitPicture'
 import motion from './motion/motion.module.css'
 import { SampleTag } from './SampleTag'
 import ui from './ui.module.css'
@@ -136,10 +138,13 @@ function RollingTitle({ text }: { text: string }) {
   )
 }
 
-/** The cover, or the project's name set in the field's fine ramp when there's no photo yet. */
+/**
+ * The cover (whole, if it's a phone screenshot or another shape far from the tile's: see
+ * FitPicture), or the project's name set in the field's fine ramp when there's no photo yet.
+ */
 function Art({ win, alt, eager }: { win: Win; alt: string; eager: boolean }) {
   const lines = useMemo(() => (win.photo ? null : asciiWord(win.project).join('\n')), [win.photo, win.project])
-  if (win.photo) return <img src={win.photo} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" />
+  if (win.photo) return <FitPicture src={win.photo} alt={alt} loading={eager ? 'eager' : 'lazy'} />
   return (
     <pre className={`${motion.figure} ${styles.ascii}`} aria-hidden="true" data-trail-art>
       {lines}
@@ -168,12 +173,34 @@ function Team({ win }: { win: Win }) {
   )
 }
 
+/** How long each tile in a row waits after the one before it, so a row arrives in turn. */
+const STAGGER_MS = 140
+
 /**
  * The cover, leaning toward the cursor: --mx and --my run -1 to 1 across it. Listened for on the
- * window's capture, because Layout holds pointermove back from anything inside a link.
+ * window's capture, because Layout holds pointermove back from anything inside a link. Over it,
+ * the cover decodes out of the field each time it comes on screen (lib/coverDecode).
  */
-function Media({ side, children }: { side: WinTileProps['side']; children: ReactNode }) {
+function Media({ side, play, order, children }: { side: WinTileProps['side']; play: boolean; order: number; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
+  const decodeRef = useRef<HTMLCanvasElement>(null)
+  const decode = useRef<ReturnType<typeof createCoverDecode>>(null)
+
+  useEffect(() => {
+    const canvas = decodeRef.current
+    if (!canvas || reducedMotion()) return
+    decode.current = createCoverDecode(canvas, side)
+    return () => {
+      decode.current?.stop()
+      decode.current = null
+    }
+  }, [side])
+
+  // Covered while it's away, decoded as it arrives, a little after the tile before it in the row.
+  useEffect(() => {
+    if (play) decode.current?.play(order * STAGGER_MS)
+    else decode.current?.cover()
+  }, [play, order])
 
   useEffect(() => {
     const media = ref.current
@@ -199,6 +226,7 @@ function Media({ side, children }: { side: WinTileProps['side']; children: React
           <div className={styles.art}>{children}</div>
         </div>
       </div>
+      <canvas ref={decodeRef} className={styles.decode} aria-hidden="true" />
     </div>
   )
 }
@@ -210,10 +238,12 @@ interface WinTileProps {
   /** Show the blurb and the team's names under the title. */
   details?: boolean
   eager?: boolean
+  /** Its place in its row, from 0: a row's tiles arrive one after another. */
+  order?: number
 }
 
 /** One win: its cover, a decoding tag line and its name, opening its Devpost page or else its own page. */
-export function WinTile({ win, side, details = false, eager = false }: WinTileProps) {
+export function WinTile({ win, side, details = false, eager = false, order = 0 }: WinTileProps) {
   // The cover plays as the tile crosses the fold and the words as they do, every time either comes
   // back on screen, from above or below.
   const [ref, inView] = useInView<HTMLLIElement>('0px', 0, true)
@@ -221,7 +251,7 @@ export function WinTile({ win, side, details = false, eager = false }: WinTilePr
   const { hackathon } = accoladeOf(win)
   const content = (
     <>
-      <Media side={side}>
+      <Media side={side} play={inView} order={order}>
         <Art win={win} alt={`${win.project} at ${hackathon}`} eager={eager} />
       </Media>
       <div ref={wordsRef} data-in={wordsIn || undefined} className={styles.words}>
@@ -239,7 +269,7 @@ export function WinTile({ win, side, details = false, eager = false }: WinTilePr
   )
 
   return (
-    <li ref={ref} className={styles.item} data-entrance data-in={inView || undefined}>
+    <li ref={ref} className={styles.item} data-entrance data-in={inView || undefined} style={{ '--order': order } as CSSProperties}>
       {win.devpost ? (
         <a className={styles.tile} data-link href={win.devpost} target="_blank" rel="noreferrer">
           {content}

@@ -228,7 +228,7 @@ export interface ListContext {
   today: string
   teammate: { name: string; email: string }
   audience: EmailAudience
-  /** Who it reaches, in words ("Members on the Build track", "RSVPs for Hack night, Dec 4"). */
+  /** Who it reaches, in words ("Members on the Build track", "RSVPs for Build night, Dec 4"). */
   audienceText: string
   /** The {{variables}} this list fills, with what each one is. */
   variables: { token: string; label: string }[]

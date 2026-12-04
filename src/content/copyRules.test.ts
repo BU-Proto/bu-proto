@@ -7,14 +7,12 @@ import { fileURLToPath } from 'node:url'
 /**
  * Standing copy rules, checked over every content file and the static page in index.html:
  * no "CS" (a group named after a major tells everyone else it isn't for them), Proto is never
- * a club, grants are a hackathon travel fund (never "microgrants"), Founders Circle is held
- * back, and joining takes any email.
+ * a club, grants are a hackathon travel fund (never "microgrants"), and joining takes any email.
  */
 const RULES: [RegExp, string][] = [
   [/\bCS\b/, 'say Engineering, not CS'],
   [/\bclub\b/i, 'Proto is never a club'],
   [/microgrant/i, 'grants are a hackathon travel fund, not microgrants'],
-  [/founders circle/i, 'Founders Circle is held back'],
   [/@bu\.edu address/, 'joining takes any email'],
 ]
 

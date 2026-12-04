@@ -9,6 +9,16 @@ export const HERO_COPY = {
   tab: 'A home in Boston for people who build things',
 } as const
 
+/**
+ * The lead under the hero, in two voices: the first sentence in full ink, the rest softer. It says
+ * who Proto is for by where they are with what they're making: someone with an idea who wants to
+ * learn how to build it, and someone already building.
+ */
+export const HOME_LEAD = {
+  open: 'Building something is easier with people to ask.',
+  rest: "If you have an idea and want to learn how to build it, or you're already building, Proto is where you work on it each week with other builders, at any school or none.",
+} as const
+
 export type NoteIconName = 'grants' | 'handoff'
 
 /** The fund, said once, beside the trips it would pay for. Coming soon: it isn't funded yet. */
@@ -18,7 +28,9 @@ export const FUND_NOTE: { text: string; link: Link } = {
 }
 
 // The tracks only say what's particular to each one: build night and demo night are for everyone,
-// and the hero and the rhythm already say so.
+// and the hero and the rhythm already say so. Each speaks to where someone is with what they're
+// making (an idea they want to learn to build, a thing they're already building, a company), and
+// the landing leads with how that feels (`feelings`), not with majors, schools or titles.
 export interface Track {
   name: TrackName
   /** One of the trail's own glyphs, drawn large behind the card. */
@@ -26,12 +38,20 @@ export interface Track {
   /** Down the stair the light warms, as it does across the field: Start sky, Launch rose. */
   hue: Hue
   who: string
+  /** A few words beside its name while its row is folded. */
+  tag: string
+  /** Endings for the landing's "For anyone who…", in this track's colour. */
+  feelings: readonly string[]
   offers: readonly string[]
 }
 
 export const TRACKS_INTRO = {
   title: 'Three ways in',
-  lede: 'Pick the one that fits today. Move whenever you like.',
+  /** The landing's line over the ways in, finished by each track's feelings in turn. */
+  lead: 'For anyone who',
+  /** Its ending for screen readers, and when nothing moves. */
+  still: 'wants to make something',
+  lede: 'Three ways in. Pick the one that feels like you today, and move whenever you like.',
 } as const
 
 export const TRACKS: readonly Track[] = [
@@ -39,26 +59,28 @@ export const TRACKS: readonly Track[] = [
     name: 'Start',
     glyph: '○',
     hue: 'sky',
-    who: 'Anyone, any school or none, no projects yet.',
-    offers: [
-      'Beginner workshops',
-      '"First hackathon" squads paired with a veteran',
-      'Project and resume help',
-    ],
+    who: "You have an idea and want to learn how to build it. You don't need any experience, at any school or none.",
+    tag: 'For an idea you want to learn to build',
+    feelings: ["has an idea they can't shake", 'wants to learn how to build it', "hasn't built anything, yet"],
+    offers: ['Workshops that take you from an idea to a first version', "Your first hackathon, on a team with someone who's done one", 'Help from builders when you get stuck'],
   },
   {
     name: 'Build',
     glyph: '>',
     hue: 'iris',
-    who: 'Hackathon regulars and side-project people.',
-    offers: ['Team matching', 'Group trips to HackMIT, PennApps and more'],
+    who: "You're already building. Bring what you're working on and find people to build it with.",
+    tag: "For what you're already building",
+    feelings: ["can't stop tinkering", 'is already building something', 'loses track of time building'],
+    offers: ['Team matching with other builders', 'Group trips to hackathons at other schools'],
   },
   {
     name: 'Launch',
     glyph: '_',
     hue: 'rose',
-    who: 'People turning what they built into a company.',
-    offers: ['Firesides with founders and investors', 'For BU students, a path into Spark! and Innovate@BU'],
+    who: "For builders turning an idea into a company, and the people who'll build it with them.",
+    tag: 'For an idea that could be a company',
+    feelings: ['wants to start something', 'sees a problem worth fixing', 'thinks it could be a company'],
+    offers: ['Firesides with founders and investors', 'Builders who can make it with you', 'For BU students, a path into Spark! and Innovate@BU'],
   },
 ]
 
@@ -76,14 +98,33 @@ export interface Beat {
 
 /** How a person's time at Proto goes, drawn as the ASCII journey on the landing. */
 export const JOURNEY = {
-  title: 'Show up. Team up.\nBuild. Ship.',
-  lede: 'Nobody arrives with a plan. You come to a build night with half an idea, find people, and by the end of the semester it’s on a stage.',
+  /** The section's heading for screen readers; on screen the four steps are the heading. */
+  title: 'Show up. Team up. Build. Ship.',
+  /** Each step, what happens, and under the scene what its picture shows: a puzzle, one piece each. */
   steps: [
-    { name: 'Show up', text: 'Come to a build night with an idea, or without one. Everyone starts in the same loose crowd.' },
-    { name: 'Team up', text: 'Ideas narrow down to one, and strangers turn into a team that’s building it.' },
-    { name: 'Build', text: 'Keep what works and cut what doesn’t, week after week, with people around to ask.' },
-    { name: 'Ship', text: 'Take it to a hackathon or to demo night, and put it in front of people.' },
+    {
+      name: 'Show up',
+      text: "Come to a build night with an idea, or with something you've already started. You don't have to know how to build it yet.",
+      scene: 'You bring a piece. Any piece.',
+    },
+    {
+      name: 'Team up',
+      text: 'Find people to build it with. Some are just starting and some have shipped before, and each brings a piece.',
+      scene: 'Others bring theirs, and they fit.',
+    },
+    {
+      name: 'Build',
+      text: "Work on it every week, and learn each part as you get to it. When you're stuck, ask the room.",
+      scene: 'Week by week it turns into one thing.',
+    },
+    {
+      name: 'Ship',
+      text: 'Show it at demo night or take it to a hackathon. Then start the next one.',
+      scene: "It's the piece something bigger was missing.",
+    },
   ],
+  /** Beside the steps, until the scene has been played with: how to. */
+  hint: { pointer: 'Move through the scene, or click it', touch: 'Tap the scene' },
 } as const
 
 export const RHYTHM_INTRO = {
@@ -92,7 +133,7 @@ export const RHYTHM_INTRO = {
 } as const
 
 export const RHYTHM: readonly Beat[] = [
-  { when: 'Weekly', what: 'Build night', detail: 'Open to everyone, with food.', weeks: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], hue: 'sky' },
+  { when: 'Weekly', what: 'Build night', detail: "Bring what you're building, or come to learn how to start. There's food.", weeks: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], hue: 'sky' },
   { when: 'About monthly', what: 'Hackathon trip', detail: 'We go as a group.', weeks: [4, 8, 12], hue: 'iris' },
   { when: 'Each semester', what: 'Demo night', detail: 'Anyone can show anything.', weeks: [14], hue: 'rose' },
   { when: 'Every two weeks', what: 'Fireside', detail: 'A founder or investor talks about how companies get built, then takes questions.', weeks: [2, 4, 6, 8, 10, 12], hue: 'iris' },
@@ -105,24 +146,27 @@ export const SEMESTER = {
   caption: 'Roughly how a semester runs, week by week',
   weekLabel: 'Week',
   later: 'Not yet: planned for year two',
+  /** Under the score, until a week is picked: how to play it. */
+  hint: {
+    pointer: 'Run the pointer across the weeks, or click one',
+    touch: 'Tap a week, or drag across them',
+  },
 } as const
 
 export const NEXT_UP = {
   title: 'Next up',
   applyBy: 'Apply by',
-  allEvents: 'All events',
+  /** Beside the heading: what the rows are, and the order they're in. */
+  applyLede: 'Hackathons taking applications now, soonest deadline first.',
   allHackathons: 'Every hackathon',
   closes: 'Closes',
+  /** In the days-left column on a deadline's last day, in place of "0 days". */
+  lastDay: 'Today',
 } as const
 
 export const WINS_TITLE = 'Latest wins'
 
 export const HOME_EMPTY = {
-  next: {
-    title: 'Nothing on the calendar yet',
-    text: 'This semester’s build nights, firesides and demo night are being planned now. Join Proto and we’ll email you before the first one.',
-    link: { label: 'Join to hear first', href: '/join' },
-  },
   deadlines: 'No open deadlines right now.',
 } as const
 
@@ -137,7 +181,7 @@ export const JOIN_CTA: {
 } = {
   title: 'Come build with us',
   tag: 'Proto',
-  lede: 'No application and no experience needed. Tell us your track and we’ll see you at build night.',
+  lede: "There's no application. Bring an idea you want to learn to build, or what you're already working on, and we'll see you at build night.",
   hint: 'No application needed',
   aside: ['Nobody arrives ready.', 'We said come anyway.', 'They built something.'],
   footnote: ['* Build night,', 'every week'],

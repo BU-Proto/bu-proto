@@ -694,7 +694,7 @@ function WriteWithClaude({
           rows={3}
           maxLength={4000}
           value={brief}
-          placeholder="Hack night is back this Thursday at 7 in CDS 1750. Bring a laptop; first-timers welcome."
+          placeholder="Build night is back this Thursday at 7 in CDS 1750. Bring a laptop; first-timers welcome."
           onChange={(event) => setBrief(event.target.value)}
         />
       </label>

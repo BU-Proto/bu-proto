@@ -20,6 +20,7 @@ import people from './routes/people'
 import pipeline from './routes/pipeline'
 import publicForms from './routes/public'
 import relationships from './routes/relationships'
+import team from './routes/team'
 import today from './routes/today'
 import uploads from './routes/uploads'
 import type { AppEnv } from './types'
@@ -42,8 +43,8 @@ app.use('/api/admin/*', gateWrites) // who can change what: lib/access.ts
 app.route('/', auth) //         /api/auth/*
 app.route('/', admins) //       /api/admin/me, /api/admin/admins
 app.route('/', content) //      /api/content/*, /api/admin/content/*, RSVP admin
-app.route('/', publicForms) //  /api/join, /api/fund-interest, /api/roles/:id/apply, /api/events/:id/rsvp
-app.route('/', people) //       /api/admin/members, /api/admin/fund, /api/admin/applications, /api/admin/stats
+app.route('/', publicForms) //  /api/join, /api/fund-interest, /api/founders/apply, /api/roles/:id/apply, /api/events/:id/rsvp
+app.route('/', people) //       /api/admin/members, /api/admin/fund, /api/admin/applications, /api/admin/founders, /api/admin/stats
 app.route('/', email) //        /api/admin/email/*, /api/unsubscribe
 app.route('/', imports) //      /api/admin/hackathon-imports/*
 app.route('/', devpost) //      /api/admin/devpost/* (projects → win drafts)
@@ -55,6 +56,7 @@ app.route('/', relationships) // /api/admin/people*, /api/admin/orgs* (the CRM: 
 app.route('/', pipeline) //     /api/admin/deals*
 app.route('/', activity) //     /api/admin/interactions*, /follow-ups*, /intros*, /events/:id/guests*
 app.route('/', today) //        /api/admin/today, /api/admin/queue*
+app.route('/', team) //         /api/board, /api/admin/team, /api/admin/profile*, /api/admin/roles/:id/holders*
 app.route('/', pages) //        /privacy, /terms rendered for crawlers
 // /api/mcp (the portal as an MCP server, bearer token) and /api/admin/mcp-tokens. Its tools call
 // the routes above in-process, through this same app, as the token's teammate.

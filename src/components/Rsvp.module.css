@@ -1,3 +1,10 @@
 .privacy {
   margin-top: 14px;
 }
+
+/* An invite-only event: a quiet dashed outline in the Circle's mint, linking to how to get in. */
+.inviteOnly {
+  border-style: dashed;
+  border-color: rgb(var(--mint-rgb) / 0.55);
+  color: var(--mint);
+}

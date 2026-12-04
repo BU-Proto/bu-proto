@@ -87,3 +87,14 @@ export const ROLE_NOT_FOUND = {
   text: 'It may have been filled or taken down. The ones that are open now are on the list.',
   back: 'See open roles',
 } as const
+
+/** The headings for a seat's pitch on its page (the pitch itself is on the role, in the portal). */
+export const SEAT_SECTIONS = {
+  own: 'What you own',
+  get: 'What you get',
+  firstMonth: {
+    title: 'First 30 days',
+    text: 'By the end of your first month, you’ll have shipped these. If that sounds like too much right now, this seat isn’t the one yet.',
+  },
+  fit: 'Good fit if',
+} as const

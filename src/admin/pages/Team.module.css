@@ -1,0 +1,64 @@
+/* The team's contact sheet. Wide: seven columns, so the addresses wrap rather than push it sideways. */
+
+.nudge {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--warn-edge);
+  border-radius: 10px;
+  background: var(--warn-wash);
+  color: var(--warn-ink);
+}
+
+.pad {
+  padding: 16px;
+}
+
+.table td {
+  vertical-align: top;
+}
+
+.photo {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+}
+
+.who {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.contact {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+/* On a wide screen an address stays on one line, and the sheet scrolls sideways if it must. */
+.scroll {
+  overflow-x: auto;
+}
+
+@media (min-width: 900px) {
+  .contact {
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+}
+
+/* The copy buttons ride in the page's bar: on a phone they drop "Copy" so all three fit. */
+.short {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .full {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
+}

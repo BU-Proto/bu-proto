@@ -1,9 +1,11 @@
 // Plain values shared by the site, the portal and the Worker. No zod here, so public pages can
 // import these without shipping the validation library; shared/api.ts re-exports them.
 
-export const CONTENT_RESOURCES = ['events', 'hackathons', 'wins', 'board', 'roles'] as const
+export const CONTENT_RESOURCES = ['events', 'hackathons', 'wins', 'roles'] as const
 export type ContentResource = (typeof CONTENT_RESOURCES)[number]
 
+// Build night is the weekly night for everyone (migration 0024 moved the old weekly hack nights
+// onto it). Hack night stays as the Engineering group's own night; Pitch night is Business's.
 export const EVENT_KINDS = ['Build night', 'Fireside', 'Social', 'Demo night', 'Workshop', 'Panel', 'Hack night', 'Why hackathons', 'Prep night', 'Pitch night'] as const
 export type EventKind = (typeof EVENT_KINDS)[number]
 
@@ -20,14 +22,32 @@ export type Field = (typeof FIELDS)[number]
 export const TRACKS = ['Start', 'Build', 'Launch', 'Not sure yet'] as const
 export type Track = (typeof TRACKS)[number]
 
-export const FUND_AMOUNTS = ['$50–$100', '$100–$250', '$250–$500', 'Not sure yet'] as const
+/**
+ * What a member brings to a team, in their own pick on the join form. Asked so people who don't code
+ * see a place for themselves, and so team matching knows who has what.
+ */
+export const SKILLS = ['Code', 'Design', 'Business and ops', 'An idea', 'Just curious'] as const
+export type Skill = (typeof SKILLS)[number]
 
-/** The open board seats people can put themselves forward for, plus "Not sure yet". */
-export const BOARD_SEATS = ['Head of Partnerships', 'Head of the Fund', 'Head of Community', 'Head of Scouting', 'Not sure yet'] as const
-export type BoardSeat = (typeof BOARD_SEATS)[number]
+export const FUND_AMOUNTS = ['$50–$100', '$100–$250', '$250–$500', 'Not sure yet'] as const
 
 export const FUND_STATUSES = ['new', 'reviewing', 'approved', 'declined'] as const
 export type FundStatus = (typeof FUND_STATUSES)[number]
+
+/** How far along a Founders Circle applicant's company or project is, in their own pick. */
+export const FOUNDER_STAGES = ['Building a first version', 'Launched, with users', 'Making money', 'Raised money'] as const
+export type FounderStage = (typeof FOUNDER_STAGES)[number]
+
+/** How much of their time a Founders Circle applicant gives it. */
+export const FOUNDER_COMMITMENTS = ['Full time', 'Most of my time', 'Alongside school or work'] as const
+export type FounderCommitment = (typeof FOUNDER_COMMITMENTS)[number]
+
+/**
+ * Where a Founders Circle application stands: not looked at yet, asked to a call, in, or not.
+ * Our own triage: the applicant isn't told by the site.
+ */
+export const FOUNDER_STATUSES = ['new', 'interview', 'accepted', 'declined'] as const
+export type FounderStatus = (typeof FOUNDER_STATUSES)[number]
 
 /** Where an application for a role stands. Our own triage: the applicant isn't told by the site. */
 export const APPLICATION_STATUSES = ['new', 'reviewing', 'accepted', 'declined'] as const

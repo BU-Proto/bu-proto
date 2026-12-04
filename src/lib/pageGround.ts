@@ -17,7 +17,7 @@ export const GROUND = {
   textureMask: '#ffffff',
 } as const
 
-export type GroundName = 'home' | 'events' | 'hackathons' | 'record' | 'reading' | 'membership' | 'fund' | 'legal'
+export type GroundName = 'home' | 'events' | 'hackathons' | 'record' | 'reading' | 'membership' | 'fund' | 'legal' | 'circle'
 
 export interface PageGround {
   name: GroundName
@@ -98,6 +98,14 @@ export const GROUNDS: Record<GroundName, PageGround> = {
     light: [0.4, 0.8],
     reach: 'top',
   },
+  // The Founders Circle: a slow eclipse in fine cells, a ring of light like its mark and the rings
+  // on the page, kept a little low so the page reads as quiet.
+  circle: {
+    name: 'circle',
+    field: field({ shape: 'eclipse', cellSize: 8, baseColor: 0.55, glyphContrast: 0.4, ribbing: 0.2, drift: 0.35, push: 0.12 }),
+    light: [1, 0.85],
+    reach: 'top',
+  },
 }
 
 /** Path prefixes to grounds, first match wins. The landing gets the home field; anything else
@@ -112,6 +120,7 @@ const ROUTES: readonly [prefix: string, ground: GroundName][] = [
   ['/grants', 'fund'],
   ['/board', 'membership'],
   ['/roles', 'membership'],
+  ['/founders', 'circle'],
   ['/privacy', 'legal'],
   ['/terms', 'legal'],
 ]

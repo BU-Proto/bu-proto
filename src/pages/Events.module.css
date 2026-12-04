@@ -1,5 +1,5 @@
 /*
- * The events page: the intro with hack night's weekly beat beside it, the next event set large
+ * The events page: the intro with build night's weekly beat beside it, the next event set large
  * with its photo, then everything after it as one ruled agenda, month by month.
  */
 .page {
@@ -19,7 +19,7 @@
   display: grid;
   gap: 6px;
   padding-top: 14px;
-  /* Hack night's own colour, the rule over it the same sky as its columns on the landing. */
+  /* Build night's own colour, the rule over it the same sky as its columns on the landing. */
   border-top: 1px solid rgb(var(--hue-rgb) / 0.6);
 }
 
@@ -486,4 +486,12 @@
   .rsvp {
     grid-column: 1 / -1;
   }
+}
+
+/* An invite-only night's line under its time and place: who it's for. */
+.inviteLine {
+  margin: 0;
+  color: var(--mint);
+  font-size: 13px;
+  letter-spacing: 0.01em;
 }

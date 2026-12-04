@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import type { BoardInterest } from '../../../shared/api'
-import { BOARD_SEATS } from '../../../shared/constants'
 import { api } from '../../lib/api'
 import ui from '../admin.module.css'
 import { TrashIcon } from '../components/icons'
@@ -40,7 +39,7 @@ export function Component() {
   return (
     <div className={shared.page}>
       <PageHeader
-        title="Board"
+        title="Roles"
         tabTitle="Board interest"
         lede="Who put their hand up on the board page, and for which seat. They got a confirmation email; the owners get a note for each one."
       />
@@ -51,7 +50,8 @@ export function Component() {
 
       {data && all.length > 0 && (
         <ul className={styles.seats} aria-label="People per seat">
-          {BOARD_SEATS.map((seat) => (
+          {/* The seats people named, as they named them: roles are rows in the portal, not a fixed list. */}
+          {[...new Set(all.map((entry) => entry.role))].map((seat) => (
             <li key={seat}>
               {seat} <span className={shared.figure}>{all.filter((entry) => entry.role === seat).length}</span>
             </li>

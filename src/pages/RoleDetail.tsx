@@ -10,14 +10,13 @@ import { RoleList } from '../components/RoleList'
 import { SampleTag } from '../components/SampleTag'
 import { Select } from '../components/Select'
 import ui from '../components/ui.module.css'
-import { ROLE_FORM, ROLE_NOT_FOUND, ROLE_PAGE, ROLE_THANKS, ROLES_LIST } from '../content/roles'
-import { SEAT_SECTIONS, seatFor, type Seat } from '../content/seats'
+import { ROLE_FORM, ROLE_NOT_FOUND, ROLE_PAGE, ROLE_THANKS, ROLES_LIST, SEAT_SECTIONS } from '../content/roles'
 import { BRAND } from '../content/site'
 import { api } from '../lib/api'
 import type { RolePageData } from '../lib/content'
 import { formatDay } from '../lib/dates'
 import { parseRolePitch, type PitchSection } from '../lib/rolePitch'
-import { deadlineOf, roleIsOpen } from '../lib/roles'
+import { deadlineOf, roleIsOpen, seatOf, type Seat } from '../lib/roles'
 import { reducedMotion } from '../lib/useInView'
 import styles from './RoleDetail.module.css'
 
@@ -98,29 +97,38 @@ function WriteUpPitch({ sections }: { sections: readonly PitchSection[] }) {
  * and who it suits.
  */
 function SeatPitch({ seat }: { seat: Seat }) {
+  // Each row only when the portal has something for it: a new role can start with just a headline.
   return (
     <div className={styles.pitch}>
-      <PitchRow id="seat-own" title={SEAT_SECTIONS.own}>
-        <ul className={styles.points}>
-          {seat.own.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      </PitchRow>
-      <PitchRow id="seat-get" title={SEAT_SECTIONS.get}>
-        <ul className={styles.points}>
-          {seat.get.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      </PitchRow>
-      <PitchRow id="seat-month" title={SEAT_SECTIONS.firstMonth.title} note={SEAT_SECTIONS.firstMonth.text}>
-        <Steps items={seat.firstMonth} />
-      </PitchRow>
-      <PitchRow id="seat-fit" title={SEAT_SECTIONS.fit}>
-        {/* The data finishes the heading's sentence; set on its own line, it starts one. */}
-        <p className={styles.fit}>{seat.fit.charAt(0).toUpperCase() + seat.fit.slice(1)}</p>
-      </PitchRow>
+      {seat.own.length > 0 && (
+        <PitchRow id="seat-own" title={SEAT_SECTIONS.own}>
+          <ul className={styles.points}>
+            {seat.own.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </PitchRow>
+      )}
+      {seat.get.length > 0 && (
+        <PitchRow id="seat-get" title={SEAT_SECTIONS.get}>
+          <ul className={styles.points}>
+            {seat.get.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </PitchRow>
+      )}
+      {seat.firstMonth.length > 0 && (
+        <PitchRow id="seat-month" title={SEAT_SECTIONS.firstMonth.title} note={SEAT_SECTIONS.firstMonth.text}>
+          <Steps items={seat.firstMonth} />
+        </PitchRow>
+      )}
+      {seat.fit && (
+        <PitchRow id="seat-fit" title={SEAT_SECTIONS.fit}>
+          {/* The data finishes the heading's sentence; set on its own line, it starts one. */}
+          <p className={styles.fit}>{seat.fit.charAt(0).toUpperCase() + seat.fit.slice(1)}</p>
+        </PitchRow>
+      )}
     </div>
   )
 }
@@ -134,10 +142,10 @@ export function RoleDetail() {
   const { role, roles } = useLoaderData<RolePageData>()
   const open = roleIsOpen(role)
   const deadline = deadlineOf(role, ROLES_LIST.untilFilled)
-  const seat = seatFor(role.title)
+  const seat = seatOf(role)
   // A write-up typed with headed sections reads as rows, like a seat's pitch; plain text stays prose.
   const writeUp = parseRolePitch(role.description)
-  const lede = seat?.headline ?? role.summary
+  const lede = seat?.headline || role.summary
   const questions = role.questions.slice(0, MAX_ROLE_QUESTIONS)
   const others = roles.filter((other) => other.id !== role.id && roleIsOpen(other)).slice(0, 3)
   const formRef = useRef<HTMLElement>(null)
@@ -212,7 +220,7 @@ export function RoleDetail() {
 
       {writeUp.sections.length > 0 && <WriteUpPitch sections={writeUp.sections} />}
 
-      {seat && <SeatPitch seat={seat} />}
+      {seat && (seat.own.length > 0 || seat.get.length > 0 || seat.firstMonth.length > 0 || seat.fit) && <SeatPitch seat={seat} />}
 
       {open ? (
         <section ref={formRef} id={ROLE_FORM.id} className={`${ui.panelDeep} ${styles.apply}`} aria-labelledby="apply-title">

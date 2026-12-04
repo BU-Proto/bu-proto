@@ -1,0 +1,265 @@
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { JOURNEY } from '../content/home'
+import { STAGES, createJourneyScene } from '../lib/journeyScene'
+import { reducedMotion } from '../lib/useInView'
+import styles from './JourneyScene.module.css'
+
+/** Each step's colour when it's lit, on its line and behind the scene: the field's three, then white. */
+const HUES = ['sky', 'iris', 'rose', 'frost'] as const
+
+/**
+ * Left alone on the section, how long the story rests on each step before moving on by itself (ms):
+ * Build long enough for the mark to be built week by week and the light to cross it; Ship longer,
+ * for the bigger puzzle to gather, the square to go in, the puzzle to light up and close, and the
+ * light to cross it once.
+ */
+const AUTO_MS = [4200, 4500, 4700, 7000] as const
+
+/** Step numbers as the rest of the landing shows them: 01, 02. */
+const stepNumber = (index: number) => String(index + 1).padStart(2, '0')
+
+/**
+ * The scroll through the section, in steps (0–4), as the scene's story (0–3): each step holds for
+ * the first half of its stretch, then the scene changes over to the next one.
+ */
+function storyAt(q: number): number {
+  const step = Math.min(STAGES - 1, Math.floor(q))
+  if (step >= STAGES - 1) return STAGES - 1
+  const into = Math.min(1, Math.max(0, (q - step - 0.5) / 0.5))
+  return step + into * into * (3 - 2 * into)
+}
+
+/**
+ * Show up, team up, build, ship: one scene that holds the screen while the page scrolls past it,
+ * a puzzle in glyphs (see lib/journeyScene): your piece, then the others' fitting to it, the four
+ * turning into one thing, and that going into the gap in something bigger and finishing it. Beside it the
+ * four steps, the one it's on lit and told, and under it a line saying what the picture shows.
+ * Screen readers get the steps.
+ */
+export function JourneyScene() {
+  const trackRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const sceneRef = useRef<HTMLDivElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const railRef = useRef<HTMLOListElement>(null)
+  const [active, setActive] = useState(0)
+  const [tapped, setTapped] = useState(false)
+  const [moving] = useState(() => typeof window !== 'undefined' && !reducedMotion())
+  const [touch] = useState(() => typeof window !== 'undefined' && !window.matchMedia('(hover: hover)').matches)
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const scene = sceneRef.current
+    const track = trackRef.current
+    const stage = stageRef.current
+    const rail = railRef.current
+    if (!canvas || !scene || !track || !stage || !rail) return
+    const still = reducedMotion()
+    const engine = createJourneyScene(canvas, { still })
+    if (!engine) return
+
+    const loop = { id: 0, onScreen: false }
+    // The story on its own: while the stage holds the screen and the page is left where it is, it
+    // moves on a step at a time, round to Show up after Ship, and the rail fills with its time. Any
+    // scroll hands it back to the scroll.
+    const auto = { step: -1, since: performance.now(), q: -1, pinned: false }
+    const shown = { step: -1 }
+    const show = (step: number) => {
+      if (step === shown.step) return
+      shown.step = step
+      setActive(step)
+    }
+    const tick = (now: number) => {
+      loop.id = requestAnimationFrame(tick)
+      const on = auto.step >= 0 ? auto.step : Math.max(0, shown.step)
+      if (auto.pinned && now - auto.since > AUTO_MS[on]!) {
+        const next = (on + 1) % STAGES
+        if (next === 0) engine.restart()
+        engine.story(next)
+        auto.step = next
+        auto.since = now
+        show(next)
+      }
+      if (auto.step >= 0) rail.style.setProperty('--q', (auto.step + Math.min(1, (now - auto.since) / AUTO_MS[auto.step]!)).toFixed(3))
+      engine.frame(now)
+    }
+    const sync = () => {
+      const run = !still && loop.onScreen && !document.hidden
+      if (run && !loop.id) loop.id = requestAnimationFrame(tick)
+      else if (!run && loop.id) {
+        cancelAnimationFrame(loop.id)
+        loop.id = 0
+      }
+    }
+
+    // Where the page is in the section sets where the story is, and fills the rail.
+    const read = () => {
+      const box = track.getBoundingClientRect()
+      const room = box.height - stage.offsetHeight
+      const through = room > 0 ? Math.min(1, Math.max(0, -box.top / room)) : 0
+      const q = through * STAGES
+      auto.pinned = box.top <= 1 && box.bottom >= stage.offsetHeight - 1
+      if (Math.abs(q - auto.q) > 0.0005) {
+        auto.q = q
+        auto.step = -1
+        auto.since = performance.now()
+      }
+      if (auto.step >= 0) return
+      const at = storyAt(q)
+      engine.story(at)
+      rail.style.setProperty('--q', q.toFixed(3))
+      show(Math.round(at))
+    }
+    const scroll = { id: 0 }
+    const onScroll = () => {
+      if (scroll.id) return
+      scroll.id = requestAnimationFrame(() => {
+        scroll.id = 0
+        read()
+      })
+    }
+
+    const sizes = new ResizeObserver(() => {
+      engine.resize()
+      read()
+    })
+    sizes.observe(canvas)
+    // Drawn again once the mono face is in (a canvas doesn't ask for it), so the glyphs are never
+    // the fallback's.
+    void document.fonts?.load(`16px ${getComputedStyle(canvas).fontFamily}`).then(
+      () => engine.resize(),
+      () => undefined,
+    )
+    // The newest word on it: a batch can hold an older entry too (the page jumping as it's laid
+    // out again), and going by that one would stop the scene while it's on screen.
+    const screen = new IntersectionObserver((entries) => {
+      loop.onScreen = entries[entries.length - 1]?.isIntersecting ?? false
+      sync()
+    })
+    screen.observe(canvas)
+    // Your piece comes in once the scene is well up the screen, so it's seen arriving.
+    const arrival = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return
+        engine.begin()
+        arrival.disconnect()
+      },
+      { rootMargin: '0px 0px -25% 0px' },
+    )
+    arrival.observe(scene)
+
+    const at = (event: MouseEvent) => {
+      const box = canvas.getBoundingClientRect()
+      return [event.clientX - box.left, event.clientY - box.top] as const
+    }
+    const move = (event: PointerEvent) => {
+      const [x, y] = at(event)
+      engine.pointer(x, y)
+    }
+    const leave = () => engine.pointer(null)
+    // A click, not a press, so a finger scrolling the page over the scene doesn't set it off.
+    const press = (event: MouseEvent) => {
+      const [x, y] = at(event)
+      engine.tap(x, y)
+      setTapped(true)
+    }
+    scene.addEventListener('pointermove', move)
+    scene.addEventListener('pointerleave', leave)
+    scene.addEventListener('click', press)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    document.addEventListener('visibilitychange', sync)
+    read()
+    return () => {
+      cancelAnimationFrame(loop.id)
+      cancelAnimationFrame(scroll.id)
+      sizes.disconnect()
+      screen.disconnect()
+      arrival.disconnect()
+      scene.removeEventListener('pointermove', move)
+      scene.removeEventListener('pointerleave', leave)
+      scene.removeEventListener('click', press)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+      document.removeEventListener('visibilitychange', sync)
+    }
+  }, [])
+
+  /** Scrolls to where a step is told, a little way into its stretch. */
+  const jump = (step: number) => {
+    const track = trackRef.current
+    const stage = stageRef.current
+    if (!track || !stage) return
+    const box = track.getBoundingClientRect()
+    const room = box.height - stage.offsetHeight
+    const top = window.scrollY + box.top + ((step + 0.3) / STAGES) * room
+    window.scrollTo({ top, behavior: reducedMotion() ? 'auto' : 'smooth' })
+  }
+
+  return (
+    <section className={styles.section} aria-labelledby="journey">
+      <div ref={trackRef} className={styles.track}>
+        <div ref={stageRef} className={styles.stage}>
+          <div className={styles.words}>
+            <h2 id="journey" className={styles.srOnly}>
+              {JOURNEY.title}
+            </h2>
+            {/* The four steps are the heading on screen: the one the scene is on lights and says
+                what happens, a line beside each fills as the scroll goes through it, and each one
+                takes you to its step. */}
+            <ol ref={railRef} className={styles.steps}>
+              {JOURNEY.steps.map((step, index) => (
+                <li
+                  key={step.name}
+                  className={styles.step}
+                  data-hue={HUES[index]}
+                  data-on={index === active || undefined}
+                  data-past={index < active || undefined}
+                  style={{ '--k': index } as CSSProperties}
+                >
+                  <span className={styles.line} aria-hidden="true">
+                    <span className={styles.fill} />
+                  </span>
+                  <h3 className={styles.name}>
+                    <button
+                      type="button"
+                      className={styles.jump}
+                      aria-current={index === active ? 'step' : undefined}
+                      onClick={() => jump(index)}
+                    >
+                      <span className={styles.number} aria-hidden="true">
+                        {stepNumber(index)}
+                      </span>
+                      {step.name}.
+                    </button>
+                  </h3>
+                  <div className={styles.more}>
+                    <div className={styles.clip}>
+                      <p className={styles.text}>{step.text}</p>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            {moving && (
+              <p className={styles.hint} aria-hidden="true" data-hidden={tapped || undefined}>
+                {touch ? JOURNEY.hint.touch : JOURNEY.hint.pointer}
+              </p>
+            )}
+          </div>
+
+          <div ref={sceneRef} className={styles.scene} data-hue={HUES[active]} data-moving={moving || undefined}>
+            <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />
+            <p className={styles.caption} aria-hidden="true">
+              {JOURNEY.steps.map((step, index) => (
+                <span key={step.name} data-on={index === active || undefined}>
+                  {step.scene}
+                </span>
+              ))}
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}

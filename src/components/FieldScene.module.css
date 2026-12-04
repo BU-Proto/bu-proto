@@ -1,0 +1,171 @@
+/*
+ * The 3D field's frame: the field filling it, and two small mono lines at the bottom (where the
+ * pointer is, and what you can do). The flat drawing sits underneath until the 3D one has drawn.
+ * The sides fade to harbor, so the field never stops at the column's edge.
+ */
+.scene {
+  position: relative;
+  width: 100%;
+  height: clamp(480px, 78vh, 860px);
+  overflow: hidden;
+  background: var(--harbor);
+}
+
+/* Filling the top of a page: as tall as its parent, and no fade at the sides (it runs edge to edge).
+   It runs up under the top bar too, so the instrument's frame starts below the bar. */
+.scene[data-fill] {
+  height: 100%;
+}
+
+.scene[data-fill] .hud {
+  top: var(--bar-clear);
+}
+
+.scene[data-fill] .canvas {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.flat,
+.canvas {
+  position: absolute;
+  inset: 0;
+}
+
+/* The flat drawing fills the frame here, whatever height it has elsewhere. */
+.flat > * {
+  height: 100%;
+}
+
+.canvas {
+  opacity: 0;
+  transition: opacity 1.1s ease;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+
+.canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+
+.scene[data-live] .canvas {
+  opacity: 1;
+}
+
+/* ---- The readouts, only once the 3D field is up -------------------------------------------- */
+
+.hud {
+  position: absolute;
+  inset: clamp(10px, 2vw, 20px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 900ms ease 1.6s;
+}
+
+.scene[data-live] .hud {
+  opacity: 1;
+}
+
+.line {
+  position: absolute;
+  margin: 0;
+  color: var(--ink-dim);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: pre;
+}
+
+.where {
+  bottom: 6px;
+  left: 28px;
+  display: flex;
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* While a charge is building, the readout turns mint. */
+.scene[data-charging] .where {
+  color: var(--mint);
+}
+
+.hint {
+  right: 28px;
+  bottom: 6px;
+  transition: opacity 600ms ease;
+}
+
+.scene[data-touched] .hint {
+  opacity: 0;
+}
+
+.hintTouch {
+  display: none;
+}
+
+@media (hover: none) {
+  .hintPointer {
+    display: none;
+  }
+
+  .hintTouch {
+    display: inline;
+  }
+}
+
+/* A find, named for a few seconds over the readout: how rare it is in mint, then what it is. The
+   rarest two get a glow. */
+.find {
+  bottom: 28px;
+  left: 28px;
+  display: flex;
+  gap: 12px;
+  color: var(--ink-soft);
+  animation: found 5.5s ease both;
+}
+
+.findTier {
+  color: var(--mint);
+}
+
+.findTier:is([data-tier='epic'], [data-tier='legendary']) {
+  text-shadow: 0 0 10px rgb(var(--mint-rgb) / 0.8);
+}
+
+@keyframes found {
+  0% {
+    opacity: 0;
+    translate: 0 6px;
+  }
+  8%,
+  85% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .find {
+    animation: none;
+  }
+}
+
+/* On a phone: no coordinates on a touch screen, and the hint can wrap. */
+@media (max-width: 640px) {
+  .where {
+    display: none;
+  }
+
+  .hint {
+    right: 28px;
+    left: 28px;
+    white-space: normal;
+  }
+}

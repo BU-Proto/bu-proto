@@ -691,3 +691,13 @@
     transform: translateY(-4px);
   }
 }
+
+/* Under the title: a group's own night says whose it is ("Engineering group, everyone welcome"),
+   and an invite-only night who it's for and how to get in. */
+.group,
+.inviteLine {
+  margin: 10px 0 0;
+  color: var(--ink-dim);
+  font-size: 15px;
+  letter-spacing: 0.01em;
+}

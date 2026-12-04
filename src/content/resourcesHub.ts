@@ -326,7 +326,7 @@ export const ORGS: readonly Org[] = [
       source: 'https://www.bu.edu/spark/resources/space/',
     },
     site: { label: 'bu.edu/spark', href: 'https://www.bu.edu/spark/' },
-    photo: EVENT_COVERS['Hack night'],
+    photo: EVENT_COVERS['Build night'],
   },
   {
     id: 'innovate',

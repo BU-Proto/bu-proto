@@ -128,7 +128,7 @@ export function Component() {
                 className={ui.input}
                 rows={5}
                 value={request}
-                placeholder="Need Spark’s big room for hack night on Dec 4, 6 to 9 PM, about 40 people. We’d bring our own food."
+                placeholder="Need Spark’s big room for build night on Dec 4, 6 to 9 PM, about 40 people. We’d bring our own food."
                 onChange={(event) => setRequest(event.target.value)}
               />
             )}

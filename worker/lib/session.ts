@@ -1,9 +1,10 @@
 import type { Context, MiddlewareHandler } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
-import { parseAreas, type AdminLevel } from '../../shared/access'
+import { effectiveAccess, parseAreas, type AdminLevel } from '../../shared/access'
 import type { AdminSession, AppEnv } from '../types'
 import { randomToken, sha256 } from './crypto'
 import { ApiError } from './http'
+import { heldRolesQuery, toHeld } from './roles'
 
 // The admin session: a random token in an HttpOnly cookie, its SHA-256 in admin_sessions.
 // `__Host-` pins the cookie to this exact host over HTTPS (browsers treat localhost as secure).
@@ -97,22 +98,25 @@ export async function adminFor(env: Env, identity: Identity, url: string): Promi
   if (!(await isAllowed(env, identity.email, url))) return null
   const email = identity.email.toLowerCase()
   const isOwner = owners(env).has(email)
-  // Level and areas live on the admins row; owners have no row and change everything. Local
-  // sign-in's stand-in has no row either, and gets full access the same way.
-  const row = isOwner
-    ? null
-    : await env.DB.prepare('SELECT level, areas, seat FROM admins WHERE email = ?')
-        .bind(email)
-        .first<{ level: AdminLevel; areas: string; seat: string }>()
+  // The level and areas set on the Access page, and every role they hold: holding a role is what
+  // gives most people their access (shared/access.ts effectiveAccess). Owners have no row and
+  // change everything; local sign-in's stand-in has no row either and gets full access the same way.
+  const [admin, held] = await env.DB.batch([
+    env.DB.prepare('SELECT level, areas FROM admins WHERE email = ?').bind(email),
+    heldRolesQuery(env.DB, email),
+  ])
+  const row = (admin.results as { level: AdminLevel; areas: string }[])[0]
+  const { refs, held: heldRoles } = toHeld(held.results as Parameters<typeof toHeld>[0])
+  const access = effectiveAccess({ level: row?.level ?? 'admin', areas: parseAreas(row?.areas) }, heldRoles)
   return {
     email: identity.email,
     googleSub: identity.googleSub,
     name: identity.name,
     avatarUrl: identity.avatarUrl,
     isOwner,
-    level: isOwner ? 'owner' : (row?.level ?? 'admin'),
-    areas: row?.level === 'board' ? parseAreas(row.areas) : [],
-    seat: row?.seat ?? '',
+    level: isOwner ? 'owner' : access.level,
+    areas: isOwner ? [] : [...access.areas],
+    seat: refs.map((role) => role.title).join(', '),
   }
 }
 

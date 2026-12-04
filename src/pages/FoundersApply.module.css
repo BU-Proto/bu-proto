@@ -1,0 +1,145 @@
+/*
+ * The Founders Circle's application, in the field's look: harbor, frost hairlines, and mint for
+ * what's yours (the field in focus, the button), with the site's rounded fields and sheet. A
+ * smaller band of the 3D field sits under the top bar beside the title.
+ */
+
+/* ---- The top: a band of the field, up under the top bar, the title over its sky --------------- */
+
+.top {
+  position: relative;
+  height: clamp(380px, 56svh, 560px);
+  /* Up under the top bar, a few pixels past it for bar buttons a little taller than --bar-h. */
+  margin-top: calc(-1 * (var(--bar-top) + var(--bar-h)) - 6px);
+  margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
+  margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+  overflow: hidden;
+  background: var(--harbor);
+}
+
+/* A mark with no size at the band's top edge, where the site's background ends (see Layout). */
+.groundEnd {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+
+/* The Circle's 3D field, smaller: the band is shorter than a screen, so what it builds is too.
+   The floor fades out before the band's foot. On a wide screen the field takes the right of the
+   band, fading in from its left edge, so what it builds stands clear of the words; on a narrow
+   one the band starts below them. */
+.band {
+  position: absolute;
+  inset: 0;
+  -webkit-mask-image: linear-gradient(#000 62%, transparent);
+  mask-image: linear-gradient(#000 62%, transparent);
+}
+
+.band > * {
+  height: 100%;
+}
+
+@media (min-width: 900px) {
+  .band {
+    left: 32%;
+    -webkit-mask-image: linear-gradient(#000 62%, transparent), linear-gradient(to right, transparent, #000 26%);
+    -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(#000 62%, transparent), linear-gradient(to right, transparent, #000 26%);
+    mask-composite: intersect;
+  }
+}
+
+@media (max-width: 899px) {
+  .band {
+    top: 40%;
+  }
+}
+
+.topText {
+  position: absolute;
+  top: calc(var(--bar-clear) + clamp(8px, 4vh, 48px));
+  right: 0;
+  left: 0;
+  z-index: 1;
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  /* The same column as how it works and the sheet below, like the title on every inner page. The
+     band is full bleed, so the shell's side padding comes off here. */
+  width: min(980px, 100% - 2 * max(16px, env(safe-area-inset-left, 0px)));
+  margin-inline: auto;
+  /* The words let the pointer through to the field under them. */
+  pointer-events: none;
+}
+
+.topText > * {
+  max-width: 560px;
+}
+
+.title {
+  text-shadow: 0 2px 30px rgb(var(--harbor-rgb) / 0.8);
+}
+
+.lede {
+  text-shadow: 0 1px 12px rgb(var(--harbor-rgb) / 0.9);
+}
+
+/* ---- Below: the form, on a sheet --------------------------------------------------------------- */
+
+.page {
+  width: min(980px, 100%);
+  margin-inline: auto;
+  padding: clamp(40px, 7vh, 72px) 0 clamp(64px, 10vh, 104px);
+}
+
+/* Rounded like the site's other sheets (ui's .panel), in the Circle's black with a frost hairline
+   instead of the panels' navy and coloured light. */
+.sheet {
+  display: grid;
+  gap: 24px;
+  padding: clamp(20px, 3.4vw, 36px);
+  border: 1px solid rgb(var(--frost-rgb) / 0.12);
+  border-radius: 22px;
+  background: #060606;
+}
+
+.form {
+  gap: 20px 16px;
+}
+
+/* The site's own fields and labels, on the sheet's black; mint when in use. */
+.form :is(input:not([name='website']), textarea, [role='combobox']) {
+  border-color: rgb(var(--frost-rgb) / 0.16);
+  background: #0b0b0b;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.form :is(input:not([name='website']), textarea, [role='combobox']):hover {
+  border-color: rgb(var(--frost-rgb) / 0.32);
+}
+
+.form :is(input:not([name='website']), textarea, [role='combobox']):focus-visible {
+  border-color: var(--mint);
+  outline: none;
+  box-shadow: 0 0 0 3px rgb(var(--mint-rgb) / 0.16);
+}
+
+/* The site's pill button, in mint, turning white on hover. */
+.form button[type='submit'] {
+  border-color: var(--mint);
+  background: var(--mint);
+  color: #000;
+}
+
+.form button[type='submit']:not(:disabled):hover {
+  border-color: var(--frost);
+  background: var(--frost);
+}
+
+.privacy {
+  margin: 0;
+}

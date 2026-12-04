@@ -67,7 +67,7 @@ export const PRIVACY: LegalDoc = {
         'Only what you type into a form, plus what any website sees when you visit:',
         {
           list: [
-            [{ strong: 'Joining.' }, ' Your name, email, year, track and field, and if you give them, your school and what you’re building. If you join again with the same email, we update what we have instead of making a second entry.'],
+            [{ strong: 'Joining.' }, ' Your name, email, year, track, field and what you bring to a team, and if you give them, your school and what you’re building. If you join again with the same email, we update what we have instead of making a second entry.'],
             [
               { strong: 'The fund interest list.' },
               ' Your name, email, year, the hackathon or project you have in mind, what you’d spend the money on and a rough amount.',
@@ -100,7 +100,7 @@ export const PRIVACY: LegalDoc = {
       body: [
         {
           list: [
-            'Member details let us email you about build nights, trips and events, and help us plan things like team matching and which track needs what.',
+            'Member details let us email you about build nights, trips and events, and help us plan things like team matching, which track needs what and which skills each team is missing.',
             'Fund interest sign-ups tell us how much demand there is, which we show sponsors as totals, and let us email you when the fund opens or changes.',
             'Applications for a role or a board seat are read by the students who run Proto, to decide who takes it on and to write to you about it.',
             'RSVPs let us plan food and space, and email you about that event (a room change, a reminder).',

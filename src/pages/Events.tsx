@@ -8,6 +8,7 @@ import { SampleTag } from '../components/SampleTag'
 import ui from '../components/ui.module.css'
 import { coverThumb, EVENT_COVERS, type CoverPhoto } from '../content/covers'
 import { BUILD_NIGHT, EVENTS_EMPTY, EVENTS_INTRO, EVENTS_LATER, KIND_HUE, NEXT_EVENT } from '../content/events'
+import { INVITE_ONLY } from '../content/founders'
 import { dateParts, daysUntil, formatMonth } from '../lib/dates'
 import { kindAddsInfo } from '../lib/events'
 import { useRsvp } from '../lib/useRsvp'
@@ -165,6 +166,7 @@ function NextEvent({ event }: { event: ProtoEvent }) {
           <span className={styles.place}>{event.place}</span>
         </p>
         <GroupLine event={event} className={styles.group} />
+        <InviteLine event={event} />
         {event.text && <p className={styles.leadText}>{event.text}</p>}
 
         <div className={styles.actions}>
@@ -203,6 +205,16 @@ function Empty() {
   )
 }
 
+/** An invite-only night says who it's for. Nothing for the rest. */
+function InviteLine({ event }: { event: ProtoEvent }) {
+  if (!event.inviteOnly) return null
+  return (
+    <p className={styles.inviteLine} data-fog-clear>
+      {INVITE_ONLY.text}
+    </p>
+  )
+}
+
 /** One later event: the day to scan by, what and where, and a quiet RSVP. */
 function EventRow({ event }: { event: ProtoEvent }) {
   const rsvp = useRsvp(event)
@@ -234,6 +246,7 @@ function EventRow({ event }: { event: ProtoEvent }) {
           <span className={styles.place}>{event.place}</span>
         </p>
         <GroupLine event={event} className={styles.group} />
+        <InviteLine event={event} />
         {event.text && (
           <p className={styles.text} data-fog-clear>
             {event.text}

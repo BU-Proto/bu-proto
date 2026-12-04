@@ -40,6 +40,12 @@
   font-weight: 600;
 }
 
+.fillActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 /* A long address breaks rather than widening the panel. */
 .url {
   overflow-wrap: anywhere;
