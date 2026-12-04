@@ -4,8 +4,8 @@
 // the edges and click into place, and the picture is whole: the Proto mark, read off its own file,
 // so far only drawn in outline, a plan of it. Build: the cuts close, and the plan is built: a line
 // rises through it a week at a time, and under the line the mark is solid and white, the four
-// colours gone into one thing; halfway up a patch of what's built is torn out and done again; and
-// when it's done a light crosses it. Like Ship, Build is played on the clock, so it's seen being
+// colours gone into one thing; and when it's done a light crosses it. Once built it stays whole:
+// nothing is taken out of it again. Like Ship, Build is played on the clock, so it's seen being
 // built however the page got there. Ship: the square shrinks to a piece's size and flies up; a bigger puzzle
 // gathers under it, eight finished projects coming in from every side to leave one gap; the square
 // hangs over the gap, then drops in. The puzzle takes the knock, and lights up piece by piece out
@@ -78,28 +78,24 @@ const TRACE_S = 0.7
 const KNOCK_S = 0.3
 /**
  * Build's timing, in seconds from when the story gets to it: the cuts close; then the square is
- * built from its foot to its top a week at a time, each week a quick rise and a rest; after a few
- * weeks it stops while a patch is torn out and done again; and once it's built a light crosses it.
+ * built from its foot to its top a week at a time, each week a quick rise and a rest; and once
+ * it's built a light crosses it.
  */
 const BUILD_JOIN = 0.35
 const BUILD_WEEKS = 6
 const BUILD_WEEK = 0.42
 const BUILD_RISE = 0.2
-const BUILD_REDO_AFTER = 3
-const BUILD_REDO = 0.7
-const BUILD_END = BUILD_JOIN + BUILD_WEEKS * BUILD_WEEK + BUILD_REDO
+const BUILD_END = BUILD_JOIN + BUILD_WEEKS * BUILD_WEEK
 const BUILD_SHEEN = 0.9
 const BUILD_FULL = BUILD_END + BUILD_SHEEN
 
 /** How far up the mark is built, 0–1, and which week it's in, `buildT` seconds into Build. */
-function builtTo(buildT: number): { level: number; week: number; redo: number } {
+function builtTo(buildT: number): { level: number; week: number } {
   const t = buildT - BUILD_JOIN
-  if (t <= 0) return { level: 0, week: -1, redo: -1 }
-  const before = BUILD_REDO_AFTER * BUILD_WEEK
-  const run = t <= before ? t : Math.max(before, t - BUILD_REDO)
-  const week = Math.min(BUILD_WEEKS, Math.floor(run / BUILD_WEEK + 1e-6))
-  const level = Math.min(1, (week + ease((run - week * BUILD_WEEK) / BUILD_RISE)) / BUILD_WEEKS)
-  return { level, week, redo: t > before && t < before + BUILD_REDO ? (t - before) / BUILD_REDO : -1 }
+  if (t <= 0) return { level: 0, week: -1 }
+  const week = Math.min(BUILD_WEEKS, Math.floor(t / BUILD_WEEK + 1e-6))
+  const level = Math.min(1, (week + ease((t - week * BUILD_WEEK) / BUILD_RISE)) / BUILD_WEEKS)
+  return { level, week }
 }
 
 /**
@@ -165,8 +161,8 @@ const RING: Picture = (u, v) => stroke(Math.abs(Math.hypot(u - 0.5, v - 0.5) - 0
 
 /**
  * What the four pieces make, two ways: `plan`, its outline, which is all they carry until it's
- * built, and `solid`, the thing itself. With where it sits on the square (the build rises from its
- * foot to its top, across its width) and a spot low down on it, for the patch that's done again.
+ * built, and `solid`, the thing itself. With where it sits on the square (the build crosses it
+ * from its foot to its top in even weeks).
  */
 interface Figure {
   plan: Picture
@@ -175,9 +171,8 @@ interface Figure {
   right: number
   top: number
   bottom: number
-  redo: readonly [number, number]
 }
-const RING_FIGURE: Figure = { plan: RING, solid: RING, left: 0.19, right: 0.81, top: 0.19, bottom: 0.81, redo: [0.5, 0.78] }
+const RING_FIGURE: Figure = { plan: RING, solid: RING, left: 0.19, right: 0.81, top: 0.19, bottom: 0.81 }
 
 /** The Proto mark's file, the grid it's read onto, and how much of the square it's set across. */
 const MARK_FILE = '/proto-seal.svg'
@@ -274,14 +269,6 @@ async function loadMark(): Promise<Figure | null> {
     const toU = (x: number) => 0.5 + (x - midX) / per
     const toV = (y: number) => 0.5 + (y - midY) / per
 
-    // A spot on the mark a quarter of the way up it: where the patch is torn out and done again.
-    const low = Math.round(found.y1 - (found.y1 - found.y0) * 0.25)
-    const spot = { x: Math.round(midX), reach: n }
-    for (let x = found.x0; x <= found.x1; x++) {
-      if (solid[low * n + x]! < 0.5 || Math.abs(x - midX) >= spot.reach) continue
-      spot.x = x
-      spot.reach = Math.abs(x - midX)
-    }
     return {
       plan: (u, v) => clamp01((1 - Math.abs(2 * edge(u, v) - 1)) * 1.7),
       solid: whole,
@@ -289,7 +276,6 @@ async function loadMark(): Promise<Figure | null> {
       right: toU(found.x1 + 1),
       top: toV(found.y0),
       bottom: toV(found.y1 + 1),
-      redo: [toU(spot.x + 0.5), toV(low + 0.5)],
     }
   } catch {
     return null
@@ -573,13 +559,6 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     if (state.snapped.every(Boolean)) state.traces.push({ piece: -1, u: 0.5, v: 0.5, t })
   }
 
-  /** How torn a patch round (pu, pv) is at (u, v), `q` of the way through being torn out and done again. */
-  function tornAt(u: number, v: number, pu: number, pv: number, q: number) {
-    const inside = clamp01((0.13 - Math.hypot(u - pu, v - pv)) / 0.04)
-    if (!inside) return 0
-    return inside * (q < 0.3 ? ease(q / 0.1) : 1 - ease((q - 0.3) / 0.55))
-  }
-
   /**
    * The project: four pieces, each at its own place on the way in, then one square. Until it's
    * built the pieces carry the figure's plan, each in its own colour; Build closes the cuts and
@@ -590,7 +569,7 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     const fig = figure
     const buildT = state.buildT
     const join = ease(buildT / BUILD_JOIN)
-    const { level, week, redo } = builtTo(buildT)
+    const { level, week } = builtTo(buildT)
     const dv = 1 / Math.max(4, Math.round(side / size.cellH))
     // The line the build has got to. It crosses the figure in even steps, a week at a time; the
     // first week's rise brings it up from under the square and the last takes it out over the top,
@@ -613,20 +592,9 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       }
     }
     state.buildWeek = week
-    // Once it's built: the light that crosses it, corner to corner; and, left on Build, a patch
-    // torn out and done again every few seconds, somewhere on the figure.
+    // Once it's built: the light that crosses it, corner to corner. After that it stays as it is.
     const done = buildT - BUILD_END
     const sheen = still || done <= 0 || done >= BUILD_SHEEN ? -9 : (done / BUILD_SHEEN) * 2.6 - 0.3
-    const resting = !still && buildT >= BUILD_FULL && state.shipT <= 0 && state.target < 2.5
-    const round = Math.floor(t / 3.4)
-    const again: [number, number] = [0.5, 0.5]
-    if (resting && fig) {
-      for (let tries = 0; tries < 8; tries++) {
-        again[0] = fig.left + (fig.right - fig.left) * hash(round, 11 + tries)
-        again[1] = fig.top + (fig.bottom - fig.top) * hash(round, 23 + tries)
-        if (fig.solid(again[0], again[1]) > 0.6) break
-      }
-    }
     // Set to go: the colours the others brought run back through the white square, corner to
     // corner, in three bands behind a bright front, the glyphs running as they pass; and it hops.
     const since = still ? -1 : t - state.setAt
@@ -669,9 +637,8 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       const lights = state.traces.length > 0
       eachCell(cx - side / 2 + ox, cy - side / 2 + oy, side, piece, (cell) => {
         const built = level > 0 && cell.v >= lineV
-        const rough = !built || !fig ? 0 : redo >= 0 ? tornAt(cell.u, cell.v, fig.redo[0], fig.redo[1], redo) : resting ? tornAt(cell.u, cell.v, again[0], again[1], frac(t / 3.4)) : 0
         // The cuts are gaps until it's one thing, then fill in like the rest.
-        const solid = cell.cut ? join * (1 - rough) : 1
+        const solid = cell.cut ? join : 1
         if (solid > 0.02) {
           // Just built, a cell is white-hot; the crossing light brightens it again at the end.
           const fresh = built && building ? clamp01(1 - (cell.v - lineV) / (dv * 4)) * 0.7 : 0
@@ -681,9 +648,9 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
           const behind = wave < -1 || !built ? -1 : wave - (cell.u + cell.v)
           if (behind >= 0 && behind < SET_BANDS * SET_BAND) {
             const band = Math.min(SET_BANDS - 1, Math.floor(behind / SET_BAND))
-            paint(cell, fig?.solid ?? null, SET_HUES[band]!, shown * solid, rough, Math.max(white, clamp01(1 - behind / 0.07) * 0.85), 1 - behind / (SET_BANDS * SET_BAND))
-          } else if (built) paint(cell, fig?.solid ?? null, FROST, shown * solid, rough, white)
-          else paint(cell, fig?.plan ?? null, PIECE_HUE[cell.piece]!, shown * solid, 0, white)
+            paint(cell, fig?.solid ?? null, SET_HUES[band]!, shown * solid, Math.max(white, clamp01(1 - behind / 0.07) * 0.85), 1 - behind / (SET_BANDS * SET_BAND))
+          } else if (built) paint(cell, fig?.solid ?? null, FROST, shown * solid, white)
+          else paint(cell, fig?.plan ?? null, PIECE_HUE[cell.piece]!, shown * solid, white)
         }
         // The line itself: a bright row right across the square, where the build has got to.
         if (building && Math.abs(cell.v - lineV) < dv * 0.5) put(cell.x, cell.y, 0.94, FROST, shown)
@@ -696,17 +663,17 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
 
   /**
    * A cell of a piece: its grain, faint, in its colour, and over it the picture's line in dense
-   * glyphs. A rough patch thins to dots.
+   * glyphs.
    */
-  function paint(cell: Cell, picture: Picture | null, hue: number, alpha: number, rough = 0, white = 0, run = 0) {
-    const ink = picture ? picture(cell.u, cell.v) * (1 - rough) : 0
+  function paint(cell: Cell, picture: Picture | null, hue: number, alpha: number, white = 0, run = 0) {
+    const ink = picture ? picture(cell.u, cell.v) : 0
     const grain = 0.13 + 0.15 * noise(cell.u * 9 + cell.piece * 5.3, cell.v * 9 + state.t * 0.15)
     if (ink > 0.12) {
       // Still running: the line's glyphs change about twenty times a second, settling as it ends.
       const set = 0.7 + 0.3 * ink
       const loose = 0.42 + 0.58 * hash(cell.col * 13 + Math.floor(state.t * 22), cell.row * 7 + cell.piece)
       put(cell.x, cell.y, run > 0.02 ? set + (loose - set) * run : set, hue, alpha, white)
-    } else put(cell.x, cell.y, grain * (1 - rough * 0.6), hue, alpha * 0.55, white * 0.5)
+    } else put(cell.x, cell.y, grain, hue, alpha * 0.55, white * 0.5)
   }
 
   /** Where the rest of the square would go: its cuts, faintly. */
@@ -795,7 +762,7 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
         const across = band < -1 ? 0 : clamp01(1 - Math.abs((col + 0.5) / cols + (row + 0.5) / rows - band) / 0.16)
         const hue = mine ? FROST : PIECE_HUE[at % 4]!
         const shown = (mine ? 1 : clamp01(come * 2.2) * (0.5 + 0.5 * whole)) * joined
-        paint(cell, mine ? (figure?.solid ?? null) : BIG_PICTURES[at]!, hue, shown, 0, Math.max(across * 0.5, mine ? Math.max(flash, 0.25 * whole) : 0.45 * flash), bigRun[at]!)
+        paint(cell, mine ? (figure?.solid ?? null) : BIG_PICTURES[at]!, hue, shown, Math.max(across * 0.5, mine ? Math.max(flash, 0.25 * whole) : 0.45 * flash), bigRun[at]!)
         // Its outline glints as the light gets to it: quick, and quieter than the picture.
         if (edge[k] && flash > 0.02) put(x, y, 0.55 + 0.45 * flash, FROST, shown * flash * 0.6)
         // The crossing light, on the grain as well as the figures: a few cells wide, soft-edged.
@@ -907,9 +874,8 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       }
       // Build runs on the clock once the story's reached it and the pieces are all in; if the story
       // has gone on to Ship it hurries to finish; and it runs back out, quickly, if the story goes
-      // back (once Ship has run back out itself). Under fill() it runs as far as it's been let,
-      // resting on the week before the patch is done again until the last answer is in.
-      const letTo = !fill || fill.pieces < 3 ? 0 : fill.built >= 1 ? BUILD_FULL : fill.built > 0 ? BUILD_JOIN + Math.min(fill.built * BUILD_WEEKS, BUILD_REDO_AFTER) * BUILD_WEEK : 0
+      // back (once Ship has run back out itself). Under fill() it runs as far as it's been let.
+      const letTo = !fill || fill.pieces < 3 ? 0 : fill.built >= 1 ? BUILD_FULL : fill.built > 0 ? BUILD_JOIN + fill.built * BUILD_WEEKS * BUILD_WEEK : 0
       if (still) state.buildT = fill && state.target < 2.5 ? letTo : state.at >= 2 ? BUILD_FULL : 0
       else if (state.target >= 2.5) {
         // Under fill() the pieces may still be on their way (sent with the scene off screen): it waits for them.
