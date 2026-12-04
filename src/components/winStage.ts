@@ -98,8 +98,6 @@ void main() {
 interface Tile {
   media: HTMLElement
   item: Element
-  /** 1 in the left column, -1 in the right: the way toward the centre. */
-  side: number
   texture: WebGLTexture | null
   width: number
   height: number
@@ -245,7 +243,6 @@ export function mountWinStage(sheet: HTMLElement, canvas: HTMLCanvasElement): ()
   const tiles: Tile[] = [...sheet.querySelectorAll<HTMLElement>('[data-side]')].map((media) => ({
     media,
     item: media.closest('[data-entrance]') ?? media,
-    side: media.dataset.side === 'left' ? 1 : -1,
     texture: null,
     width: 1,
     height: 1,
@@ -349,8 +346,10 @@ export function mountWinStage(sheet: HTMLElement, canvas: HTMLCanvasElement): ()
       gl.uniform4f(u.box, box.left, box.top, box.width, box.height)
       gl.uniform2f(u.size, box.width, box.height)
       gl.uniform2f(u.pictureSize, tile.width, tile.height)
-      gl.uniform2f(u.offset, tile.side * SWING_OFFSET * view.width * swing, 0)
-      gl.uniform1f(u.turn, ((-tile.side * SWING_DEGREES * Math.PI) / 180) * swing)
+      // Read each frame: the grid can change its columns, and with them the side a tile is on.
+      const side = tile.media.dataset.side === 'left' ? 1 : -1
+      gl.uniform2f(u.offset, side * SWING_OFFSET * view.width * swing, 0)
+      gl.uniform1f(u.turn, ((-side * SWING_DEGREES * Math.PI) / 180) * swing)
       gl.uniform2f(u.shift, tile.x, tile.y)
       gl.uniform1f(u.frame, frame)
       gl.uniform1f(u.scale, tile.scale)

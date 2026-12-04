@@ -193,28 +193,3 @@
   font-size: 14px;
   font-weight: 500;
 }
-
-/* Two groups side by side, a rule above each; they stack on phones. */
-.pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: calc(var(--cell) * 2) calc(var(--cell) * 6);
-  margin: calc(var(--cell) * 3) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.pair > li {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  padding-top: calc(var(--cell) * 1.5);
-  border-top: 1px solid var(--rule);
-}
-
-@media (max-width: 680px) {
-  .pair {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}

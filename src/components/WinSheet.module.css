@@ -73,22 +73,12 @@
   line-height: 0.95;
 }
 
-/* The lede and, on the landing, the way to every win under it. */
-.headAside {
-  display: grid;
+/* On the landing, the way to every win: top right, level with the top of the title's letters. */
+.all {
   flex: none;
-  justify-items: start;
-  gap: 12px;
-  width: 300px;
-  max-width: 100%;
-}
-
-.lede {
-  margin: 0;
-  color: var(--ink-soft);
+  align-self: flex-start;
+  margin-top: calc(var(--title-size, clamp(36px, 5vw, 112px)) * 0.14);
   font-size: 15px;
-  line-height: 1.5;
-  text-wrap: pretty;
 }
 
 /* ---- Grid and tile ---- */
@@ -288,10 +278,6 @@
     font-size: 15vw;
   }
 
-  .headAside {
-    margin: 3em 0;
-  }
-
   .allRow {
     margin-top: calc(4em - 12px);
   }
@@ -446,10 +432,11 @@
   padding: var(--section-y, calc(var(--cell) * 5)) var(--gutter);
 }
 
-/* The heading as every section on the landing has it (landing.module.css .sectionHead). */
+/* The heading as every section on the landing has it (landing.module.css .sectionHead), but the
+   way to every win stays across from the title at every width, never wrapping under it. */
 .latest .head {
-  flex-wrap: wrap;
-  gap: 20px clamp(32px, 6vw, 120px);
+  flex-wrap: nowrap;
+  gap: 16px clamp(32px, 6vw, 120px);
   margin-bottom: var(--head-gap, calc(var(--cell) * 3));
 }
 
@@ -458,16 +445,6 @@
   padding-top: 0;
   font-size: var(--title-size, clamp(36px, 5vw, 112px));
   letter-spacing: -0.04em;
-}
-
-.latest .headAside {
-  gap: 14px;
-  width: min(100%, 24em);
-  font-size: var(--lede-size, 16px);
-}
-
-.latest .lede {
-  font-size: inherit;
 }
 
 .latest .grid {
@@ -502,13 +479,8 @@
     min-height: 0;
   }
 
-  /* The heading stacks as the landing's other headings do on a phone (landing.module.css
-     .sectionHead): the lede a short step under the title, not the /wins sheet's wide margins. */
+  /* On a phone too, the title and the way to every win share a line. */
   .latest .head {
     display: flex;
-  }
-
-  .latest .headAside {
-    margin: 0;
   }
 }

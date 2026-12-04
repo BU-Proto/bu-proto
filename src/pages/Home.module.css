@@ -1,7 +1,7 @@
 /*
  * The home page below the hero. One dark ground, harbor, from the hero to the ask: the field
- * drains into it through its own characters, the plain harbor under the ways in takes on a frozen
- * texture of the field under the rhythm and the record, and the field fills back in for the ask.
+ * drains into it through its own characters, the plain harbor under the ways in and the rhythm
+ * takes on a frozen texture of the field at the latest wins, and the field fills back in for the ask.
  * The only seams are those two, both drawn in glyphs. Only the last section sits on the live
  * field, so only it marks text for the field to clear around.
  */
@@ -75,6 +75,20 @@
   display: grid;
   align-content: start;
   gap: var(--head-gap);
+}
+
+/* The title and the way to every hackathon share a line at every width, the link level with the
+   top of the title's letters. */
+.applyHead {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: 16px clamp(32px, 6vw, 120px);
+}
+
+.applyAll {
+  flex: none;
+  margin-top: calc(var(--title-size, clamp(44px, 5.4vw, 120px)) * 0.14);
+  font-size: 15px;
 }
 
 /* In the page column. The wins' sheet over it ends in a section's room, so it starts there. */
@@ -153,8 +167,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Its last day: the word, a size down so it keeps to the column. */
+/* Its last day: the word, a size down so it keeps to the column, but as tall as a number, so the
+   names along the row stay level. The word is three quarters a number's size, so the quarter left
+   over (0.225 of a number's 0.9 line) goes above it. */
 .countdown[data-today] {
+  padding-top: 0.3em;
   font-size: clamp(48px, 4.2vw, 96px);
 }
 
@@ -201,7 +218,7 @@
   text-underline-offset: 5px;
 }
 
-/* ---- Harbor, textured: the rhythm, the record and the names we build with ------------------- */
+/* ---- Harbor, plain then textured: the rhythm, the record and the names we build with -------- */
 
 .inkTextured {
   /* Just tall enough for the light to rise through, so the ask comes straight after it. */
@@ -212,18 +229,23 @@
   padding-bottom: clamp(40px, 6vh, 72px);
 }
 
-/* The frozen field texture, eased in over the rhythm's title so it never starts on a line. Behind
-   the content (the band isolates it), above the ink. Its glyphs are cut from the field's own sweep,
-   so the field freezes with its colour still in it, faint enough that copy reads over any of it. */
+/* The frozen field texture. Not under the rhythm, which stands on plain harbor: it eases in over
+   the end of the orbit, whole by the latest wins' heading, so it never starts on a line, and runs
+   on to the foot of the band. Home measures the two marks (useTextureStart): --texture-full, where
+   it is whole, and --texture-floor, the top of the record, above which it never starts. Until they
+   land the layer has no height, so nothing shows behind the rhythm first. Behind the content (the
+   band isolates it), above the ink. Its glyphs are cut from the field's own sweep, so the field
+   freezes with its colour still in it, faint enough that copy reads over any of it. */
 .inkTextured::before {
+  --fade: clamp(300px, 48vh, 480px);
   content: '';
   position: absolute;
-  inset: 0;
+  inset: max(var(--texture-floor, 100%), var(--texture-full, 100%) - var(--fade)) 0 0;
   z-index: -1;
   background: var(--field-sweep);
   opacity: 0.3;
-  -webkit-mask-image: var(--texture-mask), linear-gradient(transparent, #000 480px);
-  mask-image: var(--texture-mask), linear-gradient(transparent, #000 480px);
+  -webkit-mask-image: var(--texture-mask), linear-gradient(transparent, #000 var(--fade));
+  mask-image: var(--texture-mask), linear-gradient(transparent, #000 var(--fade));
   -webkit-mask-size: 595px 400px, 100% 100%;
   mask-size: 595px 400px, 100% 100%;
   -webkit-mask-repeat: repeat, no-repeat;
@@ -342,6 +364,7 @@
   }
 
   .countdown[data-today] {
+    padding-top: calc((56px - 44px) * 0.9);
     font-size: 44px;
   }
 

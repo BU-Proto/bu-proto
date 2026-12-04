@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router'
 import type { Win } from '../../shared/api'
 import { WIN_SHEET, WINS_EMPTY } from '../content/wins'
@@ -13,8 +13,8 @@ import styles from './WinSheet.module.css'
 const after = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
 
 /**
- * The heading, its words rising into place, with the lede settling in beside it. On the landing
- * the way to every win sits under the lede, as "All events" sits by Next up.
+ * The heading, its words rising into place. On the landing the way to every win sits across from
+ * it, top right, as "All events" sits by Next up.
  */
 function Head({ id, allWins = false }: { id: string; allWins?: boolean }) {
   return (
@@ -22,27 +22,52 @@ function Head({ id, allWins = false }: { id: string; allWins?: boolean }) {
       <h2 id={id} className={styles.title} data-reveal="words">
         <RevealWords text={WIN_SHEET.title} />
       </h2>
-      <div className={styles.headAside} data-reveal="rise" style={after(220)}>
-        <p className={styles.lede}>{WIN_SHEET.lede}</p>
-        {allWins && (
+      {allWins && (
+        <div className={styles.all} data-reveal="rise" style={after(220)}>
           <Link className={ui.textLink} to="/wins">
             {WIN_SHEET.allWins}
           </Link>
-        )}
-      </div>
+        </div>
+      )}
     </header>
   )
 }
 
-/** Two columns of tiles, one on phones. */
+/** How many columns the grid is drawing now: three on the landing, two on /wins, one on phones. */
+function useColumns(grid: RefObject<HTMLElement | null>) {
+  const [columns, setColumns] = useState(2)
+  useLayoutEffect(() => {
+    const node = grid.current
+    if (!node) return
+    const count = () => setColumns(Math.max(1, getComputedStyle(node).gridTemplateColumns.split(' ').length))
+    count()
+    const sizes = new ResizeObserver(count)
+    sizes.observe(node)
+    return () => sizes.disconnect()
+  }, [grid])
+  return columns
+}
+
+/**
+ * The side a tile's media comes in from, by the column it really sits in: the first column from
+ * the left, the others from the right, so every row moves the same way. In one column they take
+ * turns. (By its place in the list alone, a three-column row's first tile could swing the other
+ * way from the tile above it.)
+ */
+const sideOf = (index: number, columns: number) =>
+  columns === 1 ? (index % 2 ? 'right' : 'left') : index % columns === 0 ? 'left' : 'right'
+
+/** The tiles, in as many columns as the sheet sets: three on the landing, two on /wins, one on phones. */
 export function WinGrid({ wins, details = false }: { wins: readonly Win[]; details?: boolean }) {
+  const grid = useRef<HTMLOListElement>(null)
+  const columns = useColumns(grid)
   return (
-    <ol className={styles.grid}>
+    <ol ref={grid} className={styles.grid}>
       {wins.map((win, index) => (
         <WinTile
           key={win.id}
           win={win}
-          side={index % 2 ? 'right' : 'left'}
+          side={sideOf(index, columns)}
           details={details}
           eager={details && index < 2}
           order={index % 3}

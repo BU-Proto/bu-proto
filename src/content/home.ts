@@ -157,7 +157,6 @@ export const NEXT_UP = {
   title: 'Next up',
   applyBy: 'Apply by',
   /** Beside the heading: what the rows are, and the order they're in. */
-  applyLede: 'Hackathons taking applications now, soonest deadline first.',
   allHackathons: 'Every hackathon',
   closes: 'Closes',
   /** In the days-left column on a deadline's last day, in place of "0 days". */
@@ -187,20 +186,3 @@ export const JOIN_CTA: {
   footnote: ['* Build night,', 'every week'],
   cta: { label: 'Join Proto', href: '/join' },
 }
-
-/** The two groups, offered side by side after the semester's journey: a name, one line, a link. */
-export const GROUP_WAYS = {
-  title: 'Two groups to join',
-  ways: [
-    {
-      name: 'Engineering',
-      line: 'Build with code and hardware, from a first project to your tenth hackathon.',
-      link: { label: 'See Engineering', href: '/engineering' },
-    },
-    {
-      name: 'Business',
-      line: 'Pitch, find customers and raise money. No business background needed.',
-      link: { label: 'See Business', href: '/business' },
-    },
-  ],
-} as const

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type CSSProperties, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, type CSSProperties, type RefObject } from 'react'
 import { Link, useLoaderData, useOutletContext } from 'react-router'
 import { newestWins } from '../components/accolade'
 import { DawnEdge } from '../components/DawnEdge'
@@ -19,7 +19,6 @@ import { LatestWins } from '../components/WinSheet'
 import { WaysIn } from '../components/WaysIn'
 import type { LayoutOutlet } from '../components/Layout'
 import {
-  GROUP_WAYS,
   HERO_COPY,
   HOME_EMPTY,
   HOME_LEAD,
@@ -45,10 +44,41 @@ const after = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
 /** Each deadline's colour, in turn across the row, as the events take them down their line. */
 const DEADLINE_HUES = ['sky', 'iris', 'rose'] as const
 
+/** The latest wins' heading: it names the record, and the band's texture is whole by the time it starts. */
+const LATEST_WINS_ID = 'latest-wins'
+
+/**
+ * Where the last band's frozen texture comes in. The rhythm stands on plain harbor; the texture
+ * eases in over the end of the orbit and is whole by the latest wins' heading, or with no wins yet
+ * by the end of the record. Both marks are measured down the band and handed to the stylesheet,
+ * which draws no texture until they land and never lets it start above the record (see
+ * .inkTextured::before). Kept in step as the page above grows: pictures, fonts, a resize.
+ */
+function useTextureStart(bandRef: RefObject<HTMLElement | null>, recordRef: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const band = bandRef.current
+    const record = recordRef.current
+    if (!band || !record) return
+    const place = () => {
+      const heading = record.querySelector<HTMLElement>(`#${LATEST_WINS_ID}`)
+      // Layout offsets, not boxes on screen, so a heading still rising into place measures the same.
+      let full = heading ? 0 : record.offsetTop + record.offsetHeight
+      for (let el = heading; el && el !== band; el = el.offsetParent as HTMLElement | null) full += el.offsetTop
+      band.style.setProperty('--texture-floor', `${record.offsetTop}px`)
+      band.style.setProperty('--texture-full', `${full}px`)
+    }
+    place()
+    const sizes = new ResizeObserver(place)
+    sizes.observe(band)
+    sizes.observe(record)
+    return () => sizes.disconnect()
+  }, [bandRef, recordRef])
+}
+
 /**
  * The landing. The hero keeps the field; below it the field drains into one long harbor ground,
- * which takes on a frozen texture of the field partway down and fills back up with the live field
- * for the ask. Each section has one job: the ways in, the rhythm and its next beat, the record.
+ * which takes on a frozen texture of the field at the latest wins and fills back up with the live
+ * field for the ask. Each section has one job: the ways in, the rhythm and its next beat, the record.
  */
 /**
  * The field rises back up for the ask in a shape of its own: dawn, light coming up from the foot
@@ -100,6 +130,9 @@ export function Home() {
   const revealRef = useReveal<HTMLDivElement>()
   useWheelEasing()
   useClosingShape(revealRef)
+  const bandRef = useRef<HTMLDivElement>(null)
+  const recordRef = useRef<HTMLElement>(null)
+  useTextureStart(bandRef, recordRef)
 
   return (
     <>
@@ -119,40 +152,18 @@ export function Home() {
             </p>
           </div>
         </div>
-        {/* The three ways in, what's on, how it goes from showing up to shipping, then the two
-            groups to join. */}
+        {/* The three ways in, what's on, and how it goes from showing up to shipping. */}
         <WaysIn />
         {/* What's on: the nights coming up, on one line down the page, lit as it's read. */}
         <EventLine events={events} nextId={nextEvent?.id} />
         <JourneyScene />
-        {/* The two groups, side by side under the landing's heading: a name, one line and a way to
-            its page. */}
-        <section className={lui.proc} aria-labelledby="groups">
-          <div className={lui.wrap}>
-            <header className={lui.sectionHead}>
-              <h2 id="groups" className={lui.sectionTitle} data-reveal="words">
-                <RevealWords text={GROUP_WAYS.title} />
-              </h2>
-            </header>
-            <ul className={lui.pair}>
-              {GROUP_WAYS.ways.map((way, index) => (
-                <li key={way.name} data-reveal="rise" style={after(index * 90)}>
-                  <h3 className={lui.stepTitle}>{way.name}</h3>
-                  <p className={lui.stepText}>{way.line}</p>
-                  <Link className={ui.textLink} to={way.link.href}>
-                    {way.link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
       </div>
 
-      {/* Harbor still, now with the field frozen into it: the rhythm, then the record and the
-          deadlines to apply by. The field comes back by degrees: plain harbor, its texture, then the
-          field. */}
+      {/* Harbor still: the rhythm on plain harbor, then the record, where the field freezes into the
+          ground just ahead of the latest wins (see useTextureStart), and the deadlines to apply by.
+          The field comes back by degrees: plain harbor, its texture, then the field. */}
       <div
+        ref={bandRef}
         className={`${styles.bleed} ${styles.ink} ${styles.inkTextured}`}
         style={
           {
@@ -175,25 +186,25 @@ export function Home() {
         </section>
 
         {/* The record: the newest wins as a gallery of tiles (the running tally is on /wins). */}
-        <section className={styles.wins} data-hue="rose" aria-labelledby="latest-wins">
+        <section ref={recordRef} className={styles.wins} data-hue="rose" aria-labelledby={LATEST_WINS_ID}>
           {latest.length === 0 ? (
             <div className={styles.tally}>
               <p className={`${lui.wrap} ${lui.body}`}>{WINS_EMPTY}</p>
             </div>
           ) : (
-            <LatestWins wins={latest} id="latest-wins" />
+            <LatestWins wins={latest} id={LATEST_WINS_ID} />
           )}
         </section>
 
         {/* Under the wins, the next ones to go for: the hackathons' deadlines, a section of its own
             with the page's heading so nobody scrolls past it, each deadline in its own colour. */}
         <section className={`${styles.applyBy} ${styles.applyRow}`} aria-labelledby="apply-by">
-          <header className={lui.sectionHead}>
+          {/* The way to every hackathon top right, across from the title, as "All wins" sits above. */}
+          <header className={`${lui.sectionHead} ${styles.applyHead}`}>
             <h2 id="apply-by" className={lui.sectionTitle} data-reveal="words">
               <RevealWords text={NEXT_UP.applyBy} />
             </h2>
-            <div className={lui.sectionAside} data-reveal="rise" style={after(220)}>
-              <p className={lui.sectionLede}>{NEXT_UP.applyLede}</p>
+            <div className={styles.applyAll} data-reveal="rise" style={after(220)}>
               <Link className={ui.textLink} to="/hackathons">
                 {NEXT_UP.allHackathons}
               </Link>
