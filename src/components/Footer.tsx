@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router'
 import { CONTACT_EMAIL, LEGAL_LINKS } from '../content/legal'
-import { BRAND, FOOTER, PROTO_LINKEDIN } from '../content/site'
+import { BRAND, FOOTER, PROTO_INSTAGRAM, PROTO_LINKEDIN } from '../content/site'
 import styles from './Footer.module.css'
 
 /**
@@ -54,6 +54,13 @@ export function Footer() {
               <li>
                 <a href={PROTO_LINKEDIN} target="_blank" rel="noreferrer" data-fog-clear>
                   LinkedIn <span aria-hidden="true">↗</span>
+                </a>
+              </li>
+            )}
+            {PROTO_INSTAGRAM && (
+              <li>
+                <a href={PROTO_INSTAGRAM} target="_blank" rel="noreferrer" data-fog-clear>
+                  Instagram <span aria-hidden="true">↗</span>
                 </a>
               </li>
             )}

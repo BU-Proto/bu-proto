@@ -103,10 +103,12 @@ export const SCHEDULE: { location: string; slots: readonly ScheduleSlot[] } & Sa
 }
 
 /**
- * Proto's LinkedIn page. Paste the full URL here (e.g. 'https://www.linkedin.com/company/…')
- * once the page exists; while it's null, the board page and the footer leave the link out.
+ * Proto's LinkedIn page. While it's null, the board page and the footer leave the link out.
  */
-export const PROTO_LINKEDIN: string | null = null
+export const PROTO_LINKEDIN: string | null = 'https://linkedin.com/company/proto-boston'
+
+/** Proto's Instagram. While it's null, the footer leaves the link out. */
+export const PROTO_INSTAGRAM: string | null = 'https://instagram.com/protoboston'
 
 export interface FooterGroup {
   title: string
