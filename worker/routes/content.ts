@@ -2,6 +2,7 @@ import { Hono, type Context } from 'hono'
 import { CONTENT_INPUTS, type ResourceSpec, type Rsvp } from '../../shared/api'
 import { NAME_FIELDS, slugOf, type NamedResource } from '../../shared/slug'
 import { adminSelect, inputToColumns, PUBLIC_ROWS, rowToItem, specFor, type DbRow, type Item } from '../lib/content'
+import { eventsFeed } from '../lib/eventsFeed'
 import { ApiError, idParam, readBody } from '../lib/http'
 import type { AppEnv } from '../types'
 import { guardRoleChange } from './team'
@@ -46,6 +47,16 @@ async function assertOwnName(c: Context<AppEnv>, resource: NamedResource, input:
     })
   }
 }
+
+// Every public event as one iCalendar feed, for calendars to subscribe to. Same rows as /events.
+app.get('/api/events.ics', async (c) => {
+  const body = await eventsFeed(c.env.DB, new URL(c.req.url).origin, PUBLIC_ROWS)
+  return c.body(body, 200, {
+    'Content-Type': 'text/calendar; charset=utf-8',
+    'Content-Disposition': 'inline; filename="proto-events.ics"',
+    'Cache-Control': 'public, max-age=300',
+  })
+})
 
 // Public site: published rows only. no-store so an edit in the portal shows up on the next load.
 app.get('/api/content/:resource', async (c) => {

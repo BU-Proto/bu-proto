@@ -1,8 +1,8 @@
-// An .ics file for "Add to calendar", built in the browser from an event's date, time and place.
-// Times are Boston times; the file carries the America/New_York zone so any calendar app reads
-// them right wherever the visitor is.
+// iCalendar for events: one event's .ics file for "Add to calendar" (built in the browser), and the
+// feed of every public event at /api/events.ics (built by the Worker). Times are Boston times; the
+// file carries the America/New_York zone so any calendar app reads them right wherever it is.
 
-import type { ProtoEvent } from '../../shared/api'
+import type { ProtoEvent } from './api'
 
 interface Clock {
   hour: number
@@ -106,12 +106,23 @@ const NEW_YORK = [
   'END:VTIMEZONE',
 ]
 
-type CalendarEvent = Pick<ProtoEvent, 'id' | 'title' | 'date' | 'time' | 'place' | 'text'>
+type CalendarEvent = Pick<ProtoEvent, 'id' | 'title' | 'date' | 'time' | 'place' | 'text'> & {
+  /** When the row last changed, as D1 keeps it ("2026-12-06 18:45:00", UTC). */
+  updatedAt?: string
+}
 
-/** The event as an iCalendar file. `url` is its page, put in the description and the URL field. */
-export function eventToIcs(event: CalendarEvent, url: string, now = new Date()): string {
+const utcStamp = (date: Date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+
+/** "2026-12-06 18:45:00" (UTC, as D1 keeps it) as an iCalendar UTC time, or null if unreadable. */
+function rowStamp(value: string | undefined): string | null {
+  if (!value) return null
+  const date = new Date(`${value.replace(' ', 'T')}Z`)
+  return Number.isNaN(date.getTime()) ? null : utcStamp(date)
+}
+
+/** One VEVENT, and whether it has a clock time (and so needs the New York zone). */
+function vevent(event: CalendarEvent, url: string, stamp: string): { lines: string[]; timed: boolean } {
   const range = parseTimeRange(event.time)
-  const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
   const local = (day: string, clock: Clock) => `${compactDay(day)}T${pad(clock.hour)}${pad(clock.minute)}00`
 
   const when: string[] = []
@@ -129,26 +140,55 @@ export function eventToIcs(event: CalendarEvent, url: string, now = new Date()):
     when.push(`DTEND;VALUE=DATE:${compactDay(addDays(event.date, 1))}`)
   }
 
+  const modified = rowStamp(event.updatedAt)
   const description = [event.text?.trim(), event.time && !range ? event.time : '', url].filter(Boolean).join('\n\n')
   const lines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Proto//Events//EN',
-    'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
-    ...(range ? NEW_YORK : []),
     'BEGIN:VEVENT',
+    // The same UID every time, so a calendar updates the event it already has instead of adding another.
     `UID:event-${event.id}@bu-proto`,
     `DTSTAMP:${stamp}`,
+    ...(modified ? [`LAST-MODIFIED:${modified}`] : []),
     ...when,
     `SUMMARY:${escapeText(event.title)}`,
     `LOCATION:${escapeText(event.place)}`,
     `DESCRIPTION:${escapeText(description)}`,
     `URL:${url}`,
     'END:VEVENT',
+  ]
+  return { lines, timed: Boolean(range) }
+}
+
+function calendar(header: string[], events: { lines: string[]; timed: boolean }[]): string {
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Proto//Events//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    ...header,
+    ...(events.some((event) => event.timed) ? NEW_YORK : []),
+    ...events.flatMap((event) => event.lines),
     'END:VCALENDAR',
   ]
   return lines.map(fold).join('\r\n') + '\r\n'
+}
+
+/** The event as an iCalendar file. `url` is its page, put in the description and the URL field. */
+export function eventToIcs(event: CalendarEvent, url: string, now = new Date()): string {
+  return calendar([], [vevent(event, url, utcStamp(now))])
+}
+
+/**
+ * Every public event in one calendar, for /api/events.ics. A calendar subscribed to it gets new
+ * events, edits (same UID) and removals (an event unpublished or deleted is no longer in it).
+ * `urlFor` gives each event's page.
+ */
+export function eventsToIcs(events: readonly CalendarEvent[], urlFor: (event: CalendarEvent) => string, now = new Date()): string {
+  const stamp = utcStamp(now)
+  return calendar(
+    ['X-WR-CALNAME:Proto events', 'X-WR-TIMEZONE:America/New_York', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H'],
+    events.map((event) => vevent(event, urlFor(event), stamp)),
+  )
 }
 
 /** A file name from the title: "why-hackathons.ics". */

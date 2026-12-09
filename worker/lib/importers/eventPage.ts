@@ -173,7 +173,7 @@ const dayAfter = (iso: string) => {
 
 /**
  * "6:30–8:30 PM", "11:00 AM–1:00 PM", "7:00 PM" with no end. An end on a later day is noted
- * after the clock, "10:00 PM–2:00 AM (ends Nov 12)", which src/lib/calendar.ts still reads.
+ * after the clock, "10:00 PM–2:00 AM (ends Nov 12)", which shared/calendar.ts still reads.
  * Midnight exactly counts as the same night.
  */
 export function formatTime(start: Moment, end: Moment | null): string {
