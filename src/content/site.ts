@@ -36,7 +36,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     children: [
       { label: 'What we offer', to: '/about#offer', line: 'Build nights, hackathon trips and firesides' },
       { label: 'The board', to: '/board', line: 'Who runs Proto, and the open seats' },
-      { label: 'Roles', to: '/roles', line: 'The seats we’re filling, and how to apply' },
+      { label: 'Roles', to: '/roles', line: 'The roles open now, and how to apply' },
       { label: 'Founders Circle', to: '/founders', line: 'By application, for founders already building' },
     ],
   },
