@@ -9,6 +9,16 @@ export const HERO_COPY = {
 } as const
 
 /**
+ * Under the globe the opening grows into: it opens on Boston and flies to where the next trips go,
+ * so this says the two halves of that, the room at home and going together.
+ */
+export const GLOBE_COPY = {
+  title: HERO_COPY.tab,
+  body: 'We build together in Boston every week, and go to hackathons at other schools as a group.',
+  link: { label: 'Where we’re headed', href: '/hackathons' } satisfies Link,
+} as const
+
+/**
  * The lead under the hero, in two voices: the first sentence in full ink, the rest softer. It says
  * who Proto is for by where they are with what they're making: someone with an idea who wants to
  * learn how to build it, and someone already building.

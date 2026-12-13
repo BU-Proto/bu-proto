@@ -1,5 +1,27 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Link } from 'react-router'
+import { GLOBE_COPY } from '../content/home'
 import { reducedMotion } from '../lib/useInView'
+import {
+  along,
+  BEATS,
+  frameOf,
+  GLOBE_CELL,
+  globePose,
+  gridOf,
+  planStops,
+  seamHeight,
+  seamPaint,
+  STORY_SCREENS,
+  sway,
+  viewOf,
+  type GlobeFrame,
+  type GlobeLayout,
+  type GlobePose,
+  type Grid,
+  type Point,
+  type Trip,
+} from '../lib/pixelGlobe'
 import {
   ARRIVED_MS,
   buildScene,
@@ -18,9 +40,26 @@ import {
   type Scene,
   type Sky,
 } from '../lib/pixelHero'
+import { SampleTag } from './SampleTag'
 import styles from './PixelHero.module.css'
 
 const NAME = 'Proto'
+
+/** Screens of scroll the opening holds for, before the story: the drain, the swap, the landing. */
+const HOLD_SCREENS = 0.8
+/** The share of the whole hold that is the opening's; the rest is the globe's. */
+const OPENING_SHARE = HOLD_SCREENS / (HOLD_SCREENS + STORY_SCREENS)
+
+/** The route's line, its casing, the pins: harbor on a paper casing, so it reads over land and sea. */
+const MARK_INK = '#000'
+const MARK_CASING = '#e3eaf0'
+
+/** Today, on the reader's own calendar, as the hackathons' dates are written. */
+function today() {
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
 
 /**
  * The name one letter to a part, each with the little square that pops in ahead of it, on
@@ -69,6 +108,64 @@ function fill(context: CanvasRenderingContext2D, paint: Paint, fills: (string | 
   }
 }
 
+/**
+ * The route and its pins over the globe's cells: the route flown so far, each pin a square with a
+ * hole, and the traveller's shadow on the ground under it.
+ */
+function drawMarks(context: CanvasRenderingContext2D, frame: GlobeFrame, now: GlobePose, cell: number, dpr: number) {
+  context.setTransform(dpr, 0, 0, dpr, 0, 0)
+  const width = Math.max(2, Math.round(cell * 0.2))
+  const trace = (points: Point[]) => {
+    context.beginPath()
+    let on = false
+    for (const p of points) {
+      if (!p.seen) {
+        on = false
+        continue
+      }
+      if (on) context.lineTo(p.x, p.y)
+      else context.moveTo(p.x, p.y)
+      on = true
+    }
+    context.stroke()
+  }
+  context.lineCap = 'butt'
+  context.lineJoin = 'round'
+  for (const [ink, size] of [
+    [MARK_CASING, width * 3],
+    [MARK_INK, width],
+  ] as const) {
+    context.strokeStyle = ink
+    context.lineWidth = size
+    trace(frame.flown)
+  }
+
+  const on = (v: number) => Math.round(v * dpr) / dpr
+  const square = (x: number, y: number, side: number, ink: string) => {
+    context.fillStyle = ink
+    context.fillRect(on(x - side / 2), on(y - side / 2), on(side), on(side))
+  }
+  frame.pins.forEach((pin, i) => {
+    const shown = now.shown[i] ?? 0
+    if (!pin.seen || shown <= 0) return
+    const grow = 0.6 + 0.4 * (1 - (1 - shown) ** 3)
+    context.globalAlpha = shown
+    square(pin.x, pin.y, (cell + width * 2) * grow, MARK_CASING)
+    square(pin.x, pin.y, cell * grow, MARK_INK)
+    square(pin.x, pin.y, (cell / 2) * grow, MARK_CASING)
+  })
+  const shadow = frame.shadow
+  if (shadow.seen && (now.shown[0] ?? 0) > 0) {
+    context.globalAlpha = 0.35 * (now.shown[0] ?? 0)
+    context.fillStyle = MARK_INK
+    context.beginPath()
+    context.ellipse(shadow.x, shadow.y, cell * 0.9, cell * 0.35, 0, 0, Math.PI * 2)
+    context.fill()
+  }
+  context.globalAlpha = 1
+  context.setTransform(1, 0, 0, 1, 0, 0)
+}
+
 /** The marks' tile, drawn once at 12 px a cell with 3 px checkers, as an image for the stylesheet. */
 function seedImage() {
   const canvas = document.createElement('canvas')
@@ -92,27 +189,52 @@ function seedImage() {
  * holds the screen while the name's letters lift away and the sky drains from its far corners, in
  * hard steps, into a tile hidden in the window behind the name; the tile closes in from its edge
  * until it's whole. Then "Proto" comes back a letter at a time, and the tile flies on an arc into
- * the square after it, and the page lets go.
+ * the square after it.
  *
- * The geometry and timing are all in lib/pixelHero; this measures, reads the scroll and paints.
- * Under reduced motion there's no hold and no sky: the landed name shows at once.
+ * Held on, the name fades and the tile grows into a globe (lib/pixelGlobe) that fills the screen,
+ * close in on Boston; the route flies out to the next trips as it draws back to a small globe on a
+ * field of its own sea, the copy comes up under it, and the page lets go through a bank of cloud
+ * back down to harbor.
+ *
+ * The geometry and timing are all in lib/pixelHero and lib/pixelGlobe; this measures, reads the
+ * scroll and paints. Under reduced motion nothing is held: the landed name, then the finished
+ * globe, a screen each.
  */
-export function PixelHero() {
+export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
   const stickyRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
   const slotRef = useRef<HTMLSpanElement>(null)
+  const ballRef = useRef<HTMLDivElement>(null)
+  const globeRef = useRef<HTMLCanvasElement>(null)
+  const travellerRef = useRef<HTMLSpanElement>(null)
+  const chipsRef = useRef<HTMLUListElement>(null)
+  const storyRef = useRef<HTMLDivElement>(null)
+  const orbitRef = useRef<HTMLSpanElement>(null)
+  const seamRef = useRef<HTMLCanvasElement>(null)
   // Read once, on the first render, so the markup and the drawing agree for the page's life.
   const [still] = useState(() => typeof window !== 'undefined' && reducedMotion())
+  const stops = useMemo(() => planStops(trips, today()), [trips])
 
   useEffect(() => {
     const sticky = stickyRef.current
-    const stage = sticky?.parentElement
+    const track = sticky?.parentElement
     const canvas = canvasRef.current
     const title = titleRef.current
     const slot = slotRef.current
+    const ball = ballRef.current
+    const globe = globeRef.current
+    const traveller = travellerRef.current
+    const chipList = chipsRef.current
+    const story = storyRef.current
+    const orbit = orbitRef.current
+    const seam = seamRef.current
     const context = canvas?.getContext('2d')
-    if (!sticky || !stage || !canvas || !title || !slot || !context) return
+    const ink = globe?.getContext('2d')
+    const seamInk = seam?.getContext('2d')
+    if (!sticky || !track || !canvas || !title || !slot || !context) return
+    if (!ball || !globe || !traveller || !chipList || !story || !orbit || !seam || !ink || !seamInk) return
+    const chips = [...chipList.children] as HTMLElement[]
 
     const mounted = performance.now()
     // Everything the loop keeps between frames, in one place.
@@ -128,11 +250,26 @@ export function PixelHero() {
       /** The pending frame, if any: one at a time. */
       frame: 0,
       visible: true,
-      drifting: false,
+      seamVisible: false,
+      /** Something on screen moves with time: the clouds, the globe's sway, the seam. */
+      idle: false,
+      /** The opening's sky is up and on screen, so its clouds drift. */
+      skyLive: false,
       lastDrift: -Infinity,
+      /** The drift's tick, counted at DRIFT_FPS since the page opened. */
+      beat: 0,
       key: '',
       /** The screen density the drawing was made for, watched for a change. */
       density: null as MediaQueryList | null,
+      globe: null as GlobeLayout | null,
+      grid: null as Grid | null,
+      globeFills: [] as (string | CanvasPattern)[],
+      globeKey: '',
+      seamKey: '',
+      seamFills: [] as (string | CanvasPattern)[],
+      chipSizes: [] as { w: number; h: number }[],
+      /** How far the copy has come up, to know whether focus inside it needs the page moved. */
+      copy: 0,
     }
 
     const seed = seedImage()
@@ -165,16 +302,51 @@ export function PixelHero() {
       }
     }
 
+    /** The globe's screen: its grid, where it starts and rests, its fills, the chips' sizes, the seam. */
+    const measureGlobe = () => {
+      if (!run.scene) return
+      const width = ball.clientWidth
+      const height = ball.clientHeight
+      if (!width || !height) return
+      const cell = Number.parseFloat(getComputedStyle(ball).getPropertyValue('--globe-cell')) || GLOBE_CELL
+      globe.width = Math.round(width * run.dpr)
+      globe.height = Math.round(height * run.dpr)
+      const box = ball.getBoundingClientRect()
+      const scale = box.width / width || 1
+      // Between the top bar and the copy, the globe as big as fits, but no more than a share of
+      // the screen.
+      const top = (orbit.getBoundingClientRect().top - box.top) / scale
+      const bottom = (story.getBoundingClientRect().top - box.top) / scale - 32
+      const room = Math.max(0, bottom - top)
+      const r = Math.max(48, Math.min(height * 0.27, width * 0.34, room / 2))
+      run.globe = {
+        width,
+        height,
+        cell,
+        slot: run.scene.layout.slot,
+        rest: { cx: width / 2, cy: top + Math.max(room, r * 2) / 2, r },
+      }
+      run.grid = gridOf(width, height, cell)
+      const block = Math.max(1, Math.round(2 * run.dpr))
+      run.globeFills = fillsFor(ink, block)
+      run.chipSizes = chips.map((chip) => ({ w: chip.offsetWidth, h: chip.offsetHeight }))
+      seam.width = Math.round(width * run.dpr)
+      seam.height = Math.round(seamHeight(height, cell) * run.dpr)
+      seam.style.height = `${seamHeight(height, cell)}px`
+      run.seamFills = fillsFor(seamInk, block)
+      run.globeKey = run.seamKey = ''
+    }
+
     const measure = () => {
-      run.width = sticky.clientWidth
-      run.height = sticky.clientHeight
+      run.width = canvas.clientWidth
+      run.height = canvas.clientHeight
       if (!run.width || !run.height) return
-      const cell = Number.parseFloat(getComputedStyle(stage).getPropertyValue('--cell')) || CELL
+      const cell = Number.parseFloat(getComputedStyle(track).getPropertyValue('--cell')) || CELL
       run.dpr = window.devicePixelRatio || 1
       snapLetters()
       canvas.width = Math.round(run.width * run.dpr)
       canvas.height = Math.round(run.height * run.dpr)
-      const box = sticky.getBoundingClientRect()
+      const box = canvas.getBoundingClientRect()
       const scale = box.width / run.width || 1
       const rectOf = (el: Element): Rect => {
         const r = el.getBoundingClientRect()
@@ -192,14 +364,110 @@ export function PixelHero() {
       run.skyVersion++
       run.fills = fillsFor(context, Math.max(1, Math.round((cell / 10) * run.dpr)))
       run.key = ''
+      measureGlobe()
     }
 
+    /** How far down the hold the page is, 0 to 1, opening and story together. */
     const progressNow = () => {
       if (still) return 1
-      const outer = stage.getBoundingClientRect()
+      const outer = track.getBoundingClientRect()
       const inner = sticky.getBoundingClientRect()
       const travel = outer.height - inner.height
       return travel > 0 ? Math.min(1, Math.max(0, (inner.top - outer.top) / travel)) : 1
+    }
+
+    /** The chips beside their pins, and the traveller over its spot; hidden off the globe's face. */
+    const place = (frame: GlobeFrame | null, now: GlobePose | null) => {
+      const layout = run.globe
+      // Home first: each chip beside its pin on the right, else the left, else under whichever
+      // chip it would cover, so places next door to each other still read.
+      const taken: Rect[] = []
+      const clash = (r: Rect) => taken.find((o) => r.x < o.x + o.w && o.x < r.x + r.w && r.y < o.y + o.h && o.y < r.y + r.h)
+      chips.forEach((chip, i) => {
+        const pin = frame?.pins[i]
+        const shown = now?.shown[i] ?? 0
+        if (!layout || !pin || !pin.seen || shown <= 0) {
+          chip.style.opacity = '0'
+          return
+        }
+        const size = run.chipSizes[i] ?? { w: 0, h: 0 }
+        const gap = layout.cell * 1.1
+        const margin = 12
+        const fits = (x: number) => x >= margin && x + size.w <= layout.width - margin
+        const top = Math.min(layout.height - size.h - margin, Math.max(margin, pin.y - size.h / 2))
+        const sides = [pin.x + gap, pin.x - gap - size.w].filter(fits)
+        // Neither side has room on a narrow screen: keep it on, as close to the right side as fits.
+        const pushed = Math.max(margin, Math.min(pin.x + gap, layout.width - margin - size.w))
+        let right = sides.length === 0 || sides[0] === pin.x + gap
+        let box: Rect = { x: sides[0] ?? pushed, y: top, w: size.w, h: size.h }
+        for (const x of sides) {
+          const r = { ...box, x }
+          if (!clash(r)) {
+            box = r
+            right = x === pin.x + gap
+            break
+          }
+        }
+        for (let other = clash(box), n = 0; other && n < taken.length; other = clash(box), n++)
+          box = { ...box, y: other.y + other.h + 4 }
+        taken.push(box)
+        const { x, y } = box
+        const grow = 0.6 + 0.4 * (1 - (1 - shown) ** 3)
+        chip.style.opacity = String(shown)
+        chip.style.transformOrigin = right ? 'left center' : 'right center'
+        chip.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0) scale(${grow})`
+      })
+      const shown = now?.shown[0] ?? 0
+      const at = frame?.traveller
+      if (!at || !at.seen || shown <= 0) {
+        traveller.style.opacity = '0'
+        return
+      }
+      traveller.style.opacity = String(shown)
+      traveller.style.transform = `translate3d(${Math.round(at.x)}px, ${Math.round(at.y)}px, 0) translate(-50%, -100%)`
+    }
+
+    /** The story at `progress`, drawn if anything in it moved since the last frame. */
+    const drawGlobe = (progress: number) => {
+      const layout = run.globe
+      const grid = run.grid
+      if (!layout || !grid) return null
+      const now = globePose(layout, progress, stops.length - 1)
+      sticky.style.setProperty('--fade', String(now.fade))
+      sticky.style.setProperty('--copy', String(now.copy))
+      run.copy = now.copy
+      story.toggleAttribute('data-up', now.copy >= 0.5)
+      if (progress <= 0) {
+        if (run.globeKey !== 'none') {
+          ink.clearRect(0, 0, globe.width, globe.height)
+          place(null, null)
+          run.globeKey = 'none'
+        }
+        return now
+      }
+      const key = `${progress}|${run.beat}|${layout.width}|${layout.height}`
+      if (key === run.globeKey) return now
+      run.globeKey = key
+      const { ground } = along(stops, now.route)
+      const [dl, dp] = still ? [0, 0] : sway(run.beat / DRIFT_FPS)
+      const frame = frameOf(layout, grid, now, stops, viewOf([ground[0] + dl, ground[1] + dp]))
+      ink.clearRect(0, 0, globe.width, globe.height)
+      fill(ink, frame.paint, run.globeFills, run.dpr)
+      drawMarks(ink, frame, now, layout.cell, run.dpr)
+      place(frame, now)
+      return now
+    }
+
+    const drawSeam = () => {
+      const layout = run.globe
+      const grid = run.grid
+      if (!layout || !grid) return
+      const shift = still ? 0 : driftAt(layout.width, (run.beat * 1000) / DRIFT_FPS)
+      const key = `${shift}|${layout.width}|${layout.height}`
+      if (key === run.seamKey) return
+      run.seamKey = key
+      seamInk.clearRect(0, 0, seam.width, seam.height)
+      fill(seamInk, seamPaint(layout.width, layout.height, layout.cell, grid, shift), run.seamFills, run.dpr)
     }
 
     const tick = () => {
@@ -207,25 +475,39 @@ export function PixelHero() {
       if (!run.scene) return
       const now = performance.now()
       const ms = still ? Infinity : now - mounted
-      if (run.drifting && now - run.lastDrift >= 1000 / DRIFT_FPS) {
+      if (run.idle && now - run.lastDrift >= 1000 / DRIFT_FPS) {
         run.lastDrift = now
-        run.sky = skyAt(run.scene, driftAt(run.width, ms))
-        run.skyVersion++
+        run.beat = Math.floor((ms * DRIFT_FPS) / 1000)
+        if (run.skyLive) {
+          run.sky = skyAt(run.scene, driftAt(run.width, ms))
+          run.skyVersion++
+        }
       }
-      const at = pose(run.scene, progressNow(), ms)
-      const next = `${run.skyVersion}|${at.threshold}|${at.fe}|${at.at}|${at.box.x}|${at.box.y}|${at.box.size}`
+      const whole = progressNow()
+      const later = still ? 1 : Math.max(0, (whole - OPENING_SHARE) / (1 - OPENING_SHARE))
+      const at = pose(run.scene, still ? 1 : Math.min(1, whole / OPENING_SHARE), ms)
+      run.skyLive = run.visible && at.threshold > 0
+      const told = drawGlobe(later)
+      // Past the landing the tile grows with the globe, square round the disc, its cells turning.
+      // Held still, the two screens stand apart: the tile stays in the name, the globe below.
+      const disc = !still && told && later > 0 ? told.disc : null
+      const box = disc ? { x: disc.cx - disc.r, y: disc.cy - disc.r, size: disc.r * 2 } : at.box
+      const turn = disc ? told!.turn : 0
+      const next = `${run.skyVersion}|${at.threshold}|${at.fe}|${at.at}|${box.x}|${box.y}|${box.size}|${turn}`
       if (next !== run.key) {
         run.key = next
-        const { sky: skyPaint, tile } = compose(run.scene, run.sky, at)
+        const { sky: skyPaint, tile } = compose(run.scene, run.sky, { ...at, box }, turn)
         context.clearRect(0, 0, canvas.width, canvas.height)
         fill(context, skyPaint, run.fills, run.dpr)
         fill(context, tile, run.fills, run.dpr)
       }
+      if (run.seamVisible) drawSeam()
       sticky.style.setProperty('--out', String(at.out))
       sticky.toggleAttribute('data-swapped', at.swapped)
       sticky.toggleAttribute('data-landed', at.landed)
-      run.drifting = !still && run.visible && at.threshold > 0
-      if (ms < ARRIVED_MS || run.drifting) kick()
+      sticky.toggleAttribute('data-story', later > 0)
+      run.idle = !still && (run.skyLive || (run.visible && later > 0) || run.seamVisible)
+      if (ms < ARRIVED_MS || run.idle) kick()
     }
     const kick = () => {
       if (!run.frame) run.frame = requestAnimationFrame(tick)
@@ -240,16 +522,21 @@ export function PixelHero() {
     })
     sizes.observe(sticky)
     sizes.observe(title)
-    // The pixel face changes the name's size when it arrives.
+    sizes.observe(story)
+    // The pixel face changes the name's size when it arrives, and the copy's face its height.
     void document.fonts?.ready.then(() => {
       measure()
       kick()
     })
-    const sight = new IntersectionObserver(([entry]) => {
-      run.visible = entry?.isIntersecting ?? true
+    const sight = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.target === seam) run.seamVisible = entry.isIntersecting
+        else run.visible = entry.isIntersecting
+      }
       kick()
     })
     sight.observe(sticky)
+    sight.observe(seam)
     // A window dragged to a screen of another density keeps its size, so nothing above sees it:
     // watch the density itself, and draw again at the new one.
     const onDensity = () => {
@@ -265,9 +552,18 @@ export function PixelHero() {
     watchDensity()
     // In the capture phase, so a scroller anywhere up the page still moves it.
     const onScroll = () => {
-      if (run.visible) kick()
+      if (run.visible || run.seamVisible) kick()
     }
     document.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    // Tabbing into the copy before it has come up: take the page to where it's whole.
+    const onFocus = () => {
+      if (still || run.copy >= 1) return
+      const outer = track.getBoundingClientRect()
+      const travel = outer.height - sticky.offsetHeight
+      const share = OPENING_SHARE + (1 - OPENING_SHARE) * (BEATS.copy[1] + 0.02)
+      window.scrollTo({ top: window.scrollY + outer.top + travel * share, behavior: 'instant' })
+    }
+    story.addEventListener('focusin', onFocus)
 
     return () => {
       cancelAnimationFrame(run.frame)
@@ -275,25 +571,60 @@ export function PixelHero() {
       sight.disconnect()
       run.density?.removeEventListener('change', onDensity)
       document.removeEventListener('scroll', onScroll, { capture: true })
+      story.removeEventListener('focusin', onFocus)
     }
-  }, [still])
+  }, [still, stops])
 
   return (
-    <section className={styles.stage} data-still={still || undefined}>
-      <div ref={stickyRef} className={styles.sticky}>
-        <canvas ref={canvasRef} className={styles.sky} aria-hidden="true" />
-        <div className={styles.copy}>
-          <h1 ref={titleRef} className={styles.title} aria-label={NAME}>
-            <span className={styles.before} aria-hidden="true">
-              {letters(NAME)}
-            </span>
-            <span className={styles.after} aria-hidden="true">
-              {letters(NAME)}
-              <span ref={slotRef} className={styles.slot} />
-            </span>
-          </h1>
+    <section
+      className={styles.stage}
+      data-still={still || undefined}
+      style={{ '--hold': HOLD_SCREENS, '--story': STORY_SCREENS } as CSSProperties}
+    >
+      <div className={styles.track}>
+        <div ref={stickyRef} className={styles.sticky}>
+          <div ref={ballRef} className={styles.ball}>
+            <canvas ref={globeRef} className={styles.globe} aria-hidden="true" />
+            <span ref={travellerRef} className={styles.traveller} aria-hidden="true" />
+            <ul ref={chipsRef} className={styles.chips} aria-hidden="true">
+              {stops.map((stop) => (
+                <li key={stop.at.join()} className={styles.chip}>
+                  <span className={styles.chipMark} />
+                  <span className={styles.chipLabel}>
+                    <span>{stop.name}</span>
+                    <span>{stop.alt}</span>
+                  </span>
+                  <SampleTag show={stop.sample} />
+                </li>
+              ))}
+            </ul>
+          </div>
+          <canvas ref={canvasRef} className={styles.sky} aria-hidden="true" />
+          <div className={styles.copy}>
+            <h1 ref={titleRef} className={styles.title} aria-label={NAME}>
+              <span className={styles.before} aria-hidden="true">
+                {letters(NAME)}
+              </span>
+              <span className={styles.after} aria-hidden="true">
+                {letters(NAME)}
+                <span ref={slotRef} className={styles.slot} />
+              </span>
+            </h1>
+          </div>
+          <span ref={orbitRef} className={styles.orbit} aria-hidden="true" />
+          <div ref={storyRef} className={styles.story}>
+            <h2 className={styles.storyTitle}>{GLOBE_COPY.title}</h2>
+            <div className={styles.storyAside}>
+              <p className={styles.storyBody}>{GLOBE_COPY.body}</p>
+              <Link className={styles.storyLink} to={GLOBE_COPY.link.href}>
+                {GLOBE_COPY.link.label}
+                <span aria-hidden="true">→</span>
+              </Link>
+            </div>
+          </div>
         </div>
       </div>
+      <canvas ref={seamRef} className={styles.seam} aria-hidden="true" />
     </section>
   )
 }

@@ -16,7 +16,11 @@
 .stage {
   /* CSS px per sky cell, read by PixelHero: the tile is 14 of them a side. */
   --cell: 22;
-  --screens: 1.8;
+  /* CSS px per cell of the globe the tile grows into: finer, so a small globe still reads. */
+  --globe-cell: 12;
+  /* Screens of scroll held for the opening and then the globe's story; PixelHero sets both. */
+  --hold: 0.8;
+  --story: 3.6;
   --screen: max(640px, 100vh);
   --screen: max(640px, 100svh);
   /* Room under the name, so it sits a little above the middle, clear of the top bar. */
@@ -27,7 +31,6 @@
   position: relative;
   /* Over the first band below. */
   z-index: 1;
-  height: calc(var(--screens) * var(--screen));
   /* Up under the top bar and out to the screen's edges: the shell pads all three. */
   margin-top: calc(-1 * (var(--bar-top) + var(--bar-h)));
   margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
@@ -35,27 +38,240 @@
   background: var(--harbor);
 }
 
-/* Nothing to hold under reduced motion: the landed name, one screen tall. */
-.stage[data-still] {
-  --screens: 1;
+/* The screen held while the page scrolls past it: one screen, then the opening's hold and the story's. */
+.track {
+  height: calc((1 + var(--hold) + var(--story)) * var(--screen));
 }
 
 /* svh, not dvh: a phone's toolbar coming and going would resize the screen, and rebuild it. */
 .sticky {
   --out: 0;
+  --fade: 0;
+  --copy: 0;
   position: sticky;
   top: 0;
   height: var(--screen);
   overflow: hidden;
 }
 
+/* Nothing held under reduced motion: the landed name, then the finished globe, a screen each. */
+.stage[data-still] .track {
+  height: auto;
+}
+
+.stage[data-still] .sticky {
+  position: relative;
+  height: calc(2 * var(--screen));
+}
+
 .sky {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* If it's ever shown at other than its own size, its squares stay square-edged. */
+  image-rendering: pixelated;
+}
+
+.stage[data-still] .sky {
+  height: var(--screen);
+}
+
+/* The globe's screen: its cells, the traveller and the chips beside the pins, all under the name. */
+.ball {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.stage[data-still] .ball {
+  top: var(--screen);
+}
+
+.globe {
   position: absolute;
   inset: 0;
   display: block;
   width: 100%;
   height: 100%;
-  /* If it's ever shown at other than its own size, its squares stay square-edged. */
+  image-rendering: pixelated;
+}
+
+/* The tile again, small, flying the route as the tile flew into the slot. */
+.traveller {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--globe-cell) * 2px);
+  height: calc(var(--globe-cell) * 2px);
+  background: var(--seed) center / 100% 100%;
+  box-shadow: 0 0 0 2px var(--harbor);
+  image-rendering: pixelated;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.chips {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+/* A place's name on paper beside its pin, and by turns what it is: Boston, home; a trip, its town. */
+.chip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 7px;
+  border-radius: 999px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px rgb(var(--harbor-rgb) / 0.18);
+  color: var(--harbor);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.chipMark {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: var(--seed) center / 100% 100%;
+  image-rendering: pixelated;
+}
+
+/* A made-up trip's sample tag, in an amber deep enough to read on the paper. */
+.chip > :not(.chipMark, .chipLabel) {
+  margin-left: 0;
+  color: color-mix(in srgb, var(--amber) 55%, #000);
+  text-decoration-color: currentColor;
+  text-shadow: none;
+}
+
+/* Both names in one cell, so the chip is as wide as the longer and never changes size. */
+.chipLabel {
+  display: inline-grid;
+  overflow: hidden;
+}
+
+.chipLabel > span {
+  grid-area: 1 / 1;
+}
+
+.chipLabel > span + span {
+  visibility: hidden;
+}
+
+/* Where the globe may come up to: under the top bar. Measured by PixelHero. */
+.orbit {
+  position: absolute;
+  top: var(--bar-clear);
+  left: 0;
+  width: 0;
+  height: 0;
+}
+
+.stage[data-still] .orbit {
+  top: calc(var(--screen) + 32px);
+}
+
+/* Under the globe, on its field: the title on the left, the line and the way on on the right. */
+.story {
+  position: absolute;
+  right: 0;
+  bottom: clamp(28px, 8vh, 72px);
+  left: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px clamp(32px, 6vw, 120px);
+  align-items: end;
+  padding: 0 var(--edge);
+  color: var(--harbor);
+  opacity: var(--copy);
+  translate: 0 calc((1 - var(--copy)) * 32px);
+  pointer-events: none;
+}
+
+.story[data-up],
+.stage[data-still] .story {
+  pointer-events: auto;
+}
+
+.stage[data-still] .story {
+  opacity: 1;
+  translate: none;
+}
+
+.storyTitle {
+  max-width: 14em;
+  margin: 0;
+  font-size: clamp(32px, 3.4vw, 64px);
+  font-weight: 300;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  text-wrap: balance;
+}
+
+.storyAside {
+  display: grid;
+  justify-items: start;
+  gap: 20px;
+  max-width: 28em;
+}
+
+.storyBody {
+  margin: 0;
+  font-size: clamp(16px, 1.15vw, 20px);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.storyLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: var(--harbor);
+  color: var(--frost);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: scale 100ms ease-out;
+}
+
+.storyLink:hover {
+  scale: 1.015;
+}
+
+.storyLink:active {
+  scale: 0.97;
+}
+
+.storyLink:focus-visible {
+  outline: 2px solid var(--harbor);
+  outline-offset: 3px;
+}
+
+/* Under the held screen, the field breaks up in steps back down to harbor as the page lets go. */
+.seam {
+  display: block;
+  width: 100%;
   image-rendering: pixelated;
 }
 
@@ -74,8 +290,14 @@
   justify-items: center;
   padding: 72px var(--edge) 0;
   color: var(--frost);
+  z-index: 2;
   text-align: center;
   pointer-events: none;
+}
+
+.stage[data-still] .copy {
+  bottom: auto;
+  height: calc(var(--screen) - var(--under));
 }
 
 /* Both lines in one cell, so the second takes the first's place. */
@@ -161,8 +383,16 @@
   --delay: 0ms;
 }
 
+/* Once the tile has landed and the hold goes on, it goes as the first did, for the globe. */
 .sticky[data-swapped] .after .word {
+  --gone: clamp(0, calc(var(--fade) * 1.8 - var(--i) * 0.16), 1);
+  opacity: calc(1 - var(--gone));
+  translate: 0 calc(var(--gone) * -0.25em);
+}
+
+.stage[data-still] .after .word {
   opacity: 1;
+  translate: none;
 }
 
 /* Where the tile lands: one cap height square, a letter's gap after the name. */
@@ -177,6 +407,17 @@
 @media (max-width: 809.98px) {
   .stage {
     --cell: 16;
+    --globe-cell: 10;
+  }
+
+  .story {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    bottom: 24px;
+  }
+
+  .storyTitle {
+    font-size: clamp(28px, 8vw, 40px);
   }
 
   .copy {
@@ -199,6 +440,52 @@
   .before .mark,
   .sticky[data-swapped] .after .mark {
     animation: word-mark var(--word) step-end var(--at) both;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* A chip's two names take turns, every three seconds. */
+  .chipLabel > span {
+    animation: chip-name 6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .chipLabel > span + span {
+    visibility: visible;
+    animation-name: chip-alt;
+  }
+}
+
+@keyframes chip-name {
+  0%,
+  45% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  50%,
+  95% {
+    opacity: 0;
+    translate: 0 -110%;
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes chip-alt {
+  0%,
+  45% {
+    opacity: 0;
+    translate: 0 110%;
+  }
+  50%,
+  95% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 110%;
   }
 }
 

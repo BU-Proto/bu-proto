@@ -445,6 +445,16 @@ export function pose(scene: Scene, progress: number, ms: number): Pose {
   }
 }
 
+/**
+ * Whether a cell of the landed tile has turned into globe at `turn` (see lib/pixelGlobe): the
+ * corners go first, so the square rounds off, and the middle last.
+ */
+export function tileTurned(col: number, row: number, across: number, turn: number) {
+  const half = across / 2
+  const out = Math.hypot(col + 0.5 - half, row + 0.5 - half) / (half * Math.SQRT2)
+  return turn >= 1 || turn > 1 - out
+}
+
 /** Whether a tile cell shows its own colour yet: the outer cells turn first, a ring closing in. */
 export const tileShows = (cell: TileCell, at: number) => at < 1 && 1 - at >= (1 - cell.order) * 0.9
 
@@ -456,9 +466,10 @@ function add(paint: Paint, fill: number, x: number, y: number, w: number, h: num
 
 /**
  * The rects to fill for a pose: the sky still standing, then the tile in its box, wearing the sky
- * under it until its own colours come through.
+ * under it until its own colours come through. Past the landing, `turn` takes the tile's cells away
+ * as the globe grows out of it.
  */
-export function compose(scene: Scene, sky: Sky, now: Pose): Frame {
+export function compose(scene: Scene, sky: Sky, now: Pose, turn = 0): Frame {
   const skyPaint: Paint = new Map()
   sky.cells.forEach((cell, k) => {
     if (!cell || cell.tone === GROUND || scene.order[k]! >= now.threshold) return
@@ -467,7 +478,7 @@ export function compose(scene: Scene, sky: Sky, now: Pose): Frame {
   const tilePaint: Paint = new Map()
   const unit = now.box.size / ACROSS
   scene.tile.forEach((own, k) => {
-    if (own.order > now.fe) return
+    if (own.order > now.fe || (turn > 0 && tileTurned(k % ACROSS, Math.floor(k / ACROSS), ACROSS, turn))) return
     const cell = tileShows(own, now.at) ? own : sky.camo[k]
     if (!cell || cell.tone === GROUND) return
     add(tilePaint, cell.hue * 5 + cell.tone, now.box.x + (k % ACROSS) * unit, now.box.y + Math.floor(k / ACROSS) * unit, unit, unit)
