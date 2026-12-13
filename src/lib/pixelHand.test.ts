@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { type Disc, frameOf, globePose, gridOf, type GlobeLayout, planStops, viewOf } from './pixelGlobe.ts'
 import { type Art, HAND_ART, HAND_TURN, handLayout, handPose, paintHand, specksOf, type HandScreen } from './pixelHand.ts'
-import { hash3, radialOrder } from './pixelHero.ts'
+import { hash3, HUES, radialOrder } from './pixelHero.ts'
 import { HOME_PLACE } from '../content/places.ts'
 
 /** Screens like the page's, with how far down the globe's room starts, under the top bar. */
@@ -183,17 +183,27 @@ function tracedArt(on: (x: number, y: number) => boolean, hand: { x0: number; y0
   return { width, height, data }
 }
 
-const FROST = 0xffffffff
 const HARBOR = 0xff000000
+/** A hue's light as the pixel a canvas would hold, read back as one word. */
+const lightOf = (hue: number) => {
+  const hex = HUES[hue]!.light
+  const bytes = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16))
+  return new Uint32Array(new Uint8ClampedArray([...bytes, 255]).buffer)[0]!
+}
+const LIGHTS = HUES.map((_, hue) => lightOf(hue))
+const isLit = (v: number) => LIGHTS.includes(v)
 
-test("in the palm at full light, the picture's own dots come back, and none on the globe", () => {
+test("in the palm at full light, the picture's own dots come back in the globe's colours, and none on the globe", () => {
   const { width: aw, height: ah, pad, ball } = HAND_ART
   // The screen a dot to a CSS px, the picture's frame at its corner, so a dot is the picture's own.
   const layout = { px: 1, dot: 1, x: 0, y: 0, palm: { cx: ball.x, cy: ball.y, r: ball.r } }
   const cell = 1
   const cols = aw + 40
   const rows = ah - pad + 40
-  const screen: HandScreen = { cols, rows, dot: 1, cell, layout }
+  const field = gridOf(cols, rows, cell)
+  const screen: HandScreen = { cols, rows, dot: 1, cell, field, layout }
+  // A lit dot is the light of the hue the globe's cell under it has.
+  const litAt = (col: number, row: number) => LIGHTS[field.hues[row * field.cols + col]!]
   const rest = { cx: 600, cy: 40, r: 60 }
   const pose = (p: number) => handPose(rows, rest, layout.palm, p)
   const onGlobe = (col: number, row: number, disc = layout.palm) =>
@@ -205,7 +215,8 @@ test("in the palm at full light, the picture's own dots come back, and none on t
   const out = new Uint32Array(cols * rows)
 
   paintHand(out, screen, art, pose(1))
-  let frost = 0
+  let stars = 0
+  const hues = new Set<number>()
   for (let row = 0; row < rows; row++)
     for (let col = 0; col < cols; col++) {
       const v = out[row * cols + col]
@@ -215,16 +226,22 @@ test("in the palm at full light, the picture's own dots come back, and none on t
         continue
       }
       if (col >= aw || row >= ah - pad) {
-        if (v === FROST) frost++
+        if (v !== 0) {
+          assert.equal(v, litAt(col, row), `${where}: a star not in the globe's colour there`)
+          stars++
+        }
         continue
       }
       const want = on(col, row + pad)
-      if (isHand(col, row)) assert.equal(v, want ? FROST : HARBOR, `${where}: the hand's dot isn't the picture's`)
-      else assert.equal(v, want ? FROST : 0, `${where}: the air's dot isn't the picture's`)
+      if (want) hues.add(field.hues[row * field.cols + col]!)
+      if (isHand(col, row)) assert.equal(v, want ? litAt(col, row) : HARBOR, `${where}: the hand's dot isn't the picture's`)
+      else assert.equal(v, want ? litAt(col, row) : 0, `${where}: the air's dot isn't the picture's`)
     }
+  // The picture spans the sweep, so its dots come in more than one of the globe's colours.
+  assert.ok(hues.size >= 3, `the picture's dots are in ${hues.size} hues`)
   // Past the picture, only a few stars.
   const past = cols * rows - aw * (ah - pad)
-  assert.ok(frost > 0 && frost / past < 0.01, `past the picture, ${frost} of ${past} dots are lit`)
+  assert.ok(stars > 0 && stars / past < 0.01, `past the picture, ${stars} of ${past} dots are lit`)
 
   // Dimmer, fewer dots, and only ones lit at full light.
   const full = out.slice()
@@ -232,17 +249,17 @@ test("in the palm at full light, the picture's own dots come back, and none on t
   let dim = 0
   let bright = 0
   for (let k = 0; k < out.length; k++) {
-    if (full[k] === FROST) bright++
-    if (out[k] !== FROST) continue
+    if (isLit(full[k]!)) bright++
+    if (!isLit(out[k]!)) continue
     dim++
     const col = k % cols
     const row = Math.floor(k / cols)
-    if (col < aw && row < ah - pad) assert.equal(full[k], FROST, `dot ${col},${row} is lit dim but not bright`)
+    if (col < aw && row < ah - pad) assert.equal(full[k], out[k], `dot ${col},${row} is lit dim but not bright`)
   }
   assert.ok(dim > 0 && dim < bright * 0.8, `${dim} dots lit dim, ${bright} bright`)
   // Unlit, the hand is a dark shape and there's no light anywhere.
   paintHand(out, screen, art, { ...pose(1), light: 0 })
-  assert.ok(!out.includes(FROST))
+  assert.ok(!out.some(isLit))
   assert.ok(out.includes(HARBOR))
 
   // Coming up, the hand is still a whole number of dots short of its place: none of it above that.
@@ -259,7 +276,7 @@ test("in the palm at full light, the picture's own dots come back, and none on t
   paintHand(out, screen, null, pose(1))
   for (let k = 0; k < out.length; k++) {
     if (out[k] === 0) continue
-    assert.equal(out[k], FROST)
+    assert.equal(out[k], litAt(k % cols, Math.floor(k / cols)))
     assert.ok(!onGlobe(k % cols, Math.floor(k / cols)), 'a star on the globe')
   }
 

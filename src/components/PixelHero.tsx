@@ -28,6 +28,7 @@ import {
   HAND_SCREENS,
   handLayout,
   handPose,
+  hueOf,
   paintHand,
   specksOf,
   type Art,
@@ -219,9 +220,9 @@ function seedImage() {
  * field of its own sea, and the copy comes up under it.
  *
  * Held on again, the copy and the route go, the field drains to harbor far cells first, and the
- * globe comes down into a hand that comes up out of the dark to meet it (lib/pixelHand): the hand
- * in white dots, lit by the globe, the air round it a spray of light, specks orbiting the globe as
- * it turns on with the scroll. Then the page lets go.
+ * globe comes down into a hand that comes up out of the dark to meet it (lib/pixelHand): the
+ * team's picture of a hand, dot for dot, its dots in the globe's own colours, lit by the globe, the
+ * air round it a spray of light, specks orbiting the globe as it turns on with the scroll. Then the page lets go.
  *
  * The geometry and timing are all in lib/pixelHero, lib/pixelGlobe and lib/pixelHand; this
  * measures, reads the scroll and paints. Under reduced motion nothing is held: the landed name,
@@ -384,7 +385,7 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
       const place = handLayout(width, height, top, run.dpr)
       const cols = Math.ceil(globe.width / place.px)
       const rows = Math.ceil(globe.height / place.px)
-      run.hand = { cols, rows, dot: place.dot, cell, layout: place }
+      run.hand = { cols, rows, dot: place.dot, cell, field: run.grid, layout: place }
       handLayer.width = cols
       handLayer.height = rows
       run.handImage = handInk.createImageData(cols, rows)
@@ -527,10 +528,12 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
       ink.imageSmoothingEnabled = false
       ink.drawImage(handLayer, 0, 0, screen.cols * dotPx, screen.rows * dotPx)
       if (h.light <= 0) return
-      ink.fillStyle = '#fff'
+      // Each speck in the light of the globe's hue where it is, as the hand's dots are.
       const snap = (v: number) => Math.floor((v * run.dpr) / dotPx) * dotPx
-      for (const speck of specksOf(h.disc, run.beat / DRIFT_FPS, (h.turn * Math.PI) / 90, h.light))
+      for (const speck of specksOf(h.disc, run.beat / DRIFT_FPS, (h.turn * Math.PI) / 90, h.light)) {
+        ink.fillStyle = HUES[hueOf(screen.field, screen.cell, speck.x, speck.y)]!.light
         ink.fillRect(snap(speck.x), snap(speck.y), speck.size * dotPx, speck.size * dotPx)
+      }
     }
 
     /**

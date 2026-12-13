@@ -1,8 +1,8 @@
 // The hand at the end of the globe's story, as data. Once the globe has drawn back and the copy has
 // come up, scrolling on takes the copy, the pins and the route away and drains the field to harbor,
 // far cells first, as the opening's sky drained. A hand comes up out of the dark to meet the globe
-// as it comes down into the palm, and the light comes up with it, frost dots on harbor. The globe
-// keeps turning in the palm with the scroll, and specks orbit it.
+// as it comes down into the palm, and the light comes up with it, its dots in the globe's own
+// colours on harbor. The globe keeps turning in the palm with the scroll, and specks orbit it.
 //
 // The hand and the light round it are the reference the team gave, dot for dot: a hand holding a
 // glowing ball in a 4 × 4 ordered dither. scripts/hand/trace.py reads its dots back and writes
@@ -10,11 +10,13 @@
 // full light, they give the reference's own dots back; dimmer, the light is still coming up. The
 // globe goes over the reference's ball, the size it is. Red is the hand's tone, green the ball's
 // and the air's (the ball's rim showing past the globe's whole cells, its glow and rays, the spray,
-// the stars), blue where the hand is. No DOM here: PixelHero
+// the stars), blue where the hand is. Where the reference has a white dot, ours is the light of the
+// hue the globe has there: the field's sweep, fixed to the screen, as every globe cell takes it, so
+// the hand and the light are the globe's colours and meet it without a seam. No DOM here: PixelHero
 // loads the picture, measures and paints.
 
-import { between, type Disc } from './pixelGlobe.ts'
-import { bayer, clamp01, DRAIN_STEPS, easeInOutCubic, hash3, stepped } from './pixelHero.ts'
+import { between, type Disc, type Grid } from './pixelGlobe.ts'
+import { bayer, clamp01, DRAIN_STEPS, easeInOutCubic, hash3, HUES, stepped } from './pixelHero.ts'
 
 /** Screens of scroll the hand takes, after the globe's story. */
 export const HAND_SCREENS = 1.6
@@ -129,23 +131,39 @@ export type HandScreen = {
   dot: number
   /** CSS px per globe cell: the globe covers whole cells, so the hand gives way to it a cell at a time. */
   cell: number
+  /** The globe's cells and each one's hue: a lit dot takes the hue of the cell it's in. */
+  field: Grid
   layout: HandLayout
 }
 
-const FROST = 0xffffffff
+/** A colour as one word of RGBA pixels, as ImageData holds it. */
+const wordOf = (hex: string) => {
+  const v = Number.parseInt(hex.slice(1), 16)
+  return (0xff000000 | ((v & 0xff) << 16) | (v & 0xff00) | (v >> 16)) >>> 0
+}
+/** A lit dot in each hue: the hue's light, as the globe's sea is. */
+const INKS = HUES.map(({ light }) => wordOf(light))
 const HARBOR = 0xff000000
+
+/** The hue of the globe's cell at `x`, `y` CSS px, held at the field's edge past it. */
+export function hueOf(field: Grid, cell: number, x: number, y: number) {
+  const col = Math.min(field.cols - 1, Math.max(0, Math.floor(x / cell)))
+  const row = Math.min(field.rows - 1, Math.max(0, Math.floor(y / cell)))
+  return field.hues[row * field.cols + col]!
+}
 
 /** The dither's threshold at a pixel of the picture, the reference's own. */
 const needAt = (x: number, y: number) => bayer(x + HAND_ART.phase.x, y + HAND_ART.phase.y)
 
 /**
  * The hand and the light round it, a dot to a pixel, into `out` (cols × rows, RGBA as one word):
- * frost where a dot is lit, harbor where the hand is dark, clear elsewhere. The hand comes up from
+ * where a dot is lit, the light of the globe's hue there; harbor where the hand is dark; clear
+ * elsewhere. The hand comes up from
  * below and the air comes down with the globe, each a whole dot at a time, its dots going with it;
  * both at the light's strength. On the globe's face neither is drawn. Past the picture, a few stars.
  */
 export function paintHand(out: Uint32Array, screen: HandScreen, art: Art | null, now: HandPose) {
-  const { cols, rows, dot, cell, layout } = screen
+  const { cols, rows, dot, cell, field, layout } = screen
   const { disc } = now
   out.fill(0)
   if (now.meet <= 0 && now.light <= 0) return
@@ -160,11 +178,13 @@ export function paintHand(out: Uint32Array, screen: HandScreen, art: Art | null,
   const ah = art?.height ?? 0
   const pad = HAND_ART.pad
   const data = art?.data
-  // Each column's globe cell's middle, across.
+  // Each column's globe cell's middle, across, and the light of each column's hue in this row.
   const across = new Float32Array(cols)
   for (let col = 0; col < cols; col++) across[col] = (Math.floor(((col + 0.5) * dot) / cell) + 0.5) * cell - disc.cx
+  const inks = new Uint32Array(cols)
   for (let row = 0; row < rows; row++) {
     const y = (Math.floor(((row + 0.5) * dot) / cell) + 0.5) * cell - disc.cy
+    for (let col = 0; col < cols; col++) inks[col] = INKS[hueOf(field, cell, (col + 0.5) * dot, (row + 0.5) * dot)]!
     const hy = row - layout.y - lift + pad
     const handRow = data && hy >= pad && hy < ah ? hy : -1
     const airY = row - ay + pad
@@ -178,7 +198,7 @@ export function paintHand(out: Uint32Array, screen: HandScreen, art: Art | null,
         if (hx >= 0 && hx < aw) {
           const i = (handRow * aw + hx) * 4
           if (data![i + 2]! >= 128) {
-            out[k] = (data![i]! / 255) * lit > needAt(hx, handRow) ? FROST : HARBOR
+            out[k] = (data![i]! / 255) * lit > needAt(hx, handRow) ? inks[col]! : HARBOR
             continue
           }
         }
@@ -187,13 +207,13 @@ export function paintHand(out: Uint32Array, screen: HandScreen, art: Art | null,
       const airX = col - ax
       if (airRow >= 0 && airX >= 0 && airX < aw) {
         if ((data![(airRow * aw + airX) * 4 + 1]! / 255) * lit > needAt(airX, airRow)) {
-          out[k] = FROST
+          out[k] = inks[col]!
           continue
         }
         // The reference's own stars are in it; over it and past it, ours.
         if (airRow >= pad) continue
       }
-      if (hash3(col, row, SEED) < STARS * lit) out[k] = FROST
+      if (hash3(col, row, SEED) < STARS * lit) out[k] = inks[col]!
     }
   }
 }
