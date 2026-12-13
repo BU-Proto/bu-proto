@@ -4,8 +4,8 @@
  * PixelHero); the letters' comings and goings are here.
  */
 
-/* Geist Pixel Square, by Vercel and basement.studio, under the SIL Open Font License 1.1: see
-   GeistPixel-OFL.txt beside it. Blocked briefly rather than swapped, so the name never shows in
+/* Geist Pixel Square, made for Vercel by Andrés Briganti with Guido Ferreyra, under the SIL Open
+   Font License 1.1: see GeistPixel-OFL.txt beside it. Blocked briefly rather than swapped, so the name never shows in
    another face and jumps. */
 @font-face {
   font-family: 'Geist Pixel Square';
@@ -57,9 +57,14 @@
   height: 100%;
 }
 
-/* The name, in the middle of the screen between the top bar and the room under it. */
+/*
+ * The name, in the middle of the screen between the top bar and the room under it. The face is
+ * drawn on squares of 38/1000 em; its size is rounded so a square is a whole number of CSS px, and
+ * PixelHero sets the letters on whole pixels, so no square has a soft edge.
+ */
 .copy {
   --title-size: clamp(76px, 14vw, 280px);
+  --title-size: calc(round(nearest, clamp(76px, 14vw, 280px) * 0.038, 1px) / 0.038);
   position: absolute;
   inset: 0 0 var(--under);
   display: grid;
@@ -85,6 +90,8 @@
 
 .before,
 .after {
+  /* PixelHero moves each by a fraction of a pixel, to set its letters on whole pixels. */
+  position: relative;
   grid-area: 1 / 1;
   align-self: center;
 }
@@ -172,6 +179,7 @@
 
   .copy {
     --title-size: clamp(64px, 26vw, 112px);
+    --title-size: calc(round(nearest, clamp(64px, 26vw, 112px) * 0.038, 1px) / 0.038);
     padding-top: 64px;
   }
 }

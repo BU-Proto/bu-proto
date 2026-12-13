@@ -13,10 +13,10 @@ import {
   seedTile,
   SEED_ACROSS,
   skyAt,
-  type Cell,
   type Paint,
   type Rect,
   type Scene,
+  type Sky,
 } from '../lib/pixelHero'
 import styles from './PixelHero.module.css'
 
@@ -118,7 +118,7 @@ export function PixelHero() {
     // Everything the loop keeps between frames, in one place.
     const run = {
       scene: null as Scene | null,
-      sky: [] as (Cell | null)[],
+      sky: { cells: [], camo: [] } as Sky,
       /** Bumped whenever the sky is redrawn from the noise, so the frame's key changes with it. */
       skyVersion: 0,
       fills: [] as (string | CanvasPattern)[],
@@ -136,12 +136,40 @@ export function PixelHero() {
     const seed = seedImage()
     if (seed) sticky.style.setProperty('--seed', seed)
 
+    /**
+     * The face is drawn on a grid of 38/1000 em, which the stylesheet sizes to whole CSS px. Each
+     * line is moved the last fraction of a device pixel so its letters start on one and its
+     * baseline lies on one, so every square of every letter has hard edges. It's moved in the
+     * layout, not by a transform, so a browser that rounds text onto pixels itself still can.
+     */
+    const snapLetters = () => {
+      const lines = [...title.children] as HTMLElement[]
+      for (const line of lines) line.style.left = line.style.top = ''
+      const onPixel = (v: number) => Math.round(v * run.dpr) / run.dpr - v
+      // The baseline, read off an empty box sitting on it in the second line, whose letters never
+      // move off their places; both lines share it.
+      const steady = lines.at(-1)
+      if (!steady) return
+      const probe = document.createElement('span')
+      probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline'
+      steady.append(probe)
+      const dy = onPixel(probe.getBoundingClientRect().top)
+      probe.remove()
+      for (const line of lines) {
+        const first = line.querySelector(`.${styles.word}`)
+        if (!first) continue
+        line.style.left = `${onPixel(first.getBoundingClientRect().left)}px`
+        line.style.top = `${dy}px`
+      }
+    }
+
     const measure = () => {
       run.width = sticky.clientWidth
       run.height = sticky.clientHeight
       if (!run.width || !run.height) return
       const cell = Number.parseFloat(getComputedStyle(stage).getPropertyValue('--cell')) || CELL
       run.dpr = window.devicePixelRatio || 1
+      snapLetters()
       canvas.width = Math.round(run.width * run.dpr)
       canvas.height = Math.round(run.height * run.dpr)
       const box = sticky.getBoundingClientRect()

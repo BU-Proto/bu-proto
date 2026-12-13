@@ -57,9 +57,12 @@ export type Layout = {
   slot: Box
 }
 
+/** The window's tone at a point, its ragged edge slid `shift` px with the clouds: -1 is open sky. */
+export type Carve = (x: number, y: number, shift?: number) => number
+
 export type Scene = {
   layout: Layout
-  carve: (x: number, y: number) => number
+  carve: Carve
   /** The tile's square at rest: centred on the name, snapped to the grid. */
   home: Box
   /** The sky's cells, by their index in the full grid: every cell outside the tile's square. */
@@ -68,10 +71,18 @@ export type Scene = {
   order: Float32Array
   /** Each cell's hue in the full grid: fixed to the screen, so the clouds drift through it. */
   hues: Uint8Array
-  /** The tile in its own colours, and as it hides in the window at rest. */
+  /** The tile in its own colours. */
   tile: TileCell[]
-  camo: TileCell[]
+  /** Each tile cell's index in the full grid where the tile rests, -1 off the screen. */
+  under: Int32Array
 }
+
+/**
+ * The sky at one moment of its drift: the kept cells, and the cells under the tile's square, which
+ * the tile wears until its own colours come through, so it moves with the clouds and can't be seen.
+ * null is no cell.
+ */
+export type Sky = { cells: (Cell | null)[]; camo: (Cell | null)[] }
 
 export type Pose = {
   /** How far the sky has come up on load, and the tile with it. */
@@ -239,28 +250,32 @@ export function horizon(cells: Spot[], cell: number, line: number, wobble: numbe
 
 const MARGIN = 2
 const JITTER = 3
+/** However the edge is roughened, the window stays open this many cells around the copy. */
+export const CLEAR = 1.5
 const RINGS = [GROUND, 3, 2, 1]
 
 /**
  * The window around the copy: ground inside the rects and for about two cells around them, then a
  * ring each of tones 3, 2 and 1, its edge roughened by noise. -1 where the window doesn't reach.
+ * The roughness rides on the clouds (`shift`, as the sky's), so the edge stirs as they pass; it
+ * reaches out as far as it likes but never in closer than CLEAR cells to the copy.
  */
-export function carve(rects: Rect[], cell: number, seed: number) {
-  return (x: number, y: number) => {
+export function carve(rects: Rect[], cell: number, seed: number): Carve {
+  return (x, y, shift = 0) => {
     let near = Infinity
     for (const r of rects)
       near = Math.min(near, Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.y - y, 0, y - r.y - r.h)))
     const d = near / cell
-    if (d === 0) return GROUND
-    const jitter = (fbm(x / (cell * 4), y / (cell * 3), seed + 21) - 0.5) * 2 * JITTER
-    const a = Math.max(0, d - MARGIN + jitter)
+    if (d <= CLEAR) return GROUND
+    const jitter = (fbm((x + shift) / (cell * 4), y / (cell * 3), seed + 21) - 0.5) * 2 * JITTER
+    const a = Math.max(0, d - MARGIN + Math.min(jitter, MARGIN - CLEAR))
     return a === 0 ? GROUND : (RINGS[Math.ceil(a)] ?? -1)
   }
 }
 
 /** A cell lifted toward the ground by the window, never the other way. */
-function lift<T extends Spot>(spot: T, carveAt: (x: number, y: number) => number): T {
-  const tone = carveAt(spot.x + spot.w / 2, spot.y + spot.h / 2)
+function lift<T extends Spot>(spot: T, carveAt: Carve, shift: number): T {
+  const tone = carveAt(spot.x + spot.w / 2, spot.y + spot.h / 2, shift)
   return tone > spot.tone ? { ...spot, tone } : spot
 }
 
@@ -331,27 +346,26 @@ export function buildScene(layout: Layout): Scene {
   const order = Float32Array.from(keep, (i) => radial[Math.floor(grid[i]!.y / cell) * cols + Math.floor(grid[i]!.x / cell)]!)
 
   const tile = tileOf(ACROSS, SEED)
-  // At rest the tile wears the window, in the sky's own hues where it sits: it can't be told apart.
   const homeCol = home.x / cell
   const homeRow = home.y / cell
-  const camo = tile.map((own, k) => {
+  const under = Int32Array.from(tile, (_, k) => {
     const col = homeCol + (k % ACROSS)
     const row = homeRow + Math.floor(k / ACROSS)
-    const at = { x: col * cell, y: row * cell, w: cell, h: cell, tone: own.tone }
-    return { ...own, tone: lift(at, carveAt).tone, hue: hueAt(col, row, cols, rows) }
+    return col >= 0 && col < cols && row >= 0 && row < rows ? row * cols + col : -1
   })
 
-  return { layout, carve: carveAt, home, keep, order, hues, tile, camo }
+  return { layout, carve: carveAt, home, keep, order, hues, tile, under }
 }
 
-/** The sky's kept cells with the clouds slid `shift` px, cut at the horizon and carved: null is no cell. */
-export function skyAt(scene: Scene, shift: number): (Cell | null)[] {
+/** The sky with the clouds slid `shift` px, cut at the horizon and carved, in and out of the tile's square. */
+export function skyAt(scene: Scene, shift: number): Sky {
   const { width, height, cell } = scene.layout
   const cells = horizon(field(width, height, cell, SEED, shift), cell, horizonLine(height, cell), cell * WOBBLE, SEED, shift)
-  return scene.keep.map((i) => {
-    const spot = cells[i]
-    return spot ? lift({ ...spot, hue: scene.hues[i]! }, scene.carve) : null
-  })
+  const at = (i: number): Cell | null => {
+    const spot = i < 0 ? null : cells[i]
+    return spot ? lift({ ...spot, hue: scene.hues[i]! }, scene.carve, shift) : null
+  }
+  return { cells: scene.keep.map(at), camo: Array.from(scene.under, at) }
 }
 
 /**
@@ -401,10 +415,13 @@ function add(paint: Paint, fill: number, x: number, y: number, w: number, h: num
   list.push(x, y, w, h)
 }
 
-/** The rects to fill for a pose: the sky still standing, then the tile in its box. */
-export function compose(scene: Scene, sky: (Cell | null)[], now: Pose): Frame {
+/**
+ * The rects to fill for a pose: the sky still standing, then the tile in its box, wearing the sky
+ * under it until its own colours come through.
+ */
+export function compose(scene: Scene, sky: Sky, now: Pose): Frame {
   const skyPaint: Paint = new Map()
-  sky.forEach((cell, k) => {
+  sky.cells.forEach((cell, k) => {
     if (!cell || cell.tone === GROUND || scene.order[k]! >= now.threshold) return
     add(skyPaint, cell.hue * 5 + cell.tone, cell.x, cell.y, cell.w, cell.h)
   })
@@ -412,8 +429,8 @@ export function compose(scene: Scene, sky: (Cell | null)[], now: Pose): Frame {
   const unit = now.box.size / ACROSS
   scene.tile.forEach((own, k) => {
     if (own.order > now.fe) return
-    const cell = tileShows(own, now.at) ? own : scene.camo[k]!
-    if (cell.tone === GROUND) return
+    const cell = tileShows(own, now.at) ? own : sky.camo[k]
+    if (!cell || cell.tone === GROUND) return
     add(tilePaint, cell.hue * 5 + cell.tone, now.box.x + (k % ACROSS) * unit, now.box.y + Math.floor(k / ACROSS) * unit, unit, unit)
   })
   return { sky: skyPaint, tile: tilePaint }

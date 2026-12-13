@@ -7,6 +7,7 @@ import {
   buildScene,
   carve,
   CELL,
+  CLEAR,
   compose,
   DRAIN_STEPS,
   driftAt,
@@ -112,16 +113,29 @@ for (const [width, height] of SIZES) {
 
   test(`${width}×${height}: at rest the sky stands and the tile hides in the window`, () => {
     const scene = buildScene(layoutFor(width, height))
-    const frame = compose(scene, skyAt(scene, 0), pose(scene, 0, Infinity))
+    const sky = skyAt(scene, 0)
+    const frame = compose(scene, sky, pose(scene, 0, Infinity))
     assert.ok(rects(frame.sky) > 100)
-    // Whatever of the tile shows at rest wears the window's tone where it sits, never its own.
+    // Whatever of the tile shows at rest wears the sky under it, never its own colours.
     for (const [fill, list] of frame.tile) {
       for (let i = 0; i < list.length; i += 4) {
         const { cell } = scene.layout
         const k = Math.round((list[i + 1]! - scene.home.y) / cell) * ACROSS + Math.round((list[i]! - scene.home.x) / cell)
-        assert.equal(fill, scene.camo[k]!.hue * 5 + scene.camo[k]!.tone)
+        const under = sky.camo[k]!
+        assert.equal(fill, under.hue * 5 + under.tone)
       }
     }
+  })
+
+  test(`${width}×${height}: the window stays clear of the name however the clouds lie`, () => {
+    const scene = buildScene(layoutFor(width, height))
+    const { cell, title } = scene.layout
+    for (let shift = 0; shift < width; shift += cell * 0.7)
+      for (let y = title.y - CLEAR * cell; y <= title.y + title.h + CLEAR * cell; y += cell / 2)
+        for (let x = title.x - CLEAR * cell; x <= title.x + title.w + CLEAR * cell; x += cell / 2) {
+          const d = Math.hypot(Math.max(title.x - x, 0, x - title.x - title.w), Math.max(title.y - y, 0, y - title.y - title.h))
+          if (d <= CLEAR * cell) assert.equal(scene.carve(x, y, shift), GROUND)
+        }
   })
 
   test(`${width}×${height}: at the end the sky is gone and the whole tile is in the slot`, () => {
@@ -136,6 +150,13 @@ for (const [width, height] of SIZES) {
     assert.ok(Math.abs(now.box.y - slot.y) < 1e-6)
   })
 }
+
+test('at rest the tile drifts with the clouds: what it wears is the sky under it at that moment', () => {
+  const scene = buildScene(layoutFor(1440, 900))
+  const worn = (ms: number) => skyAt(scene, driftAt(1440, ms)).camo.map((c) => (c ? c.hue * 5 + c.tone : -1)).join()
+  const seen = new Set([0, 1000, 2000, 3000, 4000, 5000].map(worn))
+  assert.ok(seen.size > 1, 'the cells over the tile never change')
+})
 
 test('the drain ticks in its steps, far corners first', () => {
   const scene = buildScene(layoutFor(1440, 900))
