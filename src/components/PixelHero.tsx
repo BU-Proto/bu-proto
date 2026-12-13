@@ -1,150 +1,260 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { HERO_COPY } from '../content/home'
 import { reducedMotion } from '../lib/useInView'
-import { buildScene, compose, HARBOR, layoutFor, SETTLED, type Paint, type Scene } from '../lib/pixelHero'
+import {
+  ARRIVED_MS,
+  buildScene,
+  CELL,
+  compose,
+  DRIFT_FPS,
+  driftAt,
+  HARBOR,
+  HUES,
+  pose,
+  seedTile,
+  SEED_ACROSS,
+  skyAt,
+  type Cell,
+  type Paint,
+  type Rect,
+  type Scene,
+} from '../lib/pixelHero'
 import styles from './PixelHero.module.css'
 
-/** How long the field takes to come up on load, and in how many steps: it ticks on, not fades. */
-const INTRO_MS = 640
-const INTRO_STEPS = 8
-/** The field drifts in steps this many times a second. */
-const TICKS = 10
+const NAME = 'Proto'
 
 /**
- * The landing's opening. The field's light fills the screen in big square cells. Scrolling holds
- * the screen in place while the light goes dark by dither and the cells it keeps break loose and
- * fly in to build "Proto_", the cursor last. Then the page lets go. The line of copy stays low on
- * the screen, where the light has drained, the whole way through.
+ * The name one letter to a part, each with the little square that pops in ahead of it, on
+ * alternating sides. `--i` sets its turn in the stagger.
+ */
+const letters = (word: string) =>
+  [...word].map((letter, i) => (
+    <span key={i} className={styles.word} data-side={i % 2 ? 'right' : 'left'} style={{ '--i': i } as CSSProperties}>
+      <span className={styles.mark} />
+      <span className={styles.text}>{letter}</span>
+    </span>
+  ))
+
+/**
+ * Each fill for a hue and tone: the light, the light checkered with the deep, the deep, the deep
+ * checkered with harbor, harbor. The checkers are 2 × 2 blocks of `block` device px, laid from the
+ * canvas's corner so they line up across every cell.
+ */
+function fillsFor(context: CanvasRenderingContext2D, block: number) {
+  const checker = (base: string, over: string) => {
+    const tile = document.createElement('canvas')
+    tile.width = tile.height = block * 2
+    const ink = tile.getContext('2d')!
+    ink.fillStyle = base
+    ink.fillRect(0, 0, block * 2, block * 2)
+    ink.fillStyle = over
+    ink.fillRect(0, 0, block, block)
+    ink.fillRect(block, block, block, block)
+    return context.createPattern(tile, 'repeat') ?? base
+  }
+  return HUES.flatMap(({ light, deep }) => [light, checker(light, deep), deep, checker(deep, HARBOR), HARBOR])
+}
+
+/** Fills each list of rects, every edge on a device pixel, one path per fill. */
+function fill(context: CanvasRenderingContext2D, paint: Paint, fills: (string | CanvasPattern)[], dpr: number) {
+  const px = (v: number) => Math.round(v * dpr)
+  for (const [index, list] of paint) {
+    const path = new Path2D()
+    for (let i = 0; i < list.length; i += 4) {
+      const x = px(list[i]!)
+      const y = px(list[i + 1]!)
+      path.rect(x, y, px(list[i]! + list[i + 2]!) - x, px(list[i + 1]! + list[i + 3]!) - y)
+    }
+    context.fillStyle = fills[index]!
+    context.fill(path)
+  }
+}
+
+/** The marks' tile, drawn once at 12 px a cell with 3 px checkers, as an image for the stylesheet. */
+function seedImage() {
+  const canvas = document.createElement('canvas')
+  const cell = 12
+  canvas.width = canvas.height = SEED_ACROSS * cell
+  const context = canvas.getContext('2d')
+  if (!context) return null
+  const paint: Paint = new Map()
+  seedTile().forEach((spot, k) => {
+    const list = paint.get(spot.hue * 5 + spot.tone) ?? []
+    list.push((k % SEED_ACROSS) * cell, Math.floor(k / SEED_ACROSS) * cell, cell, cell)
+    paint.set(spot.hue * 5 + spot.tone, list)
+  })
+  fill(context, paint, fillsFor(context, 3), 1)
+  return `url(${canvas.toDataURL()})`
+}
+
+/**
+ * The landing's opening. A sky in the field's colours fills the first screen, with a window of
+ * harbor around the name and the line under it, its clouds drifting a cell at a time. Scrolling
+ * holds the screen while the name's letters lift away and the sky drains from its far corners, in
+ * hard steps, into a tile hidden in the window behind the name; the tile closes in from its edge
+ * until it's whole. Then "Proto" comes back a letter at a time, and the tile flies on an arc into
+ * the square after it, and the page lets go.
  *
- * The drawing is all in lib/pixelHero; this measures the screen, reads the scroll and paints.
- * Under reduced motion there's no hold: the built name shows at once, and nothing moves.
+ * The geometry and timing are all in lib/pixelHero; this measures, reads the scroll and paints.
+ * Under reduced motion there's no hold and no sky: the landed name shows at once.
  */
 export function PixelHero() {
-  const stageRef = useRef<HTMLElement>(null)
   const stickyRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  const bioRef = useRef<HTMLParagraphElement>(null)
+  const slotRef = useRef<HTMLSpanElement>(null)
   // Read once, on the first render, so the markup and the drawing agree for the page's life.
   const [still] = useState(() => typeof window !== 'undefined' && reducedMotion())
 
   useEffect(() => {
-    const stage = stageRef.current
     const sticky = stickyRef.current
+    const stage = sticky?.parentElement
     const canvas = canvasRef.current
+    const title = titleRef.current
+    const slot = slotRef.current
     const context = canvas?.getContext('2d')
-    if (!stage || !sticky || !canvas || !context) return
-    const motionless = still
+    if (!sticky || !stage || !canvas || !title || !slot || !context) return
 
-    const state = {
+    const mounted = performance.now()
+    // Everything the loop keeps between frames, in one place.
+    const run = {
       scene: null as Scene | null,
+      sky: [] as (Cell | null)[],
+      /** Bumped whenever the sky is redrawn from the noise, so the frame's key changes with it. */
+      skyVersion: 0,
+      fills: [] as (string | CanvasPattern)[],
       dpr: 1,
+      width: 0,
+      height: 0,
+      /** The pending frame, if any: one at a time. */
       frame: 0,
       visible: true,
+      drifting: false,
+      lastDrift: -Infinity,
       key: '',
-      mounted: performance.now(),
-      last: performance.now(),
-      fieldTime: 0,
     }
 
-    const fill = (paint: Paint) => {
-      const { dpr } = state
-      for (const [colour, list] of paint) {
-        context.fillStyle = colour
-        context.beginPath()
-        for (let i = 0; i < list.length; i += 4) {
-          const x = Math.round(list[i]! * dpr)
-          const y = Math.round(list[i + 1]! * dpr)
-          context.rect(x, y, Math.round((list[i]! + list[i + 2]!) * dpr) - x, Math.round((list[i + 1]! + list[i + 3]!) * dpr) - y)
-        }
-        context.fill()
-      }
-    }
+    const seed = seedImage()
+    if (seed) sticky.style.setProperty('--seed', seed)
 
     const measure = () => {
-      const width = sticky.clientWidth
-      const height = sticky.clientHeight
-      if (!width || !height) return
-      state.dpr = Math.min(window.devicePixelRatio || 1, 2)
-      canvas.width = Math.round(width * state.dpr)
-      canvas.height = Math.round(height * state.dpr)
-      state.scene = buildScene(layoutFor(width, height), state.fieldTime)
-      state.key = ''
+      run.width = sticky.clientWidth
+      run.height = sticky.clientHeight
+      if (!run.width || !run.height) return
+      const cell = Number.parseFloat(getComputedStyle(stage).getPropertyValue('--cell')) || CELL
+      run.dpr = window.devicePixelRatio || 1
+      canvas.width = Math.round(run.width * run.dpr)
+      canvas.height = Math.round(run.height * run.dpr)
+      const box = sticky.getBoundingClientRect()
+      const scale = box.width / run.width || 1
+      const rectOf = (el: Element): Rect => {
+        const r = el.getBoundingClientRect()
+        return { x: (r.left - box.left) / scale, y: (r.top - box.top) / scale, w: r.width / scale, h: r.height / scale }
+      }
+      const at = rectOf(slot)
+      run.scene = buildScene({
+        width: run.width,
+        height: run.height,
+        cell,
+        title: rectOf(title),
+        bio: bioRef.current ? rectOf(bioRef.current) : null,
+        slot: { x: at.x, y: at.y, size: at.h },
+      })
+      run.sky = skyAt(run.scene, still ? 0 : driftAt(run.width, performance.now() - mounted))
+      run.skyVersion++
+      run.fills = fillsFor(context, Math.max(1, Math.round((cell / 10) * run.dpr)))
+      run.key = ''
     }
 
     const progressNow = () => {
-      if (motionless) return 1
-      const box = stage.getBoundingClientRect()
-      const travel = box.height - sticky.clientHeight
-      return travel > 0 ? Math.min(1, Math.max(0, -box.top / travel)) : 0
+      if (still) return 1
+      const outer = stage.getBoundingClientRect()
+      const inner = sticky.getBoundingClientRect()
+      const travel = outer.height - inner.height
+      return travel > 0 ? Math.min(1, Math.max(0, (inner.top - outer.top) / travel)) : 1
     }
 
-    const paint = (now: number) => {
-      const scene = state.scene
-      if (!scene) return
-      const progress = progressNow()
-      const dt = Math.min(0.1, (now - state.last) / 1000)
-      state.last = now
-      // The field drifts only at rest. Leaving the top works the build out from the field as it
-      // stands, and the field then holds still until the scroll comes back up.
-      if (!motionless && progress === 0) state.fieldTime += dt
-      const fieldTime = Math.floor(state.fieldTime * TICKS) / TICKS
-      if (progress > 0 && scene.time !== fieldTime) {
-        state.scene = buildScene(scene.layout, fieldTime)
-        state.key = ''
+    const tick = () => {
+      run.frame = 0
+      if (!run.scene) return
+      const now = performance.now()
+      const ms = still ? Infinity : now - mounted
+      if (run.drifting && now - run.lastDrift >= 1000 / DRIFT_FPS) {
+        run.lastDrift = now
+        run.sky = skyAt(run.scene, driftAt(run.width, ms))
+        run.skyVersion++
       }
-      const clock = (now - state.mounted) / 1000
-      const intro = motionless ? 1 : Math.ceil(Math.min(1, (now - state.mounted) / INTRO_MS) * INTRO_STEPS) / INTRO_STEPS
-      const blink = progress >= SETTLED ? Math.floor(clock / 0.53) % 2 : 0
-      const key = `${Math.round(progress * 4000)}|${fieldTime}|${intro}|${blink}`
-      if (key === state.key) return
-      state.key = key
-      const frame = compose(state.scene!, { progress, fieldTime, clock, intro, still: motionless })
-      context.fillStyle = HARBOR
-      context.fillRect(0, 0, canvas.width, canvas.height)
-      fill(frame.field)
-      fill(frame.cells)
+      const at = pose(run.scene, progressNow(), ms)
+      const next = `${run.skyVersion}|${at.threshold}|${at.fe}|${at.at}|${at.box.x}|${at.box.y}|${at.box.size}`
+      if (next !== run.key) {
+        run.key = next
+        const { sky: skyPaint, tile } = compose(run.scene, run.sky, at)
+        context.clearRect(0, 0, canvas.width, canvas.height)
+        fill(context, skyPaint, run.fills, run.dpr)
+        fill(context, tile, run.fills, run.dpr)
+      }
+      sticky.style.setProperty('--out', String(at.out))
+      sticky.style.setProperty('--bio', String(at.bio))
+      sticky.toggleAttribute('data-swapped', at.swapped)
+      sticky.toggleAttribute('data-landed', at.landed)
+      run.drifting = !still && run.visible && at.threshold > 0
+      if (ms < ARRIVED_MS || run.drifting) kick()
     }
-
-    const loop = (now: number) => {
-      state.frame = 0
-      paint(now)
-      if (state.visible && !motionless) state.frame = requestAnimationFrame(loop)
-    }
-    const start = () => {
-      if (!state.frame) state.frame = requestAnimationFrame(loop)
+    const kick = () => {
+      if (!run.frame) run.frame = requestAnimationFrame(tick)
     }
 
     measure()
-    start()
+    kick()
 
     const sizes = new ResizeObserver(() => {
       measure()
-      start()
+      kick()
     })
     sizes.observe(sticky)
-
-    // Nothing runs while the opening is off screen.
-    const sight = new IntersectionObserver(([entry]) => {
-      state.visible = entry?.isIntersecting ?? true
-      if (state.visible) {
-        state.last = performance.now()
-        start()
-      }
+    sizes.observe(title)
+    // The pixel face changes the name's size when it arrives.
+    void document.fonts?.ready.then(() => {
+      measure()
+      kick()
     })
-    sight.observe(stage)
+    const sight = new IntersectionObserver(([entry]) => {
+      run.visible = entry?.isIntersecting ?? true
+      kick()
+    })
+    sight.observe(sticky)
+    // In the capture phase, so a scroller anywhere up the page still moves it.
+    const onScroll = () => {
+      if (run.visible) kick()
+    }
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true })
 
     return () => {
-      cancelAnimationFrame(state.frame)
+      cancelAnimationFrame(run.frame)
       sizes.disconnect()
       sight.disconnect()
+      document.removeEventListener('scroll', onScroll, { capture: true })
     }
   }, [still])
 
   return (
-    <section ref={stageRef} className={styles.stage} data-still={still || undefined}>
+    <section className={styles.stage} data-still={still || undefined}>
       <div ref={stickyRef} className={styles.sticky}>
-        <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />
+        <canvas ref={canvasRef} className={styles.sky} aria-hidden="true" />
         <div className={styles.copy}>
-          <h1 className={styles.headline}>{HERO_COPY.headline}</h1>
+          <h1 ref={titleRef} className={styles.title} aria-label={NAME}>
+            <span className={styles.before} aria-hidden="true">
+              {letters(NAME)}
+            </span>
+            <span className={styles.after} aria-hidden="true">
+              {letters(NAME)}
+              <span ref={slotRef} className={styles.slot} />
+            </span>
+          </h1>
+          <p ref={bioRef} className={styles.bio}>
+            {HERO_COPY.headline}
+          </p>
         </div>
       </div>
     </section>

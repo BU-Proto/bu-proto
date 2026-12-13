@@ -1,382 +1,417 @@
-// The landing's opening, as data: the field's light laid out in big square cells, and the name
-// those cells build as the page scrolls. No DOM here: PixelHero measures, scrolls and draws.
+// The landing's opening, as data. A sky of square cells fills the first screen, with a window of
+// harbor carved out around the copy. Scrolling drains the sky from its far corners in hard steps
+// while a 14 × 14 tile, hidden in the window behind the name, fills in from its edge; then the
+// tile flies on an arc into the square slot after "Proto". No DOM here: PixelHero measures,
+// scrolls and paints.
 //
-// One lattice holds everything. The wordmark's own pixels set the cell; the field is drawn in
-// blocks of a few cells, so a block breaks into whole cells and each one flies to a pixel of a
-// letter. Every colour change goes through a 4 × 4 ordered (Bayer) dither at the size of a cell,
-// so a gradient reads as pixels rather than as a blur.
+// The sequence, its noise and its timing follow andreas.vision's opening, used with its author's
+// permission. Proto's part is the colour: the sky takes the field's sweep (sky, iris, rose,
+// lagoon) on harbor, so the window and the drained screen are harbor rather than paper white.
 
-import { hash, noise } from './pixelGrid.ts'
+/** CSS px per sky cell. The stylesheet sets it (see .stage's --cell), smaller on a phone. */
+export const CELL = 22
+/** Cells per side of the tile that flies into the slot. */
+export const ACROSS = 14
+export const SEED = 12
+/** Room under the sky's horizon, above the bottom of the screen. */
+export const PEEK = 80
+/** The clouds drift one screen width in this many seconds. */
+export const WIND = 40
+/** The sky comes up on load over this long, in this many steps, out from the tile. */
+export const SPREAD_MS = 900
+export const STEPS = 12
+/** The drain's steps: a tick, not a fade. */
+export const DRAIN_STEPS = Math.max(2, Math.round(STEPS * 0.6))
+/** Where in the hold the second line comes in. */
+export const SWAP = 0.62
+/** When the opening has finished coming up. */
+export const ARRIVED_MS = SPREAD_MS + 300
+/** The drift redraws at most this many times a second. */
+export const DRIFT_FPS = 24
+/** Cells per side of the little tile each letter's mark is drawn from. */
+export const SEED_ACROSS = 4
+/** The tone that is the ground itself: drawn as nothing. */
+export const GROUND = 4
 
-/**
- * "Proto_" traced from Geist Pixel Square (Vercel and basement.studio, SIL Open Font License 1.1)
- * at the font's own grid, one character per font pixel: drawn at 400px, sampled at each pixel's
- * centre, every quarter point agreeing. The last two rows are the cursor, which index.css gives to
- * mint: the "_" in "Proto_".
- */
-export const WORDMARK = [
-  '#########...................................................................',
-  '###########.................................................................',
-  '##.......###..............................##................................',
-  '##........##..............................##................................',
-  '##.........##.............................##................................',
-  '##.........##...####..###....######.....########.....######.................',
-  '##.........##...####.####...########....########....########................',
-  '##........##......###......###....###.....##.......###....###...............',
-  '##.......###......##.......##......##.....##.......##......##...............',
-  '###########.......##......##........##....##......##........##..............',
-  '#########.........##......##........##....##......##........##..............',
-  '##................##......##........##....##......##........##..............',
-  '##................##......##........##....##......##........##..............',
-  '##................##......##........##....##......##........##..............',
-  '##................##......##........##....##......##........##..............',
-  '##................##.......##......##.....##.......##......##...............',
-  '##................##.......###....###.....##.......###....###...............',
-  '##..............#######.....########.......#####....########................',
-  '##..............#######......######.........####.....######.................',
-  '................................................................############',
-  '................................................................############',
-] as const
+export type Rect = { x: number; y: number; w: number; h: number }
+export type Box = { x: number; y: number; size: number }
+/** One cell of the sky: tone 0 is the strongest colour, 4 the harbor ground. */
+export type Spot = Rect & { tone: number }
+export type Cell = Spot & { hue: number }
+export type TileCell = { tone: number; hue: number; order: number }
 
-export const WORD_COLS = WORDMARK[0].length
-export const WORD_ROWS = WORDMARK.length
-/** Rows from here down are the cursor, not a letter. */
-const CURSOR_ROW = 19
-
-/*
- * The field's light, as in index.css: read across from its cerulean edge, through iris and rose,
- * to the teal at the far side. Each has a deep tone (the -deep-rgb tokens) and a light one (the
- * text tokens). Lagoon has no light token, being ground only; its light is lagoon 40% of the way
- * to frost.
- */
-const SKY = { deep: '#1a8fc0', light: '#7cc7f4' }
-const IRIS = { deep: '#7a6ee0', light: '#ab9dff' }
-const ROSE = { deep: '#c2407a', light: '#f4a2c0' }
-const LAGOON = { deep: '#3fb8d0', light: '#8cd4e3' }
-const HUES = [SKY, IRIS, ROSE, LAGOON] as const
-/** Where each hue sits across the field, as in --field-sweep. */
-const HUE_STOPS = [0, 0.38, 0.62, 1] as const
-
-export const HARBOR = '#000000'
-const FROST = '#ffffff'
-const MINT = '#9df0a8'
-
-/** The 4 × 4 Bayer matrix, as thresholds from 0 to 1. */
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
-export const bayer = (x: number, y: number) => (BAYER[((y & 3) << 2) | (x & 3)]! + 0.5) / 16
-
-const clamp01 = (value: number) => (value < 0 ? 0 : value > 1 ? 1 : value)
-const smooth = (from: number, to: number, value: number) => {
-  const t = clamp01((value - from) / (to - from))
-  return t * t * (3 - 2 * t)
-}
-const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
-
-/*
- * The timeline, as shares of the pinned scroll (0 at the top, 1 where the page lets go).
- *   0 to 0.60     the field the name doesn't need goes dark, by dither, from the field's sky edge
- *                 across to its far side
- *   0.03 to 0.80  cells leave their blocks and fly to the letters, bottom row first, P to o
- *   0.84          the cursor comes on, and from 0.9 it blinks
- */
-const DISSOLVE_START = 0
-const DISSOLVE_LAG = 0.22
-const DISSOLVE_LEN = 0.38
-const BUILD_START = 0.03
-const BUILD_SPAN = 0.57
-export const FLIGHT = 0.2
-/** Past this share of its flight a cell flashes white, then takes its colour as it lands. */
-const LANDING = 0.88
-export const CURSOR_AT = 0.84
-export const SETTLED = 0.9
-/** One half of the cursor's blink, in seconds. */
-const BLINK = 0.53
-
-/** How fast the field drifts, in noise cells a second. Slow: it ticks rather than flows. */
-const DRIFT = 0.07
-
-export interface Layout {
+/** The screen and where its copy sits, in CSS px from the top left of the held screen. */
+export type Layout = {
   width: number
   height: number
-  /** One wordmark pixel, in CSS pixels. */
+  /** CSS px per cell. */
   cell: number
-  /** A field block's side, in cells. */
-  block: number
-  /** Field blocks across and down. */
-  cols: number
-  rows: number
-  /** The wordmark's top left corner, in cells. */
-  wordX: number
-  wordY: number
+  /** The name, and the line under it. The window is carved around both and the column between. */
+  title: Rect
+  bio: Rect | null
+  /** The square after "Proto" the tile lands in. */
+  slot: Box
 }
 
-/**
- * Where everything goes on a screen this size. The name takes about three quarters of a laptop's
- * width and nearly all of a phone's, a little above the middle; the field's blocks come out about
- * 24px whatever the cell, so the light stays chunky on a phone too.
- */
-export function layoutFor(width: number, height: number): Layout {
-  const share = width < 700 ? 0.88 : 0.74
-  const cell = Math.max(3, Math.min(22, Math.floor((width * share) / WORD_COLS)))
-  const block = Math.max(1, Math.round(24 / cell))
-  const size = cell * block
-  return {
-    width,
-    height,
-    cell,
-    block,
-    cols: Math.ceil(width / size),
-    rows: Math.ceil(height / size),
-    wordX: Math.round((width / cell - WORD_COLS) / 2),
-    wordY: Math.round((height * 0.42) / cell - WORD_ROWS / 2),
-  }
-}
-
-/** How far across the field's sweep a point is, 0 to 1, along the same 115° as --field-sweep. */
-function sweepAt(layout: Layout, x: number, y: number): number {
-  const dx = Math.sin((115 * Math.PI) / 180)
-  const dy = -Math.cos((115 * Math.PI) / 180)
-  const length = Math.abs(layout.width * dx) + Math.abs(layout.height * dy)
-  return clamp01(((x - layout.width / 2) * dx + (y - layout.height / 2) * dy) / length + 0.5)
-}
-
-/** A sweep position as a hue index from 0 (sky) to 3 (lagoon), even between the stops. */
-function hueCoord(sweep: number): number {
-  for (let i = 1; i < HUE_STOPS.length; i++) {
-    const from = HUE_STOPS[i - 1]!
-    const to = HUE_STOPS[i]!
-    if (sweep <= to) return i - 1 + (sweep - from) / (to - from)
-  }
-  return HUE_STOPS.length - 1
-}
-
-/**
- * The field at one block: -1 for dark, otherwise a colour, hue × 2 plus 0 for deep or 1 for light.
- * Brightness is a few octaves of noise, thinning to nothing towards the foot of the screen, where
- * the line of copy sits. Both brightness and hue are dithered to the nearest step.
- */
-export function fieldAt(layout: Layout, bx: number, by: number, time: number): number {
-  const size = layout.cell * layout.block
-  const x = (bx + 0.5) * size
-  const y = (by + 0.5) * size
-  const scale = 3 / layout.width
-  const drift = time * DRIFT
-  const nx = x * scale + drift
-  const ny = y * scale * 1.5 - drift * 0.5
-  const light =
-    0.6 * noise(nx, ny) + 0.3 * noise(nx * 2 + 17, ny * 2 + 3) + 0.1 * noise(nx * 4 + 41, ny * 4 + 29)
-  const strength = clamp01((light - 0.18) / 0.42) * (1 - smooth(0.5, 0.8, y / layout.height))
-  const level = Math.min(2, Math.floor(strength * 2 + bayer(bx, by)))
-  if (level === 0) return -1
-  const wobble = (noise(nx * 0.7 + 90, ny * 0.7 + 60) - 0.5) * 0.3
-  const hue = Math.min(3, Math.floor(hueCoord(clamp01(sweepAt(layout, x, y) + wobble)) + bayer(bx + 1, by + 2)))
-  return hue * 2 + (level - 1)
-}
-
-/** The colour of a field code from fieldAt. */
-export const fieldColour = (code: number) => {
-  const hue = HUES[code >> 1]!
-  return code & 1 ? hue.light : hue.deep
-}
-
-export interface Particle {
-  /** Where it starts and lands, in cells from the canvas's top left. */
-  fromX: number
-  fromY: number
-  toX: number
-  toY: number
-  /** The field block it leaves from. */
-  block: number
-  /** The hue it carries in flight, as in fieldAt (0 to 3). */
-  hue: number
-  /** The share of the scroll where it leaves. */
-  start: number
-  /** Its colour once it lands. */
-  colour: string
-}
-
-export interface Scene {
+export type Scene = {
   layout: Layout
-  /** The field's clock when the build was worked out: the field holds this still while it runs. */
-  time: number
-  particles: Particle[]
-  /** The cursor's cells, in cells from the canvas's top left. */
-  cursor: { x: number; y: number }[]
-  /** Per block, the share of the scroll where its first cell leaves, or Infinity if none does. */
-  breaksAt: Float32Array
-  /** Per block, how far across the sweep it sits, for the order the field goes dark in. */
-  sweep: Float32Array
+  carve: (x: number, y: number) => number
+  /** The tile's square at rest: centred on the name, snapped to the grid. */
+  home: Box
+  /** The sky's cells, by their index in the full grid: every cell outside the tile's square. */
+  keep: number[]
+  /** When each kept cell drains, 0 by the tile to 1 at the far corners. */
+  order: Float32Array
+  /** Each cell's hue in the full grid: fixed to the screen, so the clouds drift through it. */
+  hues: Uint8Array
+  /** The tile in its own colours, and as it hides in the window at rest. */
+  tile: TileCell[]
+  camo: TileCell[]
 }
 
-/** A stable random value from 0 to 1 for a number, a different stream for each `salt`. */
-const rand = (n: number, salt: number) => hash(n * 7 + salt, (n >> 8) * 13 + salt * 31)
+export type Pose = {
+  /** How far the sky has come up on load, and the tile with it. */
+  ge: number
+  fe: number
+  /** The drain, 1 to 0 in DRAIN_STEPS steps. */
+  at: number
+  /** The flight, eased, 0 at home to 1 in the slot. */
+  et: number
+  /** Sky cells with an order below this are drawn. */
+  threshold: number
+  box: Box
+  landed: boolean
+  swapped: boolean
+  /** The first line's way out, 0 to 1. */
+  out: number
+  /** The line under the name coming up on load. */
+  bio: number
+}
+
+/** Rects to fill, flat [x, y, w, h, …] in CSS px, by fill: hue × 5 + tone. */
+export type Paint = Map<number, number[]>
+export type Frame = { sky: Paint; tile: Paint }
+
+// Colour. Tones 0 and 2 are a hue's light and deep, 1 and 3 their checkers (light with deep, deep
+// with harbor), 4 the harbor itself. Toward harbor is toward the window.
+
+/** The field's samples, as in index.css. Lagoon has no light there; this is it lifted the same way. */
+export const HUES = [
+  { name: 'sky', light: '#7cc7f4', deep: 'rgb(26 143 192)' },
+  { name: 'iris', light: '#ab9dff', deep: 'rgb(122 110 224)' },
+  { name: 'rose', light: '#f4a2c0', deep: 'rgb(194 64 122)' },
+  { name: 'lagoon', light: '#8cd4e3', deep: 'rgb(63 184 208)' },
+] as const
+export const HARBOR = '#000'
+
+/** --field-sweep: 115deg, sky at 0%, iris at 38%, rose at 62%, lagoon at 100%. */
+const SWEEP = (115 * Math.PI) / 180
+const SWEEP_X = Math.sin(SWEEP)
+const SWEEP_Y = -Math.cos(SWEEP)
+const STOPS = [0, 0.38, 0.62, 1]
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+
+export const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
+const smooth = (a: number, b: number, v: number) => {
+  const t = clamp01((v - a) / (b - a))
+  return t * t * (3 - 2 * t)
+}
+/** A 4 × 4 ordered-dither threshold for a cell, in (0, 1). */
+export const bayer = (col: number, row: number) => (BAYER[(row & 3) * 4 + (col & 3)]! + 0.5) / 16
+
+/** Where a point falls along the sweep, in stops: 0 sky, 1 iris, 2 rose, 3 lagoon. */
+export function sweepAt(x: number, y: number, width: number, height: number) {
+  const length = Math.abs(width * SWEEP_X) + Math.abs(height * SWEEP_Y)
+  const t = clamp01(((x - width / 2) * SWEEP_X + (y - height / 2) * SWEEP_Y) / length + 0.5)
+  let i = 1
+  while (i < STOPS.length - 1 && t > STOPS[i]!) i++
+  return i - 1 + clamp01((t - STOPS[i - 1]!) / (STOPS[i]! - STOPS[i - 1]!))
+}
+
+/** A cell's hue: solid through the middle of each stretch of the sweep, dithered across its seams. */
+export function hueAt(col: number, row: number, cols: number, rows: number) {
+  const along = sweepAt(col + 0.5, row + 0.5, cols, rows)
+  const base = Math.min(2, Math.floor(along))
+  return smooth(0.3, 0.7, along - base) > bayer(col, row) ? base + 1 : base
+}
+
+// Noise: an integer hash, value noise over it, and three octaves of that.
+
+export function hash3(x: number, y: number, s: number) {
+  let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 982451653)) | 0
+  h = Math.imul(h ^ (h >>> 13), 1274126177)
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296
+}
+
+export function valueNoise(x: number, y: number, s: number) {
+  const x0 = Math.floor(x)
+  const y0 = Math.floor(y)
+  const fx = x - x0
+  const fy = y - y0
+  const sx = fx * fx * (3 - 2 * fx)
+  const sy = fy * fy * (3 - 2 * fy)
+  const top = hash3(x0, y0, s) + (hash3(x0 + 1, y0, s) - hash3(x0, y0, s)) * sx
+  const bottom = hash3(x0, y0 + 1, s) + (hash3(x0 + 1, y0 + 1, s) - hash3(x0, y0 + 1, s)) * sx
+  return top + (bottom - top) * sy
+}
+
+export const fbm = (x: number, y: number, s: number) =>
+  0.6 * valueNoise(x, y, s) + 0.3 * valueNoise(x * 2, y * 2, s + 1) + 0.1 * valueNoise(x * 4, y * 4, s + 2)
+
+/** How much an edge has moved under the drift: 0 when nothing drifts. */
+function edgeNoise(x: number, y: number, shift: number, s: number) {
+  if (shift === 0) return 0
+  const o = shift / 48
+  return valueNoise(x + o, y, s) - valueNoise(x, y, s)
+}
+
+const CUTS = [0.42, 0.49, 0.55, 0.61]
+/** A noise value to a tone: low is the strongest colour, high is the ground. */
+export const toneOf = (v: number) => CUTS.filter((cut) => v >= cut).length
+
+/** A seeded run of numbers in [0, 1). */
+export function sequence(seed: number) {
+  let t = seed >>> 0
+  return () => {
+    t = (t + 1831565813) >>> 0
+    let n = Math.imul(t ^ (t >>> 15), t | 1)
+    n ^= n + Math.imul(n ^ (n >>> 7), n | 61)
+    return ((n ^ (n >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** v in [0, 1] rounded up to the next of `steps` steps, so it moves in ticks. */
+export const stepped = (v: number, steps: number) => (v <= 0 ? 0 : v >= 1 ? 1 : Math.ceil(v * steps) / steps)
+export const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
+
+// The sky.
 
 /**
- * The build, worked out for a screen size and the field as it stands at `time`, which is when the
- * scroll leaves the top: the field drifts only at rest and holds still while it builds, so every
- * cell a letter is given is lit when it leaves. Each pixel of a letter is given a cell of the field, from lit blocks taken in a shuffled order, so the letters gather from all
- * over the screen. The order they land in climbs from each letter's foot, P before r before o,
- * with a little jitter so a row never lands as a line.
+ * The sky's tones, cell by cell, row by row. The noise is stretched wide and flat, scales with the
+ * screen's width rather than the cell, and in places snaps to blocks of three cells. `shift` slides
+ * the noise under the grid, so the clouds step across a whole cell at a time.
  */
-export function buildScene(layout: Layout, time = 0): Scene {
-  const { cols, rows, block, cell } = layout
-  const size = cell * block
-
-  const sweep = new Float32Array(cols * rows)
-  const lit: { index: number; hue: number }[] = []
-  for (let by = 0; by < rows; by++) {
-    for (let bx = 0; bx < cols; bx++) {
-      const index = by * cols + bx
-      sweep[index] = sweepAt(layout, (bx + 0.5) * size, (by + 0.5) * size)
-      const code = fieldAt(layout, bx, by, time)
-      // Only blocks fully on screen, so no letter is built from a cell nobody saw.
-      if (code >= 0 && (bx + 1) * size <= layout.width && (by + 1) * size <= layout.height) {
-        lit.push({ index, hue: code >> 1 })
-      }
+export function field(width: number, height: number, cell: number, seed: number, shift = 0): Spot[] {
+  const c = 2.4 / width
+  const block = cell * 3
+  const cells: Spot[] = []
+  for (let y = 0; y < height; y += cell)
+    for (let x = 0; x < width; x += cell) {
+      const w = Math.min(cell, width - x)
+      const h = Math.min(cell, height - y)
+      const sx = x + w / 2 + shift
+      const sy = y + h / 2
+      const blocky = valueNoise(sx * c * 1.3, sy * c * 1.3, seed + 7) > 0.6
+      const nx = blocky ? Math.floor(sx / block) * block + block / 2 : sx
+      const ny = blocky ? Math.floor(sy / block) * block + block / 2 : sy
+      cells.push({ x, y, w, h, tone: toneOf(fbm(nx * c, ny * c * 2.2, seed)) })
     }
-  }
-  // A seeded shuffle, so the same screen size always builds the same way.
-  for (let i = lit.length - 1; i > 0; i--) {
-    const j = Math.floor(rand(i, 5) * (i + 1))
-    ;[lit[i], lit[j]] = [lit[j]!, lit[i]!]
-  }
+  return cells
+}
 
-  // Which letter each column belongs to: a column with no ink above the cursor ends a letter.
-  const letterOf: number[] = []
-  let letter = -1
-  let inLetter = false
-  for (let x = 0; x < WORD_COLS; x++) {
-    const ink = WORDMARK.slice(0, CURSOR_ROW).some((row) => row[x] === '#')
-    if (ink && !inLetter) letter++
-    inLetter = ink
-    letterOf.push(Math.max(0, letter))
+/**
+ * The sky's bottom edge. It sits on `line`, dropping up to `wobble` further in places; above it a
+ * row of ground and a row of checker, below it a few stray cells of ground, then nothing.
+ */
+export function horizon(cells: Spot[], cell: number, line: number, wobble: number, seed: number, shift = 0) {
+  const base = Math.floor(line / cell)
+  const rows = Math.max(1, Math.round(wobble / cell))
+  const off = shift / cell
+  const edgeRow = (col: number) => {
+    const d = col + off
+    const p = clamp01((fbm(d * 0.09, 0.5, seed) + 0.45 * hash3(Math.floor(d / 3), 0, seed + 9) - 0.42) / 0.7)
+    return base + Math.round((1 - p) * rows)
   }
-  const letters = letter + 1
+  return cells.map((spot): Spot | null => {
+    const col = Math.round(spot.x / cell)
+    const row = Math.round(spot.y / cell)
+    const edge = edgeRow(col)
+    const h = edgeNoise(col * 0.35, row * 0.8, shift, seed + 4)
+    if (row === edge - 1) return { ...spot, tone: GROUND }
+    if (row === edge - 2 && hash3(Math.floor(col / 2), row, seed + 7) < 0.5 + h) return { ...spot, tone: 3 }
+    if (row < edge) return spot
+    if (row < edge + 3 && hash3(col, row, seed + 5) < 0.05 + h) return { ...spot, tone: GROUND }
+    return null
+  })
+}
 
-  const particles: Particle[] = []
-  const cursor: Scene['cursor'] = []
-  const used = new Map<number, number>()
-  let next = 0
-  WORDMARK.forEach((row, y) => {
-    for (let x = 0; x < WORD_COLS; x++) {
-      if (row[x] !== '#') continue
-      const toX = layout.wordX + x
-      const toY = layout.wordY + y
-      if (y >= CURSOR_ROW) {
-        cursor.push({ x: toX, y: toY })
-        continue
-      }
-      const id = y * WORD_COLS + x
-      const climb = 1 - y / (CURSOR_ROW - 1)
-      const order = 0.6 * climb + 0.28 * (letterOf[x]! / Math.max(1, letters - 1)) + 0.12 * rand(id, 9)
-      // Its colour once built: the sweep again, sky through iris to rose across the word. Each
-      // hue holds solid across most of its stretch and dithers into the next only at the seam.
-      const along = (x / (WORD_COLS - 14)) * 2
-      const step = Math.floor(along)
-      const hue = Math.min(2, step + Math.floor(smooth(0.3, 0.7, along - step) + bayer(x, y)))
-      const source = lit.length ? lit[next++ % lit.length]! : null
-      const blockIndex = source ? source.index : -1
-      const taken = source ? (used.get(blockIndex) ?? 0) : 0
-      if (source) used.set(blockIndex, taken + 1)
-      // A different cell of the block for each pixel it gives, while it has any left.
-      const slot = (taken + Math.floor(rand(id, 3) * block * block)) % (block * block)
-      const bx = source ? blockIndex % cols : Math.floor(rand(id, 1) * cols)
-      const by = source ? Math.floor(blockIndex / cols) : Math.floor(rand(id, 2) * rows)
-      particles.push({
-        fromX: bx * block + (slot % block),
-        fromY: by * block + Math.floor(slot / block),
-        toX,
-        toY,
-        block: blockIndex,
-        hue: source ? source.hue : 0,
-        start: BUILD_START + order * BUILD_SPAN,
-        colour: HUES[hue]!.light,
+const MARGIN = 2
+const JITTER = 3
+const RINGS = [GROUND, 3, 2, 1]
+
+/**
+ * The window around the copy: ground inside the rects and for about two cells around them, then a
+ * ring each of tones 3, 2 and 1, its edge roughened by noise. -1 where the window doesn't reach.
+ */
+export function carve(rects: Rect[], cell: number, seed: number) {
+  return (x: number, y: number) => {
+    let near = Infinity
+    for (const r of rects)
+      near = Math.min(near, Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.y - y, 0, y - r.y - r.h)))
+    const d = near / cell
+    if (d === 0) return GROUND
+    const jitter = (fbm(x / (cell * 4), y / (cell * 3), seed + 21) - 0.5) * 2 * JITTER
+    const a = Math.max(0, d - MARGIN + jitter)
+    return a === 0 ? GROUND : (RINGS[Math.ceil(a)] ?? -1)
+  }
+}
+
+/** A cell lifted toward the ground by the window, never the other way. */
+function lift<T extends Spot>(spot: T, carveAt: (x: number, y: number) => number): T {
+  const tone = carveAt(spot.x + spot.w / 2, spot.y + spot.h / 2)
+  return tone > spot.tone ? { ...spot, tone } : spot
+}
+
+/**
+ * When each cell of a cols × rows grid goes, by its distance from `centre` (in cells) against the
+ * farthest corner's, with a little noise: 0 by the centre, 1 at the far corners.
+ */
+export function radialOrder(cols: number, rows: number, centre: { x: number; y: number }, seed: number) {
+  const next = sequence(seed)
+  const far = Math.max(
+    Math.hypot(centre.x, centre.y),
+    Math.hypot(cols - centre.x, centre.y),
+    Math.hypot(centre.x, rows - centre.y),
+    Math.hypot(cols - centre.x, rows - centre.y),
+  )
+  const order = new Float32Array(cols * rows)
+  for (let row = 0; row < rows; row++)
+    for (let col = 0; col < cols; col++)
+      order[row * cols + col] = Math.min(1, (Math.hypot(col + 0.5 - centre.x, row + 0.5 - centre.y) / far) * 0.82 + next() * 0.18)
+  return order
+}
+
+/**
+ * A square tile of `across` cells: the same sky at a size of one, with no ground in it, its own
+ * sweep of hues, and its cells ordered out from its centre, so it fills from its edge inward.
+ */
+export function tileOf(across: number, seed: number): TileCell[] {
+  const c = 2.4 / across
+  const half = across / 2
+  const cells: TileCell[] = []
+  for (let row = 0; row < across; row++)
+    for (let col = 0; col < across; col++) {
+      const x = col + 0.5
+      const y = row + 0.5
+      const blocky = valueNoise(x * c * 1.3, y * c * 1.3, seed + 7) > 0.6
+      const nx = blocky ? Math.floor(x / 3) * 3 + 1.5 : x
+      const ny = blocky ? Math.floor(y / 3) * 3 + 1.5 : y
+      const tone = toneOf(fbm(nx * c, ny * c * 2.2, seed))
+      const spread = Math.min(1, Math.hypot((x - half) / half, (y - half) / half) / Math.SQRT2) * 0.82
+      cells.push({
+        tone: tone === GROUND ? 3 : tone,
+        hue: hueAt(col, row, across, across),
+        order: spread + hash3(Math.round(x), Math.round(y), seed + 3) * 0.18,
       })
     }
+  return cells
+}
+
+export function buildScene(layout: Layout): Scene {
+  const { width, height, title, bio, cell } = layout
+  const rects = bio ? [title, bio, { x: bio.x, y: title.y, w: bio.w, h: bio.y + bio.h - title.y }] : [title]
+  const carveAt = carve(rects, cell, SEED)
+  const grid = field(width, height, cell, SEED)
+  const cols = Math.ceil(width / cell)
+  const rows = Math.ceil(height / cell)
+
+  const hues = new Uint8Array(grid.length)
+  grid.forEach((spot, i) => (hues[i] = hueAt(Math.round(spot.x / cell), Math.round(spot.y / cell), cols, rows)))
+
+  const size = ACROSS * cell
+  const home = {
+    x: Math.round(width / 2 / cell - ACROSS / 2) * cell,
+    y: Math.round((title.y + title.h / 2) / cell - ACROSS / 2) * cell,
+    size,
+  }
+  const inside = (s: Spot) => s.x >= home.x && s.x < home.x + size && s.y >= home.y && s.y < home.y + size
+  const keep = grid.flatMap((spot, i) => (inside(spot) ? [] : [i]))
+  const radial = radialOrder(cols, rows, { x: (home.x + size / 2) / cell, y: (home.y + size / 2) / cell }, SEED)
+  const order = Float32Array.from(keep, (i) => radial[Math.floor(grid[i]!.y / cell) * cols + Math.floor(grid[i]!.x / cell)]!)
+
+  const tile = tileOf(ACROSS, SEED)
+  // At rest the tile wears the window, in the sky's own hues where it sits: it can't be told apart.
+  const homeCol = home.x / cell
+  const homeRow = home.y / cell
+  const camo = tile.map((own, k) => {
+    const col = homeCol + (k % ACROSS)
+    const row = homeRow + Math.floor(k / ACROSS)
+    const at = { x: col * cell, y: row * cell, w: cell, h: cell, tone: own.tone }
+    return { ...own, tone: lift(at, carveAt).tone, hue: hueAt(col, row, cols, rows) }
   })
 
-  const breaksAt = new Float32Array(cols * rows).fill(Number.POSITIVE_INFINITY)
-  for (const particle of particles) {
-    if (particle.block >= 0) breaksAt[particle.block] = Math.min(breaksAt[particle.block]!, particle.start)
+  return { layout, carve: carveAt, home, keep, order, hues, tile, camo }
+}
+
+/** The sky's kept cells with the clouds slid `shift` px, cut at the horizon and carved: null is no cell. */
+export function skyAt(scene: Scene, shift: number): (Cell | null)[] {
+  const { width, height, cell } = scene.layout
+  const cells = horizon(field(width, height, cell, SEED, shift), cell, height - PEEK - cell, cell * 3, SEED, shift)
+  return scene.keep.map((i) => {
+    const spot = cells[i]
+    return spot ? lift({ ...spot, hue: scene.hues[i]! }, scene.carve) : null
+  })
+}
+
+/** Where the drift has the clouds after `ms` on screen. */
+export const driftAt = (width: number, ms: number) => (ms / 1000) * (width / WIND)
+
+/**
+ * Everything about the opening at a point in the hold (`progress`, 0 to 1) and a time since it
+ * mounted (`ms`; Infinity under reduced motion, which also holds progress at 1).
+ */
+export function pose(scene: Scene, progress: number, ms: number): Pose {
+  const { home, layout } = scene
+  const { slot, height } = layout
+  const ge = stepped(clamp01(ms / SPREAD_MS), STEPS)
+  const fe = clamp01(ge / 0.3)
+  const at = stepped(1 - clamp01((progress - 0.05) / 0.5), DRAIN_STEPS)
+  const et = easeInOutCubic(clamp01((progress - 0.6) / 0.25))
+  const arc = Math.sin(Math.PI * et) * height * 0.08
+  return {
+    ge,
+    fe,
+    at,
+    et,
+    threshold: Math.min(ge, at),
+    box: {
+      x: home.x + (slot.x - home.x) * et,
+      y: home.y + (slot.y - home.y) * et - arc,
+      size: home.size + (slot.size - home.size) * et,
+    },
+    landed: et >= 1,
+    swapped: progress >= SWAP,
+    out: clamp01(progress / 0.3),
+    bio: clamp01((ms - SPREAD_MS * 0.6) / 400),
   }
-  return { layout, time, particles, cursor, breaksAt, sweep }
 }
 
-/** Rectangles to fill, by colour: x, y, width, height in CSS pixels, four numbers each. */
-export type Paint = Map<string, number[]>
+/** Whether a tile cell shows its own colour yet: the outer cells turn first, a ring closing in. */
+export const tileShows = (cell: TileCell, at: number) => at < 1 && 1 - at >= (1 - cell.order) * 0.9
 
-export interface Frame {
-  /** The field, drawn first. */
-  field: Paint
-  /** Cells in flight, the letters and the cursor, drawn over it. */
-  cells: Paint
+function add(paint: Paint, fill: number, x: number, y: number, w: number, h: number) {
+  let list = paint.get(fill)
+  if (!list) paint.set(fill, (list = []))
+  list.push(x, y, w, h)
 }
 
-const add = (paint: Paint, colour: string, x: number, y: number, w: number, h: number) => {
-  const list = paint.get(colour)
-  if (list) list.push(x, y, w, h)
-  else paint.set(colour, [x, y, w, h])
+/** The rects to fill for a pose: the sky still standing, then the tile in its box. */
+export function compose(scene: Scene, sky: (Cell | null)[], now: Pose): Frame {
+  const skyPaint: Paint = new Map()
+  sky.forEach((cell, k) => {
+    if (!cell || cell.tone === GROUND || scene.order[k]! >= now.threshold) return
+    add(skyPaint, cell.hue * 5 + cell.tone, cell.x, cell.y, cell.w, cell.h)
+  })
+  const tilePaint: Paint = new Map()
+  const unit = now.box.size / ACROSS
+  scene.tile.forEach((own, k) => {
+    if (own.order > now.fe) return
+    const cell = tileShows(own, now.at) ? own : scene.camo[k]!
+    if (cell.tone === GROUND) return
+    add(tilePaint, cell.hue * 5 + cell.tone, now.box.x + (k % ACROSS) * unit, now.box.y + Math.floor(k / ACROSS) * unit, unit, unit)
+  })
+  return { sky: skyPaint, tile: tilePaint }
 }
 
-export interface Moment {
-  /** The share of the pinned scroll, 0 at the top. */
-  progress: number
-  /** The field's own clock, in seconds: it runs only at rest, so past the top it is scene.time. */
-  fieldTime: number
-  /** Seconds since the hero mounted, for the cursor's blink. */
-  clock: number
-  /** How much of the field has come up on load, 0 to 1. */
-  intro: number
-  /** Nothing moves: no blink, and the cursor stays on. */
-  still?: boolean
-}
-
-/** Everything on screen at one moment. */
-export function compose(scene: Scene, { progress, fieldTime, clock, intro, still = false }: Moment): Frame {
-  const { layout, breaksAt, sweep } = scene
-  const { cols, rows, block, cell } = layout
-  const size = cell * block
-  // Past the top the field holds the moment the build was worked out from.
-  const time = progress > 0 ? scene.time : fieldTime
-  const field: Paint = new Map()
-  const cells: Paint = new Map()
-
-  for (let by = 0; by < rows; by++) {
-    for (let bx = 0; bx < cols; bx++) {
-      const index = by * cols + bx
-      if (progress >= breaksAt[index]!) continue
-      if (bayer(bx + 3, by + 1) >= intro) continue
-      const code = fieldAt(layout, bx, by, time)
-      if (code < 0) continue
-      // A block a letter needs stays lit until its cells leave, so none appears from the dark.
-      const claimed = breaksAt[index] !== Number.POSITIVE_INFINITY
-      const dark = clamp01((progress - DISSOLVE_START - DISSOLVE_LAG * sweep[index]!) / DISSOLVE_LEN)
-      if (!claimed && bayer(bx, by) < dark) continue
-      add(field, fieldColour(code), bx * size, by * size, size, size)
-    }
-  }
-
-  for (const particle of scene.particles) {
-    const t = clamp01((progress - particle.start) / FLIGHT)
-    if (t <= 0) {
-      // Still waiting in a block another cell has already broken open.
-      if (particle.block >= 0 && progress >= breaksAt[particle.block]!) {
-        add(cells, HUES[particle.hue]!.deep, particle.fromX * cell, particle.fromY * cell, cell, cell)
-      }
-      continue
-    }
-    const eased = easeInOut(t)
-    // Snapped to the lattice, so a cell steps across the screen rather than sliding.
-    const x = Math.round(particle.fromX + (particle.toX - particle.fromX) * eased)
-    const y = Math.round(particle.fromY + (particle.toY - particle.fromY) * eased)
-    const colour = t >= 1 ? particle.colour : t >= LANDING ? FROST : HUES[particle.hue]!.light
-    add(cells, colour, x * cell, y * cell, cell, cell)
-  }
-
-  if (progress >= CURSOR_AT) {
-    const on = still || progress < SETTLED || Math.floor(clock / BLINK) % 2 === 0
-    if (on) for (const spot of scene.cursor) add(cells, MINT, spot.x * cell, spot.y * cell, cell, cell)
-  }
-
-  return { field, cells }
-}
+/** The little tile each letter's mark is cut from: the sky again, four cells a side. */
+export const seedTile = () => tileOf(SEED_ACROSS, SEED)

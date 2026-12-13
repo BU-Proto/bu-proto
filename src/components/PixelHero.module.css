@@ -1,14 +1,32 @@
 /*
  * The opening: a stage some screens tall, and inside it one screen that holds still while the
- * stage scrolls past it. The scroll across the stage is the build (see PixelHero).
+ * stage scrolls past it. The scroll across the stage drains the sky and lands the tile (see
+ * PixelHero); the letters' comings and goings are here.
  */
+
+/* Geist Pixel Square, by Vercel and basement.studio, under the SIL Open Font License 1.1: see
+   GeistPixel-OFL.txt beside it. Blocked briefly rather than swapped, so the name never shows in
+   another face and jumps. */
+@font-face {
+  font-family: 'Geist Pixel Square';
+  src: url('../assets/fonts/GeistPixel-Square.woff2') format('woff2');
+  font-display: block;
+}
+
 .stage {
-  --screens: 2.2;
+  /* CSS px per sky cell, read by PixelHero: the tile is 14 of them a side. */
+  --cell: 22;
+  --screens: 1.8;
+  --screen: max(640px, 100vh);
+  --screen: max(640px, 100svh);
+  --peek: 80px;
+  --word: 500ms;
+  --stagger: 70ms;
+  --delay: 120ms;
   position: relative;
   /* Over the first band below. */
   z-index: 1;
-  height: calc(var(--screens) * 100vh);
-  height: calc(var(--screens) * 100svh);
+  height: calc(var(--screens) * var(--screen));
   /* Up under the top bar and out to the screen's edges: the shell pads all three. */
   margin-top: calc(-1 * (var(--bar-top) + var(--bar-h)));
   margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
@@ -16,21 +34,22 @@
   background: var(--harbor);
 }
 
-/* Nothing to hold under reduced motion: the built name, one screen tall. */
+/* Nothing to hold under reduced motion: the landed name, one screen tall. */
 .stage[data-still] {
   --screens: 1;
 }
 
 /* svh, not dvh: a phone's toolbar coming and going would resize the screen, and rebuild it. */
 .sticky {
+  --out: 0;
+  --bio: 0;
   position: sticky;
   top: 0;
-  height: 100vh;
-  height: 100svh;
+  height: var(--screen);
   overflow: hidden;
 }
 
-.canvas {
+.sky {
   position: absolute;
   inset: 0;
   display: block;
@@ -38,37 +57,205 @@
   height: 100%;
 }
 
-/* Low on the screen, where the light has drained to harbor. */
+/* The name over its line, in the middle of the screen above the peek, clear of the top bar. The
+   tile waits behind the name, half its 14 cells either side of the name's middle, so the line
+   keeps at least that far down, and a little more for the tile's snap to the grid. */
 .copy {
+  --title-size: clamp(76px, 14vw, 280px);
+  --least-gap: 32px;
   position: absolute;
-  inset: auto 0 0;
+  inset: 0 0 calc(var(--peek) + 24px);
   display: grid;
+  place-content: center;
   justify-items: center;
-  padding: 0 var(--edge) clamp(40px, 10vh, 112px);
+  gap: max(var(--least-gap), calc(var(--cell) * 7px + 16px - var(--title-size) * 0.56));
+  padding: 72px var(--edge) 0;
+  color: var(--frost);
   text-align: center;
   pointer-events: none;
 }
 
-.headline {
-  max-width: 24ch;
+/* Both lines in one cell, so the second takes the first's place. */
+.title {
+  display: grid;
   margin: 0;
-  font-size: clamp(24px, 2.7vw, 46px);
-  font-weight: 300;
-  letter-spacing: -0.025em;
-  line-height: 1.08;
-  text-wrap: balance;
+  font-family: 'Geist Pixel Square', var(--font-mono);
+  font-size: var(--title-size);
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.12;
+  white-space: nowrap;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  /* Up with the field on load, a beat behind it. */
-  .headline {
-    animation: rise 700ms var(--ease-out) 320ms both;
+.before,
+.after {
+  grid-area: 1 / 1;
+  align-self: center;
+}
+
+.word {
+  --at: calc(var(--delay) + var(--i) * var(--stagger));
+  position: relative;
+  display: inline-block;
+}
+
+.text {
+  display: inline-block;
+}
+
+/* A square of the sky, cut from the same noise, that pops ahead of its letter. */
+.mark {
+  position: absolute;
+  bottom: 0.08em;
+  width: 0.16em;
+  height: 0.16em;
+  background: var(--seed) center / 100% 100%;
+  image-rendering: pixelated;
+  opacity: 0;
+}
+
+.word[data-side='left'] {
+  --dir: -1;
+}
+
+.word[data-side='left'] .text {
+  transform-origin: left bottom;
+}
+
+.word[data-side='left'] .mark {
+  right: calc(100% + 0.04em);
+  transform-origin: right bottom;
+}
+
+.word[data-side='right'] {
+  --dir: 1;
+}
+
+.word[data-side='right'] .text {
+  transform-origin: right bottom;
+}
+
+.word[data-side='right'] .mark {
+  left: calc(100% + 0.06em);
+  transform-origin: left bottom;
+}
+
+/* The first line lifts away a letter at a time as the hold begins, and comes back the same way. */
+.before .word {
+  --gone: clamp(0, calc(var(--out) * 1.8 - var(--i) * 0.16), 1);
+  opacity: calc(1 - var(--gone));
+  translate: 0 calc(var(--gone) * -0.25em);
+}
+
+/* The second waits for the swap, and goes at once if the scroll takes it back. */
+.after .word {
+  opacity: 0;
+}
+
+.sticky[data-swapped] .after {
+  --delay: 0ms;
+}
+
+.sticky[data-swapped] .after .word {
+  opacity: 1;
+}
+
+/* Where the tile lands: one cap height square, a letter's gap after the name. */
+.slot {
+  display: inline-block;
+  width: 1cap;
+  height: 1cap;
+  margin-left: 0.08em;
+}
+
+.bio {
+  max-width: 34em;
+  margin: 0;
+  font-size: clamp(18px, 1.7vw, 30px);
+  font-weight: 300;
+  letter-spacing: -0.015em;
+  line-height: 1.45;
+  text-wrap: pretty;
+  opacity: var(--bio);
+}
+
+/* A phone: finer cells, so the tile isn't most of the screen's width, and the name as wide as fits. */
+@media (max-width: 809.98px) {
+  .stage {
+    --cell: 16;
+  }
+
+  .copy {
+    --title-size: clamp(64px, 26vw, 112px);
+    --least-gap: 20px;
+    padding-top: 64px;
   }
 }
 
-@keyframes rise {
-  from {
+@media (prefers-reduced-motion: no-preference) {
+  /* Each letter ticks in: its mark pops and grows, then the letter shows small, larger, whole,
+     and settles the last of the way in. The first line does it on load, the second at the swap. */
+  .before .text,
+  .sticky[data-swapped] .after .text {
+    animation:
+      word-text var(--word) step-end var(--at) both,
+      word-drift calc(var(--word) * 0.5) cubic-bezier(0.22, 1, 0.36, 1) calc(var(--at) + var(--word) * 0.55) both;
+  }
+
+  .before .mark,
+  .sticky[data-swapped] .after .mark {
+    animation: word-mark var(--word) step-end var(--at) both;
+  }
+}
+
+@keyframes word-mark {
+  0% {
     opacity: 0;
-    translate: 0 12px;
+    scale: 1;
+  }
+  1% {
+    opacity: 1;
+    scale: 1;
+  }
+  15% {
+    scale: 1.5;
+  }
+  30% {
+    scale: 2;
+  }
+  55% {
+    opacity: 0;
+    scale: 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes word-text {
+  0% {
+    opacity: 0;
+    scale: 0.35;
+  }
+  30% {
+    opacity: 1;
+    scale: 0.35;
+  }
+  45% {
+    scale: 0.65;
+  }
+  55%,
+  100% {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes word-drift {
+  from {
+    translate: calc(var(--dir) * 0.08em) 0;
+  }
+  to {
+    translate: 0 0;
   }
 }
