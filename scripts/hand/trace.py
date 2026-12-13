@@ -12,12 +12,12 @@
 # light in the air round the ball (its rays, the spray and the stars), blue where the hand is. Under
 # the hand, green is the air filled in from round it, so a finger that moves shows what's behind it.
 #
-# And src/assets/hand/bones.png, the same size: which dots are the thumb (red), the index finger
-# (green) and the curled fingers (blue), each the whole of the part, and how much of the part's turn
-# each takes, all of it but near the seam where the part grows out of the palm. Every other dot of
-# the hand is the palm and the heel, which stay where they are. Under the ball's edge, the index
-# finger and the curled fingers are carried on a little, so a finger that turns out from under the
-# globe shows more of itself.
+# And src/assets/hand/bones.png, the same size: which part each dot of the hand is, in red, 50 for
+# the thumb, 100 the index finger, 150 the middle finger and 200 the ring finger, each the whole of
+# the part; and in green how much of its part's turn it takes, all of it but near the seam where the
+# part grows out of the palm. Every other dot of the hand is the palm and the heel, which stay where
+# they are. Under the ball's edge, the fingers are carried on a little, so a finger that turns out
+# from under the globe shows more of itself.
 #
 # Above the reference's own top edge it adds PAD rows of the air carried on out from the ball,
 # fading, for screens taller than the picture. It prints the numbers HAND_ART and HAND_BONES take.
@@ -71,8 +71,11 @@ HAND = [
 # where it grows out of the palm, if it does outside the ball: for the thumb, along its foot and up
 # its inner edge to where the palm's dark hollow begins. The thumb stands up on the right,
 # bending where it meets the heel of the hand; the index finger reaches out under the ball's left
-# side from the knuckle under the ball; the curled fingers lie along its lower left, from their
-# knuckles at the palm. Where two overlap, the index finger is in front, then the fingers.
+# side from the knuckle under the ball; the curled fingers lie along its lower left: the middle
+# finger, the lit line from under the index finger's root down to the hand's lower edge, and the
+# ring finger, the lit knuckle on its right under the ball, growing out of the palm. The dark gap
+# between those two is where they part. Where two overlap, the index finger is in front, then the
+# middle finger, then the ring finger.
 BONES = [
     ('thumb', [(410, 140), (445, 138), (478, 143), (508, 163), (538, 193), (568, 233), (588, 278), (594, 300),
                (545, 298), (505, 295), (470, 293), (464, 284), (459, 272), (454, 260), (447, 248), (440, 238), (414, 230)],
@@ -80,10 +83,15 @@ BONES = [
     ('index', [(152, 204), (200, 197), (236, 199), (264, 214), (288, 240), (294, 262), (262, 262), (240, 258), (220, 254),
                (203, 250), (182, 244), (160, 237), (150, 222)],
      (300, 262), (168, 224), None),
-    ('fingers', [(203, 250), (220, 254), (240, 258), (262, 262), (300, 270), (318, 292), (322, 318), (312, 336), (290, 338),
-                 (262, 337), (246, 330), (234, 312), (220, 290), (208, 270), (198, 256)],
-     (330, 335), (215, 258), [(318, 292), (322, 318), (312, 336)]),
+    ('middle', [(203, 250), (220, 254), (240, 258), (245, 259), (257, 285), (266, 310), (272, 338), (262, 337), (246, 330),
+                (234, 312), (220, 290), (208, 270), (198, 256)],
+     (278, 350), (213, 258), None),
+    ('ring', [(244, 259), (262, 262), (300, 270), (318, 292), (322, 318), (312, 336), (290, 338), (271, 338), (265, 310),
+              (256, 285)],
+     (330, 335), (272, 276), [(318, 292), (322, 318), (312, 336)]),
 ]
+# The parts back to front, as they're laid over each other.
+BACK_TO_FRONT = (0, 3, 2, 1)
 # How far from its seam a part takes the whole of its turn, in dots. Nearer, it turns less, so it
 # bends out of the palm and doesn't tear from it; past that it turns whole, its dots as they are.
 HINGE = 10
@@ -212,10 +220,10 @@ def main():
     carried_out = np.interp(x0, np.arange(w) + 0.5, top, left=0, right=0) * np.exp(-(d - d0) / FADE)
 
     # Which part each dot of the hand is: -1 the palm, else the part's number; the index finger over
-    # the fingers over the thumb.
+    # the middle finger over the ring finger over the thumb.
     shape = lambda pts: inside([((x - px) / sx, (y - py) / sy) for x, y in pts], h, w)
     owner = np.full((h, w), -1)
-    for b in (0, 2, 1):
+    for b in BACK_TO_FRONT:
         owner[shape(BONES[b][1])] = b
 
     # Under the ball's edge, the fingers carried on: each dot there the finger's tone a little way on
@@ -226,7 +234,7 @@ def main():
     smooth = cells(bits & hand) / np.maximum(cells(hand), 1e-6)
     tone_under = np.zeros((h, w), np.uint8)
     carried = np.zeros((h, w), bool)
-    for b in (1, 2):
+    for b in (1, 2, 3):
         _, _, (jx, jy), (tx, ty), _ = BONES[b]
         ux, uy = (tx - jx) / sx, (ty - jy) / sy
         n = np.hypot(ux, uy)
@@ -266,7 +274,7 @@ def main():
     print(f'drawn back off the ball exactly: {np.array_equal(drawn[~ball], bits[~ball])}')
 
     # Each part's dots and how much of its turn each takes: all of it, but less near its seam.
-    weights = np.zeros((h, w, 3))
+    rig = np.zeros((PAD + h, w, 3), np.uint8)
     for b, (name, _, _, _, seam) in enumerate(BONES):
         mine = held & (owner == b)
         take = np.ones((h, w))
@@ -279,11 +287,10 @@ def main():
                 d = np.minimum(d, np.hypot(I + 0.5 - ax - t * ex, J + 0.5 - ay - t * ey))
             t = np.clip(d / HINGE, 0, 1)
             take = t * t * (3 - 2 * t)
-        weights[..., b] = np.where(mine, np.maximum(take, 1 / 255), 0)
+        rig[PAD:, :, 0][mine] = 50 * (b + 1)
+        rig[PAD:, :, 1][mine] = np.round(np.maximum(take, 1 / 255) * 255)[mine]
         print(f'{name}: {mine.sum()} dots, {(carried & mine).sum()} of them carried under the ball, '
               f'{(mine & (take < 1)).sum()} bending at the seam')
-    rig = np.zeros((PAD + h, w, 3), np.uint8)
-    rig[PAD:] = np.round(weights * 255).astype(np.uint8)
     Image.fromarray(rig, 'RGB').save(RIG, optimize=True)
 
     # The hand with the globe in it, the box the screen has to hold.

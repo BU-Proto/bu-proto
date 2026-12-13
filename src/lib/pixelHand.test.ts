@@ -349,6 +349,21 @@ function artOf(at: (x: number, y: number) => { hand?: number; air?: number; isHa
   return { width, height, data }
 }
 
+/** A rig, as assets/hand/bones.png gives it: the part each pixel is (by its number in HAND_BONES), and how much of its turn it takes. */
+function rigOf(at: (x: number, y: number) => { part: number; take?: number } | null): Art {
+  const { width, height } = HAND_ART
+  const data = new Uint8ClampedArray(width * height * 4)
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const v = at(x, y)
+      const i = (y * width + x) * 4
+      data[i] = v ? 50 * (v.part + 1) : 0
+      data[i + 1] = v ? Math.round((v.take ?? 1) * 255) : 0
+      data[i + 3] = 255
+    }
+  return { width, height, data }
+}
+
 test('the parts of the hand bend at their joints, the way and as far as they turn, and nothing else moves', () => {
   const { pad } = HAND_ART
   const { screen, cols, pose } = screenOf()
@@ -360,7 +375,7 @@ test('the parts of the hand bend at their joints, the way and as far as they tur
   const thumb = (x: number, y: number) => x >= 260 && x < 340 && y >= pad + 80 && y < pad + 190
   const art = prepareArt(
     artOf((x, y) => ({ isHand: x >= 240 && x < 360 && y >= pad + 70 && y < pad + 250, hand: inBar(x, y) || inPalm(x, y) ? 1 : 0 })),
-    artOf((x, y) => ({ hand: thumb(x, y) ? 1 : 0 })),
+    rigOf((x, y) => (thumb(x, y) ? { part: 0 } : null)),
   )
   const lit = (out: Uint32Array, inside: (col: number, row: number) => boolean) => {
     let n = 0
@@ -413,10 +428,62 @@ test('the parts of the hand bend at their joints, the way and as far as they tur
   }
   assert.ok(new Set([0, 1, 2, 3, 4, 5].map((t) => handTurns(pose(0, 1), t)[1]!.toFixed(4))).size > 4, 'the index finger holds still')
   // And it moves enough to see: alive, each part's turn spans degrees, not a fraction of one.
-  for (let b = 0; b < 3; b++) {
+  for (let b = 0; b < HAND_BONES.length; b++) {
     const turns = Array.from({ length: 240 }, (_, n) => (handTurns(pose(0, 1), n / 12)[b]! * 180) / Math.PI)
     assert.ok(Math.max(...turns) - Math.min(...turns) > 5, `part ${b} turns over ${Math.max(...turns) - Math.min(...turns)} degrees alive`)
   }
+})
+
+test('alive, the fingers stroke the globe back and forth, one after another; the thumb holds it', () => {
+  const { pose } = screenOf()
+  const turns = (b: number) => Array.from({ length: 24 * 20 }, (_, n) => (handTurns(pose(0, 1), n / 24)[b]! * 180) / Math.PI)
+  // Times a part turns back the other way, over the twenty seconds.
+  const back = (t: number[]) => t.slice(2).filter((v, n) => (v - t[n + 1]!) * (t[n + 1]! - t[n]!) < 0).length
+  const fingers = [1, 2, 3].map(turns)
+  for (const [n, t] of fingers.entries()) {
+    const name = HAND_BONES[n + 1].name
+    // Back and forth every two and a half seconds or so: eight strokes, sixteen turns back.
+    assert.ok(back(t) >= 12 && back(t) <= 24, `the ${name} finger turns back ${back(t)} times in 20 s`)
+    assert.ok(
+      Math.max(...t) - Math.min(...t) > 9,
+      `the ${name} finger strokes over ${(Math.max(...t) - Math.min(...t)).toFixed(1)} degrees`,
+    )
+    // Never more than about a dot a frame at its tip, so its dots go on, not jump.
+    const { joint, tip } = HAND_BONES[n + 1]
+    const far = Math.hypot(tip.x - joint.x, tip.y - joint.y)
+    for (let k = 1; k < t.length; k++) {
+      const step = (Math.abs(t[k]! - t[k - 1]!) * Math.PI * far) / 180
+      assert.ok(step < 1.05, `the ${name} finger's tip goes ${step.toFixed(2)} dots in a 24th of a second at ${(k / 24).toFixed(2)}s`)
+    }
+  }
+  // One after another: the middle finger's strokes follow the index finger's, the ring finger's the
+  // middle's, each a fraction of a second behind, read off where the two most alike.
+  const lag = (a: number[], b: number[]) => {
+    let best = 0
+    let most = -Infinity
+    for (let d = 0; d < 24 * 1.2; d++) {
+      let sum = 0
+      for (let k = 0; k + d < a.length; k++) sum += a[k]! * b[k + d]!
+      if (sum > most) [best, most] = [d, sum]
+    }
+    return best / 24
+  }
+  const strokeOf = (t: number[]) => {
+    const mean = t.reduce((sum, v) => sum + v, 0) / t.length
+    return t.map((v) => v - mean)
+  }
+  const [index, middle, ring] = fingers.map(strokeOf)
+  for (const [a, b, names] of [
+    [index, middle, 'the middle finger after the index'],
+    [middle, ring, 'the ring finger after the middle'],
+  ] as const) {
+    const behind = lag(a!, b!)
+    assert.ok(behind > 0.2 && behind < 0.8, `${names}: ${behind.toFixed(2)}s behind`)
+  }
+  // The thumb only sways, holding the globe: it goes far slower than a finger strokes.
+  const pace = (t: number[]) => t.slice(1).reduce((sum, v, k) => sum + Math.abs(v - t[k]!), 0) / 20
+  for (const t of fingers)
+    assert.ok(pace(turns(0)) < pace(t) * 0.6, `the thumb at ${pace(turns(0)).toFixed(1)}°/s, a finger at ${pace(t).toFixed(1)}°/s`)
 })
 
 test('a turning part carries its own dots, each once: none doubled, none lost', () => {
@@ -436,7 +503,7 @@ test('a turning part carries its own dots, each once: none doubled, none lost', 
     ['stiff', () => 1, 0],
     ['hinged', ramp, 0.05],
   ] as const) {
-    const rig = artOf((x, y) => ({ hand: inPart(x, y) ? take(y) : 0 }))
+    const rig = rigOf((x, y) => (inPart(x, y) ? { part: 0, take: take(y) } : null))
     const art = prepareArt(
       artOf((x, y) => ({ isHand: isHand(x, y), hand: inPart(x, y) && hash3(x, y, 9) < 0.3 ? 1 : 0 })),
       rig,
@@ -486,7 +553,7 @@ test('near its seam a part bends out of the palm and never tears from it; held s
   }
   const hinged = prepareArt(
     artOf((x, y) => ({ isHand: inHand(x, y), hand: inHand(x, y) ? 1 : 0 })),
-    artOf((x, y) => ({ hand: inHand(x, y) && y < seam ? Math.max(take(y), 1 / 255) : 0 })),
+    rigOf((x, y) => (inHand(x, y) && y < seam ? { part: 0, take: Math.max(take(y), 1 / 255) } : null)),
   )
   const across = (out: Uint32Array) => {
     let dark = 0
@@ -506,7 +573,7 @@ test('near its seam a part bends out of the palm and never tears from it; held s
   // Without the bend at the seam it would tear: the test sees a tear.
   const stiff = prepareArt(
     artOf((x, y) => ({ isHand: inHand(x, y), hand: inHand(x, y) ? 1 : 0 })),
-    artOf((x, y) => ({ hand: inHand(x, y) && y < seam ? 1 : 0 })),
+    rigOf((x, y) => (inHand(x, y) && y < seam ? { part: 0 } : null)),
   )
   const torn = new Uint32Array(screen.cols * screen.rows)
   paintHand(torn, screen, stiff, pose(1, 0), 0)
@@ -514,7 +581,7 @@ test('near its seam a part bends out of the palm and never tears from it; held s
   // Held still, every dot, those at the seam too, is the picture's.
   const grain = prepareArt(
     artOf((x, y) => ({ isHand: inHand(x, y), hand: inHand(x, y) ? hash3(x, y, 4) : 0 })),
-    artOf((x, y) => ({ hand: inHand(x, y) && y < seam ? Math.max(take(y), 1 / 255) : 0 })),
+    rigOf((x, y) => (inHand(x, y) && y < seam ? { part: 0, take: Math.max(take(y), 1 / 255) } : null)),
   )
   const plain = prepareArt(artOf((x, y) => ({ isHand: inHand(x, y), hand: inHand(x, y) ? hash3(x, y, 4) : 0 })))
   const a = new Uint32Array(screen.cols * screen.rows)
@@ -528,7 +595,7 @@ test('alive, the hand and the light move a little each frame, flow out, and neve
   const { pad, ball } = HAND_ART
   const { screen, cols, pose, onGlobe } = screenOf()
   // The light only off the globe's right side, grainy as the reference's spray is; the hand a
-  // patch of grain under it, rigged as the fingers.
+  // patch of grain under it, rigged as the index finger.
   const art = prepareArt(
     artOf((x, y) => {
       const d = Math.hypot(x + 0.5 - ball.x, y + 0.5 - ball.y - pad)
@@ -536,13 +603,13 @@ test('alive, the hand and the light move a little each frame, flow out, and neve
       const glow = d > ball.r && x > ball.x + 20 ? Math.max(0, 0.9 - (d - ball.r) / 60) : 0
       return { isHand, hand: isHand && hash3(x, y, 3) < 0.06 ? 1 : 0, air: glow * (hash3(x >> 1, y >> 1, 5) < 0.5 ? 1 : 0.15) }
     }),
-    artOf((x, y) => ({ air: x >= 110 && x < 230 && y >= pad + 160 && y < pad + 250 ? 1 : 0 })),
+    rigOf((x, y) => (x >= 110 && x < 230 && y >= pad + 160 && y < pad + 250 ? { part: 1 } : null)),
   )
   const still = new Uint32Array(screen.cols * screen.rows)
   paintHand(still, screen, art, pose(0, 0), 0)
   const count = (out: Uint32Array) => out.reduce((n, v) => n + (v !== 0 && v !== 0xff000000 ? 1 : 0), 0)
   const calm = count(still)
-  // Where the hand can go, and where its dots are clear of the globe's edge and the light.
+  // Where the hand can go, and where its dots are clear of the globe's edge, its atmosphere and the light.
   const handWay = (k: number) => {
     const col = k % cols
     const row = Math.floor(k / cols) + pad
@@ -551,7 +618,7 @@ test('alive, the hand and the light move a little each frame, flow out, and neve
   const clear = (k: number) => {
     const col = k % cols
     const row = Math.floor(k / cols)
-    return handWay(k) && col < 160 && Math.hypot(col + 0.5 - ball.x, row + 0.5 - ball.y) > ball.r + 16
+    return handWay(k) && col < 160 && Math.hypot(col + 0.5 - ball.x, row + 0.5 - ball.y) > ball.r + 26
   }
   const lights = (out: Uint32Array, k: number) => out[k] !== 0 && out[k] !== 0xff000000
   let last: Uint32Array | null = null
@@ -567,14 +634,24 @@ test('alive, the hand and the light move a little each frame, flow out, and neve
     // a dot at most from where it was.
     const next = new Uint32Array(still.length)
     paintHand(next, screen, art, pose(0, 1), (frame + 1) / 24)
-    let differ = 0
+    // A dot of light newly lit comes from one lit a dot nearer the globe, or where it is: the light's
+    // dots go out a dot at a time, and only now and then does one come out of nowhere.
     let light = 0
+    let born = 0
     for (let k = 0; k < out.length; k++) {
-      if (handWay(k)) continue
-      if (lights(out, k)) light++
-      if (out[k] !== next[k]) differ++
+      if (handWay(k) || !lights(next, k)) continue
+      light++
+      if (lights(out, k)) continue
+      const col = k % cols
+      const row = Math.floor(k / cols)
+      const d = Math.hypot(col + 0.5 - ball.x, row + 0.5 - ball.y)
+      let from = false
+      for (let dy = -1; dy <= 1 && !from; dy++)
+        for (let dx = -1; dx <= 1 && !from; dx++)
+          from = lights(out, k + dy * cols + dx) && Math.hypot(col + dx + 0.5 - ball.x, row + dy + 0.5 - ball.y) < d
+      if (!from) born++
     }
-    assert.ok(differ < light * 0.12, `frame ${frame}: ${differ} of ${light} dots of light change in a 24th of a second`)
+    assert.ok(born < light * 0.08, `frame ${frame}: ${born} of ${light} dots of light come out of nowhere in a 24th of a second`)
     for (let k = 0; k < out.length; k++) {
       if (!clear(k) || !lights(next, k)) continue
       let was = false
@@ -635,5 +712,64 @@ test('alive, the hand and the light move a little each frame, flow out, and neve
   // Still, it's the picture exactly, embers and all gone.
   const again = new Uint32Array(still.length)
   paintHand(again, screen, art, pose(0, 0), 3.3)
+  assert.deepEqual(again, still)
+})
+
+test('alive, the light streams out from the globe at the embers’ pace, its dots going on as they go', () => {
+  const { pad, ball } = HAND_ART
+  const { screen, cols, pose, onGlobe } = screenOf()
+  // A thin, even light off the globe's right side, about one dot in sixteen lit, as the reference's dots give it.
+  const ring = (x: number, y: number) => {
+    const d = Math.hypot(x + 0.5 - ball.x, y + 0.5 - ball.y - pad) - ball.r
+    return d > 2 && d < 80 && x > ball.x + 10
+  }
+  const art = prepareArt(artOf((x, y) => ({ air: ring(x, y) ? 0.0625 : 0 })))
+  const lights = (out: Uint32Array, col: number, row: number) => {
+    const v = out[row * cols + col]
+    return v !== undefined && v !== 0 && v !== 0xff000000
+  }
+  // At seven dots a second, in four sevenths of a second the light goes four dots out. Of the dots
+  // lit then, past the atmosphere, the share that were lit before, within a dot of `shift` dots nearer the globe.
+  const matched = (shift: number, t: number) => {
+    const before = new Uint32Array(screen.cols * screen.rows)
+    const after = new Uint32Array(before.length)
+    paintHand(before, screen, art, pose(0, 1), t)
+    paintHand(after, screen, art, pose(0, 1), t + 4 / 7)
+    let lit = 0
+    let found = 0
+    for (let k = 0; k < after.length; k++) {
+      const col = k % cols
+      const row = Math.floor(k / cols)
+      const dx = col + 0.5 - ball.x
+      const dy = row + 0.5 - ball.y
+      const d = Math.hypot(dx, dy)
+      if (d < ball.r + 28 || d > ball.r + 60 || dx < 20 || onGlobe(k) || !lights(after, col, row)) continue
+      lit++
+      const x = Math.floor(col + 0.5 - (dx / d) * shift)
+      const y = Math.floor(row + 0.5 - (dy / d) * shift)
+      if (
+        lights(before, x, y) ||
+        lights(before, x - 1, y) ||
+        lights(before, x + 1, y) ||
+        lights(before, x, y - 1) ||
+        lights(before, x, y + 1)
+      )
+        found++
+    }
+    return found / lit
+  }
+  for (const t of [1.1, 4.7]) {
+    const out = matched(4, t)
+    const still = matched(0, t)
+    const back = matched(-4, t)
+    // Each way out splits into more every fifth or so farther out, and a dot that crosses a split is a new one.
+    assert.ok(out > 0.7, `${t}s: ${(out * 100).toFixed(0)}% of the light's dots came on out`)
+    assert.ok(out > still + 0.3 && out > back + 0.3, `${t}s: out ${out.toFixed(2)}, in place ${still.toFixed(2)}, in ${back.toFixed(2)}`)
+  }
+  // Held still, the light is the reference's, its dots where the dither puts them, whenever it is.
+  const still = new Uint32Array(screen.cols * screen.rows)
+  paintHand(still, screen, art, pose(0, 0), 2)
+  const again = new Uint32Array(still.length)
+  paintHand(again, screen, art, pose(0, 0), 9)
   assert.deepEqual(again, still)
 })

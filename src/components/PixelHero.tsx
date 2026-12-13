@@ -226,8 +226,8 @@ function seedImage() {
  * globe comes down into a hand that comes up out of the dark to meet it (lib/pixelHand): the
  * team's picture of a hand, dot for dot, its dots in the globe's own colours, lit by the globe, the
  * air round it a spray of light, specks orbiting the globe as it turns on with the scroll. The
- * fingers close round the globe as it lands, and then the hand lives: its fingers sway, the light
- * flows out of the globe, embers leave its edge. Then the page lets go.
+ * fingers close round the globe as it lands, and then the hand lives: its fingers stroke the globe
+ * one after another, the light streams out of it, embers leave its edge. Then the page lets go.
  *
  * The geometry and timing are all in lib/pixelHero, lib/pixelGlobe and lib/pixelHand; this
  * measures, reads the scroll and paints. Under reduced motion nothing is held: the landed name,
