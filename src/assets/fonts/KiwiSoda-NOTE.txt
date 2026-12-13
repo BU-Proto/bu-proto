@@ -1,7 +1,0 @@
-KiwiSoda, by jeti (version 001.000).
-
-KiwiSoda.woff2 is the original KiwiSoda.ttf cut down to printable ASCII (U+0020-007E) and
-converted to WOFF2 with fontTools; the letters themselves are unchanged.
-
-No licence file came with the font, and its name table credits only "jeti". Confirm the
-terms with the designer before the site goes public.

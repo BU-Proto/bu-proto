@@ -277,15 +277,19 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
     if (seed) sticky.style.setProperty('--seed', seed)
 
     /**
-     * The face is drawn on a grid of 1/16 em, which the stylesheet sizes to whole CSS px. Each
-     * line is moved the last fraction of a device pixel so its letters start on one and its
-     * baseline lies on one, so every square of every letter has hard edges. It's moved in the
-     * layout, not by a transform, so a browser that rounds text onto pixels itself still can.
+     * The stylesheet sizes the face so one of its squares is --title-px, a whole number of the
+     * sky's squares or a whole part of one. Each line is moved the last fraction of a square so its
+     * letters start on a line of the sky's grid and its baseline lies on one, so every square of
+     * every letter is one of the sky's, or part of one, with hard edges. It's moved in the layout,
+     * not by a transform, so a browser that rounds text onto pixels itself still can.
      */
     const snapLetters = () => {
       const lines = [...title.children] as HTMLElement[]
       for (const line of lines) line.style.left = line.style.top = ''
-      const onPixel = (v: number) => Math.round(v * run.dpr) / run.dpr - v
+      const step = Number.parseFloat(getComputedStyle(title).getPropertyValue('--title-px')) || 1 / run.dpr
+      const sky = canvas.getBoundingClientRect()
+      // How far v is from the nearest line of the grid, which starts at the sky's corner.
+      const onGrid = (v: number, from: number) => Math.round((v - from) / step) * step - (v - from)
       // The baseline, read off an empty box sitting on it in the second line, whose letters never
       // move off their places; both lines share it.
       const steady = lines.at(-1)
@@ -293,12 +297,12 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
       const probe = document.createElement('span')
       probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline'
       steady.append(probe)
-      const dy = onPixel(probe.getBoundingClientRect().top)
+      const dy = onGrid(probe.getBoundingClientRect().top, sky.top)
       probe.remove()
       for (const line of lines) {
         const first = line.querySelector(`.${styles.word}`)
         if (!first) continue
-        line.style.left = `${onPixel(first.getBoundingClientRect().left)}px`
+        line.style.left = `${onGrid(first.getBoundingClientRect().left, sky.left)}px`
         line.style.top = `${dy}px`
       }
     }

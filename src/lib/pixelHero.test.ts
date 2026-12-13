@@ -36,15 +36,16 @@ import {
 function layoutFor(width: number, height: number): Layout {
   const phone = width < 810
   const cell = phone ? 16 : CELL
-  const size = phone ? Math.min(112, Math.max(64, width * 0.26)) : Math.min(280, Math.max(76, width * 0.14))
-  const font = Math.round(size / 16) * 16
-  // "Proto" in KiwiSoda, then the slot a gap after it.
-  const titleW = font * (2.1875 + 0.08 + 0.625)
+  // Jersey 10's squares are 75/1400 em, sized to the sky's: one square on a desktop, half on a phone.
+  const square = phone ? 4 : CELL / 2
+  const font = (square * 1400) / 75
+  // "Proto" is 37 of its squares, then a square's gap and the slot, ten squares a side.
+  const titleW = square * (37 + 1 + 10)
   const titleH = font * 1.12
   const pad = phone ? 64 : 72
   const top = pad + (height - pad - 104 - titleH) / 2
   const title = { x: (width - titleW) / 2, y: top, w: titleW, h: titleH }
-  const cap = font * 0.625
+  const cap = square * 10
   const slot = { x: title.x + titleW - cap, y: top + (titleH - cap) / 2, size: cap }
   return { width, height, cell, title, slot }
 }
