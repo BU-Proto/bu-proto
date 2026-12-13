@@ -162,7 +162,7 @@ export function RoleDetail() {
 
   return (
     <article className={`${ui.page} ${styles.page}`}>
-      <title>{`${role.title} · ${BRAND.name}`}</title>
+      <title>{`${role.title} · ${BRAND.fullName}`}</title>
 
       <header className={styles.head} data-ground-after="">
         <Link className={styles.back} to="/roles" data-fog-clear>

@@ -26,7 +26,7 @@ export function FoundersApply() {
   return (
     <div ref={revealRef} className={motion.reveal}>
       <header className={styles.top}>
-        <title>{`${FOUNDERS_APPLY.title} · ${CIRCLE_NAME} · ${BRAND.name}`}</title>
+        <title>{`${FOUNDERS_APPLY.title} · ${CIRCLE_NAME} · ${BRAND.fullName}`}</title>
         {/* The site's own background ends at the band's top edge, behind the band. */}
         <span className={styles.groundEnd} data-ground-after="" aria-hidden="true" />
         <div className={styles.band} aria-hidden="true">

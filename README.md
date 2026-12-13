@@ -257,7 +257,7 @@ The defaults behind the panel's controls are `DEFAULT_FIELD_SETTINGS` in the sam
 
 ## Deploys
 
-It's one Cloudflare Worker: Workers Static Assets serve the built site, and only `/api/*` (plus `/privacy` and `/terms`) runs the Worker.
+It's one Cloudflare Worker: Workers Static Assets serve the built site, and only `/api/*` (plus `/privacy`, `/terms` and the portal at `/admin`) runs the Worker.
 
 **Deploys are automatic.** Every push to `main` runs [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml): `npm ci`, lint, build, apply any new files in `migrations/` to the production D1, then `wrangler deploy`. If lint, the build or a migration fails, nothing is deployed. Deploys never overlap; a newer push waits for the running one. Pull requests run [`check.yml`](.github/workflows/check.yml) (lint and build, no deploy).
 

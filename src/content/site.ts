@@ -4,8 +4,13 @@ import type { GroupName } from './events.ts'
 import type { Sampleable } from './types.ts'
 
 export const BRAND = {
-  /** The name, everywhere: the top bar, the footer, tab titles. */
+  /** The short name, on the site itself: the top bar, the footer, the menu. */
   name: 'Proto',
+  /**
+   * The name with the city, for anything read away from the site: tab titles, search results,
+   * link previews. "Proto" alone is a crowded word; "Proto Boston" is what people search for.
+   */
+  fullName: 'Proto Boston',
   seal: '/proto-seal.svg',
 } as const
 

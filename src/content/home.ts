@@ -6,7 +6,7 @@ import type { Hue, Link, TrackName } from './types'
 export const HERO_COPY = {
   headline: 'Anyone can build anything. Start here.',
   /** The browser tab's title on the home page, after the name. */
-  tab: 'A home in Boston for people who build things',
+  tab: 'Build nights, hackathon trips and firesides',
 } as const
 
 /**
