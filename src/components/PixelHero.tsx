@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import handArt from '../assets/hand/hand.png'
+import handBones from '../assets/hand/bones.png'
 import { GLOBE_COPY } from '../content/home'
 import { scrollPageTo } from '../lib/smoothScroll'
 import { reducedMotion } from '../lib/useInView'
@@ -30,8 +31,10 @@ import {
   handPose,
   hueOf,
   paintHand,
+  prepareArt,
   specksOf,
   type Art,
+  type HandArt,
   type HandPose,
   type HandScreen,
 } from '../lib/pixelHand'
@@ -222,7 +225,9 @@ function seedImage() {
  * Held on again, the copy and the route go, the field drains to harbor far cells first, and the
  * globe comes down into a hand that comes up out of the dark to meet it (lib/pixelHand): the
  * team's picture of a hand, dot for dot, its dots in the globe's own colours, lit by the globe, the
- * air round it a spray of light, specks orbiting the globe as it turns on with the scroll. Then the page lets go.
+ * air round it a spray of light, specks orbiting the globe as it turns on with the scroll. The
+ * fingers close round the globe as it lands, and then the hand lives: its fingers sway, the light
+ * flows out of the globe, embers leave its edge. Then the page lets go.
  *
  * The geometry and timing are all in lib/pixelHero, lib/pixelGlobe and lib/pixelHand; this
  * measures, reads the scroll and paints. Under reduced motion nothing is held: the landed name,
@@ -301,11 +306,14 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
       copy: 0,
       /** The hand's screen of dots, its picture once it's in, and its last painting. */
       hand: null as HandScreen | null,
-      art: null as Art | null,
+      art: null as HandArt | null,
       artAsked: false,
       handWords: null as Uint32Array | null,
       handImage: null as ImageData | null,
       handKey: '',
+      /** What painting the living hand costs here, in ms, smoothed, and how many beats it moves on at a time. */
+      handCost: 0,
+      handStep: 1,
       /** Each of the globe's cells' turn to drain at the end, out from where it rests. */
       drainOrder: new Float32Array(0),
     }
@@ -393,27 +401,35 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
       run.drainOrder = radialOrder(run.grid.cols, run.grid.rows, { x: run.globe.rest.cx / cell, y: run.globe.rest.cy / cell }, DRAIN_SEED)
     }
 
-    /** The hand's picture, read into memory once, a while before it's needed. Never under reduced motion. */
+    /**
+     * The hand's picture and its moving parts, read into memory once, a while before they're
+     * needed. Never under reduced motion.
+     */
     const loadArt = () => {
       if (still || run.artAsked) return
       run.artAsked = true
-      const image = new Image()
-      image.decoding = 'async'
-      image.src = handArt
-      image
-        .decode()
-        .then(() => {
+      const read = (src: string) => {
+        const image = new Image()
+        image.decoding = 'async'
+        image.src = src
+        return image.decode().then((): Art => {
           const reader = document.createElement('canvas')
           reader.width = image.naturalWidth
           reader.height = image.naturalHeight
-          const read = reader.getContext('2d', { willReadFrequently: true })
-          if (!read) return
-          read.drawImage(image, 0, 0)
-          run.art = { width: reader.width, height: reader.height, data: read.getImageData(0, 0, reader.width, reader.height).data }
+          const pixels = reader.getContext('2d', { willReadFrequently: true })
+          if (!pixels) throw new Error('no canvas')
+          pixels.drawImage(image, 0, 0)
+          return { width: reader.width, height: reader.height, data: pixels.getImageData(0, 0, reader.width, reader.height).data }
+        })
+      }
+      // Without its parts the hand holds still; without the hand the globe still comes down onto
+      // harbor, a few stars round it.
+      Promise.all([read(handArt), read(handBones).catch(() => null)])
+        .then(([art, rig]) => {
+          run.art = prepareArt(art, rig)
           run.handKey = run.globeKey = ''
           kick()
         })
-        // Without it the globe still comes down onto harbor, a few stars round it: no hand.
         .catch(() => undefined)
     }
 
@@ -518,10 +534,16 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
       if (!screen || !image || !words || !handInk) return
       if (h.meet <= 0 && h.light <= 0) return
       const { cx, cy, r } = h.disc
-      const key = `${h.meet}|${h.light}|${cx}|${cy}|${r}|${run.art ? 1 : 0}`
+      // Alive, it moves with time as well as with the scroll: every beat where painting it is
+      // cheap, every second or third where it isn't, so the page keeps up.
+      const seconds = h.live > 0 ? (Math.floor(run.beat / run.handStep) * run.handStep) / DRIFT_FPS : 0
+      const key = `${h.meet}|${h.light}|${h.open}|${h.live}|${seconds}|${cx}|${cy}|${r}|${run.art ? 1 : 0}`
       if (key !== run.handKey) {
         run.handKey = key
-        paintHand(words, screen, run.art, h)
+        const began = performance.now()
+        paintHand(words, screen, run.art, h, seconds)
+        run.handCost = run.handCost * 0.9 + (performance.now() - began) * 0.1
+        run.handStep = run.handCost < 8 ? 1 : run.handCost < 16 ? 2 : 3
         handInk.putImageData(image, 0, 0)
       }
       const dotPx = screen.layout.px

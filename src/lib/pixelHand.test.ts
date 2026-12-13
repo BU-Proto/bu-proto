@@ -4,7 +4,21 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { type Disc, frameOf, globePose, gridOf, type GlobeLayout, planStops, viewOf } from './pixelGlobe.ts'
-import { type Art, HAND_ART, HAND_TURN, handLayout, handPose, paintHand, specksOf, type HandScreen } from './pixelHand.ts'
+import {
+  type Art,
+  embersOf,
+  HAND_ART,
+  HAND_BONES,
+  HAND_TURN,
+  handLayout,
+  handPose,
+  handTurns,
+  paintHand,
+  prepareArt,
+  specksOf,
+  type HandPose,
+  type HandScreen,
+} from './pixelHand.ts'
 import { hash3, HUES, radialOrder } from './pixelHero.ts'
 import { HOME_PLACE } from '../content/places.ts'
 
@@ -35,6 +49,8 @@ test('the globe leaves its rest for the palm without a jump, the copy gone befor
     assert.equal(first.drain, 0)
     assert.equal(first.light, 0)
     assert.equal(first.turn, 0)
+    assert.equal(first.open, 1)
+    assert.equal(first.live, 0)
     // The hand starts wholly under the screen's foot.
     const reach = (HAND_ART.ball.y - HAND_ART.hand.top) / HAND_ART.ball.r
     assert.ok(palm.cy + first.lift - reach * palm.r >= h, `${w}x${h}: the hand shows before it comes up`)
@@ -46,6 +62,8 @@ test('the globe leaves its rest for the palm without a jump, the copy gone befor
     assert.equal(last.lift, 0)
     assert.equal(last.light, 1)
     assert.equal(last.turn, HAND_TURN)
+    assert.equal(last.open, 0)
+    assert.equal(last.live, 1)
 
     let before = first
     const most = Math.max(w, h) * 0.01
@@ -56,6 +74,11 @@ test('the globe leaves its rest for the palm without a jump, the copy gone befor
       assert.ok(Math.abs(now.disc.r - before.disc.r) <= most, `${where}: the globe's size jumps`)
       assert.ok(Math.abs(now.lift - before.lift) <= most, `${where}: the hand jumps`)
       assert.ok(now.keep <= before.keep && now.drain >= before.drain && now.light >= before.light, `${where}: a beat goes back`)
+      assert.ok(now.open <= before.open && now.live >= before.live, `${where}: the hand goes back`)
+      assert.ok(Math.abs(now.open - before.open) <= 0.01 && Math.abs(now.live - before.live) <= 0.01, `${where}: the hand jumps`)
+      // The fingers close on the globe as it lands, and the hand comes alive only once it's lit.
+      if (now.meet >= 1) assert.ok(now.open < 0.5, `${where}: the fingers are open with the globe in the palm`)
+      if (now.live > 0) assert.ok(now.light > 0.3, `${where}: the hand moves in the dark`)
       assert.ok(now.turn > before.turn, `${where}: the globe stops turning with the scroll`)
       // Nothing of the copy or the route is left once the globe moves, so it never crosses them.
       if (now.meet > 0) assert.equal(now.keep, 0, `${where}: the globe moves over the copy`)
@@ -205,13 +228,14 @@ test("in the palm at full light, the picture's own dots come back in the globe's
   // A lit dot is the light of the hue the globe's cell under it has.
   const litAt = (col: number, row: number) => LIGHTS[field.hues[row * field.cols + col]!]
   const rest = { cx: 600, cy: 40, r: 60 }
-  const pose = (p: number) => handPose(rows, rest, layout.palm, p)
+  // Held still, so the picture is the reference's own.
+  const pose = (p: number): HandPose => ({ ...handPose(rows, rest, layout.palm, p), open: 0, live: 0 })
   const onGlobe = (col: number, row: number, disc = layout.palm) =>
     (col + 0.5 - disc.cx) ** 2 + (row + 0.5 - disc.cy) ** 2 <= disc.r * disc.r
   const box = { x0: 120, y0: pad + 120, x1: 360, y1: pad + 230 }
   const isHand = (col: number, row: number) => col >= box.x0 && col < box.x1 && row + pad >= box.y0 && row + pad < box.y1
   const on = (x: number, y: number) => hash3(x, y, 9) < 0.45
-  const art = tracedArt(on, box)
+  const art = prepareArt(tracedArt(on, box))
   const out = new Uint32Array(cols * rows)
 
   paintHand(out, screen, art, pose(1))
@@ -283,4 +307,188 @@ test("in the palm at full light, the picture's own dots come back in the globe's
   // Before the hand comes up or the light, nothing.
   paintHand(out, screen, art, pose(0))
   assert.ok(out.every((v) => v === 0))
+})
+
+/** The screen for the living hand's tests: a dot to a CSS px, the picture's frame at its corner. */
+function screenOf() {
+  const { width: aw, height: ah, pad, ball } = HAND_ART
+  const layout = { px: 1, dot: 1, x: 0, y: 0, palm: { cx: ball.x, cy: ball.y, r: ball.r } }
+  const cols = aw + 40
+  const rows = ah - pad + 40
+  const screen: HandScreen = { cols, rows, dot: 1, cell: 1, field: gridOf(cols, rows, 1), layout }
+  const pose = (open: number, live: number): HandPose => ({
+    ...handPose(rows, { cx: 600, cy: 40, r: 60 }, layout.palm, 1),
+    open,
+    live,
+  })
+  const onGlobe = (k: number) => {
+    const col = k % cols
+    const row = Math.floor(k / cols)
+    return (col + 0.5 - ball.x) ** 2 + (row + 0.5 - ball.y) ** 2 <= ball.r * ball.r
+  }
+  return { screen, cols, rows, pose, onGlobe }
+}
+
+/** A picture with `hand`, `air` and where the hand is given pixel by pixel, in the picture's own pixels. */
+function artOf(at: (x: number, y: number) => { hand?: number; air?: number; isHand?: boolean }): Art {
+  const { width, height } = HAND_ART
+  const data = new Uint8ClampedArray(width * height * 4)
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const v = at(x, y)
+      const i = (y * width + x) * 4
+      data[i] = Math.round((v.hand ?? 0) * 255)
+      data[i + 1] = Math.round((v.air ?? 0) * 255)
+      data[i + 2] = v.isHand ? 255 : 0
+      data[i + 3] = 255
+    }
+  return { width, height, data }
+}
+
+test('the parts of the hand bend at their joints, the way and as far as they turn, and nothing else moves', () => {
+  const { pad } = HAND_ART
+  const { screen, cols, pose } = screenOf()
+  // A dark hand with a bright bar across the thumb, near its tip, and a bright patch on the palm.
+  const { joint, tip } = HAND_BONES[0]
+  const bar = { x: tip.x + (joint.x - tip.x) * 0.2, y: tip.y + pad + (joint.y - tip.y) * 0.2 }
+  const inBar = (x: number, y: number) => Math.abs(x + 0.5 - bar.x) <= 6 && Math.abs(y + 0.5 - bar.y) <= 3
+  const inPalm = (x: number, y: number) => x >= 330 && x < 350 && y >= pad + 230 && y < pad + 245
+  const thumb = (x: number, y: number) => x >= 260 && x < 340 && y >= pad + 80 && y < pad + 190
+  const art = prepareArt(
+    artOf((x, y) => ({ isHand: x >= 240 && x < 360 && y >= pad + 70 && y < pad + 250, hand: inBar(x, y) || inPalm(x, y) ? 1 : 0 })),
+    artOf((x, y) => ({ hand: thumb(x, y) ? 1 : 0 })),
+  )
+  const lit = (out: Uint32Array, inside: (col: number, row: number) => boolean) => {
+    let n = 0
+    let sx = 0
+    let sy = 0
+    for (let k = 0; k < out.length; k++) {
+      const col = k % cols
+      const row = Math.floor(k / cols)
+      if (out[k] === 0 || out[k] === 0xff000000 || !inside(col, row)) continue
+      n++
+      sx += col + 0.5
+      sy += row + pad + 0.5
+    }
+    return { n, x: sx / n, y: sy / n }
+  }
+  const near = (col: number, row: number) => Math.abs(col + 0.5 - bar.x) < 20 && Math.abs(row + pad + 0.5 - bar.y) < 20
+  const palm = (col: number, row: number) => inPalm(col, row + pad)
+  const still = new Uint32Array(screen.cols * screen.rows)
+  paintHand(still, screen, art, pose(0, 0), 0)
+  const at = lit(still, near)
+  assert.ok(Math.abs(at.x - bar.x) < 0.6 && Math.abs(at.y - bar.y) < 0.6, 'held still, the bar is where it was')
+
+  // Open, the thumb turns away from the globe about its joint, the bar with it.
+  const open = pose(1, 0)
+  const [turn] = handTurns(open, 0)
+  const out = new Uint32Array(still.length)
+  paintHand(out, screen, art, open, 0)
+  const moved = lit(out, near)
+  const vx = at.x - joint.x
+  const vy = at.y - (joint.y + pad)
+  const want = { x: joint.x + vx * Math.cos(turn!) - vy * Math.sin(turn!), y: joint.y + pad + vx * Math.sin(turn!) + vy * Math.cos(turn!) }
+  const far = Math.hypot(want.x - at.x, want.y - at.y)
+  assert.ok(far > 3 && far < 12, `the thumb's tip moves ${far} dots open`)
+  assert.ok(Math.hypot(moved.x - want.x, moved.y - want.y) < 0.75, `the bar is at ${moved.x},${moved.y}, not ${want.x},${want.y}`)
+  const ball = { x: HAND_ART.ball.x, y: HAND_ART.ball.y + pad }
+  assert.ok(Math.hypot(moved.x - ball.x, moved.y - ball.y) > Math.hypot(at.x - ball.x, at.y - ball.y), 'open, the thumb goes toward the globe')
+  // The palm, which no part moves, stays dot for dot.
+  const a = lit(still, palm)
+  const b = lit(out, palm)
+  assert.ok(a.n > 100 && a.n === b.n && a.x === b.x && a.y === b.y, 'the palm moved')
+  // Closed and alive, it sways round where it was, never far.
+  for (let t = 0; t < 12; t += 0.37) {
+    const [sway] = handTurns(pose(0, 1), t)
+    assert.ok(Math.abs(sway!) <= ((0.8 + 1.4) * Math.PI) / 180 + 1e-9, `the thumb sways ${sway} at ${t}s`)
+  }
+  assert.ok(new Set([0, 1, 2, 3, 4, 5].map((t) => handTurns(pose(0, 1), t)[1]!.toFixed(4))).size > 4, 'the index finger holds still')
+})
+
+test('alive, the hand and the light move a little each frame, flow out, and never onto the globe', () => {
+  const { pad, ball } = HAND_ART
+  const { screen, cols, pose, onGlobe } = screenOf()
+  // The light only off the globe's right side, grainy as the reference's spray is; the hand a
+  // patch of grain under it, rigged as the fingers.
+  const art = prepareArt(
+    artOf((x, y) => {
+      const d = Math.hypot(x + 0.5 - ball.x, y + 0.5 - ball.y - pad)
+      const isHand = x >= 120 && x < 220 && y >= pad + 170 && y < pad + 240
+      const glow = d > ball.r && x > ball.x + 20 ? Math.max(0, 0.9 - (d - ball.r) / 60) : 0
+      return { isHand, hand: isHand ? hash3(x, y, 3) : 0, air: glow * (hash3(x >> 1, y >> 1, 5) < 0.5 ? 1 : 0.15) }
+    }),
+    artOf((x, y) => ({ air: x >= 110 && x < 230 && y >= pad + 160 && y < pad + 250 ? 1 : 0 })),
+  )
+  const still = new Uint32Array(screen.cols * screen.rows)
+  paintHand(still, screen, art, pose(0, 0), 0)
+  const count = (out: Uint32Array) => out.reduce((n, v) => n + (v !== 0 && v !== 0xff000000 ? 1 : 0), 0)
+  const calm = count(still)
+  let last: Uint32Array | null = null
+  let changed = 0
+  for (let frame = 0; frame < 24 * 6; frame += 5) {
+    const out = new Uint32Array(still.length)
+    paintHand(out, screen, art, pose(0, 1), frame / 24)
+    for (let k = 0; k < out.length; k++) if (out[k] !== 0) assert.ok(!onGlobe(k), `frame ${frame}: dot ${k % cols},${Math.floor(k / cols)} on the globe`)
+    const n = count(out)
+    assert.ok(n > calm * 0.8 && n < calm * 1.6, `frame ${frame}: ${n} dots lit, ${calm} still`)
+    // The next frame, a 24th of a second on, is nearly the same.
+    const next = new Uint32Array(still.length)
+    paintHand(next, screen, art, pose(0, 1), (frame + 1) / 24)
+    let differ = 0
+    for (let k = 0; k < out.length; k++) if (out[k] !== next[k]) differ++
+    assert.ok(differ < n * 0.12, `frame ${frame}: ${differ} of ${n} dots change in a 24th of a second`)
+    if (last) for (let k = 0; k < out.length; k++) if (out[k] !== last[k]) changed++
+    last = out
+  }
+  assert.ok(changed > calm, 'the hand and the light hold still')
+
+  // An atmosphere at the globe's edge, all round it, even where the picture has no light.
+  const out = new Uint32Array(still.length)
+  paintHand(out, screen, art, pose(0, 1), 1.5)
+  let rim = 0
+  let rimStill = 0
+  let left = 0
+  for (let k = 0; k < out.length; k++) {
+    const col = k % cols
+    const row = Math.floor(k / cols)
+    const d = Math.hypot(col + 0.5 - ball.x, row + 0.5 - ball.y) - ball.r
+    if (d < 0 || d > 2 || onGlobe(k)) continue
+    if (out[k] !== 0) rim++
+    if (still[k] !== 0) rimStill++
+    if (out[k] !== 0 && col + 0.5 < ball.x - ball.r * 0.5) left++
+  }
+  assert.ok(rim > rimStill + 40 && left > 10, `${rim} dots lit at the globe's edge, ${rimStill} still, ${left} on its dark side`)
+
+  // The embers leave the edge where the light goes, and go on smoothly.
+  for (let t = 0.5; t < 6; t += 0.71) {
+    const now = embersOf(art, t, 1)
+    const then = embersOf(art, t + 1 / 24, 1)
+    assert.ok(now.length > 40, `${now.length} embers at ${t}s`)
+    for (const e of now) {
+      const dx = e.x - ball.x
+      const dy = e.y - ball.y - pad
+      assert.ok(Math.hypot(dx, dy) > ball.r, 'an ember inside the globe')
+      assert.ok(dx > -ball.r * 0.6, `an ember off the globe's dark side at ${Math.round(dx)},${Math.round(dy)}`)
+    }
+    const kept = then.filter((e) => now.some((f) => Math.hypot(e.x - f.x, e.y - f.y) < 1)).length
+    assert.ok(kept > then.length * 0.85, `${kept} of ${then.length} embers go on from where they were`)
+  }
+
+  // With the globe's cells bigger than a dot, as on a screen, nothing lands on a cell it covers.
+  const coarse = { ...screen, cell: 6, field: gridOf(screen.cols, screen.rows, 6) }
+  const covered = (k: number) => {
+    const x = (Math.floor((k % cols) / 6) + 0.5) * 6 - ball.x
+    const y = (Math.floor(Math.floor(k / cols) / 6) + 0.5) * 6 - ball.y
+    return x * x + y * y <= ball.r * ball.r
+  }
+  for (let t = 0.2; t < 5; t += 0.53) {
+    const on = new Uint32Array(still.length)
+    paintHand(on, coarse, art, pose(0, 1), t)
+    for (let k = 0; k < on.length; k++) if (on[k] !== 0) assert.ok(!covered(k), `${t}s: dot ${k % cols},${Math.floor(k / cols)} on the globe's cell`)
+  }
+
+  // Still, it's the picture exactly, embers and all gone.
+  const again = new Uint32Array(still.length)
+  paintHand(again, screen, art, pose(0, 0), 3.3)
+  assert.deepEqual(again, still)
 })

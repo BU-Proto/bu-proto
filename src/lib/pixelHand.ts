@@ -12,11 +12,19 @@
 // ball's own dots are drawn. Red is the hand's tone, green the light in the air round the ball
 // (its rays, the spray, the stars), blue where the hand is. Where the reference has a white dot, ours is the light of the
 // hue the globe has there: the field's sweep, fixed to the screen, as every globe cell takes it, so
-// the hand and the light are the globe's colours and meet it without a seam. No DOM here: PixelHero
-// loads the picture, measures and paints.
+// the hand and the light are the globe's colours and meet it without a seam.
+//
+// And it lives. The thumb, the index finger and the curled fingers each bend a little at their
+// joints (assets/hand/bones.png says how much each dot goes with which): open as the hand comes
+// up, closing round the globe as it lands, then each in its own slow sway, now and then all of
+// them a light grip on the globe. The light flows out from the globe, an atmosphere round its edge
+// meets its stepped cells, and embers leave the edge where the reference's light goes. The dots
+// stay fixed where the dither puts them and the tones move under them, so it moves as the
+// reference would, dot by dot. Held still (`live` 0, `open` 0), it's the reference exactly. No DOM
+// here: PixelHero loads the pictures, measures and paints.
 
 import { between, type Disc, type Grid } from './pixelGlobe.ts'
-import { bayer, clamp01, DRAIN_STEPS, easeInOutCubic, hash3, HUES, stepped } from './pixelHero.ts'
+import { bayer, clamp01, DRAIN_STEPS, easeInOutCubic, hash3, HUES, stepped, valueNoise } from './pixelHero.ts'
 
 /** Screens of scroll the hand takes, after the globe's story. */
 export const HAND_SCREENS = 1.6
@@ -31,6 +39,10 @@ export const HAND_BEATS = {
   meet: [0.12, 0.62],
   /** The globe's light comes up on the hand and in the air. */
   light: [0.3, 0.7],
+  /** The fingers, open as the hand comes up, close round the globe as it lands. */
+  close: [0.42, 0.7],
+  /** The hand and the light come alive. */
+  live: [0.45, 0.75],
 } as const satisfies Record<string, readonly [number, number]>
 
 /**
@@ -46,6 +58,48 @@ export const HAND_ART = {
   ball: { x: 196.87, y: 124.83, r: 57.81 },
   hand: { left: 107, top: 67, right: 369, bottom: 233 },
 } as const
+
+/**
+ * The parts of the hand that move: where each bends and its tip, in dots, in the reference's frame
+ * as `ball` is. Printed by scripts/hand/trace.py, which draws assets/hand/bones.png: red the thumb,
+ * green the index finger, blue the curled fingers.
+ */
+export const HAND_BONES = [
+  { name: 'thumb', joint: { x: 328.3, y: 198.2 }, tip: { x: 290.5, y: 100.4 } },
+  { name: 'index', joint: { x: 194.7, y: 170.1 }, tip: { x: 108.7, y: 145.4 } },
+  { name: 'fingers', joint: { x: 214.3, y: 217.7 }, tip: { x: 139.3, y: 167.5 } },
+] as const
+
+/**
+ * How each part moves, in degrees about its joint, toward the globe: `open`, how far it's open as
+ * the hand comes up; `sway`, how far it sways, alive, in two slow waves of `waves` seconds.
+ */
+const MOTION = [
+  { open: 4, sway: 0.8, waves: [5.3, 2.9] },
+  { open: 6, sway: 1.3, waves: [4.1, 2.3] },
+  { open: 5, sway: 1, waves: [6.7, 3.7] },
+] as const
+/** Now and then, every `every` seconds, all of them closing a little on the globe together. */
+const GRIP = { deg: 1.4, every: 7.9 }
+/** Which way each part turns to close on the globe: a turn one way takes its tip toward the ball. */
+const TOWARD = HAND_BONES.map(({ joint, tip }) => {
+  const { ball } = HAND_ART
+  return Math.sign(-(tip.y - joint.y) * (ball.x - tip.x) + (tip.x - joint.x) * (ball.y - tip.y))
+})
+
+/**
+ * The light flowing out from the globe, in dots: as far as it flows over a `cycle` of seconds by
+ * the globe's edge (`near`) and far out (`far`), and how fast it goes from one to the other;
+ * `swirl` turns the flow a little round the globe as it goes. Past `out` dots from the edge it
+ * holds still, and its stars twinkle instead.
+ */
+const FLOW = { near: 7, far: 0.6, reach: 55, cycle: 2.6, swirl: 0.3, out: 110 }
+/** The atmosphere at the globe's edge: its tone there, how fast it falls off in dots, its slow pulse. */
+const HALO = { peak: 0.5, fall: 2.4, beat: 3.9, pulse: 0.2 }
+/** The embers leaving the globe's edge: how many, how long each lives, how fast it goes in dots a second. */
+const EMBERS = { count: 170, life: [2.2, 4.8], speed: [4, 12] } as const
+/** The globe's edge cut into this many ways out, for where the embers go. */
+const WAYS = 180
 
 /** The reference's own height, in dots: its frame, without the rows added over it. */
 const FRAME = HAND_ART.height - HAND_ART.pad
@@ -71,6 +125,10 @@ export type HandPose = {
   light: number
   /** Degrees the globe has turned on past the story's end. */
   turn: number
+  /** How open the fingers still are, 1 as the hand comes up, 0 closed on the globe. */
+  open: number
+  /** How alive the hand and the light are: 0 still, 1 the fingers swaying and the light flowing. */
+  live: number
 }
 
 const span = (v: number, [a, b]: readonly [number, number]) => clamp01((v - a) / (b - a))
@@ -100,7 +158,13 @@ export function handLayout(width: number, height: number, top: number, dpr: numb
   const dot = px / dpr
   const x = Math.round((width / dot - hand.left - hand.right) / 2)
   const y = Math.max(Math.round((height / dot - FRAME) / 2), Math.ceil((top + MARGIN) / dot - hand.top))
-  return { px, dot, x, y, palm: { cx: (x + ball.x) * dot, cy: (y + ball.y) * dot, r: ball.r * dot } }
+  return {
+    px,
+    dot,
+    x,
+    y,
+    palm: { cx: (x + ball.x) * dot, cy: (y + ball.y) * dot, r: ball.r * dot },
+  }
 }
 
 /** Everything about the hand `progress` through its scroll, 0 to 1, from the globe's `rest` to the `palm`. */
@@ -117,11 +181,214 @@ export function handPose(height: number, rest: Disc, palm: Disc, progress: numbe
     lift: (1 - meet) * under,
     light: smooth01(span(progress, HAND_BEATS.light)),
     turn: HAND_TURN * clamp01(progress),
+    open: 1 - smooth01(span(progress, HAND_BEATS.close)),
+    live: smooth01(span(progress, HAND_BEATS.live)),
   }
 }
 
-/** The picture's pixels, as a canvas reads them out. */
+/** A picture's pixels, as a canvas reads them out. */
 export type Art = { width: number; height: number; data: Uint8ClampedArray }
+
+/** The pictures read for painting: each layer's tone, where the hand is, how the parts move, and the light's ways out. */
+export type HandArt = {
+  width: number
+  height: number
+  /** The hand's tone, the air's (filled in under the hand), 0 to 1, and where the hand is. */
+  hand: Float32Array
+  air: Float32Array
+  isHand: Uint8Array
+  /** Each pixel's weight with each moving part, three to a pixel; and whether it has any. */
+  bones: Float32Array | null
+  rigged: Uint8Array | null
+  /** Whether any air is lit near enough to flow onto a pixel. */
+  near: Uint8Array
+  /** Where in its cycle the flow is at each pixel, 0 to 1, smooth across the picture. */
+  phase: Float32Array
+  /** Which way the light flows at each pixel, out from the ball and a little round it, and how far over a cycle. */
+  flowX: Float32Array
+  flowY: Float32Array
+  reach: Float32Array
+  /** The share of the light that leaves the globe's edge up to each of WAYS ways out, rising to 1. */
+  ways: Float32Array
+}
+
+/** The pictures read once for painting: the hand's, and its moving parts' if they came. */
+export function prepareArt(art: Art, rig: Art | null = null): HandArt {
+  const { width: w, height: h, data } = art
+  const n = w * h
+  const hand = new Float32Array(n)
+  const air = new Float32Array(n)
+  const isHand = new Uint8Array(n)
+  for (let i = 0; i < n; i++) {
+    hand[i] = data[i * 4]! / 255
+    air[i] = data[i * 4 + 1]! / 255
+    isHand[i] = data[i * 4 + 2]! >= 128 ? 1 : 0
+  }
+  let bones: Float32Array | null = null
+  let rigged: Uint8Array | null = null
+  if (rig && rig.width === w && rig.height === h) {
+    bones = new Float32Array(n * 3)
+    rigged = new Uint8Array(n)
+    for (let i = 0; i < n; i++)
+      for (let b = 0; b < 3; b++) {
+        const v = rig.data[i * 4 + b]! / 255
+        bones[i * 3 + b] = v
+        if (v > 0) rigged[i] = 1
+      }
+  }
+  // Lit air within half the longest flow, one way and then the other, and near enough the globe to flow.
+  const { ball, pad } = HAND_ART
+  const bx = ball.x
+  const by = ball.y + pad
+  const reach = Math.ceil(FLOW.near / 2) + 2
+  const across = new Uint8Array(n)
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      if (air[y * w + x]! <= 0) continue
+      for (let u = Math.max(0, x - reach); u <= Math.min(w - 1, x + reach); u++) across[y * w + u] = 1
+    }
+  const near = new Uint8Array(n)
+  for (let x = 0; x < w; x++)
+    for (let y = 0; y < h; y++) {
+      if (!across[y * w + x]) continue
+      for (let v = Math.max(0, y - reach); v <= Math.min(h - 1, y + reach); v++)
+        if (Math.hypot(x + 0.5 - bx, v + 0.5 - by) < ball.r + FLOW.out) near[v * w + x] = 1
+    }
+  const phase = new Float32Array(n)
+  const flowX = new Float32Array(n)
+  const flowY = new Float32Array(n)
+  const reachOf = new Float32Array(n)
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x
+      phase[i] = valueNoise(x / 26, y / 26, SEED + 30)
+      // Out from the ball's middle, turned a little round it; flowing farther by its edge.
+      const ox = x + 0.5 - bx
+      const oy = y + 0.5 - by
+      const d = Math.hypot(ox, oy) || 1
+      flowX[i] = (ox - FLOW.swirl * oy) / d
+      flowY[i] = (oy + FLOW.swirl * ox) / d
+      reachOf[i] = FLOW.far + (FLOW.near - FLOW.far) * Math.exp(-Math.max(0, d - ball.r) / FLOW.reach)
+    }
+  // The light just past the ball's edge, way by way round it, where the hand isn't.
+  const ways = new Float32Array(WAYS)
+  for (let y = Math.max(0, Math.floor(by - ball.r - 30)); y < Math.min(h, by + ball.r + 30); y++)
+    for (let x = Math.max(0, Math.floor(bx - ball.r - 30)); x < Math.min(w, bx + ball.r + 30); x++) {
+      const d = Math.hypot(x + 0.5 - bx, y + 0.5 - by)
+      if (d < ball.r + 2 || d > ball.r + 28 || isHand[y * w + x]) continue
+      const way = Math.floor(((Math.atan2(y + 0.5 - by, x + 0.5 - bx) / (2 * Math.PI) + 1) % 1) * WAYS) % WAYS
+      ways[way] += air[y * w + x]!
+    }
+  let total = 0
+  for (let i = 0; i < WAYS; i++) total += ways[i]!
+  for (let i = 0, sum = 0; i < WAYS; i++) {
+    sum += total > 0 ? ways[i]! / total : 1 / WAYS
+    ways[i] = sum
+  }
+  ways[WAYS - 1] = 1
+  return {
+    width: w,
+    height: h,
+    hand,
+    air,
+    isHand,
+    bones,
+    rigged,
+    near,
+    phase,
+    flowX,
+    flowY,
+    reach: reachOf,
+    ways,
+  }
+}
+
+/**
+ * Each moving part's turn about its joint at `seconds`, in radians, toward the globe: open as the
+ * hand comes up, and alive, its sway and the grip.
+ */
+export function handTurns(now: HandPose, seconds: number) {
+  const grip = (0.5 - 0.5 * Math.cos((2 * Math.PI * seconds) / GRIP.every)) ** 4
+  return MOTION.map(({ open, sway, waves }, b) => {
+    const wave =
+      0.65 * Math.sin((2 * Math.PI * seconds) / waves[0] + b * 1.7) + 0.35 * Math.sin((2 * Math.PI * seconds) / waves[1] + b * 3.4)
+    const deg = -open * now.open + now.live * (sway * wave + GRIP.deg * grip)
+    return TOWARD[b]! * ((deg * Math.PI) / 180)
+  })
+}
+
+/** A layer's tone between pixels, read across from the four round it; none past its edge. */
+function toneAt(tone: Float32Array, w: number, h: number, x: number, y: number) {
+  const x0 = Math.floor(x)
+  const y0 = Math.floor(y)
+  const fx = x - x0
+  const fy = y - y0
+  if (x0 >= 0 && y0 >= 0 && x0 + 1 < w && y0 + 1 < h) {
+    const i = y0 * w + x0
+    return (tone[i]! * (1 - fx) + tone[i + 1]! * fx) * (1 - fy) + (tone[i + w]! * (1 - fx) + tone[i + w + 1]! * fx) * fy
+  }
+  const at = (u: number, v: number) => (u >= 0 && u < w && v >= 0 && v < h ? tone[v * w + u]! : 0)
+  return (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy
+}
+
+const EMPTY = new Float32Array(0)
+const NONE = new Uint8Array(0)
+
+/** What a screen keeps between paintings: each dot's ink, and the dots a star may be lit on, with each one's draw. */
+type Kept = { inks: Uint32Array; stars: Int32Array; draws: Float32Array }
+const kept = new WeakMap<HandScreen, Kept>()
+function keptFor(screen: HandScreen): Kept {
+  let k = kept.get(screen)
+  if (k) return k
+  const { cols, rows, dot, cell, field } = screen
+  const inks = new Uint32Array(cols * rows)
+  const stars: number[] = []
+  const draws: number[] = []
+  for (let row = 0; row < rows; row++)
+    for (let col = 0; col < cols; col++) {
+      inks[row * cols + col] = INKS[hueOf(field, cell, (col + 0.5) * dot, (row + 0.5) * dot)]!
+      const draw = hash3(col, row, SEED)
+      if (draw < STARS) {
+        stars.push(row * cols + col)
+        draws.push(draw)
+      }
+    }
+  k = { inks, stars: Int32Array.from(stars), draws: Float32Array.from(draws) }
+  kept.set(screen, k)
+  return k
+}
+
+export type Ember = { x: number; y: number }
+
+/**
+ * The embers out at `seconds`, in the picture's dots (pad rows and all): each leaves the ball's edge
+ * on a way out the light goes, slowing, curling a little, until it goes out. Each comes round again
+ * on a new way when it's out. `live` of them are about.
+ */
+export function embersOf(art: HandArt, seconds: number, live: number): Ember[] {
+  const { ball, pad } = HAND_ART
+  const embers: Ember[] = []
+  const count = Math.round(EMBERS.count * live)
+  for (let i = 0; i < count; i++) {
+    const life = EMBERS.life[0] + (EMBERS.life[1] - EMBERS.life[0]) * hash3(i, 1, SEED + 20)
+    const t = seconds / life + hash3(i, 2, SEED + 20)
+    const round = Math.floor(t)
+    const age = t - round
+    if (age < 0.04 || age > 0.45 + 0.55 * hash3(i, round, SEED + 25)) continue
+    const u = hash3(i, round, SEED + 21)
+    let way = 0
+    while (way < WAYS - 1 && art.ways[way]! < u) way++
+    const angle = ((way + hash3(i, round, SEED + 22)) / WAYS) * 2 * Math.PI
+    const speed = EMBERS.speed[0] + (EMBERS.speed[1] - EMBERS.speed[0]) * hash3(i, round, SEED + 23)
+    const out = 1 + speed * life * age * (1 - 0.35 * age)
+    const curl = angle + ((hash3(i, round, SEED + 24) - 0.5) * 0.6 * out) / 40
+    embers.push({
+      x: ball.x + Math.cos(curl) * (ball.r + out),
+      y: ball.y + pad + Math.sin(curl) * (ball.r + out),
+    })
+  }
+  return embers
+}
 
 /** What paintHand needs of the screen: its dots, the globe's cells, and where the picture goes. */
 export type HandScreen = {
@@ -156,18 +423,22 @@ export function hueOf(field: Grid, cell: number, x: number, y: number) {
 const needAt = (x: number, y: number) => bayer(x + HAND_ART.phase.x, y + HAND_ART.phase.y)
 
 /**
- * The hand and the light round it, a dot to a pixel, into `out` (cols × rows, RGBA as one word):
- * where a dot is lit, the light of the globe's hue there; harbor where the hand is dark; clear
- * elsewhere. The hand comes up from
- * below and the air comes down with the globe, each a whole dot at a time, its dots going with it;
- * both at the light's strength. On the globe's face neither is drawn. Past the picture, a few stars.
+ * The hand and the light round it at `seconds`, a dot to a pixel, into `out` (cols × rows, RGBA as
+ * one word): where a dot is lit, the light of the globe's hue there; harbor where the hand is dark;
+ * clear elsewhere. The hand comes up from below and the air comes down with the globe, each a whole
+ * dot at a time; both at the light's strength. The moving parts bend the hand's tone under its
+ * dots, the air's tone flows out from the globe, the atmosphere is laid over it at the globe's
+ * edge, and the embers go over the air. On the globe's face none of it is drawn. Past the picture,
+ * a few stars, twinkling.
  */
-export function paintHand(out: Uint32Array, screen: HandScreen, art: Art | null, now: HandPose) {
-  const { cols, rows, dot, cell, field, layout } = screen
+export function paintHand(out: Uint32Array, screen: HandScreen, art: HandArt | null, now: HandPose, seconds = 0) {
+  const { cols, rows, dot, cell, layout } = screen
   const { disc } = now
   out.fill(0)
   if (now.meet <= 0 && now.light <= 0) return
+  const { inks, stars, draws } = keptFor(screen)
   const lit = now.light
+  const live = now.live
   const r2 = disc.r * disc.r
   // Where the picture's pixel for a dot is: the hand under its place by `lift`; the air as far off
   // its place as the globe still is from the palm.
@@ -176,45 +447,190 @@ export function paintHand(out: Uint32Array, screen: HandScreen, art: Art | null,
   const ay = layout.y + Math.round((disc.cy - layout.palm.cy) / dot)
   const aw = art?.width ?? 0
   const ah = art?.height ?? 0
-  const pad = HAND_ART.pad
-  const data = art?.data
-  // Each column's globe cell's middle, across, and the light of each column's hue in this row.
+  const { pad } = HAND_ART
+  // Each part's turn, as cos − 1 and sin about its joint in the picture's pixels.
+  const turns = handTurns(now, seconds)
+  const bend = new Float32Array(12)
+  let bent = false
+  HAND_BONES.forEach(({ joint }, b) => {
+    const a = turns[b]!
+    bend.set([Math.cos(a) - 1, Math.sin(a), joint.x, joint.y + pad], b * 4)
+    if (a !== 0) bent = true
+  })
+  const bones = art?.bones ?? null
+  const rigged = bent ? (art?.rigged ?? null) : null
+  // The flow's two readings, each half a cycle behind the other.
+  const flowing = live > 0
+  const cycle = seconds / FLOW.cycle
+  // The atmosphere, in the screen's dots.
+  const cx = disc.cx / dot
+  const cy = disc.cy / dot
+  const rd = disc.r / dot
+  const halo = HALO.peak * live * (1 + HALO.pulse * Math.sin((2 * Math.PI * seconds) / HALO.beat))
+  const haloOut = rd + HALO.fall * 6
+  // Only the rows and columns the picture or the atmosphere reach need looking at; past them, stars.
+  let top = rows
+  let bottom = 0
+  let left = cols
+  let right = 0
+  const reach = (r0: number, r1: number, c0: number, c1: number) => {
+    top = Math.min(top, Math.max(0, Math.floor(r0)))
+    bottom = Math.max(bottom, Math.min(rows, Math.ceil(r1)))
+    left = Math.min(left, Math.max(0, Math.floor(c0)))
+    right = Math.max(right, Math.min(cols, Math.ceil(c1)))
+  }
+  if (art) {
+    reach(layout.y + lift, layout.y + lift + ah - pad, layout.x, layout.x + aw)
+    if (lit > 0) reach(ay - pad, ay - pad + ah, ax, ax + aw)
+  }
+  if (halo > 0) reach(cy - haloOut, cy + haloOut, cx - haloOut, cx + haloOut)
+  // The picture's layers, to hand.
+  const handTone = art?.hand ?? EMPTY
+  const airTone = art?.air ?? EMPTY
+  const isHand = art?.isHand ?? NONE
+  const near = art?.near ?? NONE
+  const flowX = art?.flowX ?? EMPTY
+  const flowY = art?.flowY ?? EMPTY
+  const flowReach = art?.reach ?? EMPTY
+  const phase = art?.phase ?? EMPTY
+  // Each column's globe cell's middle, across; the dither's four thresholds along a row.
   const across = new Float32Array(cols)
-  for (let col = 0; col < cols; col++) across[col] = (Math.floor(((col + 0.5) * dot) / cell) + 0.5) * cell - disc.cx
-  const inks = new Uint32Array(cols)
-  for (let row = 0; row < rows; row++) {
+  for (let col = left; col < right; col++) across[col] = (Math.floor(((col + 0.5) * dot) / cell) + 0.5) * cell - disc.cx
+  const handNeed = new Float32Array(4)
+  const airNeed = new Float32Array(4)
+  for (let row = top; row < bottom; row++) {
     const y = (Math.floor(((row + 0.5) * dot) / cell) + 0.5) * cell - disc.cy
-    for (let col = 0; col < cols; col++) inks[col] = INKS[hueOf(field, cell, (col + 0.5) * dot, (row + 0.5) * dot)]!
+    const y2 = y * y
     const hy = row - layout.y - lift + pad
-    const handRow = data && hy >= pad && hy < ah ? hy : -1
+    const handRow = art && hy >= pad && hy < ah ? hy : -1
     const airY = row - ay + pad
-    const airRow = data && airY >= 0 && airY < ah ? airY : -1
-    for (let col = 0; col < cols; col++) {
+    const airRow = art && airY >= 0 && airY < ah ? airY : -1
+    for (let j = 0; j < 4; j++) {
+      handNeed[(j + layout.x) & 3] = needAt(j, hy)
+      airNeed[(j + ax) & 3] = needAt(j, airY)
+    }
+    const hdy = row + 0.5 - cy
+    const nearHalo = halo > 0 && Math.abs(hdy) < haloOut
+    for (let col = left; col < right; col++) {
       const x = across[col]!
-      if (x * x + y * y <= r2) continue
+      if (x * x + y2 <= r2) continue
       const k = row * cols + col
+      // How far the hand's parts have taken what was at this dot, in pixels.
+      let sx = 0
+      let sy = 0
       if (handRow >= 0) {
         const hx = col - layout.x
         if (hx >= 0 && hx < aw) {
-          const i = (handRow * aw + hx) * 4
-          if (data![i + 2]! >= 128) {
-            out[k] = (data![i]! / 255) * lit > needAt(hx, handRow) ? inks[col]! : HARBOR
-            continue
+          const i = handRow * aw + hx
+          if (!rigged || !rigged[i]) {
+            if (isHand[i]) {
+              out[k] = handTone[i]! * lit > handNeed[col & 3]! ? inks[k]! : HARBOR
+              continue
+            }
+          } else {
+            const px = hx + 0.5
+            const py = handRow + 0.5
+            for (let b = 0; b < 3; b++) {
+              const wb = bones![i * 3 + b]!
+              if (wb <= 0) continue
+              const vx = px - bend[b * 4 + 2]!
+              const vy = py - bend[b * 4 + 3]!
+              const c = bend[b * 4]!
+              const sn = bend[b * 4 + 1]!
+              sx += wb * (c * vx - sn * vy)
+              sy += wb * (sn * vx + c * vy)
+            }
+            const qx = hx - sx
+            const qy = handRow - sy
+            const ix = Math.round(qx)
+            const iy = Math.round(qy)
+            if (ix >= 0 && ix < aw && iy >= pad && iy < ah && isHand[iy * aw + ix]) {
+              const tone = qx === hx && qy === handRow ? handTone[i]! : toneAt(handTone, aw, ah, qx, qy)
+              out[k] = tone * lit > handNeed[col & 3]! ? inks[k]! : HARBOR
+              continue
+            }
           }
         }
       }
       if (lit <= 0) continue
       const airX = col - ax
-      if (airRow >= 0 && airX >= 0 && airX < aw) {
-        if ((data![(airRow * aw + airX) * 4 + 1]! / 255) * lit > needAt(airX, airRow)) {
-          out[k] = inks[col]!
-          continue
+      let tone = 0
+      const inArt = airRow >= 0 && airX >= 0 && airX < aw
+      if (inArt) {
+        const i = airRow * aw + airX
+        const fx = airX - sx
+        const fy = airRow - sy
+        if (!flowing || !near[i]) tone = sx === 0 && sy === 0 ? airTone[i]! : toneAt(airTone, aw, ah, fx, fy)
+        else {
+          const dx = flowX[i]!
+          const dy = flowY[i]!
+          const far = live * flowReach[i]!
+          let f1 = (cycle + phase[i]!) % 1
+          if (f1 < 0) f1 += 1
+          const f2 = f1 < 0.5 ? f1 + 0.5 : f1 - 0.5
+          const w1 = 1 - Math.abs(2 * f1 - 1)
+          const o1 = far * (f1 - 0.5)
+          const o2 = far * (f2 - 0.5)
+          tone = w1 * toneAt(airTone, aw, ah, fx - dx * o1, fy - dy * o1) + (1 - w1) * toneAt(airTone, aw, ah, fx - dx * o2, fy - dy * o2)
         }
-        // The reference's own stars are in it; over it and past it, ours.
-        if (airRow >= pad) continue
       }
-      if (hash3(col, row, SEED) < STARS * lit) out[k] = inks[col]!
+      // The atmosphere: thick at the globe's edge and in the corners its cells leave, thinning out,
+      // its breath a little uneven round the globe.
+      if (nearHalo) {
+        const hdx = col + 0.5 - cx
+        if (hdx < haloOut && hdx > -haloOut) {
+          const d = Math.sqrt(hdx * hdx + hdy * hdy)
+          if (d < haloOut) {
+            const a = Math.atan2(hdy, hdx)
+            const uneven = 0.7 + 0.3 * Math.sin(5 * a + 1.3 * seconds) * Math.sin(3 * a - 0.7 * seconds)
+            const h = halo * uneven * Math.exp(-Math.max(0, d - rd) / HALO.fall)
+            tone = 1 - (1 - tone) * (1 - h)
+          }
+        }
+      }
+      if (inArt && tone * lit > airNeed[col & 3]!) {
+        // Out where the light holds still, its dots twinkle: now and then one goes out for a moment.
+        if (
+          flowing &&
+          !near[airRow * aw + airX] &&
+          hash3(col, row, SEED + 7 + Math.floor(seconds * 1.3 + hash3(col, row, SEED + 8) * 9)) < 0.25 * live
+        )
+          continue
+        out[k] = inks[k]!
+      }
     }
+  }
+  if (lit <= 0) return
+  // The stars past the picture: the reference's own are in it, over it and past it ours, each
+  // going out now and then for a moment while it's alive.
+  const twinkle = Math.floor(seconds * 1.3)
+  for (let s = 0; s < stars.length; s++) {
+    const draw = draws[s]!
+    if (draw >= STARS * lit) continue
+    const k = stars[s]!
+    if (out[k] !== 0) continue
+    const col = k % cols
+    const row = (k - col) / cols
+    const airX = col - ax
+    const airY = row - ay + pad
+    if (art && airY >= pad && airY < ah && airX >= 0 && airX < aw) continue
+    const x = (Math.floor(((col + 0.5) * dot) / cell) + 0.5) * cell - disc.cx
+    const y = (Math.floor(((row + 0.5) * dot) / cell) + 0.5) * cell - disc.cy
+    if (x * x + y * y <= r2) continue
+    if (live > 0 && hash3(col, row, SEED + 5 + twinkle + Math.floor(draw * 4000)) < 0.25 * live) continue
+    out[k] = inks[k]!
+  }
+  // The embers, over the air: never on the globe, the hand, or a dot already lit.
+  if (!art || live <= 0) return
+  for (const ember of embersOf(art, seconds, live)) {
+    const col = Math.floor(ember.x) + ax
+    const row = Math.floor(ember.y) + ay - pad
+    if (col < 0 || col >= cols || row < 0 || row >= rows) continue
+    const x = (Math.floor(((col + 0.5) * dot) / cell) + 0.5) * cell - disc.cx
+    const y = (Math.floor(((row + 0.5) * dot) / cell) + 0.5) * cell - disc.cy
+    const k = row * cols + col
+    if (x * x + y * y <= r2 || out[k] !== 0) continue
+    out[k] = inks[k]!
   }
 }
 
