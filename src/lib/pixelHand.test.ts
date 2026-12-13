@@ -83,8 +83,8 @@ test('the picture: whole dots, the whole hand on the screen under the bar, filli
       assert.ok(Math.abs(at.palm.r - ball.r * at.dot) < 1e-9)
       // On a screen wider than tall, the reference fills its height, as it fills its own frame.
       if (w >= h * 1.25) assert.ok(at.y * at.dot <= 0 && (at.y + frame) * at.dot >= h, `${where}: the picture is short of the screen's height`)
-      // A globe that still reads, no bigger than at its rest.
-      assert.ok(at.palm.r >= 36 && at.palm.r <= restOf(w, h, top).r, `${where}: the globe in the palm is ${at.palm.r}px`)
+      // The globe is the reference's whole ball, the size it is, and big enough to read.
+      assert.ok(at.palm.r >= 54, `${where}: the globe in the palm is ${at.palm.r}px`)
     }
 })
 

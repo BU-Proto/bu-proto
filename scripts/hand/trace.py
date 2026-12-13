@@ -6,11 +6,10 @@
 # so its dots have soft edges. This reads each dot back off it, works out the tone each dot stood
 # for, and writes the tones out, so that drawing them again in the same dither gives the reference's
 # own dots back, and drawing them dimmer brings the light up as the reference's would. The globe
-# goes in the ball's place, over it.
+# takes the ball's place, the whole glowing ball: none of the ball's own dots are kept.
 #
 # Writes src/assets/hand/hand.png, one pixel per dot: red is the hand's tone, green the tone of the
-# ball and the light in the air round it (its glow, its rays, the spray and the stars), blue where
-# the hand is. Above the reference's own top edge it adds PAD rows of the air carried on out from the ball,
+# light in the air round the ball (its rays, the spray and the stars), blue where the hand is. Above the reference's own top edge it adds PAD rows of the air carried on out from the ball,
 # fading, for screens taller than the picture. It prints the numbers HAND_ART takes.
 #
 # Needs Python 3 with numpy and Pillow. From the repository's root:
@@ -32,12 +31,16 @@ GRID = (1.5345, 1.534, 1.198, 1.007)
 BAYER = np.array([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]).reshape(4, 4)
 PHASE = (0, 1)  # (across, down) added to a dot's place before reading the matrix
 
-# The ball: its middle and radius in the reference's px, fitted by overlay.
-BALL = (322, 208, 60)
+# The ball, the whole of it, glow and all: its middle and radius in the reference's px. Found by
+# walking out from its middle in 120 directions, blurred a little, to where it first stays dark,
+# and fitting a circle to those edges, leaving out the ones that run into the dark markings on its
+# face or out along a ray, then again from the circle's middle until it held.
+BALL = (303.3, 192.5, 88.7)
 
 # The hand's outline in the reference's px, traced by eye at 5x: the index finger out to the left,
 # the fingers round the ball's left side, across inside the ball, along the top of the palm's dark
-# hollow, up round the thumb, round the heel of the palm and back under the curled fingers.
+# hollow, up round the thumb, round the heel of the palm and back under the curled fingers. Where
+# it runs inside the ball, the ball cuts it.
 HAND = [
     (166, 224), (174, 216), (200, 212), (214, 206), (222, 178), (245, 165), (270, 178),
     (374, 180), (369, 245),
@@ -133,9 +136,19 @@ def main():
     J, I = np.mgrid[0:h, 0:w]
     ball = (I + 0.5 - bx) ** 2 + (J + 0.5 - by) ** 2 <= br * br
     hand = inside([((x - px) / sx, (y - py) / sy) for x, y in HAND], h, w) & ~ball
-    # The ball's own dots go with the air, round the globe: the globe covers whole cells, so where
-    # a cell at its edge falls outside, the ball's rim shows there as in the reference.
-    air = ~hand
+    air = ~hand & ~ball
+    # The globe covers whole cells, so a cell at its edge can fall just inside the ball and not be
+    # covered. There, none of the ball: the light just past its edge, carried in, so the light
+    # meets the globe's cells with no gap. Each dot inside takes the tone two dots out past the
+    # edge, straight out from the middle.
+    Jb, Ib = np.nonzero(ball)
+    dx, dy = Ib + 0.5 - bx, Jb + 0.5 - by
+    reach = (br + 2) / np.maximum(np.hypot(dx, dy), 1e-6)
+    ox = np.clip(np.round(bx + dx * reach - 0.5).astype(int), 0, w - 1)
+    oy = np.clip(np.round(by + dy * reach - 0.5).astype(int), 0, h - 1)
+    edge = np.where(air[oy, ox], cells(bits)[oy, ox], 0)
+    rim = np.zeros((h, w), np.uint8)
+    rim[Jb, Ib] = np.round(edge * 255).astype(np.uint8)
 
     # Above the top edge, the air carried straight on out from the ball's middle, fading.
     top = np.where(air, tone, 0).astype(float)[:6].mean(0)
@@ -149,13 +162,13 @@ def main():
     picture = np.zeros((PAD + h, w, 4), np.uint8)
     picture[..., 3] = 255
     picture[PAD:, :, 0] = np.where(hand, tone, 0)
-    picture[PAD:, :, 1] = np.where(air, tone, 0)
+    picture[PAD:, :, 1] = np.where(air, tone, rim)
     picture[PAD:, :, 2] = np.where(hand, 255, 0)
     picture[:PAD, :, 1] = np.clip(np.round(carried), 0, 255).astype(np.uint8)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     Image.fromarray(picture, 'RGBA').save(OUT, optimize=True)
 
-    # The hand with the ball, the box the screen has to hold.
+    # The hand with the globe in it, the box the screen has to hold.
     ys, xs = np.nonzero(hand | ball)
     lit = bits & air & ((I < 60) | (I > w - 60))
     print('wrote', OUT.relative_to(HERE.parent.parent), f'{OUT.stat().st_size} bytes')

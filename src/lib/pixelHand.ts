@@ -8,9 +8,9 @@
 // glowing ball in a 4 × 4 ordered dither. scripts/hand/trace.py reads its dots back and writes
 // assets/hand/hand.png, a pixel to a dot, the tone each dot stood for: drawn in the same dither at
 // full light, they give the reference's own dots back; dimmer, the light is still coming up. The
-// globe goes over the reference's ball, the size it is. Red is the hand's tone, green the ball's
-// and the air's (the ball's rim showing past the globe's whole cells, its glow and rays, the spray,
-// the stars), blue where the hand is. Where the reference has a white dot, ours is the light of the
+// globe takes the reference's ball's place, the whole glowing ball, the size it is: none of the
+// ball's own dots are drawn. Red is the hand's tone, green the light in the air round the ball
+// (its rays, the spray, the stars), blue where the hand is. Where the reference has a white dot, ours is the light of the
 // hue the globe has there: the field's sweep, fixed to the screen, as every globe cell takes it, so
 // the hand and the light are the globe's colours and meet it without a seam. No DOM here: PixelHero
 // loads the picture, measures and paints.
@@ -43,8 +43,8 @@ export const HAND_ART = {
   height: 393,
   pad: 120,
   phase: { x: 0, y: 1 },
-  ball: { x: 209.06, y: 134.94, r: 39.11 },
-  hand: { left: 107, top: 96, right: 369, bottom: 233 },
+  ball: { x: 196.87, y: 124.83, r: 57.81 },
+  hand: { left: 107, top: 67, right: 369, bottom: 233 },
 } as const
 
 /** The reference's own height, in dots: its frame, without the rows added over it. */
