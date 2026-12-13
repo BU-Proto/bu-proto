@@ -12,10 +12,15 @@
 # light in the air round the ball (its rays, the spray and the stars), blue where the hand is. Under
 # the hand, green is the air filled in from round it, so a finger that moves shows what's behind it.
 #
-# And src/assets/hand/bones.png, the same size: how much each dot goes with the thumb (red), the
-# index finger (green) and the curled fingers (blue) as they bend at their joints, soft at their
-# edges so the hand bends and doesn't tear. The palm and the heel of the hand stay where they are. Above the reference's own top edge it adds PAD rows of the air carried on out from the ball,
-# fading, for screens taller than the picture. It prints the numbers HAND_ART takes.
+# And src/assets/hand/bones.png, the same size: which dots are the thumb (red), the index finger
+# (green) and the curled fingers (blue), each the whole of the part, and how much of the part's turn
+# each takes, all of it but near the seam where the part grows out of the palm. Every other dot of
+# the hand is the palm and the heel, which stay where they are. Under the ball's edge, the index
+# finger and the curled fingers are carried on a little, so a finger that turns out from under the
+# globe shows more of itself.
+#
+# Above the reference's own top edge it adds PAD rows of the air carried on out from the ball,
+# fading, for screens taller than the picture. It prints the numbers HAND_ART and HAND_BONES take.
 #
 # Needs Python 3 with numpy and Pillow. From the repository's root:
 #   python3 scripts/hand/trace.py
@@ -43,36 +48,51 @@ PHASE = (0, 1)  # (across, down) added to a dot's place before reading the matri
 # face or out along a ray, then again from the circle's middle until it held.
 BALL = (303.3, 192.5, 88.7)
 
-# The hand's outline in the reference's px, traced by eye at 5x: the index finger out to the left,
-# the fingers round the ball's left side, across inside the ball, along the top of the palm's dark
-# hollow, up round the thumb, round the heel of the palm and back under the curled fingers. Where
-# it runs inside the ball, the ball cuts it.
+# The hand's outline in the reference's px, traced by eye at 5x over its dots: the index finger out
+# to the left, the fingers round the ball's left side, across inside the ball, along the top of the
+# palm's dark hollow, up the thumb's lit edge and round it, round the heel of the palm and back under
+# the curled fingers, the lit edge of the lowest one with them. Where it runs inside the ball, the
+# ball cuts it.
 HAND = [
     (166, 224), (174, 216), (200, 212), (214, 206), (222, 178), (245, 165), (270, 178),
     (374, 180), (369, 245),
     (385, 250), (440, 248),
-    (437, 230), (436, 195), (443, 170), (452, 157), (468, 153), (482, 160), (500, 175), (520, 195),
+    (436, 244), (429, 236), (422, 222), (419, 204), (420, 186), (425, 170), (433, 158), (444, 151), (458, 149), (470, 152),
+    (482, 160), (500, 175), (520, 195),
     (540, 225), (556, 255), (566, 290), (566, 325), (556, 348), (530, 358), (480, 358), (430, 352),
     (395, 348), (370, 342), (352, 330), (340, 312),
-    (330, 325), (318, 330), (305, 318), (296, 322), (282, 316), (262, 290), (246, 270), (232, 258),
-    (205, 247), (182, 240), (168, 230),
+    (330, 325), (318, 330), (305, 318), (296, 323), (282, 325), (268, 331), (257, 331), (249, 326), (242, 318),
+    (236, 308), (230, 298), (224, 286), (218, 274), (212, 262), (205, 252),
+    (182, 240), (168, 230),
 ]
 
-# The parts of the hand that move, in the reference's px, traced by eye at 3x: each one's outline,
-# the joint it bends at, and its tip. The thumb stands up on the right, bending where it meets the
-# heel of the hand; the index finger reaches out under the ball's left side from the knuckle
-# under the ball; the curled fingers lie along its lower left, from their knuckles at the palm.
+# The parts of the hand that move, in the reference's px, traced by eye at 5x over its dots: each
+# one's outline, the whole of it, its dark side too; the joint it bends at; its tip; and the seam
+# where it grows out of the palm, if it does outside the ball: for the thumb, along its foot and up
+# its inner edge to where the palm's dark hollow begins. The thumb stands up on the right,
+# bending where it meets the heel of the hand; the index finger reaches out under the ball's left
+# side from the knuckle under the ball; the curled fingers lie along its lower left, from their
+# knuckles at the palm. Where two overlap, the index finger is in front, then the fingers.
 BONES = [
-    ('thumb', [(422, 148), (455, 146), (475, 165), (495, 195), (515, 228), (535, 258), (522, 285),
-               (492, 296), (462, 284), (446, 258), (428, 228), (420, 190)], (505, 305), (447, 155)),
-    ('index', [(160, 210), (208, 206), (245, 218), (268, 238), (272, 262), (245, 262), (210, 252),
-               (178, 244), (160, 232)], (300, 262), (168, 224)),
-    ('fingers', [(200, 250), (232, 252), (268, 262), (305, 272), (318, 300), (312, 332), (288, 338),
-                 (262, 325), (238, 300), (214, 276)], (330, 335), (215, 258)),
+    ('thumb', [(410, 140), (445, 138), (478, 143), (508, 163), (538, 193), (568, 233), (588, 278), (594, 300),
+               (545, 298), (505, 295), (470, 293), (464, 284), (459, 272), (454, 260), (447, 248), (440, 238), (414, 230)],
+     (505, 305), (447, 155), [(461, 276), (464, 284), (470, 293), (505, 295), (545, 298), (594, 300)]),
+    ('index', [(152, 204), (200, 197), (236, 199), (264, 214), (288, 240), (294, 262), (262, 262), (240, 258), (220, 254),
+               (203, 250), (182, 244), (160, 237), (150, 222)],
+     (300, 262), (168, 224), None),
+    ('fingers', [(203, 250), (220, 254), (240, 258), (262, 262), (300, 270), (318, 292), (322, 318), (312, 336), (290, 338),
+                 (262, 337), (246, 330), (234, 312), (220, 290), (208, 270), (198, 256)],
+     (330, 335), (215, 258), [(318, 292), (322, 318), (312, 336)]),
 ]
-# How soft a part's edge is, in dots: the gaussian's spread. Wider than any part moves, so the
-# dots just past a finger's edge go with it.
-SOFT = 3.0
+# How far from its seam a part takes the whole of its turn, in dots. Nearer, it turns less, so it
+# bends out of the palm and doesn't tear from it; past that it turns whole, its dots as they are.
+HINGE = 10
+# How far under the ball's edge the fingers that go under it are carried on, in dots: each dot there
+# the tone of the finger a little further along it, out past the edge, in the dither. So a finger
+# that turns out from under the globe shows more of itself, not the edge it was cut at. The
+# reference has no dots of its own there, the ball's being over them, so these are the only ones
+# the hand has that it doesn't give.
+UNDER = 10
 
 # Rows of air added above the picture, a whole number of cells; how far, in dots, the light carried
 # out of the top fades over.
@@ -189,27 +209,79 @@ def main():
     x0 = bx + (I2 + 0.5 - bx) * by / (by - (J2 + 0.5))
     d0 = np.hypot(x0 - bx, by)
     d = np.hypot(I2 + 0.5 - bx, J2 + 0.5 - by)
-    carried = np.interp(x0, np.arange(w) + 0.5, top, left=0, right=0) * np.exp(-(d - d0) / FADE)
+    carried_out = np.interp(x0, np.arange(w) + 0.5, top, left=0, right=0) * np.exp(-(d - d0) / FADE)
+
+    # Which part each dot of the hand is: -1 the palm, else the part's number; the index finger over
+    # the fingers over the thumb.
+    shape = lambda pts: inside([((x - px) / sx, (y - py) / sy) for x, y in pts], h, w)
+    owner = np.full((h, w), -1)
+    for b in (0, 2, 1):
+        owner[shape(BONES[b][1])] = b
+
+    # Under the ball's edge, the fingers carried on: each dot there the finger's tone a little way on
+    # along it, whichever way along it first comes out past the edge; the tone of the hand's own
+    # dots round there, none of the ball's glow, so the dither draws it as evenly as the finger's.
+    depth = br - np.hypot(I + 0.5 - bx, J + 0.5 - by)
+    outline = shape(HAND)
+    smooth = cells(bits & hand) / np.maximum(cells(hand), 1e-6)
+    tone_under = np.zeros((h, w), np.uint8)
+    carried = np.zeros((h, w), bool)
+    for b in (1, 2):
+        _, _, (jx, jy), (tx, ty), _ = BONES[b]
+        ux, uy = (tx - jx) / sx, (ty - jy) / sy
+        n = np.hypot(ux, uy)
+        ys, xs = np.nonzero(ball & outline & (owner == b) & (depth <= UNDER))
+        best = np.full(len(xs), np.inf)
+        fy, fx = np.zeros(len(xs), int), np.zeros(len(xs), int)
+        for dx, dy in ((ux / n, uy / n), (-ux / n, -uy / n)):
+            done = np.zeros(len(xs), bool)
+            for k in range(1, 160):
+                mx = np.clip(np.round(xs + dx * k).astype(int), 0, w - 1)
+                my = np.clip(np.round(ys + dy * k).astype(int), 0, h - 1)
+                out = ~done & (depth[my, mx] < -2.5)
+                good = out & hand[my, mx] & (owner[my, mx] == b) & (k < best)
+                best[good] = k
+                fx[good], fy[good] = mx[good], my[good]
+                done |= out
+        ok = np.isfinite(best)
+        ys, xs, fy, fx = ys[ok], xs[ok], fy[ok], fx[ok]
+        carried[ys, xs] = True
+        tone_under[ys, xs] = np.round(np.clip(smooth[fy, fx], 0, 1) * 255)
+    held = hand | carried
 
     picture = np.zeros((PAD + h, w, 4), np.uint8)
     picture[..., 3] = 255
-    picture[PAD:, :, 0] = np.where(hand, tone, 0)
+    picture[PAD:, :, 0] = np.where(hand, tone, tone_under)
     # Under the hand, the air round it carried in: each dot the air's tone near it, weighed by
     # nearness, so a finger that moves aside shows the glow or the dark that was round it.
     near = blur(np.where(air, cells(bits), 0), 4) / np.maximum(blur(air.astype(float), 4), 1e-3)
     under = np.where(blur(air.astype(float), 4) > 0.02, near, 0)
     picture[PAD:, :, 1] = np.where(air, tone, np.where(hand, np.round(np.clip(under, 0, 1) * 255), rim))
-    picture[PAD:, :, 2] = np.where(hand, 255, 0)
-    picture[:PAD, :, 1] = np.clip(np.round(carried), 0, 255).astype(np.uint8)
+    picture[PAD:, :, 2] = np.where(held, 255, 0)
+    picture[:PAD, :, 1] = np.clip(np.round(carried_out), 0, 255).astype(np.uint8)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     Image.fromarray(picture, 'RGBA').save(OUT, optimize=True)
+    # Drawn at full light, the hand where it is and the air elsewhere, it's the reference's dots.
+    drawn = np.where(held, picture[PAD:, :, 0], picture[PAD:, :, 1]).astype(float) / 255 > need
+    print(f'drawn back off the ball exactly: {np.array_equal(drawn[~ball], bits[~ball])}')
 
-    # The moving parts' weights, soft at their edges, never more than one in all.
+    # Each part's dots and how much of its turn each takes: all of it, but less near its seam.
     weights = np.zeros((h, w, 3))
-    for b, (_, poly, _, _) in enumerate(BONES):
-        weights[..., b] = blur(inside([((x - px) / sx, (y - py) / sy) for x, y in poly], h, w).astype(float), SOFT)
-    total = weights.sum(-1, keepdims=True)
-    weights = np.where(total > 1, weights / np.maximum(total, 1e-6), weights)
+    for b, (name, _, _, _, seam) in enumerate(BONES):
+        mine = held & (owner == b)
+        take = np.ones((h, w))
+        if seam:
+            d = np.full((h, w), np.inf)
+            pts = [((x - px) / sx, (y - py) / sy) for x, y in seam]
+            for (ax, ay), (cx, cy) in zip(pts, pts[1:]):
+                ex, ey = cx - ax, cy - ay
+                t = np.clip(((I + 0.5 - ax) * ex + (J + 0.5 - ay) * ey) / (ex * ex + ey * ey), 0, 1)
+                d = np.minimum(d, np.hypot(I + 0.5 - ax - t * ex, J + 0.5 - ay - t * ey))
+            t = np.clip(d / HINGE, 0, 1)
+            take = t * t * (3 - 2 * t)
+        weights[..., b] = np.where(mine, np.maximum(take, 1 / 255), 0)
+        print(f'{name}: {mine.sum()} dots, {(carried & mine).sum()} of them carried under the ball, '
+              f'{(mine & (take < 1)).sum()} bending at the seam')
     rig = np.zeros((PAD + h, w, 3), np.uint8)
     rig[PAD:] = np.round(weights * 255).astype(np.uint8)
     Image.fromarray(rig, 'RGB').save(RIG, optimize=True)
@@ -224,7 +296,7 @@ def main():
     print('wrote', RIG.relative_to(HERE.parent.parent), f'{RIG.stat().st_size} bytes')
     dot = lambda x, y: f'{{ x: {(x - px) / sx:.1f}, y: {(y - py) / sy:.1f} }}'
     print('HAND_BONES:')
-    for name, _, joint, tip in BONES:
+    for name, _, joint, tip, _ in BONES:
         print(f"  {{ name: '{name}', joint: {dot(*joint)}, tip: {dot(*tip)} }},")
 
 

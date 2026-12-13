@@ -14,14 +14,15 @@
 // hue the globe has there: the field's sweep, fixed to the screen, as every globe cell takes it, so
 // the hand and the light are the globe's colours and meet it without a seam.
 //
-// And it lives. The thumb, the index finger and the curled fingers each bend a little at their
-// joints (assets/hand/bones.png says how much each dot goes with which): open as the hand comes
-// up, closing round the globe as it lands, then each in its own slow sway, now and then all of
-// them a light grip on the globe. The light flows out from the globe, an atmosphere round its edge
-// meets its stepped cells, and embers leave the edge where the reference's light goes. The dots
-// stay fixed where the dither puts them and the tones move under them, so it moves as the
-// reference would, dot by dot. Held still (`live` 0, `open` 0), it's the reference exactly. No DOM
-// here: PixelHero loads the pictures, measures and paints.
+// And it lives. The thumb, the index finger and the curled fingers each turn at their joints
+// (assets/hand/bones.png says which dots are which, and how much of its turn each takes): open as
+// the hand comes up, closing round the globe as it lands, then each in its own slow sway, now and
+// then all of them gripping the globe. A part carries its own dots as it turns, each of the
+// reference's dots in it drawn once, no dot doubled or lost, so a finger is the reference's finger
+// wherever it is; only near the seam where it grows out of the palm does it bend, so it doesn't
+// tear from it. The light flows out from the globe, an atmosphere round its edge meets its stepped
+// cells, and embers leave the edge where the reference's light goes. Held still (`live` 0, `open`
+// 0), it's the reference exactly. No DOM here: PixelHero loads the pictures, measures and paints.
 
 import { between, type Disc, type Grid } from './pixelGlobe.ts'
 import { bayer, clamp01, DRAIN_STEPS, easeInOutCubic, hash3, HUES, stepped, valueNoise } from './pixelHero.ts'
@@ -75,12 +76,14 @@ export const HAND_BONES = [
  * the hand comes up; `sway`, how far it sways, alive, in two slow waves of `waves` seconds.
  */
 const MOTION = [
-  { open: 4, sway: 0.8, waves: [5.3, 2.9] },
-  { open: 6, sway: 1.3, waves: [4.1, 2.3] },
-  { open: 5, sway: 1, waves: [6.7, 3.7] },
+  { open: 9, sway: 2.4, waves: [5.3, 2.9] },
+  { open: 12, sway: 3.4, waves: [4.1, 2.3] },
+  { open: 10, sway: 2.8, waves: [6.7, 3.7] },
 ] as const
-/** Now and then, every `every` seconds, all of them closing a little on the globe together. */
-const GRIP = { deg: 1.4, every: 7.9 }
+/** Now and then, every `every` seconds, all of them closing on the globe together. */
+const GRIP = { deg: 4, every: 7.9 }
+/** The parts front to back, where one turns over another: the index finger, the fingers, the thumb. */
+const FRONT = [1, 2, 0] as const
 /** Which way each part turns to close on the globe: a turn one way takes its tip toward the ball. */
 const TOWARD = HAND_BONES.map(({ joint, tip }) => {
   const { ball } = HAND_ART
@@ -197,9 +200,15 @@ export type HandArt = {
   hand: Float32Array
   air: Float32Array
   isHand: Uint8Array
-  /** Each pixel's weight with each moving part, three to a pixel; and whether it has any. */
+  /**
+   * Which part each pixel of the hand is: 0 none, 1 the palm, 2 + b the moving part b; how much of
+   * its part's turn each takes, three to a pixel; each part's pixels; and the box round those of
+   * each that bend, taking less than the whole of its turn (none, -1s).
+   */
+  owner: Uint8Array
   bones: Float32Array | null
-  rigged: Uint8Array | null
+  members: Int32Array[]
+  bending: Int32Array
   /** Whether any air is lit near enough to flow onto a pixel. */
   near: Uint8Array
   /** Where in its cycle the flow is at each pixel, 0 to 1, smooth across the picture. */
@@ -224,18 +233,37 @@ export function prepareArt(art: Art, rig: Art | null = null): HandArt {
     air[i] = data[i * 4 + 1]! / 255
     isHand[i] = data[i * 4 + 2]! >= 128 ? 1 : 0
   }
+  // The palm, unless the rig says the pixel is one of the parts: the one it gives the most of its turn.
   let bones: Float32Array | null = null
-  let rigged: Uint8Array | null = null
-  if (rig && rig.width === w && rig.height === h) {
-    bones = new Float32Array(n * 3)
-    rigged = new Uint8Array(n)
-    for (let i = 0; i < n; i++)
-      for (let b = 0; b < 3; b++) {
-        const v = rig.data[i * 4 + b]! / 255
-        bones[i * 3 + b] = v
-        if (v > 0) rigged[i] = 1
+  const owner = new Uint8Array(n)
+  const lists: number[][] = [[], [], []]
+  const bending = new Int32Array([w, h, -1, -1, w, h, -1, -1, w, h, -1, -1])
+  if (rig && rig.width === w && rig.height === h) bones = new Float32Array(n * 3)
+  for (let i = 0; i < n; i++) {
+    if (!isHand[i]) continue
+    owner[i] = 1
+    if (!bones) continue
+    let most = 0
+    for (let b = 0; b < 3; b++) {
+      const v = rig!.data[i * 4 + b]! / 255
+      bones[i * 3 + b] = v
+      if (v > most) {
+        most = v
+        owner[i] = 2 + b
       }
+    }
+    if (owner[i]! < 2) continue
+    const b = owner[i]! - 2
+    lists[b]!.push(i)
+    if (bones[i * 3 + b]! >= 1) continue
+    const x = i % w
+    const y = (i - x) / w
+    bending[b * 4] = Math.min(bending[b * 4]!, x)
+    bending[b * 4 + 1] = Math.min(bending[b * 4 + 1]!, y)
+    bending[b * 4 + 2] = Math.max(bending[b * 4 + 2]!, x)
+    bending[b * 4 + 3] = Math.max(bending[b * 4 + 3]!, y)
   }
+  const members = lists.map((list) => Int32Array.from(list))
   // Lit air within half the longest flow, one way and then the other, and near enough the globe to flow.
   const { ball, pad } = HAND_ART
   const bx = ball.x
@@ -292,8 +320,10 @@ export function prepareArt(art: Art, rig: Art | null = null): HandArt {
     hand,
     air,
     isHand,
+    owner,
     bones,
-    rigged,
+    members,
+    bending,
     near,
     phase,
     flowX,
@@ -333,6 +363,125 @@ function toneAt(tone: Float32Array, w: number, h: number, x: number, y: number) 
 
 const EMPTY = new Float32Array(0)
 const NONE = new Uint8Array(0)
+
+/** A part's weight between pixels: how much of its turn it takes there, none off the picture. */
+function weightAt(bones: Float32Array, w: number, h: number, b: number, x: number, y: number) {
+  const x0 = Math.floor(x)
+  const y0 = Math.floor(y)
+  const fx = x - x0
+  const fy = y - y0
+  let a = 0
+  let c = 0
+  let d = 0
+  let e = 0
+  if (y0 >= 0 && y0 < h) {
+    if (x0 >= 0 && x0 < w) a = bones[(y0 * w + x0) * 3 + b]!
+    if (x0 + 1 >= 0 && x0 + 1 < w) c = bones[(y0 * w + x0 + 1) * 3 + b]!
+  }
+  if (y0 + 1 >= 0 && y0 + 1 < h) {
+    if (x0 >= 0 && x0 < w) d = bones[((y0 + 1) * w + x0) * 3 + b]!
+    if (x0 + 1 >= 0 && x0 + 1 < w) e = bones[((y0 + 1) * w + x0 + 1) * 3 + b]!
+  }
+  return (a * (1 - fx) + c * fx) * (1 - fy) + (d * (1 - fx) + e * fx) * fy
+}
+
+/** Where each part's pixels have turned to, a picture's worth, kept to reuse for each picture. */
+const placed = new WeakMap<HandArt, Int32Array>()
+const NOWHERE = new Int32Array(0)
+
+/**
+ * For each pixel of the picture, the pixel of a part that has turned onto it, or -1: the parts
+ * back to front, so the one in front shows. A part turns by whole dots, by two shears, its rows of
+ * dots slid along and then its columns, so each of its pixels lands on one of its own and none
+ * moves more than a dot as the turn goes on a little; held still, each is where it was. Near its
+ * seam a part turns less, as its weight there says, so it bends out of the palm, and the pixels it
+ * opens up as it bends are each found back from where they are.
+ */
+function placeParts(art: HandArt, turns: readonly number[]): Int32Array {
+  const { width: w, height: h, owner, bones, members, bending } = art
+  if (!bones) return NOWHERE
+  let map = placed.get(art)
+  if (!map) {
+    map = new Int32Array(w * h)
+    placed.set(art, map)
+  }
+  map.fill(-1)
+  const { pad } = HAND_ART
+  for (let n = FRONT.length - 1; n >= 0; n--) {
+    const b = FRONT[n]!
+    const own = members[b]!
+    const turn = turns[b]!
+    const jx = Math.round(HAND_BONES[b].joint.x)
+    const jy = Math.round(HAND_BONES[b].joint.y + pad)
+    const whole = Math.sin(turn)
+    for (let m = 0; m < own.length; m++) {
+      const i = own[m]!
+      const take = bones[i * 3 + b]!
+      const sin = take >= 1 ? whole : Math.sin(turn * take)
+      const x = i % w
+      const X = x - jx
+      const Y = (i - x) / w - jy
+      const across = X - Math.round(sin * Y)
+      const down = Y + Math.round(sin * across)
+      const tx = jx + across
+      const ty = jy + down
+      if (tx >= 0 && tx < w && ty >= 0 && ty < h) map[ty * w + tx] = i
+    }
+    if (turn === 0 || bending[b * 4 + 2]! < 0) continue
+    // Where it bends, the pixels it has opened up: its own that no pixel of its own has come to,
+    // as far round the seam as the seam's pixels go.
+    const [x0, y0, x1, y1] = [bending[b * 4]!, bending[b * 4 + 1]!, bending[b * 4 + 2]!, bending[b * 4 + 3]!]
+    const far = Math.max(
+      Math.hypot(x0 - jx, y0 - jy),
+      Math.hypot(x1 - jx, y0 - jy),
+      Math.hypot(x0 - jx, y1 - jy),
+      Math.hypot(x1 - jx, y1 - jy),
+    )
+    const more = Math.ceil(Math.abs(turn) * far) + 2
+    for (let y = Math.max(0, y0 - more); y <= Math.min(h - 1, y1 + more); y++)
+      for (let x = Math.max(0, x0 - more); x <= Math.min(w - 1, x1 + more); x++) {
+        const i = y * w + x
+        if (owner[i] !== 2 + b) continue
+        const there = map[i]!
+        if (there >= 0 && owner[there] === 2 + b) continue
+        const from = bentBack(art, b, turn, jx, jy, x, y)
+        if (from >= 0) map[i] = from
+      }
+  }
+  return map
+}
+
+/**
+ * Which pixel of part `b`, bending near its seam as it turns by `turn` about its joint, has come
+ * to pixel `x`, `y`, or -1 if none has. It's the one that takes as much of the turn as turning
+ * back by that much finds: too little, and the pixel found takes more; too much, and it takes
+ * less; so halving the gap between them finds it, however much the seam stretches.
+ */
+function bentBack(art: HandArt, b: number, turn: number, jx: number, jy: number, x: number, y: number) {
+  const { width: w, height: h, owner, bones } = art
+  const X = x - jx
+  const Y = y - jy
+  let lo = 0
+  let hi = 1
+  for (let n = 0; n < 12; n++) {
+    const share = (lo + hi) / 2
+    const c = Math.cos(turn * share)
+    const sn = Math.sin(turn * share)
+    if (share < weightAt(bones!, w, h, b, jx + c * X + sn * Y, jy - sn * X + c * Y)) lo = share
+    else hi = share
+  }
+  const share = (lo + hi) / 2
+  // Back by the two shears, the other way round from how a pixel goes on.
+  const sin = Math.sin(turn * share)
+  const down = Y - Math.round(sin * X)
+  const qx = jx + X + Math.round(sin * down)
+  const qy = jy + down
+  if (qx < 0 || qx >= w || qy < 0 || qy >= h) return -1
+  const q = qy * w + qx
+  // Only a pixel that does bend, and by about that much.
+  const take = bones![q * 3 + b]!
+  return owner[q] === 2 + b && take < 1 && Math.abs(take - share) < 0.25 ? q : -1
+}
 
 /** What a screen keeps between paintings: each dot's ink, and the dots a star may be lit on, with each one's draw. */
 type Kept = { inks: Uint32Array; stars: Int32Array; draws: Float32Array }
@@ -448,17 +597,9 @@ export function paintHand(out: Uint32Array, screen: HandScreen, art: HandArt | n
   const aw = art?.width ?? 0
   const ah = art?.height ?? 0
   const { pad } = HAND_ART
-  // Each part's turn, as cos − 1 and sin about its joint in the picture's pixels.
-  const turns = handTurns(now, seconds)
-  const bend = new Float32Array(12)
-  let bent = false
-  HAND_BONES.forEach(({ joint }, b) => {
-    const a = turns[b]!
-    bend.set([Math.cos(a) - 1, Math.sin(a), joint.x, joint.y + pad], b * 4)
-    if (a !== 0) bent = true
-  })
-  const bones = art?.bones ?? null
-  const rigged = bent ? (art?.rigged ?? null) : null
+  // Where each part has turned to now.
+  const parts = art ? placeParts(art, handTurns(now, seconds)) : NOWHERE
+  const owner = art?.owner ?? NONE
   // The flow's two readings, each half a cycle behind the other.
   const flowing = live > 0
   const cycle = seconds / FLOW.cycle
@@ -487,7 +628,6 @@ export function paintHand(out: Uint32Array, screen: HandScreen, art: HandArt | n
   // The picture's layers, to hand.
   const handTone = art?.hand ?? EMPTY
   const airTone = art?.air ?? EMPTY
-  const isHand = art?.isHand ?? NONE
   const near = art?.near ?? NONE
   const flowX = art?.flowX ?? EMPTY
   const flowY = art?.flowY ?? EMPTY
@@ -515,40 +655,21 @@ export function paintHand(out: Uint32Array, screen: HandScreen, art: HandArt | n
       const x = across[col]!
       if (x * x + y2 <= r2) continue
       const k = row * cols + col
-      // How far the hand's parts have taken what was at this dot, in pixels.
-      let sx = 0
-      let sy = 0
       if (handRow >= 0) {
         const hx = col - layout.x
         if (hx >= 0 && hx < aw) {
+          // A part turned over this dot, the frontmost: the dot of its own that's come here, as it was.
           const i = handRow * aw + hx
-          if (!rigged || !rigged[i]) {
-            if (isHand[i]) {
-              out[k] = handTone[i]! * lit > handNeed[col & 3]! ? inks[k]! : HARBOR
-              continue
-            }
-          } else {
-            const px = hx + 0.5
-            const py = handRow + 0.5
-            for (let b = 0; b < 3; b++) {
-              const wb = bones![i * 3 + b]!
-              if (wb <= 0) continue
-              const vx = px - bend[b * 4 + 2]!
-              const vy = py - bend[b * 4 + 3]!
-              const c = bend[b * 4]!
-              const sn = bend[b * 4 + 1]!
-              sx += wb * (c * vx - sn * vy)
-              sy += wb * (sn * vx + c * vy)
-            }
-            const qx = hx - sx
-            const qy = handRow - sy
-            const ix = Math.round(qx)
-            const iy = Math.round(qy)
-            if (ix >= 0 && ix < aw && iy >= pad && iy < ah && isHand[iy * aw + ix]) {
-              const tone = qx === hx && qy === handRow ? handTone[i]! : toneAt(handTone, aw, ah, qx, qy)
-              out[k] = tone * lit > handNeed[col & 3]! ? inks[k]! : HARBOR
-              continue
-            }
+          const from = parts.length > 0 ? parts[i]! : -1
+          if (from >= 0) {
+            const qx = from % aw
+            out[k] = handTone[from]! * lit > needAt(qx, (from - qx) / aw) ? inks[k]! : HARBOR
+            continue
+          }
+          // Else the palm, which stays; where a part has turned away from, the air under it.
+          if (owner[i] === 1) {
+            out[k] = handTone[i]! * lit > handNeed[col & 3]! ? inks[k]! : HARBOR
+            continue
           }
         }
       }
@@ -558,9 +679,9 @@ export function paintHand(out: Uint32Array, screen: HandScreen, art: HandArt | n
       const inArt = airRow >= 0 && airX >= 0 && airX < aw
       if (inArt) {
         const i = airRow * aw + airX
-        const fx = airX - sx
-        const fy = airRow - sy
-        if (!flowing || !near[i]) tone = sx === 0 && sy === 0 ? airTone[i]! : toneAt(airTone, aw, ah, fx, fy)
+        const fx = airX
+        const fy = airRow
+        if (!flowing || !near[i]) tone = airTone[i]!
         else {
           const dx = flowX[i]!
           const dy = flowY[i]!
