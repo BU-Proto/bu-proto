@@ -17,11 +17,13 @@ import {
   horizon,
   horizonLine,
   hueAt,
+  LOOSE,
   type Layout,
   pose,
   SEED,
   seedTile,
   skyAt,
+  sweepLoose,
   SWAP,
   tileOf,
   tileShows,
@@ -156,6 +158,56 @@ test('at rest the tile drifts with the clouds: what it wears is the sky under it
   const worn = (ms: number) => skyAt(scene, driftAt(1440, ms)).camo.map((c) => (c ? c.hue * 5 + c.tone : -1)).join()
   const seen = new Set([0, 1000, 2000, 3000, 4000, 5000].map(worn))
   assert.ok(seen.size > 1, 'the cells over the tile never change')
+})
+
+/** The sizes of the patches of shown cells in a sky, cells touching at a corner counting as one. */
+function patches(scene: ReturnType<typeof buildScene>, shift: number) {
+  const { width, height, cell } = scene.layout
+  const cols = Math.ceil(width / cell)
+  const rows = Math.ceil(height / cell)
+  const sky = skyAt(scene, shift)
+  const on = new Uint8Array(cols * rows)
+  scene.keep.forEach((i, k) => (on[i] = sky.cells[k] && sky.cells[k]!.tone !== GROUND ? 1 : 0))
+  scene.under.forEach((i, k) => i >= 0 && (on[i] = sky.camo[k] && sky.camo[k]!.tone !== GROUND ? 1 : 0))
+  const sizes: number[] = []
+  const seen = new Uint8Array(on.length)
+  for (let s = 0; s < on.length; s++) {
+    if (!on[s] || seen[s]) continue
+    seen[s] = 1
+    const patch = [s]
+    for (let n = 0; n < patch.length; n++)
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const c = (patch[n]! % cols) + dx
+          const r = Math.floor(patch[n]! / cols) + dy
+          const i = r * cols + c
+          if (c >= 0 && r >= 0 && c < cols && r < rows && on[i] && !seen[i]) {
+            seen[i] = 1
+            patch.push(i)
+          }
+        }
+    sizes.push(patch.length)
+  }
+  return sizes
+}
+
+for (const [width, height] of SIZES)
+  test(`${width}×${height}: no stray pixels: every patch of sky is bigger than LOOSE cells, however the clouds lie`, () => {
+    const scene = buildScene(layoutFor(width, height))
+    for (let shift = 0; shift < width * 2; shift += width / 23) {
+      const sizes = patches(scene, shift)
+      assert.ok(sizes.length > 0)
+      assert.ok(Math.min(...sizes) > LOOSE, `a patch of ${Math.min(...sizes)} at shift ${shift}`)
+    }
+  })
+
+test('sweeping loose cells leaves a long thin cloud whole', () => {
+  const row = (tone: number) => Array.from({ length: 5 }, (_, x) => ({ x, y: 0, w: 1, h: 1, tone }))
+  const line = [...row(0), ...row(GROUND).map((s) => ({ ...s, y: 1 }))]
+  assert.equal(sweepLoose([...line], 5, 2).filter((s) => s && s.tone !== GROUND).length, 5)
+  const dot = [...row(GROUND), ...row(GROUND).map((s) => ({ ...s, y: 1 }))]
+  dot[7] = { x: 2, y: 1, w: 1, h: 1, tone: 1 }
+  assert.equal(sweepLoose([...dot], 5, 2).filter((s) => s && s.tone !== GROUND).length, 0)
 })
 
 test('the drain ticks in its steps, far corners first', () => {

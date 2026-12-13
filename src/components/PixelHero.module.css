@@ -55,6 +55,8 @@
   display: block;
   width: 100%;
   height: 100%;
+  /* If it's ever shown at other than its own size, its squares stay square-edged. */
+  image-rendering: pixelated;
 }
 
 /*

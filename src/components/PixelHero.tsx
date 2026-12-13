@@ -131,6 +131,8 @@ export function PixelHero() {
       drifting: false,
       lastDrift: -Infinity,
       key: '',
+      /** The screen density the drawing was made for, watched for a change. */
+      density: null as MediaQueryList | null,
     }
 
     const seed = seedImage()
@@ -248,6 +250,19 @@ export function PixelHero() {
       kick()
     })
     sight.observe(sticky)
+    // A window dragged to a screen of another density keeps its size, so nothing above sees it:
+    // watch the density itself, and draw again at the new one.
+    const onDensity = () => {
+      watchDensity()
+      measure()
+      kick()
+    }
+    const watchDensity = () => {
+      run.density?.removeEventListener('change', onDensity)
+      run.density = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`)
+      run.density.addEventListener('change', onDensity)
+    }
+    watchDensity()
     // In the capture phase, so a scroller anywhere up the page still moves it.
     const onScroll = () => {
       if (run.visible) kick()
@@ -258,6 +273,7 @@ export function PixelHero() {
       cancelAnimationFrame(run.frame)
       sizes.disconnect()
       sight.disconnect()
+      run.density?.removeEventListener('change', onDensity)
       document.removeEventListener('scroll', onScroll, { capture: true })
     }
   }, [still])

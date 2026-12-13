@@ -37,6 +37,11 @@ export const DRIFT_FPS = 24
 export const SEED_ACROSS = 4
 /** The tone that is the ground itself: drawn as nothing. */
 export const GROUND = 4
+/**
+ * A patch of sky this many cells or fewer, cut off from the rest by the ground or the window, isn't
+ * drawn: it would read as a stray pixel, not a cloud.
+ */
+export const LOOSE = 3
 
 export type Rect = { x: number; y: number; w: number; h: number }
 export type Box = { x: number; y: number; size: number }
@@ -357,14 +362,48 @@ export function buildScene(layout: Layout): Scene {
   return { layout, carve: carveAt, home, keep, order, hues, tile, under }
 }
 
-/** The sky with the clouds slid `shift` px, cut at the horizon and carved, in and out of the tile's square. */
+/**
+ * Clears every patch of LOOSE cells or fewer from a cols × rows grid of cells (null and ground are
+ * gaps; cells touching at a corner are one patch), in place.
+ */
+export function sweepLoose<T extends Spot>(grid: (T | null)[], cols: number, rows: number) {
+  const seen = new Uint8Array(grid.length)
+  const shows = (i: number) => {
+    const spot = grid[i]
+    return !!spot && spot.tone !== GROUND
+  }
+  for (let start = 0; start < grid.length; start++) {
+    if (seen[start] || !shows(start)) continue
+    seen[start] = 1
+    const patch = [start]
+    for (let n = 0; n < patch.length; n++) {
+      const col = patch[n]! % cols
+      const row = Math.floor(patch[n]! / cols)
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const c = col + dx
+          const r = row + dy
+          const i = r * cols + c
+          if (c < 0 || r < 0 || c >= cols || r >= rows || seen[i] || !shows(i)) continue
+          seen[i] = 1
+          patch.push(i)
+        }
+    }
+    if (patch.length <= LOOSE) for (const i of patch) grid[i] = null
+  }
+  return grid
+}
+
+/**
+ * The sky with the clouds slid `shift` px, cut at the horizon, carved and swept of loose cells, in
+ * and out of the tile's square.
+ */
 export function skyAt(scene: Scene, shift: number): Sky {
   const { width, height, cell } = scene.layout
   const cells = horizon(field(width, height, cell, SEED, shift), cell, horizonLine(height, cell), cell * WOBBLE, SEED, shift)
-  const at = (i: number): Cell | null => {
-    const spot = i < 0 ? null : cells[i]
-    return spot ? lift({ ...spot, hue: scene.hues[i]! }, scene.carve, shift) : null
-  }
+  const grid = cells.map((spot, i) => (spot ? lift({ ...spot, hue: scene.hues[i]! }, scene.carve, shift) : null))
+  sweepLoose(grid, Math.ceil(width / cell), Math.ceil(height / cell))
+  const at = (i: number) => (i < 0 ? null : (grid[i] ?? null))
   return { cells: scene.keep.map(at), camo: Array.from(scene.under, at) }
 }
 

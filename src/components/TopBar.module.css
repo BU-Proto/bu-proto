@@ -98,6 +98,13 @@ header.top[class] {
   gap: 8px;
 }
 
+/* The menu button stands the bar's height, as Join does: any taller and it stretches the bar on a
+   phone, and the page under it (which is pulled up by exactly the bar) starts that much low. */
+.menu > button {
+  width: var(--bar-h);
+  height: var(--bar-h);
+}
+
 /* The primary button at the bar's height. */
 .join {
   height: var(--bar-h);
