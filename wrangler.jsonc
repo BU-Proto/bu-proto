@@ -73,7 +73,12 @@
     // Sender for every email. proto.boston has to be verified in Resend before this sends.
     "EMAIL_FROM": "Proto <hello@proto.boston>",
     // Optional reply-to address for every email.
-    "EMAIL_REPLY_TO": ""
+    "EMAIL_REPLY_TO": "",
+    // The Proto Discord server's id and the bot's application id (Developer Portal → the app →
+    // General Information). Ids, not secrets. Empty until the bot is set up: the portal then says
+    // Discord isn't connected yet. See README, Setting up the Discord bot.
+    "DISCORD_GUILD_ID": "",
+    "DISCORD_APP_ID": ""
   }
 
   // Secrets: `wrangler secret put <NAME>` in production, .dev.vars locally (see .dev.vars.example).
@@ -86,4 +91,8 @@
   //   RESEND_WEBHOOK_SECRET                    the signing secret of Resend's email.received webhook (the inbox)
   //   TURNSTILE_SECRET_KEY                     the proto.boston widget's secret; empty locally uses the test key
   //   ANTHROPIC_API_KEY                        Claude, for drafts, forms and reading the inbox; without it nothing is drafted
+  //   DISCORD_BOT_TOKEN                        the Proto bot's token (Developer Portal → Bot); without it the
+  //                                            portal's Discord pages say it isn't connected
+  //   DISCORD_PUBLIC_KEY                       the app's public key (General Information), to check that
+  //                                            slash commands really come from Discord
 }

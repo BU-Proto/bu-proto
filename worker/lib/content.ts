@@ -26,6 +26,9 @@ export function specFor(resource: string): ResourceSpec {
  */
 export function adminSelect(spec: ResourceSpec): string {
   if (spec.resource === 'events') return `*, (SELECT COUNT(*) FROM rsvps WHERE rsvps.event_id = ${spec.table}.id) AS rsvp_count`
+  // Who sent a win in (from Discord, say), under a name only admin views select, so it never
+  // reaches the public site through SELECT *.
+  if (spec.resource === 'wins') return '*, submitted_by AS sent_in_by'
   if (spec.resource === 'roles') {
     return `*, (SELECT COUNT(*) FROM role_applications WHERE role_applications.role_id = ${spec.table}.id) AS application_count,
       (SELECT COUNT(*) FROM role_holders WHERE role_holders.role_id = ${spec.table}.id) AS holder_count`
@@ -83,7 +86,7 @@ function toColumn(field: FieldSpec, value: unknown): string | number | null {
   }
 }
 
-/** A D1 row as the API object: field keys, plus id/createdAt/updatedAt (and rsvpCount, applicationCount or holderCount when selected). */
+/** A D1 row as the API object: field keys, plus id/createdAt/updatedAt (and rsvpCount, applicationCount, holderCount or sentInBy when selected). */
 export function rowToItem(spec: ResourceSpec, row: DbRow): Item {
   const item: Item = { id: row.id }
   for (const field of spec.fields) item[field.key] = fromColumn(field, row[field.column])
@@ -92,6 +95,7 @@ export function rowToItem(spec: ResourceSpec, row: DbRow): Item {
   if ('rsvp_count' in row) item.rsvpCount = Number(row.rsvp_count)
   if ('application_count' in row) item.applicationCount = Number(row.application_count)
   if ('holder_count' in row) item.holderCount = Number(row.holder_count)
+  if ('sent_in_by' in row) item.sentInBy = String(row.sent_in_by ?? '')
   return item
 }
 

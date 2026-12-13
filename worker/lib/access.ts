@@ -59,6 +59,12 @@ const WRITE_GATES: readonly [RegExp, Gate | ((match: RegExpExecArray) => Gate)][
   [/^\/api\/admin\/uploads$/, 'shared'],
   // Everyone makes and revokes their own MCP tokens; a token acts with its maker's own access.
   [/^\/api\/admin\/mcp-tokens(?:\/.*)?$/, 'shared'],
+  // Discord (routes/discord.ts). Posting speaks for Proto in the server, so the board and up.
+  // Making roles, giving or taking them, mapping portal roles to them and syncing are about who
+  // holds what, like roles in the portal: presidents, owners and admins. Anything else there
+  // (a route added later) gets the strictest gate until it's put in this table.
+  [/^\/api\/admin\/discord\/channels\/[^/]+\/messages$/, 'board'],
+  [/^\/api\/admin\/discord(?:\/.*)?$/, 'admin'],
 ]
 
 /**

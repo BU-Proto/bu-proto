@@ -51,8 +51,12 @@ export const AREA_COVERS: Record<Area, string> = {
   scouting: 'Wins',
 }
 
-/** What a change needs: shared work, one area, or full access. */
-export type Gate = 'shared' | Area | 'admin'
+/**
+ * What a change needs: shared work, one area, anyone on the board (whatever their areas), or full
+ * access. 'board' is for things that speak for Proto but belong to no one area, like posting in
+ * the Discord server.
+ */
+export type Gate = 'shared' | Area | 'board' | 'admin'
 
 export interface Access {
   level: AccessLevel
@@ -64,6 +68,7 @@ export function canChange(access: Access, gate: Gate): boolean {
   if (gate === 'shared') return true
   if (access.level === 'owner' || access.level === 'admin') return true
   if (gate === 'admin') return false
+  if (gate === 'board') return access.level === 'board'
   return access.level === 'board' && access.areas.includes(gate)
 }
 
@@ -75,6 +80,7 @@ export function canChange(access: Access, gate: Gate): boolean {
 export function whoCanChange(gate: Gate): string {
   if (gate === 'shared') return 'Anyone in the portal can change this.'
   if (gate === 'admin') return 'Only presidents, owners and admins can change this.'
+  if (gate === 'board') return 'Only the board, presidents, owners and admins can do this.'
   return `Only people whose role covers ${AREA_LABELS[gate]}, and admins, can change this.`
 }
 

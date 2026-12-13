@@ -10,6 +10,8 @@ import asks from './routes/asks'
 import auth from './routes/auth'
 import content from './routes/content'
 import devpost from './routes/devpost'
+import discord from './routes/discord'
+import discordInteractions from './routes/discordInteractions'
 import email from './routes/email'
 import eventImport from './routes/eventImport'
 import inbox from './routes/inbox'
@@ -30,8 +32,8 @@ import type { AppEnv } from './types'
 //
 // Every router below defines full paths under /api. Two rules hold for all of them:
 // - state-changing requests must come from this origin (sameOrigin), except the unsubscribe link,
-//   Resend's webhook and the MCP endpoint, which prove themselves another way (a token, a signature,
-//   a bearer token)
+//   Resend's webhook, Discord's slash commands and the MCP endpoint, which prove themselves another
+//   way (a token, a signature, a signature, a bearer token)
 // - everything under /api/admin needs a signed-in admin (requireAdmin sets c.var.admin)
 
 const app = new Hono<AppEnv>()
@@ -56,6 +58,8 @@ app.route('/', relationships) // /api/admin/people*, /api/admin/orgs* (the CRM: 
 app.route('/', pipeline) //     /api/admin/deals*
 app.route('/', activity) //     /api/admin/interactions*, /follow-ups*, /intros*, /events/:id/guests*
 app.route('/', today) //        /api/admin/today, /api/admin/queue*
+app.route('/', discord) //      /api/admin/discord/* (the Proto bot: channels, messages, members, roles, sync)
+app.route('/', discordInteractions) // /api/discord/interactions (the bot's slash commands, signed by Discord)
 app.route('/', team) //         /api/board, /api/admin/team, /api/admin/profile*, /api/admin/roles/:id/holders*
 app.route('/', pages) //        /privacy, /terms rendered for crawlers
 // /api/mcp (the portal as an MCP server, bearer token) and /api/admin/mcp-tokens. Its tools call
