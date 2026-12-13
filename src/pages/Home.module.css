@@ -50,11 +50,9 @@
   color: var(--ink);
 }
 
-/* The first harbor band. The drain strip hangs above it, partly under the hero's last lines (the
-   hero paints over it), so the field is already thinning by the time the copy ends. */
+/* The first harbor band, straight under the opening, whose light has already drained to harbor. */
 .afterHero {
   isolation: isolate;
-  margin-top: 170px;
 }
 
 /* A heading inside a section: the next beat, the latest wins. */

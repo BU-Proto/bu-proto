@@ -2,12 +2,11 @@ import { useEffect, useMemo, useRef, type CSSProperties, type RefObject } from '
 import { Link, useLoaderData, useOutletContext } from 'react-router'
 import { newestWins } from '../components/accolade'
 import { DawnEdge } from '../components/DawnEdge'
-import { GlyphEdge } from '../components/GlyphEdge'
 import { JourneyScene } from '../components/JourneyScene'
 import { EventLine } from '../components/EventLine'
-import { Hero } from '../components/Hero'
 import { ScrubWords } from '../components/motion/ScrubWords'
 import { LogoBand } from '../components/LogoBand'
+import { PixelHero } from '../components/PixelHero'
 import { RevealWords } from '../components/motion/RevealWords'
 import motion from '../components/motion/motion.module.css'
 import { useReveal } from '../components/motion/useReveal'
@@ -137,13 +136,12 @@ export function Home() {
   return (
     <>
       <title>{`${BRAND.name} · ${HERO_COPY.tab}`}</title>
-      <Hero />
+      <PixelHero />
 
       {/* Everything below the hero settles in as it comes up the screen (see motion/useReveal). */}
       <div ref={revealRef} className={`${motion.reveal} ${styles.landing}`}>
-      {/* Harbor: the field drains into it, and the three ways in stand on it. */}
+      {/* Harbor, straight on from the opening's own, and the three ways in stand on it. */}
       <div className={`${styles.bleed} ${styles.ink} ${styles.afterHero}`}>
-        <GlyphEdge color={GROUND.harbor} mode="drain" rows={44} cell={10} />
         {/* The opening lead: who Proto is for, in two voices, the first sentence in full ink. */}
         <div className={lui.tight}>
           <div className={lui.wrap}>
