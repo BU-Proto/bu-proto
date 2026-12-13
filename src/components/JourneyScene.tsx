@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { JOURNEY } from '../content/home'
 import { STAGES, createJourneyScene } from '../lib/journeyScene'
+import { scrollPageTo } from '../lib/smoothScroll'
 import { reducedMotion } from '../lib/useInView'
 import styles from './JourneyScene.module.css'
 
@@ -185,15 +186,19 @@ export function JourneyScene() {
     }
   }, [])
 
-  /** Scrolls to where a step is told, a little way into its stretch. */
+  /**
+   * Scrolls to where a step is told, a little way into its stretch. Measured afresh every frame of
+   * the glide, so the page moving above the scene (pictures loading) can't leave it short.
+   */
   const jump = (step: number) => {
     const track = trackRef.current
     const stage = stageRef.current
     if (!track || !stage) return
-    const box = track.getBoundingClientRect()
-    const room = box.height - stage.offsetHeight
-    const top = window.scrollY + box.top + ((step + 0.3) / STAGES) * room
-    window.scrollTo({ top, behavior: reducedMotion() ? 'auto' : 'smooth' })
+    scrollPageTo(() => {
+      const box = track.getBoundingClientRect()
+      const room = box.height - stage.offsetHeight
+      return window.scrollY + box.top + ((step + 0.3) / STAGES) * room
+    })
   }
 
   return (

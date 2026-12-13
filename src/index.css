@@ -167,12 +167,13 @@
   margin-bottom: max(0px, calc(var(--drain-h, 0px) * 0.7 - 28px));
 }
 
-/* In-page links glide to their target. Only while one was just clicked (lib/smoothScroll sets the
-   attribute): left on, every route change's reset to the top would slide up the old page too. */
-@media (prefers-reduced-motion: no-preference) {
-  html[data-smooth-scroll] {
-    scroll-behavior: smooth;
-  }
+/* Smooth scrolling is Lenis's (lib/smoothScroll), so no scroll-behavior here: the router's jump to
+   a new page's top would slide. Lenis leaves a modal's wheel to the browser, which would scroll the
+   page behind its backdrop; hold the page still while one is open (the photo viewer holds it too,
+   in Gallery). The gutter stays, so the page doesn't shift sideways when its scrollbar goes. */
+html.lenis:has(dialog:modal) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
 }
 
 body {

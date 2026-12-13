@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Outlet, ScrollRestoration, useLocation, useNavigation } from 'react-router'
 import { AsciiField, SHAPES, type AsciiFieldHandle, type ShapeName } from '../ascii-field'
 import { GROUND, GROUNDS, groundFor, lightFilter, type GroundName } from '../lib/pageGround'
-import { useSmoothAnchors } from '../lib/smoothScroll'
+import { useSmoothScroll } from '../lib/smoothScroll'
 import { reducedMotion } from '../lib/useInView'
 import { Footer } from './Footer'
 import { GlyphEdge } from './GlyphEdge'
@@ -41,7 +41,7 @@ export function Layout() {
   const shape = useShapePreview() ?? pageShape
   const field = useMemo(() => (shape ? { ...ground.field, shape } : ground.field), [ground.field, shape])
   const outlet = useMemo<LayoutOutlet>(() => ({ setFieldShape: setPageShape }), [])
-  useSmoothAnchors()
+  useSmoothScroll()
   // Moving to a page that loads data keeps the old page up until the data lands; a line along
   // the top says the click registered.
   const navigating = useNavigation().state === 'loading'

@@ -29,7 +29,6 @@ import { BRAND } from '../content/site'
 import { WINS_EMPTY } from '../content/wins'
 import type { HomeData } from '../lib/content'
 import { daysUntil, formatDay } from '../lib/dates'
-import { useWheelEasing } from '../lib/smoothScroll'
 import { glyphTexture } from '../lib/glyphArt'
 import { GROUND } from '../lib/pageGround'
 import styles from './Home.module.css'
@@ -127,7 +126,6 @@ export function Home() {
   const texture = useMemo(() => glyphTexture(GROUND.texture), [])
   const textureMask = useMemo(() => glyphTexture(GROUND.textureMask), [])
   const revealRef = useReveal<HTMLDivElement>()
-  useWheelEasing()
   useClosingShape(revealRef)
   const bandRef = useRef<HTMLDivElement>(null)
   const recordRef = useRef<HTMLElement>(null)

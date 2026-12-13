@@ -17,7 +17,7 @@ import type { RolePageData } from '../lib/content'
 import { formatDay } from '../lib/dates'
 import { parseRolePitch, type PitchSection } from '../lib/rolePitch'
 import { deadlineOf, roleIsOpen, seatOf, type Seat } from '../lib/roles'
-import { reducedMotion } from '../lib/useInView'
+import { scrollPageTo } from '../lib/smoothScroll'
 import styles from './RoleDetail.module.css'
 
 /** The name an answer's field goes by: the key the server's complaint about it comes back under. */
@@ -155,7 +155,7 @@ export function RoleDetail() {
 
   const toForm = (event: MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault()
-    formRef.current?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' })
+    if (formRef.current) scrollPageTo(formRef.current)
     // Not on touch screens, where focusing would throw the keyboard up over the scroll.
     if (window.matchMedia('(pointer: fine)').matches) nameRef.current?.focus({ preventScroll: true })
   }

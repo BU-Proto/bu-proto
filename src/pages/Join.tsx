@@ -13,7 +13,7 @@ import { JOIN_FORM, JOIN_PAGE, JOIN_THANKS, PERKS, PERKS_INTRO } from '../conten
 import { BRAND } from '../content/site'
 import type { Hue } from '../content/types'
 import { api } from '../lib/api'
-import { reducedMotion } from '../lib/useInView'
+import { scrollPageTo } from '../lib/smoothScroll'
 import { FIELDS, SKILLS, TRACKS, YEARS } from '../../shared/constants'
 import styles from './Join.module.css'
 
@@ -188,7 +188,7 @@ export function Join() {
   useEffect(() => {
     if (!sent) return
     thanksRef.current?.focus({ preventScroll: true })
-    window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' })
+    scrollPageTo(0)
   }, [sent])
 
   // Name, email, and field with year each bring a piece in. Of the track and the skill, whichever
