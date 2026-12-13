@@ -124,11 +124,17 @@ function reaim(lenis: Lenis) {
 
 /**
  * Moves the page to `to`: a glide with Lenis, or without it (reduced motion) the browser's own
- * scroll, which jumps under reduced motion.
+ * scroll, which jumps under reduced motion. `instant` jumps either way, and stops any glide under
+ * way so it can't carry the page back off the spot.
  */
-export function scrollPageTo(to: ScrollTarget) {
+export function scrollPageTo(to: ScrollTarget, { instant = false } = {}) {
+  if (page.lenis && instant) {
+    page.glide = null
+    page.lenis.scrollTo(aimOf(to), { immediate: true, force: true })
+    return
+  }
   if (page.lenis) return glide(page.lenis, to, TRIES)
-  const behavior = reducedMotion() ? 'auto' : 'smooth'
+  const behavior = instant ? 'instant' : reducedMotion() ? 'auto' : 'smooth'
   if (to instanceof Element) to.scrollIntoView({ behavior, block: 'start' })
   else window.scrollTo({ top: aimOf(to), behavior })
 }

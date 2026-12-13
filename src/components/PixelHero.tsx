@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { GLOBE_COPY } from '../content/home'
+import { scrollPageTo } from '../lib/smoothScroll'
 import { reducedMotion } from '../lib/useInView'
 import {
   along,
@@ -561,7 +562,7 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
       const outer = track.getBoundingClientRect()
       const travel = outer.height - sticky.offsetHeight
       const share = OPENING_SHARE + (1 - OPENING_SHARE) * (BEATS.copy[1] + 0.02)
-      window.scrollTo({ top: window.scrollY + outer.top + travel * share, behavior: 'instant' })
+      scrollPageTo(window.scrollY + outer.top + travel * share, { instant: true })
     }
     story.addEventListener('focusin', onFocus)
 
