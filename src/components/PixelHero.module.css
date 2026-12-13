@@ -21,9 +21,10 @@
   --title-px: 11;
   /* CSS px per cell of the globe the tile grows into: finer, so a small globe still reads. */
   --globe-cell: 12;
-  /* Screens of scroll held for the opening and then the globe's story; PixelHero sets both. */
+  /* Screens of scroll held for the opening, the globe's story and the hand; PixelHero sets all three. */
   --hold: 0.8;
   --story: 3.6;
+  --hand: 1.6;
   --screen: max(640px, 100vh);
   --screen: max(640px, 100svh);
   /* Room under the name, so it sits a little above the middle, clear of the top bar. */
@@ -41,9 +42,9 @@
   background: var(--harbor);
 }
 
-/* The screen held while the page scrolls past it: one screen, then the opening's hold and the story's. */
+/* The screen held while the page scrolls past it: one screen, then the opening's hold, the story's and the hand's. */
 .track {
-  height: calc((1 + var(--hold) + var(--story)) * var(--screen));
+  height: calc((1 + var(--hold) + var(--story) + var(--hand)) * var(--screen));
 }
 
 /* svh, not dvh: a phone's toolbar coming and going would resize the screen, and rebuild it. */

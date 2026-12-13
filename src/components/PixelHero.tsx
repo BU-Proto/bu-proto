@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
+import handArt from '../assets/hand/hand.webp'
 import { GLOBE_COPY } from '../content/home'
 import { scrollPageTo } from '../lib/smoothScroll'
 import { reducedMotion } from '../lib/useInView'
@@ -24,6 +25,19 @@ import {
   type Trip,
 } from '../lib/pixelGlobe'
 import {
+  airOf,
+  DOT,
+  handDots,
+  HAND_SCREENS,
+  handPose,
+  paintHand,
+  palmOf,
+  specksOf,
+  type Art,
+  type HandPose,
+  type HandScreen,
+} from '../lib/pixelHand'
+import {
   ARRIVED_MS,
   buildScene,
   CELL,
@@ -33,6 +47,7 @@ import {
   HARBOR,
   HUES,
   pose,
+  radialOrder,
   seedTile,
   SEED_ACROSS,
   skyAt,
@@ -48,8 +63,15 @@ const NAME = 'Proto'
 
 /** Screens of scroll the opening holds for, before the story: the drain, the swap, the landing. */
 const HOLD_SCREENS = 0.8
-/** The share of the whole hold that is the opening's; the rest is the globe's. */
-const OPENING_SHARE = HOLD_SCREENS / (HOLD_SCREENS + STORY_SCREENS)
+/** The shares of the whole hold that are the opening's, the globe's story's and the hand's. */
+const WHOLE = HOLD_SCREENS + STORY_SCREENS + HAND_SCREENS
+const OPENING_SHARE = HOLD_SCREENS / WHOLE
+const STORY_SHARE = STORY_SCREENS / WHOLE
+const HAND_SHARE = HAND_SCREENS / WHOLE
+/** How far into the story the hand's picture starts to load, so it's in before the hand comes up. */
+const ART_LOAD = 0.3
+/** Seeds the order the field drains in at the end. */
+const DRAIN_SEED = 53
 
 /** The route's line, its casing, the pins: harbor on a paper casing, so it reads over land and sea. */
 const MARK_INK = '#000'
@@ -111,9 +133,10 @@ function fill(context: CanvasRenderingContext2D, paint: Paint, fills: (string | 
 
 /**
  * The route and its pins over the globe's cells: the route flown so far, each pin a square with a
- * hole, and the traveller's shadow on the ground under it.
+ * hole, and the traveller's shadow on the ground under it. `trail` is how much of the route's line
+ * is left as the hand comes.
  */
-function drawMarks(context: CanvasRenderingContext2D, frame: GlobeFrame, now: GlobePose, cell: number, dpr: number) {
+function drawMarks(context: CanvasRenderingContext2D, frame: GlobeFrame, now: GlobePose, cell: number, dpr: number, trail = 1) {
   context.setTransform(dpr, 0, 0, dpr, 0, 0)
   const width = Math.max(2, Math.round(cell * 0.2))
   const trace = (points: Point[]) => {
@@ -132,14 +155,16 @@ function drawMarks(context: CanvasRenderingContext2D, frame: GlobeFrame, now: Gl
   }
   context.lineCap = 'butt'
   context.lineJoin = 'round'
-  for (const [ink, size] of [
-    [MARK_CASING, width * 3],
-    [MARK_INK, width],
-  ] as const) {
-    context.strokeStyle = ink
-    context.lineWidth = size
-    trace(frame.flown)
-  }
+  context.globalAlpha = trail
+  if (trail > 0)
+    for (const [ink, size] of [
+      [MARK_CASING, width * 3],
+      [MARK_INK, width],
+    ] as const) {
+      context.strokeStyle = ink
+      context.lineWidth = size
+      trace(frame.flown)
+    }
 
   const on = (v: number) => Math.round(v * dpr) / dpr
   const square = (x: number, y: number, side: number, ink: string) => {
@@ -194,12 +219,17 @@ function seedImage() {
  *
  * Held on, the name fades and the tile grows into a globe (lib/pixelGlobe) that fills the screen,
  * close in on Boston; the route flies out to the next trips as it draws back to a small globe on a
- * field of its own sea, the copy comes up under it, and the page lets go through a bank of cloud
- * back down to harbor.
+ * field of its own sea, and the copy comes up under it.
  *
- * The geometry and timing are all in lib/pixelHero and lib/pixelGlobe; this measures, reads the
- * scroll and paints. Under reduced motion nothing is held: the landed name, then the finished
- * globe, a screen each.
+ * Held on again, the copy and the route go, the field drains to harbor far cells first, and the
+ * globe comes down into a hand that comes up out of the dark to meet it (lib/pixelHand): the hand
+ * in white dots, lit by the globe, the air round it a spray of light, specks orbiting the globe as
+ * it turns on with the scroll. Then the page lets go.
+ *
+ * The geometry and timing are all in lib/pixelHero, lib/pixelGlobe and lib/pixelHand; this
+ * measures, reads the scroll and paints. Under reduced motion nothing is held: the landed name,
+ * then the finished globe with its copy, a screen each, and the page lets go through a bank of
+ * cloud back down to harbor.
  */
 export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
   const stickyRef = useRef<HTMLDivElement>(null)
@@ -271,7 +301,22 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
       chipSizes: [] as { w: number; h: number }[],
       /** How far the copy has come up, to know whether focus inside it needs the page moved. */
       copy: 0,
+      /** The hand's screen of dots, its picture once it's in, and its last painting. */
+      hand: null as HandScreen | null,
+      art: null as Art | null,
+      artAsked: false,
+      handWords: null as Uint32Array | null,
+      handImage: null as ImageData | null,
+      handKey: '',
+      /** Each of the globe's cells' turn to drain at the end, out from where it rests. */
+      drainOrder: new Float32Array(0),
+      /** The hand's air and dots are being worked out in the page's idle time. */
+      preparing: 0,
+      gone: false,
     }
+    // The hand is painted a dot to a pixel here, then drawn up onto the globe's canvas.
+    const handLayer = document.createElement('canvas')
+    const handInk = handLayer.getContext('2d')
 
     const seed = seedImage()
     if (seed) sticky.style.setProperty('--seed', seed)
@@ -339,7 +384,75 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
       seam.height = Math.round(seamHeight(height, cell) * run.dpr)
       seam.style.height = `${seamHeight(height, cell)}px`
       run.seamFills = fillsFor(seamInk, block)
-      run.globeKey = run.seamKey = ''
+      run.globeKey = run.seamKey = run.handKey = ''
+      if (still || !handInk) return
+      // The hand's dots, a whole number of device px each, laid from the corner as the checkers are.
+      const dotPx = Math.max(1, Math.round(DOT * run.dpr))
+      const cols = Math.ceil(globe.width / dotPx)
+      const rows = Math.ceil(globe.height / dotPx)
+      const palm = palmOf(width, height, top)
+      // The air and the hand's dots are worked out once the story is under way, not on every resize.
+      run.hand = { cols, rows, dot: dotPx / run.dpr, cell, palm, air: new Float32Array(0), hand: null }
+      handLayer.width = cols
+      handLayer.height = rows
+      run.handImage = handInk.createImageData(cols, rows)
+      run.handWords = new Uint32Array(run.handImage.data.buffer)
+      run.drainOrder = radialOrder(run.grid.cols, run.grid.rows, { x: run.globe.rest.cx / cell, y: run.globe.rest.cy / cell }, DRAIN_SEED)
+      if (run.artAsked) prepare()
+    }
+
+    /** The light in the air round the palm, and the hand on the screen's dots: each a while to work out. */
+    const airFor = (screen: HandScreen) => {
+      if (screen.air.length === 0) screen.air = airOf(screen.cols, screen.rows, screen.dot, screen.palm)
+    }
+    const dotsFor = (screen: HandScreen) => {
+      if (run.art && !screen.hand) screen.hand = handDots(screen.cols, screen.rows, screen.dot, screen.palm, run.art)
+    }
+    /**
+     * Both worked out in the page's idle time, one to a slot, before the hand comes up, so its first
+     * frame doesn't wait on them. Drawing works out whichever is still missing itself.
+     */
+    const prepare = () => {
+      if (run.preparing || run.gone) return
+      const job = () => {
+        run.preparing = 0
+        const screen = run.hand
+        if (run.gone || !screen) return
+        if (screen.air.length === 0) airFor(screen)
+        else if (run.art && !screen.hand) dotsFor(screen)
+        else return
+        prepare()
+      }
+      run.preparing =
+        typeof window.requestIdleCallback === 'function'
+          ? window.requestIdleCallback(job, { timeout: 1000 })
+          : window.setTimeout(job, 60)
+    }
+
+    /** The hand's picture, read into memory once, a while before it's needed. Never under reduced motion. */
+    const loadArt = () => {
+      if (still || run.artAsked) return
+      run.artAsked = true
+      prepare()
+      const image = new Image()
+      image.decoding = 'async'
+      image.src = handArt
+      image
+        .decode()
+        .then(() => {
+          const reader = document.createElement('canvas')
+          reader.width = image.naturalWidth
+          reader.height = image.naturalHeight
+          const read = reader.getContext('2d', { willReadFrequently: true })
+          if (!read) return
+          read.drawImage(image, 0, 0)
+          run.art = { width: reader.width, height: reader.height, data: read.getImageData(0, 0, reader.width, reader.height).data }
+          run.handKey = run.globeKey = ''
+          prepare()
+          kick()
+        })
+        // Without it the globe still comes down onto harbor, lit air round it: no hand.
+        .catch(() => undefined)
     }
 
     const measure = () => {
@@ -432,12 +545,47 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
       traveller.style.transform = `translate3d(${Math.round(at.x)}px, ${Math.round(at.y)}px, 0) translate(-50%, -100%)`
     }
 
-    /** The story at `progress`, drawn if anything in it moved since the last frame. */
-    const drawGlobe = (progress: number) => {
+    /**
+     * The hand and the light round it, painted again only when they've moved, then drawn up onto
+     * the globe's canvas, a dot to a whole number of device px; and the specks round the globe.
+     */
+    const drawHand = (h: HandPose) => {
+      const screen = run.hand
+      const image = run.handImage
+      const words = run.handWords
+      if (!screen || !image || !words || !handInk) return
+      if (h.meet <= 0 && h.light <= 0) return
+      airFor(screen)
+      dotsFor(screen)
+      const { cx, cy, r } = h.disc
+      const key = `${h.meet}|${h.light}|${cx}|${cy}|${r}|${screen.hand ? 1 : 0}`
+      if (key !== run.handKey) {
+        run.handKey = key
+        paintHand(words, screen, h)
+        handInk.putImageData(image, 0, 0)
+      }
+      const dotPx = Math.round(screen.dot * run.dpr)
+      ink.imageSmoothingEnabled = false
+      ink.drawImage(handLayer, 0, 0, screen.cols * dotPx, screen.rows * dotPx)
+      if (h.light <= 0) return
+      ink.fillStyle = '#fff'
+      const snap = (v: number) => Math.floor((v * run.dpr) / dotPx) * dotPx
+      for (const speck of specksOf(h.disc, run.beat / DRIFT_FPS, (h.turn * Math.PI) / 90, h.light))
+        ink.fillRect(snap(speck.x), snap(speck.y), speck.size * dotPx, speck.size * dotPx)
+    }
+
+    /**
+     * The story at `progress`, and the hand `hand` through its own scroll after it, drawn if
+     * anything in them moved since the last frame.
+     */
+    const drawGlobe = (progress: number, hand: number) => {
       const layout = run.globe
       const grid = run.grid
       if (!layout || !grid) return null
-      const now = globePose(layout, progress, stops.length - 1)
+      const told = globePose(layout, progress, stops.length - 1)
+      // Into the hand: the copy, the pins and the route go, and the globe comes down into the palm.
+      const h = hand > 0 && run.hand ? handPose(layout.height, layout.rest, run.hand.palm, hand) : null
+      const now = h ? { ...told, disc: h.disc, copy: told.copy * h.keep, shown: told.shown.map((v) => v * h.keep) } : told
       sticky.style.setProperty('--fade', String(now.fade))
       sticky.style.setProperty('--copy', String(now.copy))
       run.copy = now.copy
@@ -450,15 +598,17 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
         }
         return now
       }
-      const key = `${progress}|${run.beat}|${layout.width}|${layout.height}`
+      const key = `${progress}|${hand}|${run.beat}|${layout.width}|${layout.height}|${run.art ? 1 : 0}`
       if (key === run.globeKey) return now
       run.globeKey = key
-      const [lon, lat] = lookAt(stops, progress, now.route)
+      const [lon, lat] = lookAt(stops, progress, now.route, h?.turn ?? 0)
       const [dl, dp] = still ? [0, 0] : sway(run.beat / DRIFT_FPS)
-      const frame = frameOf(layout, grid, now, stops, viewOf([lon + dl, lat + dp]))
+      const drain = h && h.drain > 0 ? { order: run.drainOrder, level: h.drain } : undefined
+      const frame = frameOf(layout, grid, now, stops, viewOf([lon + dl, lat + dp]), drain)
       ink.clearRect(0, 0, globe.width, globe.height)
       fill(ink, frame.paint, run.globeFills, run.dpr)
-      drawMarks(ink, frame, now, layout.cell, run.dpr)
+      drawMarks(ink, frame, now, layout.cell, run.dpr, h?.keep ?? 1)
+      if (h) drawHand(h)
       place(frame, now)
       return now
     }
@@ -489,10 +639,12 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
         }
       }
       const whole = progressNow()
-      const later = still ? 1 : Math.max(0, (whole - OPENING_SHARE) / (1 - OPENING_SHARE))
+      const later = still ? 1 : Math.min(1, Math.max(0, (whole - OPENING_SHARE) / STORY_SHARE))
+      const hand = still ? 0 : Math.min(1, Math.max(0, (whole - OPENING_SHARE - STORY_SHARE) / HAND_SHARE))
+      if (later >= ART_LOAD) loadArt()
       const at = pose(run.scene, still ? 1 : Math.min(1, whole / OPENING_SHARE), ms)
       run.skyLive = run.visible && at.threshold > 0
-      const told = drawGlobe(later)
+      const told = drawGlobe(later, hand)
       // Past the landing the tile grows with the globe, square round the disc, its cells turning.
       // Held still, the two screens stand apart: the tile stays in the name, the globe below.
       const disc = !still && told && later > 0 ? told.disc : null
@@ -541,7 +693,8 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
       kick()
     })
     sight.observe(sticky)
-    sight.observe(seam)
+    // Held, the field has drained to harbor by the time the page lets go, so the seam stays dark.
+    if (still) sight.observe(seam)
     // A window dragged to a screen of another density keeps its size, so nothing above sees it:
     // watch the density itself, and draw again at the new one.
     const onDensity = () => {
@@ -565,12 +718,13 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
       if (still || run.copy >= 1) return
       const outer = track.getBoundingClientRect()
       const travel = outer.height - sticky.offsetHeight
-      const share = OPENING_SHARE + (1 - OPENING_SHARE) * (BEATS.copy[1] + 0.02)
+      const share = OPENING_SHARE + STORY_SHARE * (BEATS.copy[1] + 0.02)
       scrollPageTo(window.scrollY + outer.top + travel * share, { instant: true })
     }
     story.addEventListener('focusin', onFocus)
 
     return () => {
+      run.gone = true
       cancelAnimationFrame(run.frame)
       sizes.disconnect()
       sight.disconnect()
@@ -584,7 +738,7 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
     <section
       className={styles.stage}
       data-still={still || undefined}
-      style={{ '--hold': HOLD_SCREENS, '--story': STORY_SCREENS } as CSSProperties}
+      style={{ '--hold': HOLD_SCREENS, '--story': STORY_SCREENS, '--hand': HAND_SCREENS } as CSSProperties}
     >
       <div className={styles.track}>
         <div ref={stickyRef} className={styles.sticky}>

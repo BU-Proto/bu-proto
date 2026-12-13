@@ -303,9 +303,9 @@ export function middleOf(stops: readonly Stop[]): LonLat {
  * shows. On top of that the globe turns with the scroll: it spins in as it grows and keeps turning
  * to the end, so scrolling on turns it on and scrolling back turns it back. It turns the way the
  * route goes, so the two read as one motion: west to east, as the Earth does, unless the route
- * heads east.
+ * heads east. `beyond` turns it that many degrees more, the same way, past the story's end.
  */
-export function lookAt(stops: readonly Stop[], progress: number, route: number): LonLat {
+export function lookAt(stops: readonly Stop[], progress: number, route: number, beyond = 0): LonLat {
   const { ground } = along(stops, route)
   const { west, east } = spreadOf(stops)
   const mid = middleOf(stops)
@@ -318,7 +318,7 @@ export function lookAt(stops: readonly Stop[], progress: number, route: number):
   const turn = reach * (SPIN.on * (even(progress) - even(settled)) + SPIN.back * drawnBack(progress))
   const into = 1 - smooth01(span(progress, [BEATS.grow[0], settled]))
   const back = smooth01(span(progress, BEATS.zoom))
-  const lon = ground[0] + lonFrom(ground[0], mid[0]) * back + way * (SPIN.into * into - turn)
+  const lon = ground[0] + lonFrom(ground[0], mid[0]) * back + way * (SPIN.into * into - turn - beyond)
   const lat = ground[1] + (mid[1] - ground[1]) * back - SPIN.tilt * into
   return [wrapLon(lon), lat]
 }
@@ -379,11 +379,26 @@ function add(paint: Paint, fill: number, x: number, y: number, w: number, h: num
 }
 
 /**
- * The globe's cells for a pose, seen from `view`, and where its marks fall. Each cell takes what
- * lies under its middle: off the globe nothing, or the field once it's on; land harbor, with the
- * deep checker along its coasts; sea light, under thin cloud the checker and thick cloud the deep.
+ * The field draining away at the story's end (see lib/pixelHand): each screen cell's turn to go, 0
+ * to 1 (pixelHero's radialOrder, out from the globe), and how far the drain has got. A cell goes
+ * once its turn is past 1 - level, so the far cells go first.
  */
-export function frameOf(layout: GlobeLayout, grid: Grid, pose: GlobePose, stops: readonly Stop[], view: View): GlobeFrame {
+export type Drain = { order: Float32Array; level: number }
+
+/**
+ * The globe's cells for a pose, seen from `view`, and where its marks fall. Each cell takes what
+ * lies under its middle: off the globe nothing, or the field once it's on and until it drains;
+ * land harbor, with the deep checker along its coasts; sea light, under thin cloud the checker and
+ * thick cloud the deep.
+ */
+export function frameOf(
+  layout: GlobeLayout,
+  grid: Grid,
+  pose: GlobePose,
+  stops: readonly Stop[],
+  view: View,
+  drain?: Drain,
+): GlobeFrame {
   const { width, height, cell } = layout
   const { cols, rows, hues } = grid
   const { cx, cy, r } = pose.disc
@@ -397,7 +412,8 @@ export function frameOf(layout: GlobeLayout, grid: Grid, pose: GlobePose, stops:
       const u = ((col + 0.5) * cell - cx) / r
       const v = (cy - (row + 0.5) * cell) / r
       const at = unproject(u, v, view)
-      const lies = at ? (isLand(at[0], at[1]) ? LAND : cloudAt(at[0], at[1])) : pose.field ? SEA : OFF
+      const gone = !at && drain !== undefined && drain.level > 0 && drain.order[row * cols + col]! >= 1 - drain.level
+      const lies = at ? (isLand(at[0], at[1]) ? LAND : cloudAt(at[0], at[1])) : pose.field && !gone ? SEA : OFF
       // The sea's last cell in from the rim is the checker, so the globe's edge reads on its own
       // sea's field as a globe and not a map.
       const rim = lies === SEA && at !== null && (1 - Math.hypot(u, v)) * r < cell
