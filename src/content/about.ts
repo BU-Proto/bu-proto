@@ -95,11 +95,10 @@ export const OFFER = {
 export const WHO = {
   title: 'Who runs it',
   /** `leaders` is who holds the president roles in the portal, or null before anyone does. */
-  text: (leaders: { names: string; title: string } | null, forming: boolean) =>
+  text: (leaders: { names: string; title: string } | null) =>
     [
       'Proto is run by BU students who build things themselves.',
-      leaders && `${leaders.names} ${leaders.names.includes(' and ') ? 'are' : 'is'} ${leaders.title}${forming ? ', and the first board is forming now.' : '.'}`,
-      !leaders && forming && 'The first board is forming now.',
+      leaders && `${leaders.names} ${leaders.names.includes(' and ') ? 'are' : 'is'} ${leaders.title}.`,
     ]
       .filter(Boolean)
       .join(' '),
