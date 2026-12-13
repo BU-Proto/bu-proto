@@ -4,12 +4,12 @@ import { GLOBE_COPY } from '../content/home'
 import { scrollPageTo } from '../lib/smoothScroll'
 import { reducedMotion } from '../lib/useInView'
 import {
-  along,
   BEATS,
   frameOf,
   GLOBE_CELL,
   globePose,
   gridOf,
+  lookAt,
   planStops,
   seamHeight,
   seamPaint,
@@ -453,9 +453,9 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
       const key = `${progress}|${run.beat}|${layout.width}|${layout.height}`
       if (key === run.globeKey) return now
       run.globeKey = key
-      const { ground } = along(stops, now.route)
+      const [lon, lat] = lookAt(stops, progress, now.route)
       const [dl, dp] = still ? [0, 0] : sway(run.beat / DRIFT_FPS)
-      const frame = frameOf(layout, grid, now, stops, viewOf([ground[0] + dl, ground[1] + dp]))
+      const frame = frameOf(layout, grid, now, stops, viewOf([lon + dl, lat + dp]))
       ink.clearRect(0, 0, globe.width, globe.height)
       fill(ink, frame.paint, run.globeFills, run.dpr)
       drawMarks(ink, frame, now, layout.cell, run.dpr)

@@ -256,6 +256,73 @@ export function globePose(layout: GlobeLayout, progress: number, legs: number): 
 /** The idle sway of the view, in degrees, `seconds` after the page opened. */
 export const sway = (seconds: number): LonLat => [6 * Math.sin(seconds * 0.23), 3 * Math.sin(seconds * 0.17 + 1)]
 
+/**
+ * How the globe turns with the scroll, in degrees. As it grows it spins in `into` and tilts in
+ * `tilt` from the south, to come to rest over home as home's pin comes in. Then it goes on turning
+ * the same way to the end: `on` evenly, and `back` more as it draws back, since a turn shows less
+ * on a small globe than on one filling the screen. Past the route's middle it turns only as far as
+ * keeps every stop within `face` of the view, well on the globe's face.
+ */
+export const SPIN = { into: 130, tilt: 25, on: 15, back: 31, face: 70 } as const
+
+/** b less a in longitude, the short way round: -180 to 180. */
+const lonFrom = (a: number, b: number) => ((((b - a + 180) % 360) + 360) % 360) - 180
+const wrapLon = (lon: number) => lonFrom(0, lon)
+
+/** How far the globe has drawn back, summed over the story to `progress`: 0 before, 1 at the end. */
+function drawnBack(progress: number) {
+  const [a, b] = BEATS.zoom
+  const t = span(progress, BEATS.zoom)
+  // The sum of smooth01 from a: (b - a)(t^3 - t^4 / 2), then all of each step past b.
+  return ((b - a) * (t ** 3 - t ** 4 / 2) + Math.max(0, progress - b)) / ((b - a) / 2 + 1 - b)
+}
+
+/** How far the route reaches east of home at its ends, and how far its latitudes run. */
+function spreadOf(stops: readonly Stop[]) {
+  const home = stops[0]?.at ?? HOME_PLACE.at
+  const east = stops.map((s) => lonFrom(home[0], s.at[0]))
+  const lats = stops.map((s) => s.at[1])
+  return {
+    home,
+    west: Math.min(0, ...east),
+    east: Math.max(0, ...east),
+    south: Math.min(home[1], ...lats),
+    north: Math.max(home[1], ...lats),
+  }
+}
+
+/** The middle of the route: halfway across its spread of longitudes and of latitudes. */
+export function middleOf(stops: readonly Stop[]): LonLat {
+  const { home, west, east, south, north } = spreadOf(stops)
+  return [wrapLon(home[0] + (west + east) / 2), (south + north) / 2]
+}
+
+/**
+ * Where the view looks `progress` through the story, the traveller `route` legs along. Close in, it
+ * follows the traveller; as the globe draws back it moves to the middle of the route, so all of it
+ * shows. On top of that the globe turns with the scroll: it spins in as it grows and keeps turning
+ * to the end, so scrolling on turns it on and scrolling back turns it back. It turns the way the
+ * route goes, so the two read as one motion: west to east, as the Earth does, unless the route
+ * heads east.
+ */
+export function lookAt(stops: readonly Stop[], progress: number, route: number): LonLat {
+  const { ground } = along(stops, route)
+  const { west, east } = spreadOf(stops)
+  const mid = middleOf(stops)
+  // 1: the view goes west, so the globe turns west to east. -1: the other way.
+  const way = west + east > 0 ? -1 : 1
+  const settled = BEATS.home[1]
+  const even = (v: number) => span(v, [BEATS.grow[0], 1])
+  const whole = SPIN.on * (1 - even(settled)) + SPIN.back
+  const reach = clamp01((SPIN.face - (east - west) / 2) / whole)
+  const turn = reach * (SPIN.on * (even(progress) - even(settled)) + SPIN.back * drawnBack(progress))
+  const into = 1 - smooth01(span(progress, [BEATS.grow[0], settled]))
+  const back = smooth01(span(progress, BEATS.zoom))
+  const lon = ground[0] + lonFrom(ground[0], mid[0]) * back + way * (SPIN.into * into - turn)
+  const lat = ground[1] + (mid[1] - ground[1]) * back - SPIN.tilt * into
+  return [wrapLon(lon), lat]
+}
+
 // The paint.
 
 const SEED = 31

@@ -13,13 +13,16 @@ import {
   globePose,
   gridOf,
   kmBetween,
+  lookAt,
   MAX_STOPS,
+  middleOf,
   NEAR_KM,
   planStops,
   project,
   seamHeight,
   seamPaint,
   SEAM_ROWS,
+  SPIN,
   toVec,
   type Trip,
   unproject,
@@ -257,4 +260,75 @@ test('the seam ends on a whole cell and meets the field in its hues', () => {
         if (y === 0 && first < grid.rows) assert.equal(Math.floor(fill / 5), grid.hues[first * grid.cols + Math.round(x / cell)])
       }
   }
+})
+
+/** Routes the globe might fly: the real one, west; one far west; one east; one both ways. */
+const ROUTES: Record<string, Trip[]> = {
+  west: [
+    { name: 'Hack@Brown', starts: '2027-01-24', location: 'Providence, RI' },
+    { name: 'PennApps', starts: '2027-02-10', location: 'Philadelphia, PA' },
+    { name: 'TreeHacks', starts: '2027-02-14', location: 'Stanford, CA' },
+  ],
+  far: [{ name: 'Far', starts: '2027-01-24', location: 'Seattle, WA' }],
+  east: [{ name: 'Over the sea', starts: '2027-01-24', location: 'London, UK' }],
+  both: [
+    { name: 'South', starts: '2027-01-24', location: 'Atlanta, GA' },
+    { name: 'East', starts: '2027-02-10', location: 'London, UK' },
+    { name: 'West', starts: '2027-03-10', location: 'Vancouver, BC' },
+  ],
+}
+
+/** b less a in longitude, the short way round. */
+const lonStep = (a: number, b: number) => ((((b - a + 180) % 360) + 360) % 360) - 180
+
+test("the route's middle is halfway across its longitudes and its latitudes", () => {
+  const [lon, lat] = middleOf(planStops(ROUTES.west!, TODAY))
+  assert.ok(Math.abs(lon - (HOME_PLACE.at[0] + placeOf('Stanford, CA')![0]) / 2) < 1e-9)
+  assert.ok(Math.abs(lat - (HOME_PLACE.at[1] + placeOf('Stanford, CA')![1]) / 2) < 1e-9)
+  const both = middleOf(planStops(ROUTES.both!, TODAY))
+  assert.ok(Math.abs(both[0] - (placeOf('London, UK')![0] + placeOf('Vancouver, BC')![0]) / 2) < 1e-9)
+  assert.deepEqual(middleOf(planStops([], TODAY)), HOME_PLACE.at)
+})
+
+test('the globe turns with the scroll, the way the route goes, a long way and never back', () => {
+  for (const [name, way] of [['west', -1], ['far', -1], ['east', 1]] as const) {
+    const stops = planStops(ROUTES[name]!, TODAY)
+    const layout = layoutFor(1440, 900)
+    let before = lookAt(stops, 0, 0)
+    let turned = 0
+    for (let p = 0.001; p <= 1 + 1e-9; p += 0.001) {
+      const now = lookAt(stops, p, globePose(layout, p, stops.length - 1).route)
+      const step = lonStep(before[0], now[0])
+      assert.ok(step * way >= -1e-9, `${name} at ${p.toFixed(3)}: the globe turns back ${step}°`)
+      turned += step
+      before = now
+    }
+    // It spins in as it grows, then keeps on turning to the end.
+    assert.ok(Math.abs(turned) >= SPIN.into + 50, `${name}: it turns only ${turned}°`)
+    // Home is under the middle once the globe has grown.
+    const home = lookAt(stops, BEATS.home[1], 0)
+    assert.ok(Math.abs(lonStep(home[0], HOME_PLACE.at[0])) < 1e-6 && Math.abs(home[1] - HOME_PLACE.at[1]) < 1e-6)
+  }
+})
+
+test('every place shown is well on the globe and on the screen, at every step of the turn', () => {
+  for (const [name, trips] of Object.entries(ROUTES))
+    for (const [w, h] of SCREENS) {
+      const layout = layoutFor(w, h)
+      const stops = planStops(trips, TODAY)
+      for (let p = 0; p <= 1 + 1e-9; p += 0.005) {
+        const pose = globePose(layout, p, stops.length - 1)
+        const view = viewOf(lookAt(stops, p, pose.route))
+        stops.forEach((stop, i) => {
+          if (pose.shown[i]! <= 0) return
+          const q = project(toVec(stop.at), view)
+          const x = pose.disc.cx + q.x * pose.disc.r
+          const y = pose.disc.cy - q.y * pose.disc.r
+          const where = `${name} ${w}x${h} at ${p.toFixed(3)}: ${stop.name}`
+          // No more than 60° from the middle, well in from the edge, whatever the idle sway adds.
+          assert.ok(q.depth > 0.5, `${where} is at the globe's edge (${q.depth.toFixed(2)})`)
+          assert.ok(x > 0 && x < w && y > 0 && y < h, `${where} is off the screen at ${Math.round(x)},${Math.round(y)}`)
+        })
+      }
+    }
 })
