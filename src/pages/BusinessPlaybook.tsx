@@ -59,7 +59,7 @@ export function BusinessGuide() {
 
   return (
     <div className={ui.page}>
-      <title>{`${guide.title} · ${BRAND.name}`}</title>
+      <title>{`${guide.title} · ${BRAND.fullName}`}</title>
       <GroupTabs slug="business" />
 
       <article className={styles.article}>

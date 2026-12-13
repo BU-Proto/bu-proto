@@ -54,7 +54,7 @@ export function EventDetail() {
 
   return (
     <>
-      <title>{`${event.title} · ${BRAND.name}`}</title>
+      <title>{`${event.title} · ${BRAND.fullName}`}</title>
       {/* Keyed by id: moving to the next event starts its RSVP, and its picture's shape, afresh. */}
       <EventPage key={event.id} event={event} photoRatio={photoRatio}>
         <DetailNav

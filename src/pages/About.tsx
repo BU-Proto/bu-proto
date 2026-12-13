@@ -26,7 +26,7 @@ export function About() {
 
   return (
     <div className={`${ui.page} ${styles.page}`}>
-      <title>{`${ABOUT_INTRO.tab} · ${BRAND.name}`}</title>
+      <title>{`${ABOUT_INTRO.tab} · ${BRAND.fullName}`}</title>
 
       <header className={styles.intro} data-ground-after="">
         <h1 className={styles.title} data-fog-clear>

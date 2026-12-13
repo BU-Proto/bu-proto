@@ -12,12 +12,13 @@
   "observability": { "enabled": true },
 
   // The site is the Vite build. Every unknown path serves index.html for the client router;
-  // only /api/* reaches the Worker.
+  // only /api/* and the few pages below reach the Worker.
   "assets": {
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
     // /privacy and /terms also reach the Worker, which renders their text into the HTML for crawlers.
-    "run_worker_first": ["/api/*", "/privacy", "/terms"]
+    // So does the portal (/admin), which the Worker sends with a header that keeps it out of search.
+    "run_worker_first": ["/api/*", "/privacy", "/terms", "/admin", "/admin/*"]
   },
 
   // The production database. Local dev uses its own copy in .wrangler/state.

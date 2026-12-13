@@ -136,7 +136,7 @@ export function Home() {
 
   return (
     <>
-      <title>{`${BRAND.name} · ${HERO_COPY.tab}`}</title>
+      <title>{`${BRAND.fullName} · ${HERO_COPY.tab}`}</title>
       <Hero />
 
       {/* Everything below the hero settles in as it comes up the screen (see motion/useReveal). */}
