@@ -1,5 +1,5 @@
 // The landing's opening, as data. A sky of square cells fills the first screen, with a window of
-// harbor carved out around the copy. Scrolling drains the sky from its far corners in hard steps
+// harbor carved out around the name. Scrolling drains the sky from its far corners in hard steps
 // while a 14 × 14 tile, hidden in the window behind the name, fills in from its edge; then the
 // tile flies on an arc into the square slot after "Proto". No DOM here: PixelHero measures,
 // scrolls and paints.
@@ -13,8 +13,13 @@ export const CELL = 22
 /** Cells per side of the tile that flies into the slot. */
 export const ACROSS = 14
 export const SEED = 12
-/** Room under the sky's horizon, above the bottom of the screen. */
-export const PEEK = 80
+/**
+ * The sky's ragged bottom edge: where it comes lowest it stops at least this many cells above the
+ * screen's foot, so a strip of harbor always runs under it, and elsewhere it rises up to WOBBLE
+ * more.
+ */
+export const FLOOR = 0.5
+export const WOBBLE = 3
 /** The clouds drift one screen width in this many seconds. */
 export const WIND = 40
 /** The sky comes up on load over this long, in this many steps, out from the tile. */
@@ -46,9 +51,8 @@ export type Layout = {
   height: number
   /** CSS px per cell. */
   cell: number
-  /** The name, and the line under it. The window is carved around both and the column between. */
+  /** The name: the window is carved around it. */
   title: Rect
-  bio: Rect | null
   /** The square after "Proto" the tile lands in. */
   slot: Box
 }
@@ -84,8 +88,6 @@ export type Pose = {
   swapped: boolean
   /** The first line's way out, 0 to 1. */
   out: number
-  /** The line under the name coming up on load. */
-  bio: number
 }
 
 /** Rects to fill, flat [x, y, w, h, …] in CSS px, by fill: hue × 5 + tone. */
@@ -308,9 +310,8 @@ export function tileOf(across: number, seed: number): TileCell[] {
 }
 
 export function buildScene(layout: Layout): Scene {
-  const { width, height, title, bio, cell } = layout
-  const rects = bio ? [title, bio, { x: bio.x, y: title.y, w: bio.w, h: bio.y + bio.h - title.y }] : [title]
-  const carveAt = carve(rects, cell, SEED)
+  const { width, height, title, cell } = layout
+  const carveAt = carve([title], cell, SEED)
   const grid = field(width, height, cell, SEED)
   const cols = Math.ceil(width / cell)
   const rows = Math.ceil(height / cell)
@@ -346,12 +347,18 @@ export function buildScene(layout: Layout): Scene {
 /** The sky's kept cells with the clouds slid `shift` px, cut at the horizon and carved: null is no cell. */
 export function skyAt(scene: Scene, shift: number): (Cell | null)[] {
   const { width, height, cell } = scene.layout
-  const cells = horizon(field(width, height, cell, SEED, shift), cell, height - PEEK - cell, cell * 3, SEED, shift)
+  const cells = horizon(field(width, height, cell, SEED, shift), cell, horizonLine(height, cell), cell * WOBBLE, SEED, shift)
   return scene.keep.map((i) => {
     const spot = cells[i]
     return spot ? lift({ ...spot, hue: scene.hues[i]! }, scene.carve) : null
   })
 }
+
+/**
+ * Where the horizon sits for a screen `height` tall: WOBBLE - 1 rows above the lowest the sky may
+ * come, which keeps FLOOR cells of harbor under it.
+ */
+export const horizonLine = (height: number, cell: number) => (Math.floor((height - FLOOR * cell) / cell) - WOBBLE + 1) * cell
 
 /** Where the drift has the clouds after `ms` on screen. */
 export const driftAt = (width: number, ms: number) => (ms / 1000) * (width / WIND)
@@ -382,7 +389,6 @@ export function pose(scene: Scene, progress: number, ms: number): Pose {
     landed: et >= 1,
     swapped: progress >= SWAP,
     out: clamp01(progress / 0.3),
-    bio: clamp01((ms - SPREAD_MS * 0.6) / 400),
   }
 }
 

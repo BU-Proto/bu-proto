@@ -11,11 +11,12 @@ import {
   DRAIN_STEPS,
   driftAt,
   field,
+  FLOOR,
   GROUND,
   horizon,
+  horizonLine,
   hueAt,
   type Layout,
-  PEEK,
   pose,
   SEED,
   seedTile,
@@ -23,26 +24,22 @@ import {
   SWAP,
   tileOf,
   tileShows,
+  WOBBLE,
 } from './pixelHero.ts'
 
-/**
- * A layout like the page's (see PixelHero.module.css): the name over its line, centred above the
- * peek, the gap between them wide enough that the tile at home clears the line.
- */
+/** A layout like the page's (see PixelHero.module.css): the name in the middle of the screen. */
 function layoutFor(width: number, height: number): Layout {
   const phone = width < 810
   const cell = phone ? 16 : CELL
   const font = phone ? Math.min(112, Math.max(64, width * 0.26)) : Math.min(280, Math.max(76, width * 0.14))
   const titleW = font * 3.3
   const titleH = font * 1.12
-  const bioH = 35
-  const gap = Math.max(phone ? 20 : 32, cell * 7 + 16 - font * 0.56)
-  const top = (phone ? 64 : 72) + (height - (phone ? 64 : 72) - (PEEK + 24) - (titleH + gap + bioH)) / 2
+  const pad = phone ? 64 : 72
+  const top = pad + (height - pad - 104 - titleH) / 2
   const title = { x: (width - titleW) / 2, y: top, w: titleW, h: titleH }
-  const bio = { x: (width - Math.min(460, width - 40)) / 2, y: top + titleH + gap, w: Math.min(460, width - 40), h: bioH }
   const cap = font * 0.72
   const slot = { x: title.x + titleW - cap, y: top + (titleH - cap) / 2, size: cap }
-  return { width, height, cell, title, bio, slot }
+  return { width, height, cell, title, slot }
 }
 
 const SIZES = [
@@ -82,13 +79,20 @@ test('the window is ground over the copy and lets go a few cells out', () => {
   assert.equal(at(150, 100 + 100 + CELL * 12), -1)
 })
 
-test('nothing of the sky stands far under its horizon', () => {
-  const height = 900
-  const cells = horizon(field(1440, height, CELL, SEED), CELL, height - PEEK - CELL, CELL * 3, SEED)
-  const lowest = Math.floor((height - PEEK - CELL) / CELL) + 3 + 3
-  cells.forEach((cell, i) => {
-    if (cell) assert.ok(cell.y / CELL < lowest, `cell ${i} at row ${cell.y / CELL}`)
-  })
+test('the sky comes down near the foot of the screen, and never all the way', () => {
+  for (const [width, height, cell] of [
+    [1440, 900, 22],
+    [1440, 880, 22],
+    [1000, 640, 22],
+    [390, 664, 16],
+    [2560, 1440, 22],
+  ] as const) {
+    const sky = horizon(field(width, height, cell, SEED), cell, horizonLine(height, cell), cell * WOBBLE, SEED)
+    let lowest = 0
+    for (const spot of sky) if (spot && spot.tone !== GROUND) lowest = Math.max(lowest, spot.y + spot.h)
+    assert.ok(lowest <= height - FLOOR * cell, `${height}: down to ${lowest}`)
+    assert.ok(lowest >= height - 2 * cell, `${height}: only down to ${lowest}`)
+  }
 })
 
 for (const [width, height] of SIZES) {
@@ -101,7 +105,6 @@ for (const [width, height] of SIZES) {
     assert.equal(home.y % cell, 0)
     assert.ok(Math.abs(home.x + home.size / 2 - width / 2) <= cell / 2)
     assert.ok(Math.abs(home.y + home.size / 2 - (layout.title.y + layout.title.h / 2)) <= cell / 2)
-    assert.ok(home.y + home.size <= layout.bio!.y, 'the line under the name stays clear of the tile')
     const cells = Math.ceil(width / cell) * Math.ceil(height / cell)
     assert.ok(cells - scene.keep.length <= ACROSS * ACROSS)
     assert.ok(scene.order.every((o) => o >= 0 && o <= 1))
@@ -177,5 +180,4 @@ test('reduced motion is the end: no sky, the line swapped, the tile landed', () 
   assert.equal(now.swapped, true)
   assert.equal(now.landed, true)
   assert.equal(now.out, 1)
-  assert.equal(now.bio, 1)
 })

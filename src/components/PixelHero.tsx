@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { HERO_COPY } from '../content/home'
 import { reducedMotion } from '../lib/useInView'
 import {
   ARRIVED_MS,
@@ -89,7 +88,7 @@ function seedImage() {
 
 /**
  * The landing's opening. A sky in the field's colours fills the first screen, with a window of
- * harbor around the name and the line under it, its clouds drifting a cell at a time. Scrolling
+ * harbor around the name, its clouds drifting a cell at a time. Scrolling
  * holds the screen while the name's letters lift away and the sky drains from its far corners, in
  * hard steps, into a tile hidden in the window behind the name; the tile closes in from its edge
  * until it's whole. Then "Proto" comes back a letter at a time, and the tile flies on an arc into
@@ -102,7 +101,6 @@ export function PixelHero() {
   const stickyRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
-  const bioRef = useRef<HTMLParagraphElement>(null)
   const slotRef = useRef<HTMLSpanElement>(null)
   // Read once, on the first render, so the markup and the drawing agree for the page's life.
   const [still] = useState(() => typeof window !== 'undefined' && reducedMotion())
@@ -158,7 +156,6 @@ export function PixelHero() {
         height: run.height,
         cell,
         title: rectOf(title),
-        bio: bioRef.current ? rectOf(bioRef.current) : null,
         slot: { x: at.x, y: at.y, size: at.h },
       })
       run.sky = skyAt(run.scene, still ? 0 : driftAt(run.width, performance.now() - mounted))
@@ -195,7 +192,6 @@ export function PixelHero() {
         fill(context, tile, run.fills, run.dpr)
       }
       sticky.style.setProperty('--out', String(at.out))
-      sticky.style.setProperty('--bio', String(at.bio))
       sticky.toggleAttribute('data-swapped', at.swapped)
       sticky.toggleAttribute('data-landed', at.landed)
       run.drifting = !still && run.visible && at.threshold > 0
@@ -252,9 +248,6 @@ export function PixelHero() {
               <span ref={slotRef} className={styles.slot} />
             </span>
           </h1>
-          <p ref={bioRef} className={styles.bio}>
-            {HERO_COPY.headline}
-          </p>
         </div>
       </div>
     </section>

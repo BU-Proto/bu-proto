@@ -19,7 +19,8 @@
   --screens: 1.8;
   --screen: max(640px, 100vh);
   --screen: max(640px, 100svh);
-  --peek: 80px;
+  /* Room under the name, so it sits a little above the middle, clear of the top bar. */
+  --under: 104px;
   --word: 500ms;
   --stagger: 70ms;
   --delay: 120ms;
@@ -42,7 +43,6 @@
 /* svh, not dvh: a phone's toolbar coming and going would resize the screen, and rebuild it. */
 .sticky {
   --out: 0;
-  --bio: 0;
   position: sticky;
   top: 0;
   height: var(--screen);
@@ -57,18 +57,14 @@
   height: 100%;
 }
 
-/* The name over its line, in the middle of the screen above the peek, clear of the top bar. The
-   tile waits behind the name, half its 14 cells either side of the name's middle, so the line
-   keeps at least that far down, and a little more for the tile's snap to the grid. */
+/* The name, in the middle of the screen between the top bar and the room under it. */
 .copy {
   --title-size: clamp(76px, 14vw, 280px);
-  --least-gap: 32px;
   position: absolute;
-  inset: 0 0 calc(var(--peek) + 24px);
+  inset: 0 0 var(--under);
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: max(var(--least-gap), calc(var(--cell) * 7px + 16px - var(--title-size) * 0.56));
   padding: 72px var(--edge) 0;
   color: var(--frost);
   text-align: center;
@@ -168,17 +164,6 @@
   margin-left: 0.08em;
 }
 
-.bio {
-  max-width: 34em;
-  margin: 0;
-  font-size: clamp(18px, 1.7vw, 30px);
-  font-weight: 300;
-  letter-spacing: -0.015em;
-  line-height: 1.45;
-  text-wrap: pretty;
-  opacity: var(--bio);
-}
-
 /* A phone: finer cells, so the tile isn't most of the screen's width, and the name as wide as fits. */
 @media (max-width: 809.98px) {
   .stage {
@@ -187,7 +172,6 @@
 
   .copy {
     --title-size: clamp(64px, 26vw, 112px);
-    --least-gap: 20px;
     padding-top: 64px;
   }
 }
