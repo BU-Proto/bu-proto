@@ -4,12 +4,12 @@ import type { BoardPerson, Role } from '../../shared/api'
 import { PageIntro } from '../components/PageIntro'
 import { SampleTag } from '../components/SampleTag'
 import ui from '../components/ui.module.css'
-import { BOARD_CONTACT, BOARD_FORMING, BOARD_INTRO, OPEN_SEAT } from '../content/board'
+import { BOARD_CONTACT, BOARD_HEADING, BOARD_INTRO, OPEN_SEAT } from '../content/board'
 import { PROTO_LINKEDIN } from '../content/site'
 import type { BoardPageData } from '../lib/content'
 import { glyphTexture } from '../lib/glyphArt'
 import { rolePath } from '../lib/paths'
-import { leaders, openSeats } from '../lib/roles'
+import { openSeats } from '../lib/roles'
 import styles from './Board.module.css'
 
 type MemberLink = BoardPerson['links'][number]
@@ -212,7 +212,6 @@ export function Board() {
   )
   // A seat is open until its role is marked filled in the portal (adding someone to it does that).
   const open = openSeats(seats.map((seat) => seat.role))
-  const lead = leaders(seats, true)
 
   return (
     <div className={ui.page}>
@@ -237,20 +236,9 @@ export function Board() {
       </PageIntro>
 
       <section className={styles.board} aria-labelledby="board-seats">
-        {open.length > 0 ? (
-          <div className={styles.lead}>
-            <h2 id="board-seats" className={styles.leadTitle} data-fog-clear>
-              {BOARD_FORMING.title}
-            </h2>
-            <p className={styles.leadText} data-fog-clear>
-              {BOARD_FORMING.text(open.length, lead)}
-            </p>
-          </div>
-        ) : (
-          <h2 id="board-seats" className={ui.srOnly}>
-            {BOARD_FORMING.filledTitle}
-          </h2>
-        )}
+        <h2 id="board-seats" className={ui.srOnly}>
+          {BOARD_HEADING}
+        </h2>
 
         <ul className={styles.grid}>
           {members.map((member) => (
