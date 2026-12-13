@@ -8,10 +8,21 @@
 // permission. Proto's part is the colour: the sky takes the field's sweep (sky, iris, rose,
 // lagoon) on harbor, so the window and the drained screen are harbor rather than paper white.
 
-/** CSS px per sky cell. The stylesheet sets it (see .stage's --cell), smaller on a phone. */
+/**
+ * CSS px per cell of the layout: the measure the window, the horizon and the tile are set out in.
+ * The stylesheet sets it (see .stage's --cell), smaller on a phone.
+ */
 export const CELL = 22
-/** Cells per side of the tile that flies into the slot. */
-export const ACROSS = 14
+/**
+ * Sky squares per side of a layout cell. The sky is drawn this much finer than the layout it's
+ * set out in, so every square of it splits in four while its clouds, its window and its horizon
+ * keep their places.
+ */
+export const SPLIT = 2
+/** The sky's squares, in CSS px, for a layout's cell. */
+export const grainOf = (cell: number) => cell / SPLIT
+/** Squares per side of the tile that flies into the slot: fourteen layout cells, at the sky's grain. */
+export const ACROSS = 14 * SPLIT
 export const SEED = 12
 /**
  * The sky's ragged bottom edge: where it comes lowest it stops at least this many cells above the
@@ -38,10 +49,10 @@ export const SEED_ACROSS = 4
 /** The tone that is the ground itself: drawn as nothing. */
 export const GROUND = 4
 /**
- * A patch of sky this many cells or fewer, cut off from the rest by the ground or the window, isn't
- * drawn: it would read as a stray pixel, not a cloud.
+ * A patch of sky this many squares or fewer (three layout cells' worth), cut off from the rest by
+ * the ground or the window, isn't drawn: it would read as a stray pixel, not a cloud.
  */
-export const LOOSE = 3
+export const LOOSE = 3 * SPLIT * SPLIT
 
 export type Rect = { x: number; y: number; w: number; h: number }
 export type Box = { x: number; y: number; size: number }
@@ -76,6 +87,11 @@ export type Scene = {
   order: Float32Array
   /** Each cell's hue in the full grid: fixed to the screen, so the clouds drift through it. */
   hues: Uint8Array
+  /**
+   * The sky's squares, fixed to the screen with their hues; each skyAt gives them the tones of its
+   * moment, so a sky holds only until the next one is made.
+   */
+  squares: Cell[]
   /** The tile in its own colours. */
   tile: TileCell[]
   /** Each tile cell's index in the full grid where the tile rests, -1 off the screen. */
@@ -185,7 +201,11 @@ function edgeNoise(x: number, y: number, shift: number, s: number) {
 
 const CUTS = [0.42, 0.49, 0.55, 0.61]
 /** A noise value to a tone: low is the strongest colour, high is the ground. */
-export const toneOf = (v: number) => CUTS.filter((cut) => v >= cut).length
+export function toneOf(v: number) {
+  let tone = 0
+  while (tone < CUTS.length && v >= CUTS[tone]!) tone++
+  return tone
+}
 
 /** A seeded run of numbers in [0, 1). */
 export function sequence(seed: number) {
@@ -210,45 +230,59 @@ export const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 
  * the noise under the grid, so the clouds step across a whole cell at a time.
  */
 export function field(width: number, height: number, cell: number, seed: number, shift = 0): Spot[] {
-  const c = 2.4 / width
-  const block = cell * 3
   const cells: Spot[] = []
   for (let y = 0; y < height; y += cell)
     for (let x = 0; x < width; x += cell) {
       const w = Math.min(cell, width - x)
       const h = Math.min(cell, height - y)
-      const sx = x + w / 2 + shift
-      const sy = y + h / 2
-      const blocky = valueNoise(sx * c * 1.3, sy * c * 1.3, seed + 7) > 0.6
-      const nx = blocky ? Math.floor(sx / block) * block + block / 2 : sx
-      const ny = blocky ? Math.floor(sy / block) * block + block / 2 : sy
-      cells.push({ x, y, w, h, tone: toneOf(fbm(nx * c, ny * c * 2.2, seed)) })
+      cells.push({ x, y, w, h, tone: toneAt(x + w / 2, y + h / 2, width, cell, seed, shift) })
     }
   return cells
 }
 
+/** The field's tone at a cell's middle (sx, sy) for a screen `width` wide (see field). */
+function toneAt(mx: number, sy: number, width: number, cell: number, seed: number, shift: number) {
+  const c = 2.4 / width
+  const block = cell * 3
+  const sx = mx + shift
+  const blocky = valueNoise(sx * c * 1.3, sy * c * 1.3, seed + 7) > 0.6
+  const nx = blocky ? Math.floor(sx / block) * block + block / 2 : sx
+  const ny = blocky ? Math.floor(sy / block) * block + block / 2 : sy
+  return toneOf(fbm(nx * c, ny * c * 2.2, seed))
+}
+
 /**
- * The sky's bottom edge. It sits on `line`, dropping up to `wobble` further in places; above it a
- * row of ground and a row of checker, below it a few stray cells of ground, then nothing.
+ * The sky's bottom edge, over squares `cell` px a side set out in layout cells of `unit` px. It sits
+ * on `line`, dropping up to `wobble` further in places; above it a layout cell's depth of ground
+ * and of checker, below it a few stray squares of ground, then nothing. Its shape is the layout's;
+ * only its steps are the squares'.
  */
-export function horizon(cells: Spot[], cell: number, line: number, wobble: number, seed: number, shift = 0) {
+export function horizon(cells: Spot[], cell: number, line: number, wobble: number, seed: number, shift = 0, unit = cell) {
+  const per = Math.max(1, Math.round(unit / cell))
   const base = Math.floor(line / cell)
   const rows = Math.max(1, Math.round(wobble / cell))
-  const off = shift / cell
+  const off = shift / unit
+  // Each column's edge row, worked out once for the column.
+  const edges = new Map<number, number>()
   const edgeRow = (col: number) => {
-    const d = col + off
-    const p = clamp01((fbm(d * 0.09, 0.5, seed) + 0.45 * hash3(Math.floor(d / 3), 0, seed + 9) - 0.42) / 0.7)
-    return base + Math.round((1 - p) * rows)
+    let edge = edges.get(col)
+    if (edge === undefined) {
+      const d = col / per + off
+      const p = clamp01((fbm(d * 0.09, 0.5, seed) + 0.45 * hash3(Math.floor(d / 3), 0, seed + 9) - 0.42) / 0.7)
+      edges.set(col, (edge = base + Math.round((1 - p) * rows)))
+    }
+    return edge
   }
   return cells.map((spot): Spot | null => {
     const col = Math.round(spot.x / cell)
     const row = Math.round(spot.y / cell)
     const edge = edgeRow(col)
-    const h = edgeNoise(col * 0.35, row * 0.8, shift, seed + 4)
-    if (row === edge - 1) return { ...spot, tone: GROUND }
-    if (row === edge - 2 && hash3(Math.floor(col / 2), row, seed + 7) < 0.5 + h) return { ...spot, tone: 3 }
+    if (row < edge - 2 * per) return spot
+    const h = edgeNoise((col / per) * 0.35, (row / per) * 0.8, shift, seed + 4)
+    if (row >= edge - per && row < edge) return { ...spot, tone: GROUND }
+    if (row < edge - per && hash3(Math.floor(col / 2), row, seed + 7) < 0.5 + h) return { ...spot, tone: 3 }
     if (row < edge) return spot
-    if (row < edge + 3 && hash3(col, row, seed + 5) < 0.05 + h) return { ...spot, tone: GROUND }
+    if (row < edge + 3 * per && hash3(col, row, seed + 5) < 0.05 + h) return { ...spot, tone: GROUND }
     return null
   })
 }
@@ -272,16 +306,12 @@ export function carve(rects: Rect[], cell: number, seed: number): Carve {
       near = Math.min(near, Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.y - y, 0, y - r.y - r.h)))
     const d = near / cell
     if (d <= CLEAR) return GROUND
+    // Past the farthest the roughened rings can reach, there's no need to roughen them.
+    if (d - MARGIN - JITTER > RINGS.length - 1) return -1
     const jitter = (fbm((x + shift) / (cell * 4), y / (cell * 3), seed + 21) - 0.5) * 2 * JITTER
     const a = Math.max(0, d - MARGIN + Math.min(jitter, MARGIN - CLEAR))
     return a === 0 ? GROUND : (RINGS[Math.ceil(a)] ?? -1)
   }
-}
-
-/** A cell lifted toward the ground by the window, never the other way. */
-function lift<T extends Spot>(spot: T, carveAt: Carve, shift: number): T {
-  const tone = carveAt(spot.x + spot.w / 2, spot.y + spot.h / 2, shift)
-  return tone > spot.tone ? { ...spot, tone } : spot
 }
 
 /**
@@ -331,35 +361,37 @@ export function tileOf(across: number, seed: number): TileCell[] {
 
 export function buildScene(layout: Layout): Scene {
   const { width, height, title, cell } = layout
+  const grain = grainOf(cell)
   const carveAt = carve([title], cell, SEED)
-  const grid = field(width, height, cell, SEED)
-  const cols = Math.ceil(width / cell)
-  const rows = Math.ceil(height / cell)
+  const grid = field(width, height, grain, SEED)
+  const cols = Math.ceil(width / grain)
+  const rows = Math.ceil(height / grain)
 
   const hues = new Uint8Array(grid.length)
-  grid.forEach((spot, i) => (hues[i] = hueAt(Math.round(spot.x / cell), Math.round(spot.y / cell), cols, rows)))
+  grid.forEach((spot, i) => (hues[i] = hueAt(Math.round(spot.x / grain), Math.round(spot.y / grain), cols, rows)))
 
-  const size = ACROSS * cell
+  const size = ACROSS * grain
   const home = {
-    x: Math.round(width / 2 / cell - ACROSS / 2) * cell,
-    y: Math.round((title.y + title.h / 2) / cell - ACROSS / 2) * cell,
+    x: Math.round(width / 2 / grain - ACROSS / 2) * grain,
+    y: Math.round((title.y + title.h / 2) / grain - ACROSS / 2) * grain,
     size,
   }
   const inside = (s: Spot) => s.x >= home.x && s.x < home.x + size && s.y >= home.y && s.y < home.y + size
   const keep = grid.flatMap((spot, i) => (inside(spot) ? [] : [i]))
-  const radial = radialOrder(cols, rows, { x: (home.x + size / 2) / cell, y: (home.y + size / 2) / cell }, SEED)
-  const order = Float32Array.from(keep, (i) => radial[Math.floor(grid[i]!.y / cell) * cols + Math.floor(grid[i]!.x / cell)]!)
+  const radial = radialOrder(cols, rows, { x: (home.x + size / 2) / grain, y: (home.y + size / 2) / grain }, SEED)
+  const order = Float32Array.from(keep, (i) => radial[Math.floor(grid[i]!.y / grain) * cols + Math.floor(grid[i]!.x / grain)]!)
 
   const tile = tileOf(ACROSS, SEED)
-  const homeCol = home.x / cell
-  const homeRow = home.y / cell
+  const homeCol = home.x / grain
+  const homeRow = home.y / grain
   const under = Int32Array.from(tile, (_, k) => {
     const col = homeCol + (k % ACROSS)
     const row = homeRow + Math.floor(k / ACROSS)
     return col >= 0 && col < cols && row >= 0 && row < rows ? row * cols + col : -1
   })
 
-  return { layout, carve: carveAt, home, keep, order, hues, tile, under }
+  const squares = grid.map((spot, i): Cell => ({ ...spot, hue: hues[i]! }))
+  return { layout, carve: carveAt, home, keep, order, hues, squares, tile, under }
 }
 
 /**
@@ -367,29 +399,30 @@ export function buildScene(layout: Layout): Scene {
  * gaps; cells touching at a corner are one patch), in place.
  */
 export function sweepLoose<T extends Spot>(grid: (T | null)[], cols: number, rows: number) {
-  const seen = new Uint8Array(grid.length)
-  const shows = (i: number) => {
+  const on = new Uint8Array(grid.length)
+  for (let i = 0; i < grid.length; i++) {
     const spot = grid[i]
-    return !!spot && spot.tone !== GROUND
+    on[i] = spot && spot.tone !== GROUND ? 1 : 0
   }
+  // A cell is marked as it's reached, so `on` doubles as not-yet-seen; one stack serves every patch.
+  const stack = new Int32Array(grid.length)
   for (let start = 0; start < grid.length; start++) {
-    if (seen[start] || !shows(start)) continue
-    seen[start] = 1
-    const patch = [start]
-    for (let n = 0; n < patch.length; n++) {
-      const col = patch[n]! % cols
-      const row = Math.floor(patch[n]! / cols)
-      for (let dy = -1; dy <= 1; dy++)
-        for (let dx = -1; dx <= 1; dx++) {
-          const c = col + dx
-          const r = row + dy
+    if (!on[start]) continue
+    on[start] = 0
+    let size = 0
+    stack[size++] = start
+    for (let n = 0; n < size; n++) {
+      const col = stack[n]! % cols
+      const row = (stack[n]! - col) / cols
+      for (let r = Math.max(0, row - 1); r <= Math.min(rows - 1, row + 1); r++)
+        for (let c = Math.max(0, col - 1); c <= Math.min(cols - 1, col + 1); c++) {
           const i = r * cols + c
-          if (c < 0 || r < 0 || c >= cols || r >= rows || seen[i] || !shows(i)) continue
-          seen[i] = 1
-          patch.push(i)
+          if (!on[i]) continue
+          on[i] = 0
+          stack[size++] = i
         }
     }
-    if (patch.length <= LOOSE) for (const i of patch) grid[i] = null
+    if (size <= LOOSE) for (let n = 0; n < size; n++) grid[stack[n]!] = null
   }
   return grid
 }
@@ -400,9 +433,19 @@ export function sweepLoose<T extends Spot>(grid: (T | null)[], cols: number, row
  */
 export function skyAt(scene: Scene, shift: number): Sky {
   const { width, height, cell } = scene.layout
-  const cells = horizon(field(width, height, cell, SEED, shift), cell, horizonLine(height, cell), cell * WOBBLE, SEED, shift)
-  const grid = cells.map((spot, i) => (spot ? lift({ ...spot, hue: scene.hues[i]! }, scene.carve, shift) : null))
-  sweepLoose(grid, Math.ceil(width / cell), Math.ceil(height / cell))
+  const grain = grainOf(cell)
+  // The scene's own squares, toned for this moment in place: the sky redraws many times a
+  // second, and making its every square anew each time keeps the collector busy.
+  for (const square of scene.squares) square.tone = toneAt(square.x + square.w / 2, square.y + square.h / 2, width, grain, SEED, shift)
+  const cells = horizon(scene.squares, grain, horizonLine(height, cell), cell * WOBBLE, SEED, shift, cell) as (Cell | null)[]
+  // Each lifted toward the ground by the window, never the other way.
+  const grid = cells.map((square) => {
+    if (!square) return null
+    const tone = scene.carve(square.x + square.w / 2, square.y + square.h / 2, shift)
+    if (tone > square.tone) square.tone = tone
+    return square
+  })
+  sweepLoose(grid, Math.ceil(width / grain), Math.ceil(height / grain))
   const at = (i: number) => (i < 0 ? null : (grid[i] ?? null))
   return { cells: scene.keep.map(at), camo: Array.from(scene.under, at) }
 }

@@ -13,6 +13,7 @@ import {
   driftAt,
   field,
   FLOOR,
+  grainOf,
   GROUND,
   horizon,
   horizonLine,
@@ -22,6 +23,7 @@ import {
   pose,
   SEED,
   seedTile,
+  SPLIT,
   skyAt,
   sweepLoose,
   SWAP,
@@ -65,9 +67,19 @@ test('the tile closes in from its edge, step by step, until it is whole', () => 
   const tile = tileOf(ACROSS, SEED)
   const shown: number[] = []
   for (let step = DRAIN_STEPS - 1; step >= 1; step--) shown.push(tile.filter((cell) => tileShows(cell, step / DRAIN_STEPS)).length)
-  assert.deepEqual(shown, [7, 39, 110, 159, 186, 196])
+  assert.deepEqual(shown, [22, 151, 431, 636, 758, 783])
   assert.ok(tile.every((cell) => cell.tone !== GROUND), 'no ground in the tile')
   assert.equal(tile.filter((cell) => tileShows(cell, 1)).length, 0, 'hidden at rest')
+})
+
+test('the sky is drawn finer than its layout: a cell splits into SPLIT × SPLIT squares', () => {
+  for (const [width, height] of SIZES) {
+    const scene = buildScene(layoutFor(width, height))
+    const grain = grainOf(scene.layout.cell)
+    assert.equal(grain * SPLIT, scene.layout.cell)
+    assert.equal(scene.squares.length, Math.ceil(width / grain) * Math.ceil(height / grain))
+    assert.ok(scene.squares.every((square) => square.w <= grain && square.h <= grain && square.x % grain === 0 && square.y % grain === 0))
+  }
 })
 
 test('the sweep runs sky at the top left to lagoon at the bottom right', () => {
@@ -102,13 +114,15 @@ for (const [width, height] of SIZES) {
   test(`${width}×${height}: the tile sits on the grid, behind the name, out of the sky`, () => {
     const scene = buildScene(layoutFor(width, height))
     const { home, layout } = scene
-    const { cell } = layout
-    assert.equal(home.size, ACROSS * cell)
-    assert.equal(home.x % cell, 0)
-    assert.equal(home.y % cell, 0)
-    assert.ok(Math.abs(home.x + home.size / 2 - width / 2) <= cell / 2)
-    assert.ok(Math.abs(home.y + home.size / 2 - (layout.title.y + layout.title.h / 2)) <= cell / 2)
-    const cells = Math.ceil(width / cell) * Math.ceil(height / cell)
+    const grain = grainOf(layout.cell)
+    // Fourteen layout cells a side, on the sky's grain.
+    assert.equal(home.size, 14 * layout.cell)
+    assert.equal(home.size, ACROSS * grain)
+    assert.equal(home.x % grain, 0)
+    assert.equal(home.y % grain, 0)
+    assert.ok(Math.abs(home.x + home.size / 2 - width / 2) <= grain / 2)
+    assert.ok(Math.abs(home.y + home.size / 2 - (layout.title.y + layout.title.h / 2)) <= grain / 2)
+    const cells = Math.ceil(width / grain) * Math.ceil(height / grain)
     assert.ok(cells - scene.keep.length <= ACROSS * ACROSS)
     assert.ok(scene.order.every((o) => o >= 0 && o <= 1))
   })
@@ -121,8 +135,8 @@ for (const [width, height] of SIZES) {
     // Whatever of the tile shows at rest wears the sky under it, never its own colours.
     for (const [fill, list] of frame.tile) {
       for (let i = 0; i < list.length; i += 4) {
-        const { cell } = scene.layout
-        const k = Math.round((list[i + 1]! - scene.home.y) / cell) * ACROSS + Math.round((list[i]! - scene.home.x) / cell)
+        const grain = grainOf(scene.layout.cell)
+        const k = Math.round((list[i + 1]! - scene.home.y) / grain) * ACROSS + Math.round((list[i]! - scene.home.x) / grain)
         const under = sky.camo[k]!
         assert.equal(fill, under.hue * 5 + under.tone)
       }
@@ -163,8 +177,8 @@ test('at rest the tile drifts with the clouds: what it wears is the sky under it
 /** The sizes of the patches of shown cells in a sky, cells touching at a corner counting as one. */
 function patches(scene: ReturnType<typeof buildScene>, shift: number) {
   const { width, height, cell } = scene.layout
-  const cols = Math.ceil(width / cell)
-  const rows = Math.ceil(height / cell)
+  const cols = Math.ceil(width / grainOf(cell))
+  const rows = Math.ceil(height / grainOf(cell))
   const sky = skyAt(scene, shift)
   const on = new Uint8Array(cols * rows)
   scene.keep.forEach((i, k) => (on[i] = sky.cells[k] && sky.cells[k]!.tone !== GROUND ? 1 : 0))
@@ -202,12 +216,13 @@ for (const [width, height] of SIZES)
   })
 
 test('sweeping loose cells leaves a long thin cloud whole', () => {
-  const row = (tone: number) => Array.from({ length: 5 }, (_, x) => ({ x, y: 0, w: 1, h: 1, tone }))
+  const long = LOOSE + 2
+  const row = (tone: number) => Array.from({ length: long }, (_, x) => ({ x, y: 0, w: 1, h: 1, tone }))
   const line = [...row(0), ...row(GROUND).map((s) => ({ ...s, y: 1 }))]
-  assert.equal(sweepLoose([...line], 5, 2).filter((s) => s && s.tone !== GROUND).length, 5)
+  assert.equal(sweepLoose([...line], long, 2).filter((s) => s && s.tone !== GROUND).length, long)
   const dot = [...row(GROUND), ...row(GROUND).map((s) => ({ ...s, y: 1 }))]
-  dot[7] = { x: 2, y: 1, w: 1, h: 1, tone: 1 }
-  assert.equal(sweepLoose([...dot], 5, 2).filter((s) => s && s.tone !== GROUND).length, 0)
+  dot[long + 2] = { x: 2, y: 1, w: 1, h: 1, tone: 1 }
+  assert.equal(sweepLoose([...dot], long, 2).filter((s) => s && s.tone !== GROUND).length, 0)
 })
 
 test('the drain ticks in its steps, far corners first', () => {
