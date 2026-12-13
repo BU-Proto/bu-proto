@@ -6,6 +6,7 @@ import admin from '../admin.module.css'
 import { RowState } from '../components/bits'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ContentField } from '../components/ContentField'
+import { DiscordRolePicker } from '../components/DiscordRolePicker'
 import { EventGuests } from '../components/EventGuests'
 import { RoleHolders } from '../components/RoleHolders'
 import { ArrowOutIcon, TrashIcon } from '../components/icons'
@@ -238,12 +239,15 @@ function Editor({ resource, item, rsvps }: Loaded) {
                 </section>
                 {/* Who holds the role comes right after what it is: that's what a president opens it for. */}
                 {index === 0 && resource === 'roles' && row && (
-                  <RoleHolders
-                    roleId={row.id}
-                    roleTitle={String(row.title ?? '')}
-                    tier={String(row.tier ?? 'team')}
-                    areas={Array.isArray(row.areas) ? row.areas.map(String) : []}
-                  />
+                  <>
+                    <RoleHolders
+                      roleId={row.id}
+                      roleTitle={String(row.title ?? '')}
+                      tier={String(row.tier ?? 'team')}
+                      areas={Array.isArray(row.areas) ? row.areas.map(String) : []}
+                    />
+                    <DiscordRolePicker roleId={row.id} roleTitle={String(row.title ?? '')} />
+                  </>
                 )}
               </Fragment>
             )
@@ -277,6 +281,13 @@ function Editor({ resource, item, rsvps }: Loaded) {
                   <dt>Created</dt>
                   <dd className={admin.figure}>{formatTimestamp(row.createdAt)}</dd>
                 </div>
+                {typeof row.sentInBy === 'string' && row.sentInBy && (
+                  // A win someone sent in themselves (/win in Discord), not imported by the team.
+                  <div>
+                    <dt>Sent in by</dt>
+                    <dd>{row.sentInBy}</dd>
+                  </div>
+                )}
               </dl>
             )}
           </section>

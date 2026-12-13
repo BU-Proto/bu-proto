@@ -7,7 +7,7 @@ import type { ApiErrorBody } from '../../shared/api'
 export class ApiError extends HTTPException {
   readonly issues?: Record<string, string>
 
-  constructor(status: 400 | 401 | 403 | 404 | 409 | 413 | 415 | 422 | 429 | 500 | 502, message: string, issues?: Record<string, string>) {
+  constructor(status: 400 | 401 | 403 | 404 | 409 | 413 | 415 | 422 | 429 | 500 | 502 | 503, message: string, issues?: Record<string, string>) {
     super(status, { message })
     this.issues = issues
   }

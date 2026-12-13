@@ -133,3 +133,34 @@ test('the CRM routes are left to gate themselves', () => {
   ]
   for (const path of paths) assert.equal(gateFor('POST', path), null, path)
 })
+
+test('the board gate is anyone on the board, whatever their areas, and never the team', () => {
+  assert.equal(canChange(owner, 'board'), true)
+  assert.equal(canChange(admin, 'board'), true)
+  assert.equal(canChange(community, 'board'), true)
+  assert.equal(canChange({ level: 'board', areas: [] }, 'board'), true)
+  assert.equal(canChange(team, 'board'), false)
+})
+
+test('Discord: reading is open, posting is board and up, roles and sync are admin', () => {
+  for (const path of ['/api/admin/discord/status', '/api/admin/discord/channels', '/api/admin/discord/channels/200000000000000002/messages', '/api/admin/discord/members', '/api/admin/discord/roles']) {
+    assert.equal(gateFor('GET', path), null, path)
+  }
+  const cases: [string, string, Gate][] = [
+    ['POST', '/api/admin/discord/channels/200000000000000002/messages', 'board'],
+    ['POST', '/api/admin/discord/channels/200000000000000002/messages/', 'board'],
+    ['POST', '/api/admin/discord/roles', 'admin'],
+    ['PUT', '/api/admin/discord/members/500000000000000001/roles/400000000000000001', 'admin'],
+    ['DELETE', '/api/admin/discord/members/500000000000000001/roles/400000000000000001', 'admin'],
+    ['PUT', '/api/admin/discord/role-links/3', 'admin'],
+    ['POST', '/api/admin/discord/sync', 'admin'],
+    // Anything added there later starts at the strictest gate.
+    ['POST', '/api/admin/discord/something-new', 'admin'],
+    ['POST', '/api/admin/discord/channels/200000000000000002/messages/300000000000000003/reactions', 'admin'],
+  ]
+  for (const [method, path, gate] of cases) assert.equal(gateFor(method, path), gate, `${method} ${path}`)
+  // So the team can read Discord but post nothing, and the board posts but can't hand out roles.
+  assert.equal(canChange(team, gateFor('POST', '/api/admin/discord/channels/200000000000000002/messages')!), false)
+  assert.equal(canChange(community, gateFor('POST', '/api/admin/discord/channels/200000000000000002/messages')!), true)
+  assert.equal(canChange(community, gateFor('POST', '/api/admin/discord/sync')!), false)
+})

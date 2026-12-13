@@ -202,6 +202,7 @@ interface ProfileRow {
   personal_email: string
   phone: string
   discord: string
+  github: string
   updated_at: string
 }
 
@@ -214,6 +215,7 @@ export const PROFILE_COLUMNS: Record<string, string> = {
   personalEmail: 'personal_email',
   phone: 'phone',
   discord: 'discord',
+  github: 'github',
 }
 
 /** Someone's profile, filled from their latest Google sign-in where they haven't set their own. */
@@ -235,6 +237,7 @@ export async function profileOf(db: D1Database, email: string): Promise<Profile>
     personalEmail: profile?.personal_email ?? '',
     phone: profile?.phone ?? '',
     discord: profile?.discord ?? '',
+    github: profile?.github ?? '',
     googleName: google?.name ?? null,
     googleAvatar: google?.avatar_url ?? null,
     updatedAt: profile?.updated_at ?? null,
@@ -318,6 +321,7 @@ export async function teamList(db: D1Database, source: TeamSource): Promise<Team
       personalEmail: profile?.personal_email ?? '',
       phone: profile?.phone ?? '',
       discord: profile?.discord ?? '',
+      github: profile?.github ?? '',
       links: profile ? parseLinks(profile.links) : (holder?.links ?? []),
       holderId: null,
     }
@@ -341,6 +345,7 @@ export async function teamList(db: D1Database, source: TeamSource): Promise<Team
         personalEmail: '',
         phone: '',
         discord: '',
+        github: '',
         links: holder.links,
         holderId: row.id,
       }

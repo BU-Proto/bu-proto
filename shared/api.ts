@@ -34,10 +34,12 @@ import {
   type FounderStatus,
   type FundStatus,
 } from './constants.ts'
+import { parseGithubUsername } from './discord.ts'
 
 export * from './constants.ts'
 export * from './access.ts'
 export * from './crm.ts'
+export * from './discord.ts'
 
 // ---- Content the portal edits ---------------------------------------------------------------
 
@@ -811,6 +813,18 @@ export const profileInput = publicProfileInput.extend({
   phone: z.string().trim().max(40),
   /** Their Discord username. */
   discord: z.string().trim().max(40),
+  /** Their GitHub username (a github.com link is fine: only the name is kept), or empty. */
+  github: z
+    .string()
+    .trim()
+    .max(100)
+    .transform((value, ctx) => {
+      if (!value) return ''
+      const username = parseGithubUsername(value)
+      if (username) return username
+      ctx.addIssue({ code: 'custom', message: 'A GitHub username, like octocat' })
+      return z.NEVER
+    }),
 })
 export const profilePatch = profileInput.partial().refine((input) => Object.keys(input).length > 0, 'Nothing to change')
 export type ProfileInput = z.input<typeof profilePatch>
@@ -830,6 +844,8 @@ export interface Profile {
   personalEmail: string
   phone: string
   discord: string
+  /** GitHub username, without the URL. */
+  github: string
   /** Google's name and picture, for placeholders and the fallback. */
   googleName: string | null
   googleAvatar: string | null
@@ -898,6 +914,8 @@ export interface TeamMember {
   personalEmail: string
   phone: string
   discord: string
+  /** GitHub username, without the URL. */
+  github: string
   links: { label: string; href: string }[]
   /** For an unlinked holder: which holder row, so a president can link it. */
   holderId: number | null
