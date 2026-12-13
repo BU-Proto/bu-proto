@@ -4,12 +4,11 @@
  * PixelHero); the letters' comings and goings are here.
  */
 
-/* Geist Pixel Square, made for Vercel by Andrés Briganti with Guido Ferreyra, under the SIL Open
-   Font License 1.1: see GeistPixel-OFL.txt beside it. Blocked briefly rather than swapped, so the name never shows in
-   another face and jumps. */
+/* KiwiSoda, by jeti: see KiwiSoda-NOTE.txt beside it. Blocked briefly rather than swapped, so the
+   name never shows in another face and jumps. */
 @font-face {
-  font-family: 'Geist Pixel Square';
-  src: url('../assets/fonts/GeistPixel-Square.woff2') format('woff2');
+  font-family: 'KiwiSoda';
+  src: url('../assets/fonts/KiwiSoda.woff2') format('woff2');
   font-display: block;
 }
 
@@ -277,12 +276,12 @@
 
 /*
  * The name, in the middle of the screen between the top bar and the room under it. The face is
- * drawn on squares of 38/1000 em; its size is rounded so a square is a whole number of CSS px, and
- * PixelHero sets the letters on whole pixels, so no square has a soft edge.
+ * drawn on squares of 1/16 em; its size is rounded to 16px steps so a square is a whole number of
+ * CSS px, and PixelHero sets the letters on whole pixels, so no square has a soft edge.
  */
 .copy {
   --title-size: clamp(76px, 14vw, 280px);
-  --title-size: calc(round(nearest, clamp(76px, 14vw, 280px) * 0.038, 1px) / 0.038);
+  --title-size: round(nearest, clamp(76px, 14vw, 280px), 16px);
   position: absolute;
   inset: 0 0 var(--under);
   display: grid;
@@ -304,7 +303,7 @@
 .title {
   display: grid;
   margin: 0;
-  font-family: 'Geist Pixel Square', var(--font-mono);
+  font-family: 'KiwiSoda', var(--font-mono);
   font-size: var(--title-size);
   font-weight: 400;
   letter-spacing: 0;
@@ -395,11 +394,12 @@
   translate: none;
 }
 
-/* Where the tile lands: one cap height square, a letter's gap after the name. */
+/* Where the tile lands: one cap height square, a letter's gap after the name. The face's cap height
+   is 10 of its squares; it doesn't say so in its metrics, so 1cap wouldn't find it. */
 .slot {
   display: inline-block;
-  width: 1cap;
-  height: 1cap;
+  width: 0.625em;
+  height: 0.625em;
   margin-left: 0.08em;
 }
 
@@ -422,7 +422,7 @@
 
   .copy {
     --title-size: clamp(64px, 26vw, 112px);
-    --title-size: calc(round(nearest, clamp(64px, 26vw, 112px) * 0.038, 1px) / 0.038);
+    --title-size: round(nearest, clamp(64px, 26vw, 112px), 16px);
     padding-top: 64px;
   }
 }

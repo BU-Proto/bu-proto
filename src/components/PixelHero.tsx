@@ -277,7 +277,7 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
     if (seed) sticky.style.setProperty('--seed', seed)
 
     /**
-     * The face is drawn on a grid of 38/1000 em, which the stylesheet sizes to whole CSS px. Each
+     * The face is drawn on a grid of 1/16 em, which the stylesheet sizes to whole CSS px. Each
      * line is moved the last fraction of a device pixel so its letters start on one and its
      * baseline lies on one, so every square of every letter has hard edges. It's moved in the
      * layout, not by a transform, so a browser that rounds text onto pixels itself still can.
