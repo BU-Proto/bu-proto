@@ -1,0 +1,104 @@
+/* Access → Discord: the bot's status and how to set it up. */
+
+.statusHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.statusHead h2 {
+  margin: 0;
+}
+
+.reason {
+  margin: 0;
+  max-width: 72ch;
+  color: var(--ink-soft);
+}
+
+.settings {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The setting's name, then what it's for; stacked on a phone. */
+.settings li {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 4px 16px;
+  font-size: 13px;
+}
+
+@media (max-width: 640px) {
+  .settings li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.inline {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+
+.steps {
+  display: grid;
+  gap: 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+/* Numbered by hand: a grid item has no list marker. */
+.steps > li {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding-left: 36px;
+  counter-increment: step;
+}
+
+.steps > li::before {
+  content: counter(step);
+  position: absolute;
+  top: -1px;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.steps h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.steps p {
+  margin: 0;
+  max-width: 72ch;
+  color: var(--ink-soft);
+}
+
+.perms {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ink-soft);
+}
+

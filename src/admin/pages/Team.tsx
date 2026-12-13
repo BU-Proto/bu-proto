@@ -4,10 +4,12 @@ import { ADMIN_LEVEL_LABELS, ROLE_TIER_LABELS } from '../../../shared/access'
 import type { TeamMember } from '../../../shared/api'
 import admin from '../admin.module.css'
 import { EmptyState } from '../components/bits'
+import { DiscordSyncButton, DiscordSyncReport } from '../components/DiscordSync'
 import { CopyIcon, DownloadIcon, SearchIcon } from '../components/icons'
 import { PageHeader } from '../components/PageHeader'
 import { initials } from '../lib/activity'
 import { useSession } from '../lib/session'
+import { useDiscordSync } from '../lib/discordSync'
 import { useToast } from '../lib/toast'
 import { useApi } from './people/useApi'
 import styles from './Team.module.css'
@@ -65,7 +67,7 @@ const COPIES = [
 const csvCell = (value: string) => (/[",\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value)
 
 function toCsv(members: readonly TeamMember[]): string {
-  const head = ['Name', 'Roles', 'Sign-in email', 'BU email', 'Personal email', 'Phone', 'Discord']
+  const head = ['Name', 'Roles', 'Sign-in email', 'BU email', 'Personal email', 'Phone', 'Discord', 'GitHub']
   const rows = members.map((member) => [
     member.name,
     member.roles.map((role) => role.title).join('; '),
@@ -74,6 +76,7 @@ function toCsv(members: readonly TeamMember[]): string {
     member.personalEmail,
     member.phone,
     member.discord,
+    member.github,
   ])
   return [head, ...rows].map((row) => row.map(csvCell).join(',')).join('\n')
 }
@@ -82,13 +85,14 @@ export function Component() {
   const { me } = useSession()
   const toast = useToast()
   const { data, error, loading } = useApi<{ items: TeamMember[] }>('/admin/team')
+  const sync = useDiscordSync()
   const [params, setParams] = useSearchParams()
   const [query, setQuery] = useState('')
   const members = useMemo(() => data?.items ?? [], [data])
   const active = FILTERS.find((filter) => filter.value === params.get('show')) ?? FILTERS[0]
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   const rows = members.filter(active.test).filter((member) => {
-    const text = [member.name, member.email, member.buEmail, member.personalEmail, member.discord, ...member.roles.map((role) => role.title)]
+    const text = [member.name, member.email, member.buEmail, member.personalEmail, member.discord, member.github, ...member.roles.map((role) => role.title)]
       .join(' ')
       .toLowerCase()
     return words.every((word) => text.includes(word))
@@ -154,9 +158,12 @@ export function Component() {
             <button type="button" className={admin.ghost} onClick={download} disabled={!data}>
               <DownloadIcon /> CSV
             </button>
+            <DiscordSyncButton sync={sync} className={admin.ghost} />
           </>
         }
       />
+
+      <DiscordSyncReport sync={sync} />
 
       {missing && (
         <p className={styles.nudge}>
@@ -220,6 +227,7 @@ export function Component() {
                   <th scope="col">Personal email</th>
                   <th scope="col">Phone</th>
                   <th scope="col">Discord</th>
+                  <th scope="col">GitHub</th>
                 </tr>
               </thead>
               <tbody>
@@ -266,6 +274,7 @@ export function Component() {
                     />
                     <Contact label="Phone" value={member.phone} href={member.phone ? `tel:${member.phone.replace(/[^\d+]/g, '')}` : undefined} />
                     <Contact label="Discord" value={member.discord} />
+                    <Contact label="GitHub" value={member.github} href={member.github ? `https://github.com/${member.github}` : undefined} />
                   </tr>
                 ))}
               </tbody>

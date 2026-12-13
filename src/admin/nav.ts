@@ -157,6 +157,7 @@ export const NAV: readonly NavGroup[] = [
         tabs: [
           { to: '/admin/admins', label: 'Who has access' },
           { to: '/admin/admins/claude', label: 'Claude', command: 'Connect Claude (MCP)' },
+          { to: '/admin/admins/discord', label: 'Discord', command: 'Discord bot' },
         ],
       },
     ],

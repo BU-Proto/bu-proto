@@ -50,10 +50,11 @@ export function discordSettings(env: Env): DiscordSettings {
 }
 
 /** Why the bot can't be used yet, or null when the token and the server are both set. */
-export function notConnectedReason(settings: Pick<DiscordSettings, 'token' | 'guildId'>): string | null {
+export function notConnectedReason(settings: Pick<DiscordSettings, 'token' | 'guildId'>, { pointer = true } = {}): string | null {
   const missing = [!settings.token && 'DISCORD_BOT_TOKEN', !settings.guildId && 'DISCORD_GUILD_ID'].filter(Boolean)
   if (!missing.length) return null
-  return `Discord isn’t connected yet: ${missing.join(' and ')} ${missing.length > 1 ? 'aren’t' : 'isn’t'} set. The steps are under Access, then Discord.`
+  // `pointer: false` for the setup page itself, which shouldn't send people to itself.
+  return `Discord isn’t connected yet: ${missing.join(' and ')} ${missing.length > 1 ? 'aren’t' : 'isn’t'} set.${pointer ? ' The steps are under Access, then Discord.' : ''}`
 }
 
 // ---- Discord's JSON, as far as we read it ------------------------------------------------------

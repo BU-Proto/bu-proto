@@ -48,6 +48,8 @@ export const adminRoutes: RouteObject[] = [
           },
           // MCP tokens: connect Claude (or any MCP client) to the portal. A tab of Access.
           { path: 'admins/claude', lazy: () => import('./pages/Claude') },
+          // The Proto Discord bot: whether it's connected, setting it up, Sync to Discord. A tab of Access.
+          { path: 'admins/discord', lazy: () => import('./pages/Discord') },
           {
             path: 'admins',
             lazy: {

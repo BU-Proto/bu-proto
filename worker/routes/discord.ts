@@ -48,7 +48,7 @@ app.get('/api/admin/discord/status', async (c) => {
   const status: DiscordStatus = {
     connected: false,
     guildName: null,
-    reason: notConnectedReason(settings),
+    reason: notConnectedReason(settings, { pointer: false }),
     configured: { botToken: !!settings.token, guildId: !!settings.guildId, appId: !!settings.appId, publicKey: !!settings.publicKey },
     inviteUrl: settings.appId ? inviteUrl(settings.appId, settings.guildId || undefined) : null,
     permissions: { value: BOT_PERMISSIONS_VALUE, names: BOT_PERMISSIONS.map((permission) => permission.label) },
