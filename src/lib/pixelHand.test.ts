@@ -4,8 +4,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { type Disc, frameOf, globePose, gridOf, type GlobeLayout, planStops, viewOf } from './pixelGlobe.ts'
-import { airOf, type Art, HAND_ART, HAND_TURN, handDots, handPose, paintHand, palmOf, specksOf, type HandScreen } from './pixelHand.ts'
-import { radialOrder } from './pixelHero.ts'
+import { type Art, HAND_ART, HAND_TURN, handLayout, handPose, paintHand, specksOf, type HandScreen } from './pixelHand.ts'
+import { hash3, radialOrder } from './pixelHero.ts'
 import { HOME_PLACE } from '../content/places.ts'
 
 /** Screens like the page's, with how far down the globe's room starts, under the top bar. */
@@ -28,7 +28,7 @@ function restOf(width: number, height: number, top: number): Disc {
 test('the globe leaves its rest for the palm without a jump, the copy gone before it moves', () => {
   for (const [w, h, top] of SCREENS) {
     const rest = restOf(w, h, top)
-    const palm = palmOf(w, h, top)
+    const palm = handLayout(w, h, top, 2).palm
     const first = handPose(h, rest, palm, 0)
     assert.deepEqual(first.disc, rest)
     assert.equal(first.keep, 1)
@@ -36,7 +36,8 @@ test('the globe leaves its rest for the palm without a jump, the copy gone befor
     assert.equal(first.light, 0)
     assert.equal(first.turn, 0)
     // The hand starts wholly under the screen's foot.
-    assert.ok(palm.cy + first.lift - HAND_ART.reach.top * palm.r >= h, `${w}x${h}: the hand shows before it comes up`)
+    const reach = (HAND_ART.ball.y - HAND_ART.hand.top) / HAND_ART.ball.r
+    assert.ok(palm.cy + first.lift - reach * palm.r >= h, `${w}x${h}: the hand shows before it comes up`)
     const last = handPose(h, rest, palm, 1)
     assert.ok(Math.abs(last.disc.cx - palm.cx) < 1e-9 && Math.abs(last.disc.cy - palm.cy) < 1e-9)
     assert.ok(Math.abs(last.disc.r - palm.r) < 1e-9)
@@ -65,20 +66,26 @@ test('the globe leaves its rest for the palm without a jump, the copy gone befor
   }
 })
 
-test('in the palm, the whole hand is on the screen under the bar, and the arm runs off it', () => {
-  const { width: aw, ball, reach } = HAND_ART
-  for (const [w, h, top] of [...SCREENS, [2560, 1080, 112], [3440, 1440, 112], [1024, 640, 96]] as const) {
-    const palm = palmOf(w, h, top)
-    const where = `${w}x${h}`
-    assert.ok(palm.cx - reach.left * palm.r >= 0, `${where}: the fingers are off the left edge`)
-    assert.ok(palm.cx + reach.right * palm.r <= w, `${where}: the thumb is off the right edge`)
-    assert.ok(palm.cy - reach.top * palm.r >= top, `${where}: the hand is under the bar`)
-    assert.ok(palm.cy + reach.bottom * palm.r <= h, `${where}: the hand is off the foot`)
-    // Where the picture cuts the arm off, its right edge, is off the screen, so the arm runs on out of sight.
-    assert.ok(palm.cx + (aw - ball.x) * (palm.r / ball.r) >= w, `${where}: the arm is cut off on the screen`)
-    // A globe that still reads, smaller than at its rest.
-    assert.ok(palm.r >= 48 && palm.r <= restOf(w, h, top).r, `${where}: the globe in the palm is ${palm.r}px`)
-  }
+test('the picture: whole dots, the whole hand on the screen under the bar, filling the height where it can', () => {
+  const { ball, hand, height: ah, pad } = HAND_ART
+  const frame = ah - pad
+  for (const [w, h, top] of [...SCREENS, [2560, 1080, 112], [3440, 1440, 112], [1024, 640, 96]] as const)
+    for (const dpr of [1, 2, 3]) {
+      const at = handLayout(w, h, top, dpr)
+      const where = `${w}x${h}@${dpr}`
+      assert.ok(Number.isInteger(at.px) && at.px >= 1, `${where}: a dot is ${at.px} device px`)
+      assert.equal(at.dot, at.px / dpr)
+      assert.ok(Number.isInteger(at.x) && Number.isInteger(at.y), `${where}: the picture is off the dots' grid`)
+      assert.ok((at.x + hand.left) * at.dot >= 0 && (at.x + hand.right) * at.dot <= w, `${where}: the hand runs off the side`)
+      assert.ok((at.y + hand.top) * at.dot >= top, `${where}: the hand is under the bar`)
+      assert.ok((at.y + hand.bottom) * at.dot <= h, `${where}: the hand runs off the foot`)
+      assert.ok(Math.abs(at.palm.cx - (at.x + ball.x) * at.dot) < 1e-9 && Math.abs(at.palm.cy - (at.y + ball.y) * at.dot) < 1e-9)
+      assert.ok(Math.abs(at.palm.r - ball.r * at.dot) < 1e-9)
+      // On a screen wider than tall, the reference fills its height, as it fills its own frame.
+      if (w >= h * 1.25) assert.ok(at.y * at.dot <= 0 && (at.y + frame) * at.dot >= h, `${where}: the picture is short of the screen's height`)
+      // A globe that still reads, no bigger than at its rest.
+      assert.ok(at.palm.r >= 36 && at.palm.r <= restOf(w, h, top).r, `${where}: the globe in the palm is ${at.palm.r}px`)
+    }
 })
 
 /** The cells a paint covers, as "col,row". */
@@ -144,16 +151,33 @@ test('specks orbit the globe, come out in turns, and go behind it', () => {
   assert.ok(fewest > 0 && fewest < most)
 })
 
-/** A plain picture: the hand everywhere, lit `light` (0 to 255), in front of the ball left of `front`. */
-function plainArt(light: number, front: number): Art {
+/** The 4 × 4 ordered dither, as the reference has it: the usual matrix, a row out of step. */
+const MATRIX = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5],
+]
+const rankAt = (x: number, y: number) => MATRIX[(y + 1) % 4]![x % 4]!
+
+/**
+ * A picture the size of the real one, traced from dots `on(x, y)` the way the real one is: each
+ * pixel's tone just over its dot's threshold where the dot is lit, just under it where it isn't.
+ * The hand fills the box `hand`; the air is everywhere else, the rows over the reference's frame
+ * included.
+ */
+function tracedArt(on: (x: number, y: number) => boolean, hand: { x0: number; y0: number; x1: number; y1: number }): Art {
   const { width, height } = HAND_ART
   const data = new Uint8ClampedArray(width * height * 4)
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
       const i = (y * width + x) * 4
-      data[i] = light
-      data[i + 1] = light
-      data[i + 2] = x < front ? 255 : 0
+      const edge = Math.floor(((rankAt(x, y) + 0.5) / 16) * 255)
+      const tone = on(x, y) ? edge + 1 : edge
+      const isHand = x >= hand.x0 && x < hand.x1 && y >= hand.y0 && y < hand.y1
+      data[i] = isHand ? tone : 0
+      data[i + 1] = isHand ? 0 : tone
+      data[i + 2] = isHand ? 255 : 0
       data[i + 3] = 255
     }
   return { width, height, data }
@@ -162,90 +186,84 @@ function plainArt(light: number, front: number): Art {
 const FROST = 0xffffffff
 const HARBOR = 0xff000000
 
-test("the hand's dots: lit or dark with its light, and on the globe only the fingers in front of it", () => {
-  // A 200 px screen in 2 px dots, the ball in the palm filling it: the picture covers all of it.
-  const palm = { cx: 100, cy: 100, r: 100 }
-  const cell = 10
-  const screen: HandScreen = { cols: 100, rows: 100, dot: 2, cell, palm, air: airOf(100, 100, 2, palm), hand: null }
-  const withArt = (base: HandScreen, light: number, front: number) => ({ ...base, hand: handDots(100, 100, 2, palm, plainArt(light, front)) })
-  const now = handPose(400, { cx: 300, cy: 300, r: 140 }, palm, 1)
-  const out = new Uint32Array(100 * 100)
-  const onGlobe = (col: number, row: number) => {
-    const x = (Math.floor(((col + 0.5) * 2) / cell) + 0.5) * cell - palm.cx
-    const y = (Math.floor(((row + 0.5) * 2) / cell) + 0.5) * cell - palm.cy
-    return x * x + y * y <= palm.r * palm.r
-  }
-  // The ball's middle is at x 240 in the picture, which is x 100 on this screen.
-  const front = HAND_ART.ball.x
+test("in the palm at full light, the picture's own dots come back, and none on the globe", () => {
+  const { width: aw, height: ah, pad, ball } = HAND_ART
+  // The screen a dot to a CSS px, the picture's frame at its corner, so a dot is the picture's own.
+  const layout = { px: 1, dot: 1, x: 0, y: 0, palm: { cx: ball.x, cy: ball.y, r: ball.r } }
+  const cell = 1
+  const cols = aw + 40
+  const rows = ah - pad + 40
+  const screen: HandScreen = { cols, rows, dot: 1, cell, layout }
+  const rest = { cx: 600, cy: 40, r: 60 }
+  const pose = (p: number) => handPose(rows, rest, layout.palm, p)
+  const onGlobe = (col: number, row: number, disc = layout.palm) =>
+    (col + 0.5 - disc.cx) ** 2 + (row + 0.5 - disc.cy) ** 2 <= disc.r * disc.r
+  const box = { x0: 120, y0: pad + 120, x1: 360, y1: pad + 230 }
+  const isHand = (col: number, row: number) => col >= box.x0 && col < box.x1 && row + pad >= box.y0 && row + pad < box.y1
+  const on = (x: number, y: number) => hash3(x, y, 9) < 0.45
+  const art = tracedArt(on, box)
+  const out = new Uint32Array(cols * rows)
 
-  // The hand's own tone, with no light in the air to show over it.
-  const still = { ...screen, air: new Float32Array(100 * 100) }
-  for (const light of [255, 0]) {
-    paintHand(out, withArt(still, light, front), now)
-    let frost = 0
-    let drawn = 0
-    for (let row = 0; row < 100; row++)
-      for (let col = 0; col < 100; col++) {
-        const x = (col + 0.5) * 2
-        if (Math.abs(x - 100) < 2) continue
-        const v = out[row * 100 + col]
-        const where = `light ${light}, dot ${col},${row}`
-        if (onGlobe(col, row) && x > 100) {
-          assert.equal(v, 0, `${where}: a finger behind the globe shows`)
-          continue
-        }
-        assert.ok(v === FROST || v === HARBOR, `${where}: the hand is ${v?.toString(16)}`)
-        drawn++
+  paintHand(out, screen, art, pose(1))
+  let frost = 0
+  for (let row = 0; row < rows; row++)
+    for (let col = 0; col < cols; col++) {
+      const v = out[row * cols + col]
+      const where = `dot ${col},${row}`
+      if (onGlobe(col, row)) {
+        assert.equal(v, 0, `${where}: drawn on the globe's face`)
+        continue
+      }
+      if (col >= aw || row >= ah - pad) {
         if (v === FROST) frost++
+        continue
       }
-    // Unlit, the hand is dark. Lit through, most of its dots are, but never all: the lattice shows.
-    if (light === 0) assert.equal(frost, 0)
-    else assert.ok(frost / drawn > 0.7 && frost / drawn < 0.9, `lit through, ${frost} of ${drawn} dots are lit`)
+      const want = on(col, row + pad)
+      if (isHand(col, row)) assert.equal(v, want ? FROST : HARBOR, `${where}: the hand's dot isn't the picture's`)
+      else assert.equal(v, want ? FROST : 0, `${where}: the air's dot isn't the picture's`)
+    }
+  // Past the picture, only a few stars.
+  const past = cols * rows - aw * (ah - pad)
+  assert.ok(frost > 0 && frost / past < 0.01, `past the picture, ${frost} of ${past} dots are lit`)
+
+  // Dimmer, fewer dots, and only ones lit at full light.
+  const full = out.slice()
+  paintHand(out, screen, art, { ...pose(1), light: 0.5 })
+  let dim = 0
+  let bright = 0
+  for (let k = 0; k < out.length; k++) {
+    if (full[k] === FROST) bright++
+    if (out[k] !== FROST) continue
+    dim++
+    const col = k % cols
+    const row = Math.floor(k / cols)
+    if (col < aw && row < ah - pad) assert.equal(full[k], FROST, `dot ${col},${row} is lit dim but not bright`)
   }
-  // The lit hand is an ordered lattice: no 4 × 4 block of it is solid.
-  paintHand(out, withArt(still, 255, 0), now)
-  for (let row = 0; row < 100; row += 4)
-    for (let col = 0; col < 100; col += 4) {
-      if (onGlobe(col, row) || onGlobe(col + 3, row + 3)) continue
-      let lit = 0
-      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) if (out[(row + j) * 100 + col + i] === FROST) lit++
-      assert.ok(lit < 16, `the block at ${col},${row} is solid`)
-    }
+  assert.ok(dim > 0 && dim < bright * 0.8, `${dim} dots lit dim, ${bright} bright`)
+  // Unlit, the hand is a dark shape and there's no light anywhere.
+  paintHand(out, screen, art, { ...pose(1), light: 0 })
+  assert.ok(!out.includes(FROST))
+  assert.ok(out.includes(HARBOR))
 
-  // With no picture, only the air: none on the globe, the glow thick round its rim up and to the
-  // left, and thin down and to the right, where the hand is.
-  paintHand(out, screen, now)
-  const rim = { open: 0, openLit: 0, hand: 0, handLit: 0 }
-  for (let row = 0; row < 100; row++)
-    for (let col = 0; col < 100; col++) {
-      const v = out[row * 100 + col]
-      const dx = (col + 0.5) * 2 - 100
-      const dy = (row + 0.5) * 2 - 100
-      if (onGlobe(col, row)) assert.equal(v, 0, `dot ${col},${row}: light on the globe's face`)
-      else if (Math.hypot(dx, dy) < 112) {
-        const open = dx < 0 && dy < 0
-        const hand = dx > 0 && dy > 0
-        if (open) rim.open++
-        if (hand) rim.hand++
-        if (v === FROST && open) rim.openLit++
-        if (v === FROST && hand) rim.handLit++
-      }
-    }
-  const open = rim.openLit / rim.open
-  const hand = rim.handLit / rim.hand
-  assert.ok(open > 0.5, `the open side's glow is ${open}`)
-  assert.ok(hand < open / 2, `the hand's side glows ${hand} to the open side's ${open}`)
+  // Coming up, the hand is still a whole number of dots short of its place: none of it above that.
+  const rising = pose(0.5)
+  const short = Math.round(rising.lift)
+  assert.ok(short >= 4 && short < 100, `the hand is ${short} dots short`)
+  paintHand(out, screen, art, { ...rising, light: 0 })
+  const first = box.y0 - pad + short
+  for (let row = 0; row < first; row++)
+    for (let col = 0; col < cols; col++) assert.notEqual(out[row * cols + col], HARBOR, `dot ${col},${row} is above the hand`)
+  assert.ok(out.subarray(first * cols, (first + 1) * cols).includes(HARBOR), 'the hand starts where it has come up to')
 
-  // Coming up, the hand is still a whole number of dots short of its place: nothing above it.
-  const rising = handPose(400, { cx: 300, cy: 300, r: 140 }, palm, 0.5)
-  const short = Math.round(rising.lift / 2)
-  assert.ok(short >= 4 && short < 50, `the hand is ${short} dots short`)
-  paintHand(out, withArt(still, 255, front), rising)
-  for (let row = 0; row < short; row++)
-    for (let col = 0; col < 100; col++) assert.equal(out[row * 100 + col], 0, `dot ${col},${row} is above the hand`)
-  assert.ok(out.subarray(short * 100, (short + 1) * 100).some((v) => v !== 0), 'the hand starts where it has come up to')
+  // With no picture yet, only stars, never on the globe.
+  paintHand(out, screen, null, pose(1))
+  for (let k = 0; k < out.length; k++) {
+    if (out[k] === 0) continue
+    assert.equal(out[k], FROST)
+    assert.ok(!onGlobe(k % cols, Math.floor(k / cols)), 'a star on the globe')
+  }
 
   // Before the hand comes up or the light, nothing.
-  paintHand(out, withArt(screen, 255, front), handPose(400, { cx: 300, cy: 300, r: 140 }, palm, 0))
+  paintHand(out, screen, art, pose(0))
   assert.ok(out.every((v) => v === 0))
 })

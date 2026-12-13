@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
-import handArt from '../assets/hand/hand.webp'
+import handArt from '../assets/hand/hand.png'
 import { GLOBE_COPY } from '../content/home'
 import { scrollPageTo } from '../lib/smoothScroll'
 import { reducedMotion } from '../lib/useInView'
@@ -25,13 +25,10 @@ import {
   type Trip,
 } from '../lib/pixelGlobe'
 import {
-  airOf,
-  DOT,
-  handDots,
   HAND_SCREENS,
+  handLayout,
   handPose,
   paintHand,
-  palmOf,
   specksOf,
   type Art,
   type HandPose,
@@ -310,9 +307,6 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
       handKey: '',
       /** Each of the globe's cells' turn to drain at the end, out from where it rests. */
       drainOrder: new Float32Array(0),
-      /** The hand's air and dots are being worked out in the page's idle time. */
-      preparing: 0,
-      gone: false,
     }
     // The hand is painted a dot to a pixel here, then drawn up onto the globe's canvas.
     const handLayer = document.createElement('canvas')
@@ -386,54 +380,22 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
       run.seamFills = fillsFor(seamInk, block)
       run.globeKey = run.seamKey = run.handKey = ''
       if (still || !handInk) return
-      // The hand's dots, a whole number of device px each, laid from the corner as the checkers are.
-      const dotPx = Math.max(1, Math.round(DOT * run.dpr))
-      const cols = Math.ceil(globe.width / dotPx)
-      const rows = Math.ceil(globe.height / dotPx)
-      const palm = palmOf(width, height, top)
-      // The air and the hand's dots are worked out once the story is under way, not on every resize.
-      run.hand = { cols, rows, dot: dotPx / run.dpr, cell, palm, air: new Float32Array(0), hand: null }
+      // The hand's dots, a whole number of device px each, laid from the corner as the reference's are.
+      const place = handLayout(width, height, top, run.dpr)
+      const cols = Math.ceil(globe.width / place.px)
+      const rows = Math.ceil(globe.height / place.px)
+      run.hand = { cols, rows, dot: place.dot, cell, layout: place }
       handLayer.width = cols
       handLayer.height = rows
       run.handImage = handInk.createImageData(cols, rows)
       run.handWords = new Uint32Array(run.handImage.data.buffer)
       run.drainOrder = radialOrder(run.grid.cols, run.grid.rows, { x: run.globe.rest.cx / cell, y: run.globe.rest.cy / cell }, DRAIN_SEED)
-      if (run.artAsked) prepare()
-    }
-
-    /** The light in the air round the palm, and the hand on the screen's dots: each a while to work out. */
-    const airFor = (screen: HandScreen) => {
-      if (screen.air.length === 0) screen.air = airOf(screen.cols, screen.rows, screen.dot, screen.palm)
-    }
-    const dotsFor = (screen: HandScreen) => {
-      if (run.art && !screen.hand) screen.hand = handDots(screen.cols, screen.rows, screen.dot, screen.palm, run.art)
-    }
-    /**
-     * Both worked out in the page's idle time, one to a slot, before the hand comes up, so its first
-     * frame doesn't wait on them. Drawing works out whichever is still missing itself.
-     */
-    const prepare = () => {
-      if (run.preparing || run.gone) return
-      const job = () => {
-        run.preparing = 0
-        const screen = run.hand
-        if (run.gone || !screen) return
-        if (screen.air.length === 0) airFor(screen)
-        else if (run.art && !screen.hand) dotsFor(screen)
-        else return
-        prepare()
-      }
-      run.preparing =
-        typeof window.requestIdleCallback === 'function'
-          ? window.requestIdleCallback(job, { timeout: 1000 })
-          : window.setTimeout(job, 60)
     }
 
     /** The hand's picture, read into memory once, a while before it's needed. Never under reduced motion. */
     const loadArt = () => {
       if (still || run.artAsked) return
       run.artAsked = true
-      prepare()
       const image = new Image()
       image.decoding = 'async'
       image.src = handArt
@@ -448,10 +410,9 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
           read.drawImage(image, 0, 0)
           run.art = { width: reader.width, height: reader.height, data: read.getImageData(0, 0, reader.width, reader.height).data }
           run.handKey = run.globeKey = ''
-          prepare()
           kick()
         })
-        // Without it the globe still comes down onto harbor, lit air round it: no hand.
+        // Without it the globe still comes down onto harbor, a few stars round it: no hand.
         .catch(() => undefined)
     }
 
@@ -555,16 +516,14 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
       const words = run.handWords
       if (!screen || !image || !words || !handInk) return
       if (h.meet <= 0 && h.light <= 0) return
-      airFor(screen)
-      dotsFor(screen)
       const { cx, cy, r } = h.disc
-      const key = `${h.meet}|${h.light}|${cx}|${cy}|${r}|${screen.hand ? 1 : 0}`
+      const key = `${h.meet}|${h.light}|${cx}|${cy}|${r}|${run.art ? 1 : 0}`
       if (key !== run.handKey) {
         run.handKey = key
-        paintHand(words, screen, h)
+        paintHand(words, screen, run.art, h)
         handInk.putImageData(image, 0, 0)
       }
-      const dotPx = Math.round(screen.dot * run.dpr)
+      const dotPx = screen.layout.px
       ink.imageSmoothingEnabled = false
       ink.drawImage(handLayer, 0, 0, screen.cols * dotPx, screen.rows * dotPx)
       if (h.light <= 0) return
@@ -584,7 +543,7 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
       if (!layout || !grid) return null
       const told = globePose(layout, progress, stops.length - 1)
       // Into the hand: the copy, the pins and the route go, and the globe comes down into the palm.
-      const h = hand > 0 && run.hand ? handPose(layout.height, layout.rest, run.hand.palm, hand) : null
+      const h = hand > 0 && run.hand ? handPose(layout.height, layout.rest, run.hand.layout.palm, hand) : null
       const now = h ? { ...told, disc: h.disc, copy: told.copy * h.keep, shown: told.shown.map((v) => v * h.keep) } : told
       sticky.style.setProperty('--fade', String(now.fade))
       sticky.style.setProperty('--copy', String(now.copy))
@@ -724,7 +683,6 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
     story.addEventListener('focusin', onFocus)
 
     return () => {
-      run.gone = true
       cancelAnimationFrame(run.frame)
       sizes.disconnect()
       sight.disconnect()
