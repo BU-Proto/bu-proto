@@ -4,6 +4,7 @@ import {
   type DiscordMember,
   type DiscordMessage,
   type DiscordRole,
+  SLASH_COMMANDS,
 } from '../../shared/discord.ts'
 import { ApiError } from './http.ts'
 
@@ -216,6 +217,8 @@ export interface DiscordClient {
   /** Give a member a role. `roles` saves a request when the caller has the list already. */
   addRole(userId: string, roleId: string, reason: string, roles?: readonly DiscordRole[]): Promise<void>
   removeRole(userId: string, roleId: string, reason: string): Promise<void>
+  /** Register /win and /github (SLASH_COMMANDS) in the Proto server, replacing its whole set. */
+  registerCommands(): Promise<string[]>
 }
 
 const defaultWait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
@@ -225,7 +228,7 @@ export function discordClient(env: Env, options: ClientOptions = {}): DiscordCli
   const settings = discordSettings(env)
   const reason = notConnectedReason(settings)
   if (reason) throw new ApiError(503, reason)
-  const { token, guildId } = settings
+  const { token, guildId, appId } = settings
   const doFetch = options.fetch ?? fetch
   const wait = options.wait ?? defaultWait
 
@@ -330,6 +333,13 @@ export function discordClient(env: Env, options: ClientOptions = {}): DiscordCli
       if (!role) throw new ApiError(404, 'There’s no such role in the Proto server.')
       if (role.managed) throw new ApiError(400, `${role.name} belongs to an integration, so it can’t be taken off anyone.`)
       await request('DELETE', `/guilds/${guildId}/members/${userId}/roles/${roleId}`, { reason })
+    },
+
+    async registerCommands() {
+      if (!appId) throw new ApiError(503, 'DISCORD_APP_ID isn’t set, so there’s no app to register the commands under.')
+      // A PUT replaces the server's whole set, so a command taken out of SLASH_COMMANDS goes too.
+      const saved = await request<{ name: string }[]>('PUT', `/applications/${appId}/guilds/${guildId}/commands`, { body: SLASH_COMMANDS })
+      return saved.map((command) => `/${command.name}`)
     },
   }
 }

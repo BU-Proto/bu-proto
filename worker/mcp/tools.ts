@@ -1225,6 +1225,15 @@ const SPECS: ToolSpec[] = [
     openWorld: true,
     run: (_args, api) => api.send('POST', '/api/admin/discord/sync'),
   },
+  {
+    name: 'register_discord_commands',
+    title: 'Register the slash commands',
+    description:
+      'Register the bot’s slash commands (/win and /github) in the Proto server, replacing its current set. Run once after the bot is invited, and again when the commands change. Presidents, owners and admins only.',
+    kind: 'write',
+    openWorld: true,
+    run: (_args, api) => api.send('POST', '/api/admin/discord/commands'),
+  },
 
   // Who has access (read only here)
   {

@@ -28,6 +28,7 @@ import type { AppEnv } from '../types'
 //   PUT/DELETE /api/admin/discord/members/:userId/roles/:roleId   give or take a role (admin)
 //   GET    /api/admin/discord/role-links, PUT /:roleId        which Discord role each portal role maps to (admin)
 //   POST   /api/admin/discord/sync                            give every mapped role's holders its Discord role (admin)
+//   POST   /api/admin/discord/commands                        register /win and /github in the server (admin)
 //
 // Who can do what is lib/access.ts (WRITE_GATES); reads are open to anyone signed in, like the rest
 // of the portal. Without the token or the server id, everything but status answers 503.
@@ -131,5 +132,7 @@ app.post('/api/admin/discord/sync', async (c) => {
   const client = discordClient(c.env)
   return c.json(await syncRolesToDiscord(c.env.DB, client, c.var.admin.email))
 })
+
+app.post('/api/admin/discord/commands', async (c) => c.json({ registered: await discordClient(c.env).registerCommands() }))
 
 export default app

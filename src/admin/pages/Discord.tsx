@@ -1,10 +1,13 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { BOT_PERMISSIONS, type DiscordStatus } from '../../../shared/api'
+import { api } from '../../lib/api'
 import ui from '../admin.module.css'
 import { DiscordSyncButton, DiscordSyncReport } from '../components/DiscordSync'
 import { ArrowOutIcon } from '../components/icons'
 import { PageHeader } from '../components/PageHeader'
 import { useDiscordSync } from '../lib/discordSync'
+import { messageFor, useAuthGuard } from '../lib/session'
 import { useToast } from '../lib/toast'
 import claude from './Claude.module.css'
 import styles from './Discord.module.css'
@@ -23,6 +26,30 @@ const SETTINGS: { key: keyof DiscordStatus['configured']; name: string; kind: st
   { key: 'appId', name: 'DISCORD_APP_ID', kind: 'Var', what: 'The app’s id, for the invite link and the slash commands.' },
   { key: 'publicKey', name: 'DISCORD_PUBLIC_KEY', kind: 'Secret', what: 'The app’s public key, to check slash commands come from Discord.' },
 ]
+
+/** Registers the slash commands with the Worker's own token, so nobody handles it by hand. */
+function RegisterCommands({ connected }: { connected: boolean }) {
+  const toast = useToast()
+  const guard = useAuthGuard()
+  const [busy, setBusy] = useState(false)
+  const register = async () => {
+    setBusy(true)
+    try {
+      const { registered } = await api<{ registered: string[] }>('/admin/discord/commands', { method: 'POST' })
+      toast(`Registered ${registered.join(' and ')} in the server`)
+    } catch (failure) {
+      if (guard(failure)) return
+      toast({ text: 'Couldn’t register the commands', detail: messageFor(failure), tone: 'error' })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <button type="button" className={`${ui.button} ${ui.small}`} onClick={register} disabled={!connected || busy}>
+      {busy ? 'Registering…' : 'Register slash commands'}
+    </button>
+  )
+}
 
 export function Component() {
   const toast = useToast()
@@ -196,8 +223,8 @@ export function Component() {
               <h3>Turn on the slash commands</h3>
               <p>Under General Information, paste this as the Interactions Endpoint URL and save. Discord checks it straight away, so the public key must be set first.</p>
               {snippet(endpoint, 'Endpoint URL')}
-              <p>Then register /win and /github in the Proto server, from a checkout of the repo:</p>
-              {snippet('DISCORD_APP_ID=… DISCORD_GUILD_ID=… DISCORD_BOT_TOKEN=… npm run discord:commands', 'Command')}
+              <p>Then register /win and /github in the Proto server. Run it again whenever the commands change.</p>
+              <RegisterCommands connected={!!status?.connected} />
             </li>
           </ol>
         </div>

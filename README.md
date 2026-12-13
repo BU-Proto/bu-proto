@@ -112,7 +112,7 @@ The Proto bot lives in the Proto Discord server with no process of its own. The 
 3. Secrets: `npx wrangler secret put DISCORD_BOT_TOKEN` and `npx wrangler secret put DISCORD_PUBLIC_KEY`. The ids aren't secret: put the server id (Developer Mode on, right-click the server, Copy Server ID) in `DISCORD_GUILD_ID` and the Application ID in `DISCORD_APP_ID`, under `vars` in `wrangler.jsonc`, and merge to main.
 4. **Invite the bot** with the link on Access → Discord (scope `bot applications.commands`, permissions View Channels, Send Messages, Read Message History, Add Reactions and Manage Roles, which is `268504128`). In Server Settings → Roles, drag the bot's role above every role it should hand out.
 5. Under General Information, set the **Interactions Endpoint URL** to `https://proto.boston/api/discord/interactions` and save (Discord checks it on the spot, so the public key must be deployed first).
-6. Register `/win` and `/github` in the server: `DISCORD_APP_ID=… DISCORD_GUILD_ID=… DISCORD_BOT_TOKEN=… npm run discord:commands` (Node 22.18+). Run it again whenever `SLASH_COMMANDS` in [`shared/discord.ts`](shared/discord.ts) changes.
+6. Register `/win` and `/github` in the server: **Access → Discord → Register slash commands** (it uses the Worker's own token), or from a checkout: `DISCORD_APP_ID=… DISCORD_GUILD_ID=… DISCORD_BOT_TOKEN=… npm run discord:commands` (Node 22.18+). Run it again whenever `SLASH_COMMANDS` in [`shared/discord.ts`](shared/discord.ts) changes.
 
 Locally the four keys go in `.dev.vars` (empty by default, so the portal shows the not-connected states). A token there acts on the real server it names.
 
