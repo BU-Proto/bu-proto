@@ -203,7 +203,7 @@ export function Join() {
 
   return (
     <div ref={revealRef} className={`${motion.reveal} ${styles.page}`}>
-      <title>{`${JOIN_PAGE.tab} · ${BRAND.name}`}</title>
+      <title>{`${JOIN_PAGE.tab} · ${BRAND.fullName}`}</title>
       {/* The site's own background ends at the page's top edge: it's the landing's dark ground from there. */}
       <span className={styles.groundEnd} data-ground-after="" aria-hidden="true" />
 

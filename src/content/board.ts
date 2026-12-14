@@ -17,24 +17,8 @@ export const BOARD_CONTACT = {
   linkedin: 'Follow Proto on LinkedIn',
 } as const
 
-const SEAT_COUNTS: Record<number, string> = { 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six' }
-
-/** Shown above the seats while any are open. */
-export const BOARD_FORMING = {
-  title: 'The first board is forming',
-  /**
-   * `open` is how many seats are still open, at least one; `leaders` is who's in the president
-   * roles, from the portal ("Andres and Jose", "co-presidents"), or null when nobody is yet.
-   */
-  text: (open: number, leaders: { names: string; title: string } | null) => {
-    const lead = leaders ? `${leaders.names} ${leaders.names.includes(' and ') ? 'are' : 'is'} in place as ${leaders.title}. ` : ''
-    return open === 1
-      ? `${lead}We’re now choosing the person for the last seat. If it fits what you already do, we’d like to hear from you.`
-      : `${lead}We’re now choosing the people for ${SEAT_COUNTS[open] ?? open} seats. If one fits what you already do, we’d like to hear from you.`
-  },
-  /** Read out in place of the title once every seat is filled. */
-  filledTitle: 'Who’s on the board',
-} as const
+/** Read out above the seats (screen readers only). */
+export const BOARD_HEADING = 'Who’s on the board'
 
 export const OPEN_SEAT = {
   status: 'Seat open',

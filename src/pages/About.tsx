@@ -26,7 +26,7 @@ export function About() {
 
   return (
     <div className={`${ui.page} ${styles.page}`}>
-      <title>{`${ABOUT_INTRO.tab} · ${BRAND.name}`}</title>
+      <title>{`${ABOUT_INTRO.tab} · ${BRAND.fullName}`}</title>
 
       <header className={styles.intro} data-ground-after="">
         <h1 className={styles.title} data-fog-clear>
@@ -107,7 +107,7 @@ export function About() {
           {WHO.title}
         </h2>
         <div className={styles.rowBody}>
-          <p className={styles.statement}>{WHO.text(lead, open.length > 0)}</p>
+          <p className={styles.statement}>{WHO.text(lead)}</p>
           {open.length > 0 && (
             <div className={styles.seats}>
               <h3 className={styles.seatsLead}>{WHO.openLead}</h3>

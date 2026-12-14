@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { CONTACT_EMAIL, EFFECTIVE_DATE, PRIVACY, TERMS, type Block, type LegalDoc, type Rich } from '../../src/content/legal'
+import { BRAND } from '../../src/content/site'
 import { escapeHtml } from '../lib/emailTemplate'
 import type { AppEnv } from '../types'
 
@@ -51,12 +52,25 @@ for (const [path, doc] of Object.entries(DOCS)) {
   app.get(path, async (c) => {
     // The app's own shell, so its scripts and styles load and take over as usual.
     const shell = await c.env.ASSETS.fetch(new URL('/', c.req.url))
-    const title = `${doc.intro.title} · Proto`
+    const title = `${doc.intro.title} · ${BRAND.fullName}`
     return new HTMLRewriter()
       .on('title', { element: (el) => void el.setInnerContent(title) })
       .on('meta[name="description"]', { element: (el) => void el.setAttribute('content', doc.intro.lede) })
       .on('#root', { element: (el) => void el.setInnerContent(render(doc), { html: true }) })
       .transform(shell)
+  })
+}
+
+// The portal is the same shell as every other page, so nothing in its HTML can ask to be left out
+// of search without saying the same for the whole site. This header does: a crawler that fetches
+// anything under /admin is told not to index it or follow its links. robots.txt leaves /admin
+// crawlable for that reason, since a blocked crawler never sees the header.
+for (const path of ['/admin', '/admin/*']) {
+  app.get(path, async (c) => {
+    const shell = await c.env.ASSETS.fetch(new URL('/', c.req.url))
+    const response = new Response(shell.body, shell)
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow')
+    return response
   })
 }
 

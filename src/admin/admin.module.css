@@ -300,7 +300,11 @@
     white-space: normal;
   }
 
+  /* Free to shrink, so a row of buttons wider than a phone wraps instead of widening the page. */
   .bar > .actions {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
     justify-content: flex-start;
   }
 }

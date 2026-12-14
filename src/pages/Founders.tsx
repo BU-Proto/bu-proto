@@ -24,7 +24,7 @@ export function Founders() {
 
   return (
     <header className={styles.hero}>
-      <title>{`${FOUNDERS_INTRO.title} · ${BRAND.name}`}</title>
+      <title>{`${FOUNDERS_INTRO.title} · ${BRAND.fullName}`}</title>
       {/* The site's own background ends here, at the field's top edge, so its drain into harbor runs
           behind the field and never shows below it. */}
       <span className={styles.groundEnd} data-ground-after="" aria-hidden="true" />

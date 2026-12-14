@@ -181,9 +181,10 @@ export const requireAdmin: MiddlewareHandler<AppEnv> = async (c, next) => {
 export const sameOrigin: MiddlewareHandler<AppEnv> = async (c, next) => {
   // Mail clients' one-click unsubscribe (RFC 8058) POSTs here with no Origin; it only needs the token.
   // Resend's webhook comes from Resend's servers; its signature is checked instead (routes/inbox.ts).
+  // Discord's slash commands come from Discord, signed with the app's key (routes/discordInteractions.ts).
   // MCP clients aren't browsers and send a bearer token, which no other site can attach; the MCP
   // route still refuses a browser Origin that isn't ours (routes/mcp.ts).
-  const exempt = c.req.path === '/api/unsubscribe' || c.req.path === '/api/inbound/resend' || c.req.path === '/api/mcp'
+  const exempt = ['/api/unsubscribe', '/api/inbound/resend', '/api/discord/interactions', '/api/mcp'].includes(c.req.path)
   if (!exempt && !['GET', 'HEAD', 'OPTIONS'].includes(c.req.method)) {
     const origin = c.req.header('Origin')
     if (origin !== new URL(c.req.url).origin) throw new ApiError(403, 'Cross-site request blocked.')

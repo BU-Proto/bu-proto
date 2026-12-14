@@ -68,7 +68,14 @@ const PRIVATE: readonly FieldSpec[] = [
     column: '',
     label: 'Discord',
     type: 'text',
-    hint: 'Your username.',
+    hint: 'Your username, exactly as Discord shows it. The Proto bot finds you by it.',
+  },
+  {
+    key: 'github',
+    column: '',
+    label: 'GitHub',
+    type: 'text',
+    hint: 'Your username, like octocat. Or send /github in the Proto Discord.',
   },
 ]
 
@@ -85,6 +92,7 @@ function toValues(profile: Profile): FormValues {
     personalEmail: profile.personalEmail,
     phone: profile.phone,
     discord: profile.discord,
+    github: profile.github,
   }
 }
 
@@ -102,6 +110,7 @@ function toBody(values: FormValues) {
     personalEmail: text('personalEmail'),
     phone: text('phone'),
     discord: text('discord'),
+    github: text('github'),
   }
 }
 

@@ -10,6 +10,8 @@ import asks from './routes/asks'
 import auth from './routes/auth'
 import content from './routes/content'
 import devpost from './routes/devpost'
+import discord from './routes/discord'
+import discordInteractions from './routes/discordInteractions'
 import email from './routes/email'
 import eventImport from './routes/eventImport'
 import inbox from './routes/inbox'
@@ -26,12 +28,12 @@ import uploads from './routes/uploads'
 import type { AppEnv } from './types'
 
 // The API behind the site. Static assets and the client router are served by Workers Assets;
-// only /api/*, /privacy and /terms reach this Worker (see run_worker_first in wrangler.jsonc).
+// only /api/*, /privacy, /terms and /admin reach this Worker (see run_worker_first in wrangler.jsonc).
 //
 // Every router below defines full paths under /api. Two rules hold for all of them:
 // - state-changing requests must come from this origin (sameOrigin), except the unsubscribe link,
-//   Resend's webhook and the MCP endpoint, which prove themselves another way (a token, a signature,
-//   a bearer token)
+//   Resend's webhook, Discord's slash commands and the MCP endpoint, which prove themselves another
+//   way (a token, a signature, a signature, a bearer token)
 // - everything under /api/admin needs a signed-in admin (requireAdmin sets c.var.admin)
 
 const app = new Hono<AppEnv>()
@@ -56,8 +58,10 @@ app.route('/', relationships) // /api/admin/people*, /api/admin/orgs* (the CRM: 
 app.route('/', pipeline) //     /api/admin/deals*
 app.route('/', activity) //     /api/admin/interactions*, /follow-ups*, /intros*, /events/:id/guests*
 app.route('/', today) //        /api/admin/today, /api/admin/queue*
+app.route('/', discord) //      /api/admin/discord/* (the Proto bot: channels, messages, members, roles, sync)
+app.route('/', discordInteractions) // /api/discord/interactions (the bot's slash commands, signed by Discord)
 app.route('/', team) //         /api/board, /api/admin/team, /api/admin/profile*, /api/admin/roles/:id/holders*
-app.route('/', pages) //        /privacy, /terms rendered for crawlers
+app.route('/', pages) //        /privacy, /terms rendered for crawlers; /admin kept out of search
 // /api/mcp (the portal as an MCP server, bearer token) and /api/admin/mcp-tokens. Its tools call
 // the routes above in-process, through this same app, as the token's teammate.
 app.route('/', mcpRoutes(async (request, env, ctx) => app.fetch(request, env, ctx)))

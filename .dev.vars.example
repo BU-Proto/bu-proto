@@ -18,3 +18,11 @@ ANTHROPIC_API_KEY=
 # Cloudflare Turnstile secret for the public forms. Leave empty: `vite dev` then uses Cloudflare's
 # always-pass test secret. Production reads it from the Worker secret (see README).
 TURNSTILE_SECRET_KEY=
+
+# The Proto Discord bot (see README, Setting up the Discord bot). Leave these empty locally: the portal's
+# Discord pages then show "Discord isn't connected yet". With a real token, the local portal acts on the
+# real server, so use a test server's id here if you try it. The ids override wrangler.jsonc's vars.
+DISCORD_BOT_TOKEN=
+DISCORD_PUBLIC_KEY=
+DISCORD_GUILD_ID=
+DISCORD_APP_ID=

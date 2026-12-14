@@ -22,37 +22,11 @@
   color: var(--ink);
 }
 
-/* While seats are open: what's happening, above the seats. */
+/* The members, then any open seats. */
 .board {
   display: grid;
   gap: clamp(28px, 5vh, 44px);
   padding-top: clamp(16px, 4vh, 40px);
-}
-
-.lead {
-  display: grid;
-  gap: 14px;
-  text-shadow: var(--on-field-shadow);
-}
-
-.leadTitle {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: calc(clamp(34px, 4.6vw, 60px) * var(--display-scale));
-  font-size: round(nearest, calc(clamp(34px, 4.6vw, 60px) * var(--display-scale)), var(--display-step));
-  font-synthesis: none;
-  font-weight: 400;
-  letter-spacing: 0;
-  line-height: var(--display-leading);
-  text-wrap: balance;
-}
-
-.leadText {
-  max-width: 46ch;
-  margin: 0;
-  font-size: 17px;
-  line-height: 1.55;
-  text-wrap: pretty;
 }
 
 .grid {
