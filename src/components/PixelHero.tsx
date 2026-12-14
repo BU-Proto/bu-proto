@@ -45,6 +45,7 @@ import {
   compose,
   DRIFT_FPS,
   driftAt,
+  grainOf,
   HARBOR,
   HUES,
   pose,
@@ -57,6 +58,7 @@ import {
   type Scene,
   type Sky,
 } from '../lib/pixelHero'
+import { markOf, SKY_GLYPHS } from '../lib/skyGlyphs'
 import { SampleTag } from './SampleTag'
 import styles from './PixelHero.module.css'
 
@@ -115,6 +117,52 @@ function fillsFor(context: CanvasRenderingContext2D, block: number) {
     return context.createPattern(tile, 'repeat') ?? base
   }
   return HUES.flatMap(({ light, deep }) => [light, checker(light, deep), deep, checker(deep, HARBOR), HARBOR])
+}
+
+/** The face the sky is typed in, and a glyph's size against its square. */
+const GLYPH_FONT = "500 12px 'JetBrains Mono'"
+const GLYPH_SIZE = 1.4
+
+/** The sky's glyphs in each hue's light and deep, drawn once at a square's size in device px. */
+type GlyphSheet = { image: HTMLCanvasElement; side: number; grain: number }
+
+function glyphSheet(grain: number, dpr: number): GlyphSheet {
+  const side = Math.max(1, Math.round(grain * dpr))
+  const image = document.createElement('canvas')
+  image.width = side * SKY_GLYPHS.length
+  image.height = side * HUES.length * 2
+  const ink = image.getContext('2d')
+  if (ink) {
+    ink.font = `500 ${grain * GLYPH_SIZE * dpr}px 'JetBrains Mono', ui-monospace, monospace`
+    ink.textAlign = 'center'
+    ink.textBaseline = 'middle'
+    HUES.flatMap(({ light, deep }) => [light, deep]).forEach((colour, row) => {
+      ink.fillStyle = colour
+      ;[...SKY_GLYPHS].forEach((glyph, col) => ink.fillText(glyph, (col + 0.5) * side, (row + 0.5) * side))
+    })
+  }
+  return { image, side, grain }
+}
+
+/** Types each square as its glyph, stretched over the square as the tile flies and grows. */
+function typeOut(context: CanvasRenderingContext2D, paint: Paint, sheet: GlyphSheet, dpr: number) {
+  const { image, side, grain } = sheet
+  const px = (v: number) => Math.round(v * dpr)
+  for (const [index, list] of paint) {
+    const hue = Math.floor(index / 5)
+    const tone = index % 5
+    for (let i = 0; i < list.length; i += 4) {
+      const x = list[i]!
+      const y = list[i + 1]!
+      const mark = markOf(hue, tone, Math.round(x / grain), Math.round(y / grain))
+      if (!mark) continue
+      const X = px(x)
+      const Y = px(y)
+      const w = px(x + list[i + 2]!) - X
+      const h = px(y + list[i + 3]!) - Y
+      context.drawImage(image, mark.glyph * side, mark.colour * side, side, side, X, Y, w, h)
+    }
+  }
 }
 
 /** Fills each list of rects, every edge on a device pixel, one path per fill. */
@@ -211,8 +259,9 @@ function seedImage() {
 }
 
 /**
- * The landing's opening. A sky in the field's colours fills the first screen, with a window of
- * harbor around the name, its clouds drifting a cell at a time. Scrolling
+ * The landing's opening. A sky in the field's colours, typed in characters (lib/skyGlyphs), fills
+ * the first screen, with a window of harbor around the name, its clouds drifting a cell at a time.
+ * Scrolling
  * holds the screen while the name's letters lift away and the sky drains from its far corners, in
  * hard steps, into a tile hidden in the window behind the name; the tile closes in from its edge
  * until it's whole. Then "Proto" comes back a letter at a time, and the tile flies on an arc into
@@ -277,7 +326,9 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
       sky: { cells: [], camo: [] } as Sky,
       /** Bumped whenever the sky is redrawn from the noise, so the frame's key changes with it. */
       skyVersion: 0,
-      fills: [] as (string | CanvasPattern)[],
+      /** The sky's glyphs, drawn at its squares' size, and that size in CSS px. */
+      sheet: null as GlyphSheet | null,
+      grain: 0,
       dpr: 1,
       width: 0,
       height: 0,
@@ -323,37 +374,6 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
 
     const seed = seedImage()
     if (seed) sticky.style.setProperty('--seed', seed)
-
-    /**
-     * The stylesheet sizes the face so one of its squares is --title-px, a whole number of the
-     * sky's squares or a whole part of one. Each line is moved the last fraction of a square so its
-     * letters start on a line of the sky's grid and its baseline lies on one, so every square of
-     * every letter is one of the sky's, or part of one, with hard edges. It's moved in the layout,
-     * not by a transform, so a browser that rounds text onto pixels itself still can.
-     */
-    const snapLetters = () => {
-      const lines = [...title.children] as HTMLElement[]
-      for (const line of lines) line.style.left = line.style.top = ''
-      const step = Number.parseFloat(getComputedStyle(title).getPropertyValue('--title-px')) || 1 / run.dpr
-      const sky = canvas.getBoundingClientRect()
-      // How far v is from the nearest line of the grid, which starts at the sky's corner.
-      const onGrid = (v: number, from: number) => Math.round((v - from) / step) * step - (v - from)
-      // The baseline, read off an empty box sitting on it in the second line, whose letters never
-      // move off their places; both lines share it.
-      const steady = lines.at(-1)
-      if (!steady) return
-      const probe = document.createElement('span')
-      probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline'
-      steady.append(probe)
-      const dy = onGrid(probe.getBoundingClientRect().top, sky.top)
-      probe.remove()
-      for (const line of lines) {
-        const first = line.querySelector(`.${styles.word}`)
-        if (!first) continue
-        line.style.left = `${onGrid(first.getBoundingClientRect().left, sky.left)}px`
-        line.style.top = `${dy}px`
-      }
-    }
 
     /** The globe's screen: its grid, where it starts and rests, its fills, the chips' sizes, the seam. */
     const measureGlobe = () => {
@@ -433,13 +453,19 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
         .catch(() => undefined)
     }
 
+    /** The sky's glyphs, drawn again at the squares' size; the next frame draws with them. */
+    const drawSheet = () => {
+      if (!run.grain) return
+      run.sheet = glyphSheet(run.grain, run.dpr)
+      run.key = ''
+    }
+
     const measure = () => {
       run.width = canvas.clientWidth
       run.height = canvas.clientHeight
       if (!run.width || !run.height) return
       const cell = Number.parseFloat(getComputedStyle(track).getPropertyValue('--cell')) || CELL
       run.dpr = window.devicePixelRatio || 1
-      snapLetters()
       canvas.width = Math.round(run.width * run.dpr)
       canvas.height = Math.round(run.height * run.dpr)
       const box = canvas.getBoundingClientRect()
@@ -472,8 +498,8 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
       })
       run.sky = skyAt(run.scene, still ? 0 : driftAt(run.width, performance.now() - mounted))
       run.skyVersion++
-      run.fills = fillsFor(context, Math.max(1, Math.round((cell / 10) * run.dpr)))
-      run.key = ''
+      run.grain = grainOf(cell)
+      drawSheet()
       measureGlobe()
     }
 
@@ -518,8 +544,7 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
             break
           }
         }
-        for (let other = clash(box), n = 0; other && n < taken.length; other = clash(box), n++)
-          box = { ...box, y: other.y + other.h + 4 }
+        for (let other = clash(box), n = 0; other && n < taken.length; other = clash(box), n++) box = { ...box, y: other.y + other.h + 4 }
         taken.push(box)
         const { x, y } = box
         const grow = 0.6 + 0.4 * (1 - (1 - shown) ** 3)
@@ -653,8 +678,10 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
         run.key = next
         const { sky: skyPaint, tile } = compose(run.scene, run.sky, { ...at, box }, turn)
         context.clearRect(0, 0, canvas.width, canvas.height)
-        fill(context, skyPaint, run.fills, run.dpr)
-        fill(context, tile, run.fills, run.dpr)
+        if (run.sheet) {
+          typeOut(context, skyPaint, run.sheet, run.dpr)
+          typeOut(context, tile, run.sheet, run.dpr)
+        }
       }
       if (run.seamVisible) drawSeam()
       sticky.style.setProperty('--out', String(at.out))
@@ -678,11 +705,19 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
     sizes.observe(sticky)
     sizes.observe(title)
     sizes.observe(story)
-    // The pixel face changes the name's size when it arrives, and the copy's face its height.
+    // The name's face changes its size when it arrives, and the copy's face its height.
     void document.fonts?.ready.then(() => {
       measure()
       kick()
     })
+    // The sky's glyphs are drawn on a canvas, which doesn't ask for a face: ask, and draw them again.
+    void document.fonts
+      ?.load(GLYPH_FONT, SKY_GLYPHS)
+      .then(() => {
+        drawSheet()
+        kick()
+      })
+      .catch(() => undefined)
     const sight = new IntersectionObserver((entries) => {
       for (const entry of entries) {
         if (entry.target === seam) run.seamVisible = entry.isIntersecting

@@ -37,19 +37,18 @@ import {
 function layoutFor(width: number, height: number): Layout {
   const phone = width < 810
   const cell = phone ? 16 : CELL
-  // Jersey 10's squares are 75/1400 em, sized to the sky's: one square on a desktop, half on a phone.
-  const square = phone ? 4 : CELL / 2
-  const font = (square * 1400) / 75
-  // "Proto" is 37 of its squares, ten high; the second line adds a square's gap and the slot, ten
-  // squares a side. Each line in the middle across; the window is carved round the first's letters,
-  // cap top to baseline, as PixelHero measures them.
-  const lineW = square * (37 + 1 + 10)
+  // "Proto" in Inter Light, tracked in, is 2.27 em across and 0.727 em from baseline to cap; the
+  // second line adds a gap of 0.075 em and the slot, a cap a side. Each line in the middle across;
+  // the window is carved round the first's letters, cap top to baseline, as PixelHero measures them.
+  const font = phone ? 66 : 151
+  const nameW = font * 2.27
+  const cap = font * 0.727
+  const lineW = nameW + font * 0.075 + cap
   const lineH = font * 1.12
   const pad = phone ? 64 : 72
   const top = pad + (height - pad - 104 - lineH) / 2
-  const cap = square * 10
   const capTop = top + (lineH - cap) / 2
-  const title = { x: (width - square * 37) / 2, y: capTop, w: square * 37, h: cap }
+  const title = { x: (width - nameW) / 2, y: capTop, w: nameW, h: cap }
   const slot = { x: (width + lineW) / 2 - cap, y: capTop, size: cap }
   return { width, height, cell, title, slot }
 }

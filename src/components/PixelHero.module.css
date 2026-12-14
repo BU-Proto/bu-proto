@@ -4,21 +4,11 @@
  * PixelHero); the letters' comings and goings are here.
  */
 
-/* Jersey 10, by Sarah Cadigan-Fried (The Soft Type Project), under the SIL Open Font License 1.1:
-   see Jersey10-OFL.txt beside it. Cut down to printable ASCII. Blocked briefly rather than swapped,
-   so the name never shows in another face and jumps. */
-@font-face {
-  font-family: 'Jersey 10';
-  src: url('../assets/fonts/Jersey10.woff2') format('woff2');
-  font-display: block;
-}
-
 .stage {
   /* CSS px per sky cell, read by PixelHero: the tile is 14 of them a side. */
   --cell: 22;
-  /* CSS px per pixel of the name's face: one of the sky's squares (half a cell), so the name is
-     drawn in the sky's own squares. Read by PixelHero, which sets the letters on them. */
-  --title-px: 11;
+  /* The name's size: its cap height is ten of the sky's squares, the slot the tile lands in. */
+  --title-size: 151px;
   /* CSS px per cell of the globe the tile grows into: finer, so a small globe still reads. */
   --globe-cell: 12;
   /* Screens of scroll held for the opening, the globe's story and the hand; PixelHero sets all three. */
@@ -279,13 +269,8 @@
   image-rendering: pixelated;
 }
 
-/*
- * The name, in the middle of the screen between the top bar and the room under it. The face is
- * drawn on squares of 75/1400 em, so it's sized for a square to be --title-px, and PixelHero sets
- * the letters on the sky's grid: every square of every letter is one of the sky's, or part of one.
- */
+/* The name, in the middle of the screen between the top bar and the room under it. */
 .copy {
-  --title-size: calc(var(--title-px) * 1px * 1400 / 75);
   position: absolute;
   inset: 0 0 var(--under);
   display: grid;
@@ -307,17 +292,16 @@
 .title {
   display: grid;
   margin: 0;
-  font-family: 'Jersey 10', var(--font-mono);
+  font-family: var(--font-ui);
   font-size: var(--title-size);
-  font-weight: 400;
-  letter-spacing: 0;
+  font-weight: 300;
+  letter-spacing: -0.04em;
   line-height: 1.12;
   white-space: nowrap;
 }
 
 .before,
 .after {
-  /* PixelHero moves each by a fraction of a pixel, to set its letters on whole pixels. */
   position: relative;
   grid-area: 1 / 1;
   align-self: center;
@@ -398,21 +382,20 @@
   translate: none;
 }
 
-/* Where the tile lands: one cap height square (ten of the face's squares), two squares after the
-   name: the last letter's own one and one more. */
+/* Where the tile lands: a cap height square, a sky square's width after the name. */
 .slot {
   display: inline-block;
   width: 1cap;
   height: 1cap;
-  margin-left: calc(var(--title-px) * 1px);
+  margin-left: 0.075em;
 }
 
 /* A phone: finer cells, so the tile isn't most of the screen's width, and the name as wide as fits. */
 @media (max-width: 809.98px) {
   .stage {
     --cell: 16;
-    /* Half a square: a whole one would make the name wider than the screen. */
-    --title-px: 4;
+    /* A cap height of six of the sky's squares, so the name and its slot sit well inside the screen. */
+    --title-size: 66px;
     --globe-cell: 10;
   }
 
