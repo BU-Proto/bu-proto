@@ -25,8 +25,7 @@
      in the other, both gone well before the text. Every sheet has the same light. */
   background:
     radial-gradient(60% 50% at 0% 0%, rgb(var(--sky-deep-rgb) / 0.16), transparent 70%),
-    radial-gradient(50% 44% at 100% 0%, rgb(var(--rose-deep-rgb) / 0.12), transparent 70%),
-    rgb(var(--navy-rgb) / 0.9);
+    radial-gradient(50% 44% at 100% 0%, rgb(var(--rose-deep-rgb) / 0.12), transparent 70%), rgb(var(--navy-rgb) / 0.9);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   box-shadow: var(--slab-shadow);
@@ -37,8 +36,7 @@
   composes: panel;
   background:
     radial-gradient(60% 50% at 0% 0%, rgb(var(--sky-deep-rgb) / 0.16), transparent 70%),
-    radial-gradient(50% 44% at 100% 0%, rgb(var(--rose-deep-rgb) / 0.12), transparent 70%),
-    var(--navy);
+    radial-gradient(50% 44% at 100% 0%, rgb(var(--rose-deep-rgb) / 0.12), transparent 70%), var(--navy);
 }
 
 .inset {
@@ -193,13 +191,15 @@
   pointer-events: none;
 }
 
-
 .introTitle {
   margin: 0;
-  font-size: clamp(42px, 6.4vw, 84px);
-  font-weight: 300;
-  letter-spacing: -0.035em;
-  line-height: 0.98;
+  font-family: var(--font-display);
+  font-size: calc(clamp(42px, 6.4vw, 84px) * var(--display-scale));
+  font-size: round(nearest, calc(clamp(42px, 6.4vw, 84px) * var(--display-scale)), var(--display-step));
+  font-synthesis: none;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: var(--display-leading);
   text-wrap: balance;
   text-shadow: 0 2px 30px rgb(var(--harbor-rgb) / 0.4);
 }
@@ -213,4 +213,3 @@
   text-wrap: pretty;
   text-shadow: var(--on-field-shadow);
 }
-

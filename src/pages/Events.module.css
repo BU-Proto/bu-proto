@@ -59,8 +59,7 @@
   /* The sheet lit from its far corner in the night's colour, the light the photo fades into. */
   background:
     radial-gradient(70% 80% at 100% 0%, rgb(var(--hue-deep-rgb) / 0.26), transparent 70%),
-    radial-gradient(60% 70% at 70% 100%, rgb(var(--rose-deep-rgb) / 0.12), transparent 70%),
-    var(--navy);
+    radial-gradient(60% 70% at 70% 100%, rgb(var(--rose-deep-rgb) / 0.12), transparent 70%), var(--navy);
   box-shadow: var(--slab-shadow);
 }
 
@@ -91,7 +90,9 @@
   margin: 0;
   color: rgb(var(--frost-rgb) / 0.86);
   font-size: 11.5px;
-  text-shadow: 0 1px 3px rgb(var(--harbor-rgb) / 0.9), 0 0 14px rgb(var(--harbor-rgb) / 0.7);
+  text-shadow:
+    0 1px 3px rgb(var(--harbor-rgb) / 0.9),
+    0 0 14px rgb(var(--harbor-rgb) / 0.7);
 }
 
 .credit a {
@@ -186,10 +187,13 @@
 
 .emptyTitle {
   margin: 0;
-  font-size: clamp(30px, 3.4vw, 44px);
-  font-weight: 300;
-  letter-spacing: -0.03em;
-  line-height: 1.05;
+  font-family: var(--font-display);
+  font-size: calc(clamp(30px, 3.4vw, 44px) * var(--display-scale));
+  font-size: round(nearest, calc(clamp(30px, 3.4vw, 44px) * var(--display-scale)), var(--display-step));
+  font-synthesis: none;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: var(--display-leading-loose);
   text-wrap: balance;
 }
 

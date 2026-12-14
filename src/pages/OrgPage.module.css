@@ -60,10 +60,13 @@
 
 .name {
   margin: 0;
-  font-size: clamp(46px, 6.4vw, 88px);
-  font-weight: 500;
-  letter-spacing: -0.045em;
-  line-height: 0.96;
+  font-family: var(--font-display);
+  font-size: calc(clamp(46px, 6.4vw, 88px) * var(--display-scale));
+  font-size: round(nearest, calc(clamp(46px, 6.4vw, 88px) * var(--display-scale)), var(--display-step));
+  font-synthesis: none;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: var(--display-leading);
 }
 
 .lede {
@@ -567,9 +570,7 @@
   border-width: 1px 0 1px 1px;
   border-top-left-radius: 18px;
   /* The field's light on each tread, a little stronger with every step up. */
-  background:
-    linear-gradient(to bottom, rgb(var(--hue-deep-rgb) / calc(0.07 + var(--step) * 0.04)), transparent 150px),
-    var(--navy);
+  background: linear-gradient(to bottom, rgb(var(--hue-deep-rgb) / calc(0.07 + var(--step) * 0.04)), transparent 150px), var(--navy);
   box-shadow: inset 0 1px 0 rgb(var(--frost-rgb) / 0.08);
 }
 

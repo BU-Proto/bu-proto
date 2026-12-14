@@ -17,10 +17,13 @@
 
 .subtitle {
   margin: 0;
-  font-size: clamp(28px, 3.2vw, 42px);
-  font-weight: 300;
-  letter-spacing: -0.03em;
-  line-height: 1.08;
+  font-family: var(--font-display);
+  font-size: calc(clamp(28px, 3.2vw, 42px) * var(--display-scale));
+  font-size: round(nearest, calc(clamp(28px, 3.2vw, 42px) * var(--display-scale)), var(--display-step));
+  font-synthesis: none;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: var(--display-leading-loose);
   text-wrap: balance;
 }
 
@@ -88,8 +91,7 @@
   background:
     radial-gradient(circle calc(var(--notch) + 1px) at 100% 0, var(--slab-edge) 99%, transparent),
     radial-gradient(circle calc(var(--notch) + 1px) at 100% 100%, var(--slab-edge) 99%, transparent),
-    radial-gradient(60% 60% at 0% 0%, rgb(var(--sky-deep-rgb) / 0.18), transparent 70%),
-    var(--navy);
+    radial-gradient(60% 60% at 0% 0%, rgb(var(--sky-deep-rgb) / 0.18), transparent 70%), var(--navy);
   -webkit-mask-image:
     radial-gradient(circle var(--notch) at 100% 0, transparent 97%, #000),
     radial-gradient(circle var(--notch) at 100% 100%, transparent 97%, #000);
@@ -115,8 +117,7 @@
   background:
     radial-gradient(circle calc(var(--notch) + 1px) at 0 0, var(--slab-edge) 99%, transparent),
     radial-gradient(circle calc(var(--notch) + 1px) at 0 100%, var(--slab-edge) 99%, transparent),
-    radial-gradient(90% 60% at 100% 0%, rgb(var(--rose-deep-rgb) / 0.14), transparent 70%),
-    var(--navy);
+    radial-gradient(90% 60% at 100% 0%, rgb(var(--rose-deep-rgb) / 0.14), transparent 70%), var(--navy);
   -webkit-mask-image:
     radial-gradient(circle var(--notch) at 0 0, transparent 97%, #000),
     radial-gradient(circle var(--notch) at 0 100%, transparent 97%, #000);
@@ -168,8 +169,7 @@
   bottom: calc(var(--notch) + 8px);
   left: -2px;
   width: 4px;
-  background: radial-gradient(circle, rgb(var(--harbor-rgb) / 0.9) 1.4px, transparent 1.9px) center top / 4px 10px
-    repeat-y;
+  background: radial-gradient(circle, rgb(var(--harbor-rgb) / 0.9) 1.4px, transparent 1.9px) center top / 4px 10px repeat-y;
 }
 
 /* Where from and where to, with the line between them in the field's characters and colours. */

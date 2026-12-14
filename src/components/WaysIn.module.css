@@ -46,10 +46,17 @@
 .line {
   margin: 0;
   /* The landing's title size, and never so big that an ending won't fit one line of the column. */
-  font-size: calc(min(var(--title-size, clamp(44px, 5.4vw, 120px)), var(--maxw) / 15) * var(--fit, 1));
-  font-weight: 300;
-  letter-spacing: -0.04em;
-  line-height: 1.02;
+  font-family: var(--font-display);
+  font-size: calc(min(var(--title-size, clamp(44px, 5.4vw, 120px)), var(--maxw) / 15) * var(--fit, 1) * var(--display-scale));
+  font-size: round(
+    nearest,
+    calc(min(var(--title-size, clamp(44px, 5.4vw, 120px)), var(--maxw) / 15) * var(--fit, 1) * var(--display-scale)),
+    var(--display-step)
+  );
+  font-synthesis: none;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: var(--display-leading);
 }
 
 .lead {
@@ -58,7 +65,7 @@
 
 .ending {
   display: block;
-  min-height: 1.02em;
+  min-height: calc(var(--display-leading) * 1em);
   color: var(--hue);
   transition: color 0.6s ease;
 }
@@ -130,7 +137,7 @@
 .number {
   flex: none;
   width: 2.4em;
-  padding-top: calc(var(--name-size) * 0.1);
+  padding-top: calc(var(--name-size) * 0.16);
   color: var(--hue);
   font-size: clamp(13px, 0.75vw, 17px);
   font-variant-numeric: tabular-nums;
@@ -138,10 +145,13 @@
 
 .name {
   color: rgb(var(--frost-rgb) / 0.34);
-  font-size: var(--name-size);
-  font-weight: 300;
-  letter-spacing: -0.045em;
-  line-height: 0.9;
+  font-family: var(--font-display);
+  font-size: calc(var(--name-size) * var(--display-scale));
+  font-size: round(nearest, calc(var(--name-size) * var(--display-scale)), var(--display-step));
+  font-synthesis: none;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: var(--display-leading);
   transition:
     color 0.5s ease,
     opacity 0.35s ease 0.35s;
@@ -399,7 +409,7 @@
 
 @media (max-width: 560px) {
   .ending {
-    min-height: 2.04em;
+    min-height: calc(var(--display-leading) * 2em);
   }
 }
 

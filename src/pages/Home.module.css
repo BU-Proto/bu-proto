@@ -41,7 +41,6 @@
   line-height: 0.98;
 }
 
-
 /* ---- Harbor --------------------------------------------------------------------------------- */
 
 /* Plain harbor, the field's own base colour, so where the field drains away nothing changes. */
@@ -244,8 +243,12 @@
   opacity: 0.3;
   -webkit-mask-image: var(--texture-mask), linear-gradient(transparent, #000 var(--fade));
   mask-image: var(--texture-mask), linear-gradient(transparent, #000 var(--fade));
-  -webkit-mask-size: 595px 400px, 100% 100%;
-  mask-size: 595px 400px, 100% 100%;
+  -webkit-mask-size:
+    595px 400px,
+    100% 100%;
+  mask-size:
+    595px 400px,
+    100% 100%;
   -webkit-mask-repeat: repeat, no-repeat;
   mask-repeat: repeat, no-repeat;
   -webkit-mask-composite: source-in;
@@ -308,10 +311,13 @@
 .joinTitle {
   max-width: 14ch;
   margin: 0;
-  font-size: clamp(56px, 11vw, 168px);
-  font-weight: 300;
-  letter-spacing: -0.05em;
-  line-height: 0.9;
+  font-family: var(--font-display);
+  font-size: calc(clamp(56px, 11vw, 168px) * var(--display-scale));
+  font-size: round(nearest, calc(clamp(56px, 11vw, 168px) * var(--display-scale)), var(--display-step));
+  font-synthesis: none;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: var(--display-leading);
   text-wrap: balance;
   text-shadow: 0 4px 60px rgb(var(--harbor-rgb) / 0.5);
 }

@@ -96,17 +96,20 @@
 .title {
   max-width: 16ch;
   margin: 0;
-  font-size: clamp(48px, 8.6vw, 124px);
-  font-weight: 500;
-  letter-spacing: -0.045em;
-  line-height: 0.94;
+  font-family: var(--font-display);
+  font-size: calc(clamp(48px, 8.6vw, 124px) * var(--display-scale));
+  font-size: round(nearest, calc(clamp(48px, 8.6vw, 124px) * var(--display-scale)), var(--display-step));
+  font-synthesis: none;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: var(--display-leading);
   text-wrap: balance;
 }
 
 /* No photo: the name is the picture. */
 .hugeName .title {
-  font-size: clamp(56px, 12.5vw, 188px);
-  letter-spacing: -0.055em;
+  font-size: calc(clamp(56px, 12.5vw, 188px) * var(--display-scale));
+  font-size: round(nearest, calc(clamp(56px, 12.5vw, 188px) * var(--display-scale)), var(--display-step));
 }
 
 .title > span {

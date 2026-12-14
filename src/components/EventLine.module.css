@@ -533,10 +533,13 @@
 .emptyTitle {
   max-width: 16ch;
   margin: 0;
-  font-size: clamp(32px, 3.4vw, 46px);
-  font-weight: 300;
-  letter-spacing: -0.03em;
-  line-height: 1.04;
+  font-family: var(--font-display);
+  font-size: calc(clamp(32px, 3.4vw, 46px) * var(--display-scale));
+  font-size: round(nearest, calc(clamp(32px, 3.4vw, 46px) * var(--display-scale)), var(--display-step));
+  font-synthesis: none;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: var(--display-leading-loose);
   text-wrap: balance;
 }
 
