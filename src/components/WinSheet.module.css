@@ -65,15 +65,12 @@
 }
 
 .title {
-  margin: 0;
+  margin: 0 0 0 -0.05em;
   padding-top: 0.5em;
-  font-family: var(--font-display);
-  font-size: calc(clamp(56px, 8vw, 128px) * var(--display-scale));
-  font-size: round(nearest, calc(clamp(56px, 8vw, 128px) * var(--display-scale)), var(--display-step));
-  font-synthesis: none;
-  font-weight: 400;
-  letter-spacing: 0;
-  line-height: var(--display-leading);
+  font-size: clamp(56px, 8vw, 128px);
+  font-weight: 300;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
 }
 
 /* On the landing, the way to every win: top right, level with the top of the title's letters. */
@@ -278,8 +275,7 @@
   }
 
   .title {
-    font-size: calc(15vw * var(--display-scale));
-    font-size: round(nearest, calc(15vw * var(--display-scale)), var(--display-step));
+    font-size: 15vw;
   }
 
   .allRow {
@@ -447,8 +443,8 @@
 .latest .title {
   margin: 0;
   padding-top: 0;
-  font-size: calc(var(--title-size, clamp(36px, 5vw, 112px)) * var(--display-scale));
-  font-size: round(nearest, calc(var(--title-size, clamp(36px, 5vw, 112px)) * var(--display-scale)), var(--display-step));
+  font-size: var(--title-size, clamp(36px, 5vw, 112px));
+  letter-spacing: -0.04em;
 }
 
 .latest .grid {

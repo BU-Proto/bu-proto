@@ -97,32 +97,29 @@
 
 .title {
   margin: 0;
-  font-family: var(--font-display);
-  font-synthesis: none;
-  font-weight: 400;
-  letter-spacing: 0;
+  font-weight: 500;
   text-wrap: balance;
 }
 
 /* Three sizes by length: a name is set large, a sentence as a heading you read, so neither runs
    past three lines on a desktop. */
 .title[data-size='short'] {
-  font-size: calc(clamp(38px, 4.7vw, 60px) * var(--display-scale));
-  font-size: round(nearest, calc(clamp(38px, 4.7vw, 60px) * var(--display-scale)), var(--display-step));
-  line-height: var(--display-leading);
+  font-size: clamp(38px, 4.7vw, 60px);
+  letter-spacing: -0.04em;
+  line-height: 1.02;
 }
 
 .title[data-size='medium'] {
-  font-size: calc(clamp(32px, 3.7vw, 48px) * var(--display-scale));
-  font-size: round(nearest, calc(clamp(32px, 3.7vw, 48px) * var(--display-scale)), var(--display-step));
-  line-height: var(--display-leading-loose);
+  font-size: clamp(32px, 3.7vw, 48px);
+  letter-spacing: -0.035em;
+  line-height: 1.06;
 }
 
 .title[data-size='long'] {
-  max-width: 14.5em;
-  font-size: calc(clamp(27px, 1.5vw + 19px, 40px) * var(--display-scale));
-  font-size: round(nearest, calc(clamp(27px, 1.5vw + 19px, 40px) * var(--display-scale)), var(--display-step));
-  line-height: var(--display-leading-loose);
+  max-width: 19.5em;
+  font-size: clamp(27px, 1.5vw + 19px, 40px);
+  letter-spacing: -0.03em;
+  line-height: 1.12;
 }
 
 /* The sample mark rides high beside the title, as on the other detail pages. */

@@ -37,7 +37,7 @@ import {
 function layoutFor(width: number, height: number): Layout {
   const phone = width < 810
   const cell = phone ? 16 : CELL
-  // The pixel face's squares are 75/1400 em, sized to the sky's: one square on a desktop, half on a phone.
+  // Jersey 10's squares are 75/1400 em, sized to the sky's: one square on a desktop, half on a phone.
   const square = phone ? 4 : CELL / 2
   const font = (square * 1400) / 75
   // "Proto" is 37 of its squares, ten high; the second line adds a square's gap and the slot, ten

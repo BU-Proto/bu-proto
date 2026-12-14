@@ -4,6 +4,15 @@
  * PixelHero); the letters' comings and goings are here.
  */
 
+/* Jersey 10, by Sarah Cadigan-Fried (The Soft Type Project), under the SIL Open Font License 1.1:
+   see Jersey10-OFL.txt beside it. Cut down to printable ASCII. Blocked briefly rather than swapped,
+   so the name never shows in another face and jumps. */
+@font-face {
+  font-family: 'Jersey 10';
+  src: url('../assets/fonts/Jersey10.woff2') format('woff2');
+  font-display: block;
+}
+
 .stage {
   /* CSS px per sky cell, read by PixelHero: the tile is 14 of them a side. */
   --cell: 22;
@@ -214,13 +223,10 @@
 .storyTitle {
   max-width: 14em;
   margin: 0;
-  font-family: var(--font-display);
-  font-size: calc(clamp(32px, 3.4vw, 64px) * var(--display-scale));
-  font-size: round(nearest, calc(clamp(32px, 3.4vw, 64px) * var(--display-scale)), var(--display-step));
-  font-synthesis: none;
-  font-weight: 400;
-  letter-spacing: 0;
-  line-height: var(--display-leading);
+  font-size: clamp(32px, 3.4vw, 64px);
+  font-weight: 300;
+  letter-spacing: -0.04em;
+  line-height: 1;
   text-wrap: balance;
 }
 
@@ -301,8 +307,7 @@
 .title {
   display: grid;
   margin: 0;
-  /* The pixel face of every big headline (see --font-display in index.css). */
-  font-family: 'Proto Pixel', var(--font-mono);
+  font-family: 'Jersey 10', var(--font-mono);
   font-size: var(--title-size);
   font-weight: 400;
   letter-spacing: 0;
@@ -418,8 +423,7 @@
   }
 
   .storyTitle {
-    font-size: calc(clamp(28px, 8vw, 40px) * var(--display-scale));
-    font-size: round(nearest, calc(clamp(28px, 8vw, 40px) * var(--display-scale)), var(--display-step));
+    font-size: clamp(28px, 8vw, 40px);
   }
 
   .copy {

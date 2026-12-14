@@ -187,13 +187,10 @@
 
 .emptyTitle {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: calc(clamp(30px, 3.4vw, 44px) * var(--display-scale));
-  font-size: round(nearest, calc(clamp(30px, 3.4vw, 44px) * var(--display-scale)), var(--display-step));
-  font-synthesis: none;
-  font-weight: 400;
-  letter-spacing: 0;
-  line-height: var(--display-leading-loose);
+  font-size: clamp(30px, 3.4vw, 44px);
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
   text-wrap: balance;
 }
 

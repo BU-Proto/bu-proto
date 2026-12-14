@@ -1,15 +1,3 @@
-/* Proto Pixel Thin: Jersey 10, by Sarah Cadigan-Fried (The Soft Type Project), with every stroke
-   cut from two pixels to one on the same pixel grid, so the letters, their heights and their
-   spacing stay the same and only the weight drops. Jersey 10 is under the SIL Open Font License
-   1.1 (see Jersey10-OFL.txt beside it), and so is this Modified Version, renamed as the licence
-   asks. Cut down to Latin: ASCII, accents and the curly quotes and dashes headlines use. Blocked
-   briefly rather than swapped, so a headline never shows in another face and jumps. */
-@font-face {
-  font-family: 'Proto Pixel';
-  src: url('./assets/fonts/ProtoPixel-Thin.woff2') format('woff2');
-  font-display: block;
-}
-
 :root {
   /*
    * The palette. Five colours, and the field's own light.
@@ -103,22 +91,6 @@
   --font-mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
   /* ASCII art and glyph pictures, which need every character the same width to line up. */
   --font-art: var(--font-mono);
-  /*
-   * Big headlines: the hero's own pixel face, so "Come build with us" and every page's title are
-   * set in the letters "Proto" is. One of its pixels is 75/1400 em, so a headline stays sharp at
-   * a whole number of CSS px per pixel: sizes in steps of --display-step. Its capitals stand
-   * 0.536 em tall, Inter's 0.727, so a headline set this much bigger stands as tall as it did.
-   * One weight, one-pixel strokes, and no tracking: its letters are spaced by whole pixels already. A headline sets
-   * its old size times --display-scale, rounded to --display-step, after the same size unrounded
-   * for browsers without round(). Lines are a whole, even number of its pixels apart, so every
-   * baseline lands on one: 14 (a capital is 10, a descender 2), or 16 for a heading read as a
-   * sentence.
-   */
-  --font-display: 'Proto Pixel', var(--font-ui);
-  --display-step: calc(1400px / 75);
-  --display-scale: 1.36;
-  --display-leading: calc(14 * 75 / 1400);
-  --display-leading-loose: calc(16 * 75 / 1400);
 
   /*
    * The landing's grid, taken from main's layout: a 14px cell, a gutter either side and one
