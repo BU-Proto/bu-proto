@@ -211,6 +211,8 @@ function tracedArt(on: (x: number, y: number) => boolean, hand: { x0: number; y0
 }
 
 const HARBOR = 0xff000000
+/** How far in from its edge the globe's rim may give way to the light's dots, in dots: a few of them. */
+const RIM_DEPTH = 16
 /** A hue's light as the pixel a canvas would hold, read back as one word. */
 const lightOf = (hue: number) => {
   const hex = HUES[hue]!.light
@@ -220,7 +222,7 @@ const lightOf = (hue: number) => {
 const LIGHTS = HUES.map((_, hue) => lightOf(hue))
 const isLit = (v: number) => LIGHTS.includes(v)
 
-test("in the palm at full light, the picture's own dots come back in the globe's colours, and none on the globe", () => {
+test("in the palm at full light, the picture's own dots come back in the globe's colours, none of the light on the globe", () => {
   const { width: aw, height: ah, pad, ball } = HAND_ART
   // The screen a dot to a CSS px, the picture's frame at its corner, so a dot is the picture's own.
   const layout = { px: 1, dot: 1, x: 0, y: 0, palm: { cx: ball.x, cy: ball.y, r: ball.r } }
@@ -250,7 +252,10 @@ test("in the palm at full light, the picture's own dots come back in the globe's
       const v = out[row * cols + col]
       const where = `dot ${col},${row}`
       if (onGlobe(col, row)) {
-        assert.equal(v, 0, `${where}: drawn on the globe's face`)
+        // On the globe's face, only its rim gives way: to the dark, or the hand under it.
+        const depth = layout.palm.r - Math.hypot(col + 0.5 - layout.palm.cx, row + 0.5 - layout.palm.cy)
+        if (depth > RIM_DEPTH) assert.equal(v, 0, `${where}: drawn on the globe's face`)
+        else if (v !== 0) assert.ok(v === HARBOR || (isHand(col, row) && v === litAt(col, row)), `${where}: the light on the globe's rim`)
         continue
       }
       if (col >= aw || row >= ah - pad) {
@@ -591,7 +596,7 @@ test('near its seam a part bends out of the palm and never tears from it; held s
   assert.deepEqual(a, b)
 })
 
-test('alive, the hand and the light move a little each frame, flow out, and never onto the globe', () => {
+test('alive, the hand and the light move a little each frame, flow out, and never into the globe', () => {
   const { pad, ball } = HAND_ART
   const { screen, cols, pose, onGlobe } = screenOf()
   // The light only off the globe's right side, grainy as the reference's spray is; the hand a
@@ -621,13 +626,18 @@ test('alive, the hand and the light move a little each frame, flow out, and neve
     return handWay(k) && col < 160 && Math.hypot(col + 0.5 - ball.x, row + 0.5 - ball.y) > ball.r + 26
   }
   const lights = (out: Uint32Array, k: number) => out[k] !== 0 && out[k] !== 0xff000000
+  const depthOf = (k: number) => ball.r - Math.hypot((k % cols) + 0.5 - ball.x, Math.floor(k / cols) + 0.5 - ball.y)
   let last: Uint32Array | null = null
   let changed = 0
   for (let frame = 0; frame < 24 * 6; frame += 5) {
     const out = new Uint32Array(still.length)
     paintHand(out, screen, art, pose(0, 1), frame / 24)
-    for (let k = 0; k < out.length; k++)
-      if (out[k] !== 0) assert.ok(!onGlobe(k), `frame ${frame}: dot ${k % cols},${Math.floor(k / cols)} on the globe`)
+    for (let k = 0; k < out.length; k++) {
+      if (out[k] === 0 || !onGlobe(k)) continue
+      const where = `frame ${frame}: dot ${k % cols},${Math.floor(k / cols)}`
+      assert.ok(depthOf(k) <= RIM_DEPTH, `${where} deep in the globe`)
+      assert.ok(out[k] === 0xff000000 || handWay(k), `${where}: the light on the globe`)
+    }
     const n = count(out)
     assert.ok(n > calm * 0.8 && n < calm * 1.6, `frame ${frame}: ${n} dots lit, ${calm} still`)
     // The next frame, a 24th of a second on: the light nearly the same, and each of the hand's dots
@@ -695,7 +705,8 @@ test('alive, the hand and the light move a little each frame, flow out, and neve
     assert.ok(kept > then.length * 0.85, `${kept} of ${then.length} embers go on from where they were`)
   }
 
-  // With the globe's cells bigger than a dot, as on a screen, nothing lands on a cell it covers.
+  // With the globe's cells bigger than a dot, as on a screen, none of the light lands on a cell it
+  // covers, and only its rim gives way.
   const coarse = { ...screen, cell: 6, field: gridOf(screen.cols, screen.rows, 6) }
   const covered = (k: number) => {
     const x = (Math.floor((k % cols) / 6) + 0.5) * 6 - ball.x
@@ -705,8 +716,12 @@ test('alive, the hand and the light move a little each frame, flow out, and neve
   for (let t = 0.2; t < 5; t += 0.53) {
     const on = new Uint32Array(still.length)
     paintHand(on, coarse, art, pose(0, 1), t)
-    for (let k = 0; k < on.length; k++)
-      if (on[k] !== 0) assert.ok(!covered(k), `${t}s: dot ${k % cols},${Math.floor(k / cols)} on the globe's cell`)
+    for (let k = 0; k < on.length; k++) {
+      if (on[k] === 0 || !covered(k)) continue
+      const where = `${t}s: dot ${k % cols},${Math.floor(k / cols)}`
+      assert.ok(depthOf(k) <= RIM_DEPTH, `${where} deep in the globe's cells`)
+      assert.ok(on[k] === 0xff000000 || handWay(k), `${where}: the light on the globe's cell`)
+    }
   }
 
   // Still, it's the picture exactly, embers and all gone.
@@ -772,4 +787,85 @@ test('alive, the light streams out from the globe at the embers’ pace, its dot
   const again = new Uint32Array(still.length)
   paintHand(again, screen, art, pose(0, 0), 9)
   assert.deepEqual(again, still)
+})
+
+test("the globe's rim thins into its light: fewer of its dots out to its edge, as many there as the light's past it, going out with them", () => {
+  const { ball } = HAND_ART
+  const { screen, cols, rows, pose, onGlobe } = screenOf()
+  // An even light all round the globe.
+  const art = prepareArt(artOf(() => ({ air: 0.3 })))
+  const dist = (k: number) => Math.hypot((k % cols) + 0.5 - ball.x, Math.floor(k / cols) + 0.5 - ball.y) - ball.r
+  // A dot is the globe's where its face is left to show, the light's where it's lit off it.
+  const shows = (out: Uint32Array, k: number) => (onGlobe(k) ? out[k] === 0 : out[k] !== 0 && out[k] !== HARBOR)
+  const paint = (live: number, seconds: number) => {
+    const out = new Uint32Array(cols * rows)
+    paintHand(out, screen, art, pose(0, live), seconds)
+    return out
+  }
+  // Out from 20 dots in to 6 out, a dot at a time, the share of dots showing, over a few seconds.
+  const profile = (frames: Uint32Array[]) => {
+    const shown = new Map<number, [number, number]>()
+    for (const out of frames)
+      for (let k = 0; k < out.length; k++) {
+        const d = dist(k)
+        if (d < -20 || d >= 6) continue
+        const at = shown.get(Math.floor(d)) ?? [0, 0]
+        at[0] += shows(out, k) ? 1 : 0
+        at[1]++
+        shown.set(Math.floor(d), at)
+        // On the globe, only the dark where it gives way.
+        if (onGlobe(k) && out[k] !== 0) assert.equal(out[k], HARBOR, `the light on the globe at ${k % cols},${Math.floor(k / cols)}`)
+      }
+    return (d: number) => shown.get(d)![0] / shown.get(d)![1]
+  }
+  const alive = Array.from({ length: 30 }, (_, f) => paint(1, f / 14))
+  const share = profile(alive)
+  for (let d = -20; d < -RIM_DEPTH; d++) assert.equal(share(d), 1, `${-d} dots in, the globe gives way`)
+  // From whole to the light's own, a little at a time, with no step at the edge.
+  for (let d = -RIM_DEPTH; d < 5; d++) {
+    const step = share(d) - share(d + 1)
+    assert.ok(
+      step > -0.03 && step < 0.1,
+      `from ${d} to ${d + 1} dots out, the share showing goes from ${share(d).toFixed(2)} to ${share(d + 1).toFixed(2)}`,
+    )
+  }
+  assert.ok(share(-1) < 0.75, `at its edge, ${share(-1).toFixed(2)} of the globe's dots still show`)
+  assert.ok(
+    Math.abs(share(-1) - share(0)) < 0.08,
+    `${share(-1).toFixed(2)} of the globe's dots at its edge, ${share(0).toFixed(2)} of the light's past it`,
+  )
+  // Held still, it thins into the light the same way.
+  const still = profile([paint(0, 0)])
+  assert.ok(
+    still(-1) < 0.75 && Math.abs(still(-1) - still(0)) < 0.12,
+    `still, ${still(-1).toFixed(2)} at the edge, ${still(0).toFixed(2)} past it`,
+  )
+  // The rim's gaps go out with the light, four dots in 4/7 of a second: none where they were, none come in.
+  const gaps = (a: Uint32Array, b: Uint32Array, by: number) => {
+    let n = 0
+    let kept = 0
+    for (let k = 0; k < a.length; k++) {
+      const d = dist(k)
+      if (d < -12 || d > -6 || a[k] === 0) continue
+      const col = k % cols
+      const row = Math.floor(k / cols)
+      const r = d + ball.r
+      const to = Math.floor(row + 0.5 + ((row + 0.5 - ball.y) / r) * by) * cols + Math.floor(col + 0.5 + ((col + 0.5 - ball.x) / r) * by)
+      n++
+      if (b[to] !== 0) kept++
+    }
+    return kept / n
+  }
+  for (const f of [3, 11, 20]) {
+    const [a, b] = [alive[f]!, alive[f + 8]!]
+    const [out, still, back] = [gaps(a, b, 4), gaps(a, b, 0), gaps(a, b, -4)]
+    assert.ok(
+      out > 0.5 && still < 0.2 && back < 0.2,
+      `the rim's gaps: ${out.toFixed(2)} gone out, ${still.toFixed(2)} in place, ${back.toFixed(2)} in`,
+    )
+  }
+  // Before its light is up, the globe is whole.
+  const dark = new Uint32Array(cols * rows)
+  paintHand(dark, screen, art, { ...pose(0, 1), light: 0 }, 2)
+  for (let k = 0; k < dark.length; k++) if (onGlobe(k)) assert.equal(dark[k], 0, 'the globe gives way in the dark')
 })

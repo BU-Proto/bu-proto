@@ -24,7 +24,10 @@
 // The light streams out from the globe: its dots go out along their ways at the embers' pace, as
 // many as the light there stands for, so the glow thins into the dots leaving it with no edge
 // between; an atmosphere round the globe's edge meets its stepped cells, and embers leave the edge
-// where the reference's light goes. Held still (`live` 0, `open` 0), it's the reference exactly.
+// where the reference's light goes. The globe's own rim thins into that light: over its last few
+// dots fewer and fewer of its dots are left, down to as many as the light just past its edge has,
+// and they go out with the light's, so the globe's edge is the light coming off it, with no step.
+// Held still (`live` 0, `open` 0), off the globe it's the reference exactly.
 // No DOM here: PixelHero loads the pictures, measures and paints.
 
 import { between, type Disc, type Grid } from './pixelGlobe.ts'
@@ -110,6 +113,11 @@ const TOWARD = HAND_BONES.map(({ joint, tip }) => {
 const GLOW = { speed: 7, out: 95, fade: 40 }
 /** Two steps of the plastic number's sequence: thresholds spread evenly however they're taken. */
 const R2 = [0.7548776662466927, 0.5698402909980532] as const
+/**
+ * The globe's rim, in dots: over its last `width`, its cells thin to the light's own dots, as many
+ * as the light there stands for at its edge, and go out with it; what's under them shows through.
+ */
+const RIM = { width: 14 }
 /** The atmosphere at the globe's edge: its tone there, how fast it falls off in dots, its slow pulse. */
 const HALO = { peak: 0.5, fall: 4, beat: 3.9, pulse: 0.2 }
 /** The embers leaving the globe's edge: how many, how long each lives, how fast it goes in dots a second. */
@@ -574,7 +582,8 @@ const needAt = (x: number, y: number) => bayer(x + HAND_ART.phase.x, y + HAND_AR
  * clear elsewhere. The hand comes up from below and the air comes down with the globe, each a whole
  * dot at a time; both at the light's strength. The moving parts bend the hand's tone under its
  * dots, the air's tone flows out from the globe, the atmosphere is laid over it at the globe's
- * edge, and the embers go over the air. On the globe's face none of it is drawn. Past the picture,
+ * edge, and the embers go over the air. On the globe's face none of it is drawn, but at its rim,
+ * which thins into the light, harbor or the hand under it where the globe gives way. Past the picture,
  * a few stars, twinkling.
  */
 export function paintHand(out: Uint32Array, screen: HandScreen, art: HandArt | null, now: HandPose, seconds = 0) {
@@ -606,6 +615,11 @@ export function paintHand(out: Uint32Array, screen: HandScreen, art: HandArt | n
   const rd = disc.r / dot
   const halo = HALO.peak * live * (1 + HALO.pulse * Math.sin((2 * Math.PI * seconds) / HALO.beat))
   const haloOut = rd + HALO.fall * 6
+  const rd2 = rd * rd
+  const rimIn = Math.max(0, rd - RIM.width)
+  const rimIn2 = rimIn * rimIn
+  // The rim gives way only once the light's up and its picture's in.
+  const rimmed = art !== null && lit > 0
   // Only the rows and columns the picture or the atmosphere reach need looking at; past them, stars.
   let top = rows
   let bottom = 0
@@ -647,10 +661,23 @@ export function paintHand(out: Uint32Array, screen: HandScreen, art: HandArt | n
     }
     const hdy = row + 0.5 - cy
     const nearHalo = halo > 0 && Math.abs(hdy) < haloOut
+    const inRim = rimmed && Math.abs(hdy) < rd
     for (let col = left; col < right; col++) {
       const x = across[col]!
-      if (x * x + y2 <= r2) continue
+      const face = x * x + y2 <= r2
+      // How much of the globe's own is left at the dot: all of it inside its rim, thinning to none
+      // at its edge, as the light comes up.
+      let body = 0
+      if (inRim) {
+        const hdx = col + 0.5 - cx
+        const e2 = hdx * hdx + hdy * hdy
+        if (e2 < rimIn2) body = 1
+        else if (e2 < rd2) body = 1 - smooth01((Math.sqrt(e2) - rimIn) / RIM.width)
+      }
+      if (face && (!rimmed || body >= 1)) continue
       const k = row * cols + col
+      // The hand's dot here, if the hand is here: on the globe's face, under it.
+      let mine = -1
       if (handRow >= 0) {
         const hx = col - layout.x
         if (hx >= 0 && hx < aw) {
@@ -659,15 +686,15 @@ export function paintHand(out: Uint32Array, screen: HandScreen, art: HandArt | n
           const from = parts.length > 0 ? parts[i]! : -1
           if (from >= 0) {
             const qx = from % aw
-            out[k] = handTone[from]! * lit > needAt(qx, (from - qx) / aw) ? inks[k]! : HARBOR
-            continue
+            mine = handTone[from]! * lit > needAt(qx, (from - qx) / aw) ? inks[k]! : HARBOR
           }
           // Else the palm, which stays; where a part has turned away from, the air under it.
-          if (owner[i] === 1) {
-            out[k] = handTone[i]! * lit > handNeed[col & 3]! ? inks[k]! : HARBOR
-            continue
-          }
+          else if (owner[i] === 1) mine = handTone[i]! * lit > handNeed[col & 3]! ? inks[k]! : HARBOR
         }
+      }
+      if (!face && mine !== -1) {
+        out[k] = mine
+        continue
       }
       if (lit <= 0) continue
       const airX = col - ax
@@ -701,6 +728,16 @@ export function paintHand(out: Uint32Array, screen: HandScreen, art: HandArt | n
             tone = 1 - (1 - tone) * (1 - h)
           }
         }
+      }
+      // In the rim, the globe's own and the light's together: at its edge, the light's alone, so the
+      // globe's dots there are the light's, going out with it.
+      if (body > 0) tone = 1 - (1 - tone) * (1 - body)
+      if (face) {
+        // The globe's dot stays where it's lit; else it's gone, and what's under it shows: the hand,
+        // or the dark.
+        if (1 - lit * (1 - tone) > need) continue
+        out[k] = mine !== -1 ? mine : HARBOR
+        continue
       }
       if (inArt && tone * lit > need) {
         // Out where the light holds still, its dots twinkle: now and then one goes out for a moment.
