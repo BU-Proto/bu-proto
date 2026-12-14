@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type CSSProperties, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { Link, useLoaderData, useOutletContext } from 'react-router'
 import { newestWins } from '../components/accolade'
 import { DawnEdge } from '../components/DawnEdge'
@@ -6,6 +6,7 @@ import { JourneyScene } from '../components/JourneyScene'
 import { EventLine } from '../components/EventLine'
 import { ScrubWords } from '../components/motion/ScrubWords'
 import { LogoBand } from '../components/LogoBand'
+import { PhotoRing } from '../components/PhotoRing'
 import { PixelHero } from '../components/PixelHero'
 import { RevealWords } from '../components/motion/RevealWords'
 import motion from '../components/motion/motion.module.css'
@@ -28,9 +29,10 @@ import {
 import { BRAND } from '../content/site'
 import { WINS_EMPTY } from '../content/wins'
 import type { HomeData } from '../lib/content'
-import { daysUntil, formatDay } from '../lib/dates'
+import { daysUntil, formatDay, isoToday } from '../lib/dates'
 import { glyphTexture } from '../lib/glyphArt'
 import { GROUND } from '../lib/pageGround'
+import { RING, ringPhotos } from '../lib/photoRing'
 import styles from './Home.module.css'
 
 /** How many of the newest wins the gallery shows: two rows of three on a laptop. */
@@ -130,6 +132,11 @@ export function Home() {
   const bandRef = useRef<HTMLDivElement>(null)
   const recordRef = useRef<HTMLElement>(null)
   useTextureStart(bandRef, recordRef)
+  // The nights people have already had, in a ring round the ask, once there are enough of them.
+  const photos = useMemo(() => ringPhotos(events, isoToday()), [events])
+  const [ringGone, setRingGone] = useState(false)
+  const dropRing = useCallback(() => setRingGone(true), [])
+  const ring = photos.length >= RING.min && !ringGone
 
   return (
     <>
@@ -262,8 +269,10 @@ export function Home() {
       </div>
 
       <div className={styles.column}>
-        {/* The ask, back on the field, lit word by word as it rises up the screen. */}
-        <section className={styles.join} aria-labelledby="join-cta">
+        {/* The ask, back on the field, lit word by word as it rises up the screen, in the middle of
+            a ring of photos from past nights when there are enough of them (see PhotoRing). The
+            ring comes after the button, so Tab reaches the button first. */}
+        <section className={styles.join} data-ring={ring || undefined} aria-labelledby="join-cta">
           <h2 id="join-cta" className={styles.joinTitle} data-fog-clear>
             <ScrubWords text={JOIN_CTA.title} />
           </h2>
@@ -273,6 +282,7 @@ export function Home() {
           <Link className={`${ui.primary} ${styles.joinButton}`} to={JOIN_CTA.cta.href} data-fog-clear="box">
             {JOIN_CTA.cta.label}
           </Link>
+          {ring && <PhotoRing photos={photos} onEmpty={dropRing} />}
         </section>
       </div>
     </>

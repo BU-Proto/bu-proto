@@ -330,6 +330,33 @@
   font-size: 15px;
 }
 
+/* With photos from past nights to show, the ask stands in the middle of their ring (see PhotoRing),
+   a screen tall. The ring's photos stack in with the words: the far half under the pool of harbor
+   (16) and the words (20), the near half over the words (21 up), and the button over everything,
+   so a photo coming round never covers the way in. */
+.join[data-ring] {
+  min-height: clamp(560px, 100svh, 1000px);
+  align-content: center;
+}
+
+.join[data-ring]::before {
+  z-index: 16;
+}
+
+/* The words let a press through to the ring under them, so it can be turned from anywhere round
+   the ask, not just between the photos. */
+.join[data-ring] > .joinTitle,
+.join[data-ring] > .joinLede {
+  position: relative;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.join[data-ring] > .joinButton {
+  position: relative;
+  z-index: 40;
+}
+
 /* ---- Narrow screens ------------------------------------------------------------------------- */
 
 @media (max-width: 900px) {

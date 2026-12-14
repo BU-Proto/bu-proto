@@ -195,3 +195,14 @@ export const JOIN_CTA: {
   footnote: ['* Build night,', 'every week'],
   cta: { label: 'Join Proto', href: '/join' },
 }
+
+/**
+ * The ring of photos round the ask: the nights people have already had, from each event's own
+ * photos. Each photo opens the night it's from.
+ */
+export const JOIN_RING = {
+  /** The ring's name for screen readers. */
+  label: 'Photos from past nights',
+  /** How to turn it from the keyboard, read out once a photo has focus. */
+  keys: 'Left and right arrow keys bring the next photo to the front. Each opens the night it’s from.',
+} as const
