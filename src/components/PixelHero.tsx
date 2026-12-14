@@ -449,11 +449,25 @@ export function PixelHero({ trips = [] }: { trips?: readonly Trip[] }) {
         return { x: (r.left - box.left) / scale, y: (r.top - box.top) / scale, w: r.width / scale, h: r.height / scale }
       }
       const at = rectOf(slot)
+      // The window is carved round the name's own letters as they stand at rest, not round the
+      // heading's box, whose line height and second line run well past them: across, the first
+      // line's letters by their places in it, which their entrance and their lift don't move;
+      // down, cap top to baseline, which the slot is, a cap high on the baseline. The second line
+      // and the slot come in only once the sky has drained.
+      const line = title.querySelector<HTMLElement>(`.${styles.before}`)
+      const words = line ? ([...line.children] as HTMLElement[]) : []
+      const name = rectOf(title)
+      if (line && words.length > 0) {
+        const from = rectOf(line).x
+        const left = from + Math.min(...words.map((word) => word.offsetLeft))
+        const right = from + Math.max(...words.map((word) => word.offsetLeft + word.offsetWidth))
+        Object.assign(name, { x: left, y: at.y, w: right - left, h: at.h })
+      }
       run.scene = buildScene({
         width: run.width,
         height: run.height,
         cell,
-        title: rectOf(title),
+        title: name,
         slot: { x: at.x, y: at.y, size: at.h },
       })
       run.sky = skyAt(run.scene, still ? 0 : driftAt(run.width, performance.now() - mounted))

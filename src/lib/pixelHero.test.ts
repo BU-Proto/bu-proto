@@ -11,6 +11,7 @@ import {
   compose,
   DRAIN_STEPS,
   driftAt,
+  FILL,
   field,
   FLOOR,
   grainOf,
@@ -39,14 +40,17 @@ function layoutFor(width: number, height: number): Layout {
   // Jersey 10's squares are 75/1400 em, sized to the sky's: one square on a desktop, half on a phone.
   const square = phone ? 4 : CELL / 2
   const font = (square * 1400) / 75
-  // "Proto" is 37 of its squares, then a square's gap and the slot, ten squares a side.
-  const titleW = square * (37 + 1 + 10)
-  const titleH = font * 1.12
+  // "Proto" is 37 of its squares, ten high; the second line adds a square's gap and the slot, ten
+  // squares a side. Each line in the middle across; the window is carved round the first's letters,
+  // cap top to baseline, as PixelHero measures them.
+  const lineW = square * (37 + 1 + 10)
+  const lineH = font * 1.12
   const pad = phone ? 64 : 72
-  const top = pad + (height - pad - 104 - titleH) / 2
-  const title = { x: (width - titleW) / 2, y: top, w: titleW, h: titleH }
+  const top = pad + (height - pad - 104 - lineH) / 2
   const cap = square * 10
-  const slot = { x: title.x + titleW - cap, y: top + (titleH - cap) / 2, size: cap }
+  const capTop = top + (lineH - cap) / 2
+  const title = { x: (width - square * 37) / 2, y: capTop, w: square * 37, h: cap }
+  const slot = { x: (width + lineW) / 2 - cap, y: capTop, size: cap }
   return { width, height, cell, title, slot }
 }
 
@@ -71,7 +75,10 @@ test('the tile closes in from its edge, step by step, until it is whole', () => 
   const shown: number[] = []
   for (let step = DRAIN_STEPS - 1; step >= 1; step--) shown.push(tile.filter((cell) => tileShows(cell, step / DRAIN_STEPS)).length)
   assert.deepEqual(shown, [22, 151, 431, 636, 758, 783])
-  assert.ok(tile.every((cell) => cell.tone !== GROUND), 'no ground in the tile')
+  assert.ok(
+    tile.every((cell) => cell.tone !== GROUND),
+    'no ground in the tile',
+  )
   assert.equal(tile.filter((cell) => tileShows(cell, 1)).length, 0, 'hidden at rest')
 })
 
@@ -94,7 +101,12 @@ test('the sweep runs sky at the top left to lagoon at the bottom right', () => {
 test('the window is ground over the copy and lets go a few cells out', () => {
   const at = carve([{ x: 100, y: 100, w: 200, h: 100 }], CELL, SEED)
   assert.equal(at(150, 150), GROUND)
-  assert.equal(at(150, 100 + 100 + CELL * 12), -1)
+  // However the clouds lie, its ground reaches no more than a few cells out, and it's gone a few more past that.
+  for (let shift = 0; shift < 1440; shift += CELL * 0.7)
+    for (let x = 60; x < 340; x += CELL / 2) {
+      assert.notEqual(at(x, 200 + CELL * 3.6, shift), GROUND, `at ${x}, the window's ground runs 3.6 cells out`)
+      assert.equal(at(x, 200 + CELL * 7, shift), -1, `at ${x}, the window reaches 7 cells out`)
+    }
 })
 
 test('the sky comes down near the foot of the screen, and never all the way', () => {
@@ -172,7 +184,10 @@ for (const [width, height] of SIZES) {
 
 test('at rest the tile drifts with the clouds: what it wears is the sky under it at that moment', () => {
   const scene = buildScene(layoutFor(1440, 900))
-  const worn = (ms: number) => skyAt(scene, driftAt(1440, ms)).camo.map((c) => (c ? c.hue * 5 + c.tone : -1)).join()
+  const worn = (ms: number) =>
+    skyAt(scene, driftAt(1440, ms))
+      .camo.map((c) => (c ? c.hue * 5 + c.tone : -1))
+      .join()
   const seen = new Set([0, 1000, 2000, 3000, 4000, 5000].map(worn))
   assert.ok(seen.size > 1, 'the cells over the tile never change')
 })
@@ -272,3 +287,42 @@ test('reduced motion is the end: no sky, the line swapped, the tile landed', () 
   assert.equal(now.landed, true)
   assert.equal(now.out, 1)
 })
+
+for (const [width, height] of SIZES) {
+  test(`${width}×${height}: round the window the sky's own holes fill in, so the window is the harbor by the name`, () => {
+    const scene = buildScene(layoutFor(width, height))
+    const { title, cell } = scene.layout
+    const plain = { ...scene, pull: new Float32Array(scene.pull.length) }
+    const from = (c: { x: number; y: number; w: number; h: number }) => {
+      const x = c.x + c.w / 2
+      const y = c.y + c.h / 2
+      return Math.hypot(Math.max(title.x - x, 0, x - title.x - title.w), Math.max(title.y - y, 0, y - title.y - title.h)) / cell
+    }
+    // Just past the window's reach, out to FILL.near and a little more: the share that's harbor of the sky's own.
+    const near = [0, 0]
+    const nearPlain = [0, 0]
+    for (let t = 0; t < 30; t++) {
+      const shift = driftAt(width, t * 1300)
+      // A sky holds only until the next is made, so this one's tones are read off before the next.
+      const sky = skyAt(scene, shift).cells.map((c) => (c ? { ...c } : null))
+      const was = skyAt(plain, shift).cells.map((c) => (c ? c.tone : -1))
+      sky.forEach((c, k) => {
+        if (!c || c.y + c.h / 2 > height * 0.8 || scene.carve(c.x + c.w / 2, c.y + c.h / 2, shift) !== -1) return
+        const d = from(c)
+        // Far from the name, the sky is its own.
+        if (d >= FILL.far) assert.equal(c.tone, was[k], `${d.toFixed(1)} cells out, the sky changed`)
+        if (d > FILL.near + 4) return
+        near[0] += c.tone === GROUND ? 1 : 0
+        near[1]++
+        nearPlain[0] += was[k] === GROUND ? 1 : 0
+        nearPlain[1]++
+      })
+    }
+    const share = near[0]! / near[1]!
+    const plainShare = nearPlain[0]! / nearPlain[1]!
+    assert.ok(
+      share < 0.07 && share < plainShare * 0.45,
+      `by the name, ${share.toFixed(3)} of the sky is its own harbor, ${plainShare.toFixed(3)} unfilled`,
+    )
+  })
+}

@@ -92,6 +92,8 @@ export type Scene = {
    * moment, so a sky holds only until the next one is made.
    */
   squares: Cell[]
+  /** How much each square's noise is pulled toward colour, by how near the name it is (see FILL). */
+  pull: Float32Array
   /** The tile in its own colours. */
   tile: TileCell[]
   /** Each tile cell's index in the full grid where the tile rests, -1 off the screen. */
@@ -241,14 +243,14 @@ export function field(width: number, height: number, cell: number, seed: number,
 }
 
 /** The field's tone at a cell's middle (sx, sy) for a screen `width` wide (see field). */
-function toneAt(mx: number, sy: number, width: number, cell: number, seed: number, shift: number) {
+function toneAt(mx: number, sy: number, width: number, cell: number, seed: number, shift: number, pull = 0) {
   const c = 2.4 / width
   const block = cell * 3
   const sx = mx + shift
   const blocky = valueNoise(sx * c * 1.3, sy * c * 1.3, seed + 7) > 0.6
   const nx = blocky ? Math.floor(sx / block) * block + block / 2 : sx
   const ny = blocky ? Math.floor(sy / block) * block + block / 2 : sy
-  return toneOf(fbm(nx * c, ny * c * 2.2, seed))
+  return toneOf(fbm(nx * c, ny * c * 2.2, seed) - pull)
 }
 
 /**
@@ -287,17 +289,24 @@ export function horizon(cells: Spot[], cell: number, line: number, wobble: numbe
   })
 }
 
-const MARGIN = 2
-const JITTER = 3
+const MARGIN = 1.5
+const JITTER = 2
 /** However the edge is roughened, the window stays open this many cells around the copy. */
 export const CLEAR = 1.5
+/**
+ * Round the window, the sky's own holes fill in: its noise is pulled toward colour by `lift` out
+ * to `near` cells from the name, less and less out to `far`, so a hole drifting toward the name
+ * closes up as it comes, and the window is the only harbor beside it.
+ */
+export const FILL = { lift: 0.12, near: 4, far: 13 }
 const RINGS = [GROUND, 3, 2, 1]
 
 /**
- * The window around the copy: ground inside the rects and for about two cells around them, then a
- * ring each of tones 3, 2 and 1, its edge roughened by noise. -1 where the window doesn't reach.
- * The roughness rides on the clouds (`shift`, as the sky's), so the edge stirs as they pass; it
- * reaches out as far as it likes but never in closer than CLEAR cells to the copy.
+ * The window around the copy: ground inside the rects and for a cell and a half to three and a
+ * half around them, then a ring each of tones 3, 2 and 1, its edge roughened by noise. -1 where the
+ * window doesn't reach. The roughness rides on the clouds (`shift`, as the sky's), so the edge
+ * stirs as they pass; it never comes in closer than CLEAR cells to the copy, so the name keeps a
+ * little room, and no farther out than that, so the sky stays close round it.
  */
 export function carve(rects: Rect[], cell: number, seed: number): Carve {
   return (x, y, shift = 0) => {
@@ -391,7 +400,14 @@ export function buildScene(layout: Layout): Scene {
   })
 
   const squares = grid.map((spot, i): Cell => ({ ...spot, hue: hues[i]! }))
-  return { layout, carve: carveAt, home, keep, order, hues, squares, tile, under }
+  const pull = Float32Array.from(squares, (square) => {
+    const x = square.x + square.w / 2
+    const y = square.y + square.h / 2
+    const d = Math.hypot(Math.max(title.x - x, 0, x - title.x - title.w), Math.max(title.y - y, 0, y - title.y - title.h)) / cell
+    const t = clamp01((d - FILL.near) / (FILL.far - FILL.near))
+    return FILL.lift * (1 - t * t * (3 - 2 * t))
+  })
+  return { layout, carve: carveAt, home, keep, order, hues, squares, pull, tile, under }
 }
 
 /**
@@ -436,7 +452,9 @@ export function skyAt(scene: Scene, shift: number): Sky {
   const grain = grainOf(cell)
   // The scene's own squares, toned for this moment in place: the sky redraws many times a
   // second, and making its every square anew each time keeps the collector busy.
-  for (const square of scene.squares) square.tone = toneAt(square.x + square.w / 2, square.y + square.h / 2, width, grain, SEED, shift)
+  scene.squares.forEach((square, i) => {
+    square.tone = toneAt(square.x + square.w / 2, square.y + square.h / 2, width, grain, SEED, shift, scene.pull[i])
+  })
   const cells = horizon(scene.squares, grain, horizonLine(height, cell), cell * WOBBLE, SEED, shift, cell) as (Cell | null)[]
   // Each lifted toward the ground by the window, never the other way.
   const grid = cells.map((square) => {
