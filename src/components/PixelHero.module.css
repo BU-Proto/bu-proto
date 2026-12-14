@@ -301,8 +301,8 @@
 .title {
   display: grid;
   margin: 0;
-  /* Jersey 10, the face of every big headline (see --font-display in index.css). */
-  font-family: 'Jersey 10', var(--font-mono);
+  /* The pixel face of every big headline (see --font-display in index.css). */
+  font-family: 'Proto Pixel', var(--font-mono);
   font-size: var(--title-size);
   font-weight: 400;
   letter-spacing: 0;

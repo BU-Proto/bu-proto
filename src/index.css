@@ -1,10 +1,12 @@
-/* Jersey 10, by Sarah Cadigan-Fried (The Soft Type Project), under the SIL Open Font License 1.1:
-   see Jersey10-OFL.txt beside it. Cut down to Latin: ASCII, accents and the curly quotes and dashes
-   headlines use. Blocked briefly rather than swapped, so a headline never shows in another face and
-   jumps. */
+/* Proto Pixel Thin: Jersey 10, by Sarah Cadigan-Fried (The Soft Type Project), with every stroke
+   cut from two pixels to one on the same pixel grid, so the letters, their heights and their
+   spacing stay the same and only the weight drops. Jersey 10 is under the SIL Open Font License
+   1.1 (see Jersey10-OFL.txt beside it), and so is this Modified Version, renamed as the licence
+   asks. Cut down to Latin: ASCII, accents and the curly quotes and dashes headlines use. Blocked
+   briefly rather than swapped, so a headline never shows in another face and jumps. */
 @font-face {
-  font-family: 'Jersey 10';
-  src: url('./assets/fonts/Jersey10.woff2') format('woff2');
+  font-family: 'Proto Pixel';
+  src: url('./assets/fonts/ProtoPixel-Thin.woff2') format('woff2');
   font-display: block;
 }
 
@@ -106,13 +108,13 @@
    * set in the letters "Proto" is. One of its pixels is 75/1400 em, so a headline stays sharp at
    * a whole number of CSS px per pixel: sizes in steps of --display-step. Its capitals stand
    * 0.536 em tall, Inter's 0.727, so a headline set this much bigger stands as tall as it did.
-   * One weight, and no tracking: its letters are spaced by whole pixels already. A headline sets
+   * One weight, one-pixel strokes, and no tracking: its letters are spaced by whole pixels already. A headline sets
    * its old size times --display-scale, rounded to --display-step, after the same size unrounded
    * for browsers without round(). Lines are a whole, even number of its pixels apart, so every
    * baseline lands on one: 14 (a capital is 10, a descender 2), or 16 for a heading read as a
    * sentence.
    */
-  --font-display: 'Jersey 10', var(--font-ui);
+  --font-display: 'Proto Pixel', var(--font-ui);
   --display-step: calc(1400px / 75);
   --display-scale: 1.36;
   --display-leading: calc(14 * 75 / 1400);
