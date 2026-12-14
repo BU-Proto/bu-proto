@@ -42,8 +42,8 @@ export const LOGO_WALLS: readonly LogoWall[] = [
     title: 'Partners',
     text: 'BU programs and orgs we co-host with.',
     logos: [
-      { name: 'Boston University', href: 'https://www.bu.edu' },
-      { name: 'Spark!', href: 'https://www.bu.edu/spark/' },
+      { name: 'Boston University', href: 'https://www.bu.edu', src: '/logos/boston-university.svg', size: [216, 92] },
+      { name: 'Spark!', href: 'https://www.bu.edu/spark/', src: '/logos/bu-spark.svg', size: [228, 222] },
     ],
   },
   { id: 'wins', title: 'Other wins', text: 'Accelerators, fellowships and awards members have landed.', logos: [] },
