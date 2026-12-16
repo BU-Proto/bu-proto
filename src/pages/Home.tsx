@@ -33,6 +33,7 @@ import { daysUntil, formatDay, isoToday } from '../lib/dates'
 import { glyphTexture } from '../lib/glyphArt'
 import { GROUND } from '../lib/pageGround'
 import { RING, ringPhotos } from '../lib/photoRing'
+import { pageScrollTop } from '../lib/smoothScroll'
 import styles from './Home.module.css'
 
 /** How many of the newest wins the gallery shows: two rows of three on a laptop. */
@@ -88,13 +89,20 @@ function useTextureStart(bandRef: RefObject<HTMLElement | null>, recordRef: RefO
 function useClosingShape(harborRef: RefObject<HTMLElement | null>) {
   const { setFieldShape } = useOutletContext<LayoutOutlet>()
   useEffect(() => {
-    const state: { frame: number; closing: boolean | null } = { frame: 0, closing: null }
+    // Where the harbor's middle is down the page and how tall the screen is, read only when either
+    // may have changed, so a scroll is a sum and not a read of the page's layout mid-frame.
+    const state: { frame: number; closing: boolean | null; mid: number; half: number; stale: boolean } = { frame: 0, closing: null, mid: 0, half: 0, stale: true }
     const check = () => {
       state.frame = 0
       const harbor = harborRef.current
       if (!harbor) return
-      const box = harbor.getBoundingClientRect()
-      const next = box.top + box.height / 2 < window.innerHeight / 2
+      if (state.stale) {
+        const box = harbor.getBoundingClientRect()
+        state.mid = box.top + window.scrollY + box.height / 2
+        state.half = window.innerHeight / 2
+        state.stale = false
+      }
+      const next = state.mid - pageScrollTop() < state.half
       if (next === state.closing) return
       state.closing = next
       setFieldShape(next ? 'dawn' : null)
@@ -102,13 +110,20 @@ function useClosingShape(harborRef: RefObject<HTMLElement | null>) {
     const schedule = () => {
       if (!state.frame) state.frame = requestAnimationFrame(check)
     }
+    const remeasure = () => {
+      state.stale = true
+      schedule()
+    }
+    const sizes = new ResizeObserver(remeasure)
+    if (harborRef.current) sizes.observe(harborRef.current)
     check()
     window.addEventListener('scroll', schedule, { passive: true })
-    window.addEventListener('resize', schedule)
+    window.addEventListener('resize', remeasure)
     return () => {
       cancelAnimationFrame(state.frame)
+      sizes.disconnect()
       window.removeEventListener('scroll', schedule)
-      window.removeEventListener('resize', schedule)
+      window.removeEventListener('resize', remeasure)
       setFieldShape(null)
     }
   }, [harborRef, setFieldShape])

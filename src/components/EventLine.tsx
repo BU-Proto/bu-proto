@@ -218,19 +218,35 @@ export function EventLine({ events, nextId }: { events: readonly ProtoEvent[]; n
       rows.forEach(light)
       return
     }
+    // Read only while the line is within half a screen of being seen: elsewhere a scroll changes
+    // nothing on it, and reading where it is would make the page lay itself out mid-frame.
+    const near = { on: false, through: '' }
     const read = () => {
       const line = window.innerHeight * READ_AT
       const box = list.getBoundingClientRect()
-      list.style.setProperty('--through', Math.min(1, Math.max(0, (line - box.top) / box.height)).toFixed(4))
+      const through = Math.min(1, Math.max(0, (line - box.top) / box.height)).toFixed(4)
+      if (through !== near.through) {
+        near.through = through
+        list.style.setProperty('--through', through)
+      }
       rows.forEach((row) => {
+        if (row.hasAttribute('data-lit')) return
         const node = row.querySelector<HTMLElement>('[data-node]') ?? row
         const at = node.getBoundingClientRect()
         if (at.bottom > 0 && at.top + at.height / 2 < line) light(row)
       })
     }
+    const watch = new IntersectionObserver(
+      ([entry]) => {
+        near.on = entry?.isIntersecting ?? false
+        if (near.on) read()
+      },
+      { rootMargin: '50% 0px' },
+    )
+    watch.observe(list)
     const frame = { id: 0 }
     const onScroll = () => {
-      if (frame.id) return
+      if (frame.id || !near.on) return
       frame.id = requestAnimationFrame(() => {
         frame.id = 0
         read()
@@ -241,6 +257,7 @@ export function EventLine({ events, nextId }: { events: readonly ProtoEvent[]; n
     window.addEventListener('resize', onScroll)
     return () => {
       cancelAnimationFrame(frame.id)
+      watch.disconnect()
       stops.forEach((stop) => stop())
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', onScroll)

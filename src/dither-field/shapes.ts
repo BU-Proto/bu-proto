@@ -861,13 +861,16 @@ export function shapeFrames(name: ShapeName, time = 0): ShapeFrames {
   const step = Math.floor(time * rate)
   let pair = pairs.get(name)
   if (!pair || pair.step !== step) {
-    // Each painting is a map of its own; the one after next is asked for now, so it's ready when
-    // it comes due.
+    // Each painting is a map of its own; the two after next are asked for now, so each has two
+    // paintings' time to be ready when it comes due.
     const next = pair && pair.step === step - 1
     const from = next ? pair!.to : paintingAt(name, step, rate)
     pair = { step, from, to: paintingAt(name, step + 1, rate) }
     pairs.set(name, pair)
-    if (time !== 0) paintAhead(name, step + 2, rate)
+    if (time !== 0) {
+      paintAhead(name, step + 2, rate)
+      paintAhead(name, step + 3, rate)
+    }
   }
   if (time === 0) return { from: pair.from, to: pair.from, mix: 0, fromTime: 0, toTime: 0 }
   return { from: pair.from, to: pair.to, mix: time * rate - step, fromTime: step / rate, toTime: (step + 1) / rate }

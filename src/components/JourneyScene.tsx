@@ -111,9 +111,19 @@ export function JourneyScene() {
       rail.style.setProperty('--q', q.toFixed(3))
       show(Math.round(at))
     }
-    const scroll = { id: 0 }
+    // Read only while the section is within half a screen of being seen: elsewhere a scroll changes
+    // nothing in it, and reading where it is would make the page lay itself out mid-frame.
+    const scroll = { id: 0, near: false }
+    const watch = new IntersectionObserver(
+      ([entry]) => {
+        scroll.near = entry?.isIntersecting ?? false
+        if (scroll.near) read()
+      },
+      { rootMargin: '50% 0px' },
+    )
+    watch.observe(track)
     const onScroll = () => {
-      if (scroll.id) return
+      if (scroll.id || !scroll.near) return
       scroll.id = requestAnimationFrame(() => {
         scroll.id = 0
         read()
@@ -174,6 +184,7 @@ export function JourneyScene() {
     return () => {
       cancelAnimationFrame(loop.id)
       cancelAnimationFrame(scroll.id)
+      watch.disconnect()
       sizes.disconnect()
       screen.disconnect()
       arrival.disconnect()

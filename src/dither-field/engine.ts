@@ -164,6 +164,8 @@ export class DitherFieldEngine {
    */
   private readonly laid = { stale: true, floor: Infinity, covers: [] as number[], textTop: Infinity, textBottom: -Infinity }
   private readonly textExtent = { top: Infinity, bottom: -Infinity }
+  /** What the resize observer watches: the marked text, the floor and the covers. */
+  private observed = new Set<Element>()
   /**
    * Where the page is scrolled to, CSS px. A page that drives its own scroll (smooth scrolling)
    * knows without asking the browser, which would have to bring its layout up to date first, in the
@@ -293,14 +295,18 @@ export class DitherFieldEngine {
   refreshClearMask(): void {
     if (!this.booted || this.destroyed) return
     const elements = document.querySelectorAll(CLEAR_SELECTOR)
-    if (this.clearObserver) {
-      this.clearObserver.disconnect()
-      for (const element of elements) this.clearObserver.observe(element)
-      // The floor moves when the page's ground does, which changes its height.
+    const observer = this.clearObserver
+    if (observer) {
+      // The floor moves when the page's ground does, which changes its height; a cover that changes
+      // size can bare the field without a scroll, and moves what is below it. Each is watched once:
+      // watching one again would have it report its size again, and the layout be read for nothing.
+      const watched = new Set<Element>(elements)
       const floor = document.querySelector(FLOOR_SELECTOR)
-      if (floor) this.clearObserver.observe(floor)
-      // A cover that changes size can bare the field without a scroll, and moves what is below it.
-      for (const cover of document.querySelectorAll(COVER_SELECTOR)) this.clearObserver.observe(cover)
+      if (floor) watched.add(floor)
+      for (const cover of document.querySelectorAll(COVER_SELECTOR)) watched.add(cover)
+      for (const element of this.observed) if (!watched.has(element)) observer.unobserve(element)
+      for (const element of watched) if (!this.observed.has(element)) observer.observe(element)
+      this.observed = watched
     }
     this.laid.stale = true
     this.measurePage(elements)
@@ -313,6 +319,7 @@ export class DitherFieldEngine {
     cancelAnimationFrame(this.clearFrame)
     window.clearTimeout(this.resizeTimer)
     this.clearObserver?.disconnect()
+    this.observed.clear()
     this.densityQuery?.removeEventListener('change', this.onDensityChange)
     this.densityQuery = null
     this.geometryListeners.clear()

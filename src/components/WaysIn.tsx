@@ -326,9 +326,20 @@ export function WaysIn() {
       section.style.setProperty('--pin-top', `${at.top}px`)
       read()
     }
+    // Read only while the section is within half a screen of being seen: elsewhere a scroll
+    // changes nothing in it, and reading where it is would make the page lay itself out mid-frame.
+    const near = { on: false }
+    const watch = new IntersectionObserver(
+      ([entry]) => {
+        near.on = entry?.isIntersecting ?? false
+        read()
+      },
+      { rootMargin: '50% 0px' },
+    )
+    watch.observe(section)
     const frame = { id: 0 }
     const onScroll = () => {
-      if (frame.id) return
+      if (frame.id || !near.on) return
       frame.id = requestAnimationFrame(() => {
         frame.id = 0
         read()
@@ -352,6 +363,7 @@ export function WaysIn() {
     void document.fonts?.ready.then(refit, () => undefined)
     return () => {
       cancelAnimationFrame(frame.id)
+      watch.disconnect()
       sizes.disconnect()
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', resized)

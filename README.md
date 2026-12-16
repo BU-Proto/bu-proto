@@ -47,7 +47,7 @@ Before a release that touches the landing's print, check the GPU and CPU printer
 | `/resources` | The resources hub: a card each for the playbook, Spark! and Innovate@BU |
 | `/resources/spark`, `/resources/innovate` | A BU program's page: what it is, where and when, what to go there for, its programs |
 | `/resources/playbook` | The playbook index; each guide is at `/resources/playbook/<slug>` (old `/resources/<slug>` links redirect) |
-| `/events` | Upcoming events with RSVP |
+| `/events` | Upcoming events: the next one set large, then a month calendar (each day's events beside it, with RSVP, and the whole list under it), then the firesides |
 | `/board` | The board |
 | `/roles` | The parts of Proto that need someone, as a sign-up sheet; each role's page (`/roles/<id>`) has its write-up and the application form |
 | `/join` | What you get, the sign-up form and the Discord |
