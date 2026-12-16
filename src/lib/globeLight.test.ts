@@ -145,9 +145,11 @@ test('a globe filling the screen stays within its samples', () => {
   assert.equal(image.width * image.height, 0)
 })
 
-test('where the edge turns from the light over the night side, its air is red, never a turned-down white', () => {
+test('where the edge turns from the light over the night side, its air is warm or cool, never a turned-down white', () => {
   // The light swung halfway round behind the planet, as on the way down to the city. A turned-down
-  // white lights red and green without blue, and the print draws it as a strip of yellow.
+  // white lights red and green without blue, and the print draws it as a strip of yellow; the air
+  // there is red, or the cool ramp's blues as it turns further from the light, with blue under
+  // any green.
   const image = lightImage(W, H, 1.5)
   const disc = { cx: 720, cy: 450, r: 300 }
   const air = 20
@@ -163,9 +165,11 @@ test('where the edge turns from the light over the night side, its air is red, n
     for (let depth = 0.5; depth < air * 2; depth += 1) {
       const o = sampleAt(image, disc.cx + ux * (disc.r - depth), disc.cy + uy * (disc.r - depth))
       const red = data[o]!
-      if (red <= 0.05) continue
+      if (red + data[o + 1]! + data[o + 2]! <= 0.05) continue
       checked++
-      assert.ok(data[o + 1]! <= red * 0.5 + 0.02, `yellow in the air at ${degree}°, ${depth} px in: red ${red.toFixed(2)}, green ${data[o + 1]!.toFixed(2)}`)
+      const green = data[o + 1]!
+      const yellow = green > red * 0.5 + 0.02 && data[o + 2]! < green * 0.8
+      assert.ok(!yellow, `yellow in the air at ${degree}°, ${depth} px in: red ${red.toFixed(2)}, green ${green.toFixed(2)}, blue ${data[o + 2]!.toFixed(2)}`)
     }
   }
   assert.ok(checked > 20, `only ${checked} samples of air over the night`)

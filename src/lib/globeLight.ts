@@ -107,6 +107,18 @@ function lay(ramp: Float64Array, amount: number, by: number) {
   if (g > LIGHT[1]!) LIGHT[1] = g
   if (b > LIGHT[2]!) LIGHT[2] = b
 }
+/**
+ * The air's light where the edge is turned `facing` toward the light (0 to 1): warm where it faces
+ * it, and handing over to the cool ramp as it turns away, so the air fades out along the edge into
+ * the night in the blues, a soft rim as the Earth's own is from orbit, rather than thinning into
+ * loose red cells (a faint warm light is printed as a few red cells on the night's ground).
+ */
+function layAir(amount: number, by: number, facing: number) {
+  const warmShare = smooth(GLOBE.airTurn[0], GLOBE.airTurn[1], facing)
+  if (warmShare > 0) lay(WARM, amount * warmShare, by)
+  if (warmShare < 1) lay(COOL, amount * GLOBE.airCool * (1 - warmShare), by)
+}
+
 /** Writes the point's light, green's rule applied, and its cover. */
 function done(data: Float32Array, o: number, cover: number) {
   const r = LIGHT[0]!
@@ -747,7 +759,7 @@ export const GLOBE = {
    */
   dayToe: 0.3,
   /**
-   * The dusk's warm glow: where it lies across the line between day and night and its half-width,
+   * The dusk's cool glow: where it lies across the line between day and night and its half-width,
    * in the sun's height; its light on clear ground and over thick cloud. It is wide and faint, a
    * tint the twilight passes through, not a line drawn along it.
    */
@@ -780,6 +792,14 @@ export const GLOBE = {
   haze: [0.3, 0.42] as const,
   /** How far out the haze reaches where the edge has turned from the light, as a share of how far it reaches where the edge faces it. */
   hazeDraw: 0.35,
+  /**
+   * How far the edge is turned toward the light where its air is all warm, and where it has handed
+   * over all to the cool ramp; and how strong the cool is against the warm it takes over from.
+   */
+  airTurn: [0.12, 0.5] as const,
+  airCool: 0.8,
+  /** The towns' lights at night: how much of a texel's light it takes to show one, and how bright it shows (warm ramp). */
+  townLights: [0.3, 0.62] as const,
   /** The sea's glint: how bright, near and far. */
   glint: 0.12,
 } as const
@@ -1202,7 +1222,7 @@ function paintGlobeRow(data: Float32Array, j: number) {
         data[o] = data[o + 1] = data[o + 2] = data[o + 3] = 0
         continue
       }
-      lay(WARM, amount, 1)
+      layAir(amount, 1, facing)
       done(data, o, smooth(0.006, 0.07, amount))
       continue
     }
@@ -1316,11 +1336,13 @@ function paintGlobeRow(data: Float32Array, j: number) {
     // At the edge: the air, and the light running on inside it.
     let airLight = 0
     let airBy = 1
+    let airFacing = 1
     let nightRim = 0
     if (t > rimFrom) {
       const rho = Math.sqrt(t)
       const depth = (1 - rho) * r
       const facing = smooth(-0.25, 0.85, (u * lx + rowFacing) / rho)
+      airFacing = facing
       if (facing > 0) {
         const deep = airDepth(air, facing)
         if (depth < deep) {
@@ -1358,14 +1380,15 @@ function paintGlobeRow(data: Float32Array, j: number) {
     LIGHT[1] = COOL[k + 1]! > green * shade ? COOL[k + 1]! : green * shade
     LIGHT[2] = COOL[k + 2]!
     if (warmLand > 0) lay(WARM, 0.3 * day * (1 - cloud) * shade, warmLand)
-    if (airLight > 0) lay(WARM, airLight * shade, airBy)
+    if (airLight > 0) layAir(airLight * shade, airBy, airFacing)
     if (nightRim > 0) lay(COOL, nightRim * shade, 1)
 
-    // The dusk: a faint warm glow across the line between day and night, brightest over cloud.
+    // The dusk: a faint cool glow across the line between day and night, brightest over cloud, so
+    // the day gives way to the night in the blues, with no loose red cells along the line.
     const dusk = (sun - GLOBE.dusk[0]) * (1 / GLOBE.dusk[1])
     if (dusk > -1 && dusk < 1) {
       const band = (1 - dusk * dusk) * (1 - dusk * dusk)
-      lay(WARM, band * (GLOBE.duskLight[0] + (GLOBE.duskLight[1] - GLOBE.duskLight[0]) * cloud) * shade, 1)
+      lay(COOL, band * (GLOBE.duskLight[0] + (GLOBE.duskLight[1] - GLOBE.duskLight[0]) * cloud) * shade, 1)
     }
     // Earthshine, fading away from the line into the night. It reaches back over the line as far as
     // the day's soft start (GLOBE.dayToe), and the day takes over from it where the day's own light
@@ -1383,7 +1406,10 @@ function paintGlobeRow(data: Float32Array, j: number) {
       const { night } = GLOBE
       const dark = smooth(day0 + 0.02, day0 - night.from, sun)
       if (dark > 0) lay(COOL, (night.sea + (night.land - night.sea) * land + night.cloud * cloud) * dark * shade, 1)
-      if (townLight > 0 && land > 0.5 && FRAME.towns > 0) lay(WARM, townLight * FRAME.towns * (1 - 0.85 * cloud) * shade, smooth(day0 + 0.02, day0 - 0.1, sun))
+      // A town shows as a light of its own, gold, where enough of it comes through the cloud, never
+      // as the scatter of red cells a faint warm light is printed as.
+      const town = townLight * FRAME.towns * (1 - 0.85 * cloud)
+      if (town > GLOBE.townLights[0] && land > 0.5) lay(WARM, GLOBE.townLights[1] * shade, smooth(day0 + 0.02, day0 - 0.1, sun))
     }
     done(data, o, 1)
   }
