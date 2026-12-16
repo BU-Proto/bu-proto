@@ -147,7 +147,6 @@ export interface FooterGroup {
 
 export const FOOTER = {
   line: 'Build nights, hackathon trips and demo nights for anyone in Boston who makes things. Started at BU, open to everyone.',
-  note: 'Proto is a working name. We’re affiliated with Spark!; nothing here is official with Innovate@BU yet.',
   /** The site, sorted into columns. Legal links come from LEGAL_LINKS, the email from CONTACT_EMAIL. */
   groups: [
     {

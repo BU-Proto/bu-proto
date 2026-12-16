@@ -75,7 +75,6 @@ export function Footer({
               </li>
             ))}
           </ul>
-          <p className={styles.note}>{FOOTER.note}</p>
         </div>
       </div>
     </footer>
