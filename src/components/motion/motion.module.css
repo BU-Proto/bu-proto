@@ -94,8 +94,10 @@
 
 .figure {
   margin: 0;
-  font-family: var(--font-mono);
-  font-size: var(--figure-size, 9px);
+  /* The ramp's characters as blocks of dither squares; a size that's a multiple of 5px keeps
+     every square on whole pixels. */
+  font-family: var(--font-dither);
+  font-size: var(--figure-size, 10px);
   line-height: 1;
   letter-spacing: 0;
   /* Mono ligatures would turn runs like => and ~~ into arrows and break the grid. */

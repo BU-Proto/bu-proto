@@ -75,7 +75,7 @@
   width: 16px;
   height: 16px;
   margin: 2px 0 0;
-  accent-color: var(--mint);
+  accent-color: var(--sun);
 }
 
 .optionLabel input:focus-visible {
@@ -201,7 +201,7 @@
 
 .variables[open] .variablesSummary::before {
   content: '▾';
-  color: var(--mint);
+  color: var(--sun);
 }
 
 .variablesSummary:hover {
@@ -267,7 +267,7 @@
 }
 
 .variableToken {
-  color: var(--mint);
+  color: var(--sun);
   font-family: var(--font-mono);
   font-size: 12px;
 }
@@ -536,7 +536,7 @@
 
 .campaign[open] .summarySubject::before {
   content: '▾';
-  color: var(--mint);
+  color: var(--sun);
 }
 
 .summaryAudience {

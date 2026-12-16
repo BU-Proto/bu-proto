@@ -13,7 +13,7 @@
   --head-gap: clamp(36px, 5.5vh, 64px);
   /* An answer's size on its row. */
   --answer: clamp(20px, 1.5vw, 34px);
-  /* No mint here either: what's acted on is iris, as on the landing. */
+  /* No yellow here either: what's acted on is iris, as on the landing. */
   --act: var(--iris);
   --act-rgb: var(--iris-rgb);
 

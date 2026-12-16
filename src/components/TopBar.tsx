@@ -26,7 +26,7 @@ export function TopBar() {
           item.children ? (
             <NavMenu key={item.to} item={item} />
           ) : (
-            <NavLink key={item.to} to={item.to} data-fog-clear="box">
+            <NavLink key={item.to} to={item.to}>
               {item.label}
             </NavLink>
           ),
@@ -34,7 +34,7 @@ export function TopBar() {
       </nav>
 
       <div className={styles.actions}>
-        <Link className={`${ui.primary} ${styles.join}`} to={JOIN_CTA.cta.href} data-fog-clear="box">
+        <Link className={`${ui.primary} ${styles.join}`} to={JOIN_CTA.cta.href}>
           {JOIN_CTA.cta.label}
         </Link>
         <div className={styles.menu}>

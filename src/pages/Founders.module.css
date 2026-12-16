@@ -1,7 +1,7 @@
 /*
  * The Founders Circle page: the field (components/FieldScene), the whole first screen, with the
  * name, a line and the status over its dark sky at the left. Everyone as a living floor of points,
- * and the Circle as a ring rising at its center in mint, the site's colour for what's yours.
+ * and the Circle as a ring rising at its center in yellow, the site's colour for what's yours.
  */
 
 /* The whole screen, edge to edge: up under the top bar (which floats over it) and out past the
@@ -51,7 +51,7 @@
   text-shadow: 0 1px 12px rgb(var(--harbor-rgb) / 0.9);
 }
 
-/* The status line, as on the fund's page: the one word in mint, then what it means. The word is
+/* The status line, as on the fund's page: the one word in yellow, then what it means. The word is
    underlined, the site's text link: it's the way to the application. */
 .status {
   max-width: 62ch;
@@ -63,6 +63,6 @@
 }
 
 .statusWord {
-  color: var(--mint);
+  color: var(--sun);
   font-weight: 500;
 }

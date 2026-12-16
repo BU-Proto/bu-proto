@@ -2,7 +2,7 @@
 
 The site for **Proto** (working name), a BU-sponsored home base for students who make things, built with React, TypeScript, React Router and Vite. The concept behind every page is in [`docs/concept.md`](docs/concept.md).
 
-The background is an ASCII field: the gradient from the reference design rendered as monospace characters that drift and shimmer on their own. The cursor's wind slides the characters around and rewrites the ones along its path into a Stable-Fluids trail of `○ > _` glyphs that dissolves within about a second. The gradient's colors never move with the cursor.
+The background is a dithered field: a picture for each page (on the landing, a night sky over currents of light rolling across the lower half of the screen, red and white-hot over blue) drawn in fine flat squares of ink, 1.5 px a side, on a grid tilted 14.9°, by the ordered-dither rule measured on the print the look is taken from, with the print's streaked cloud through it. The cursor's wind slides the squares around and lights a Stable-Fluids wake of royal and cyan cells that fades within about a second. The picture's colors never move with the cursor.
 
 ## Run it
 
@@ -17,6 +17,8 @@ npm run dev                      # http://localhost:5173
 
 `npm run dev` runs the site and the API together: the Cloudflare Vite plugin runs `worker/` in the Workers runtime with a local D1 (stored in `.wrangler/state`), so it behaves the way production does.
 
+The landing's first screen is a night sky over the field's currents, rolling across its lower half (the `swell` picture), with "Anyone can build anything" along the foot in the print's headline face, and a zone round the cursor where the print turns to coarse black and white: cells three times the print's size each read how bright the print is under them and are white or the ground by the same 8 × 8 matrix, inside a ragged edge of streaks broken by gaps. The zone grows in from nothing where the cursor comes onto the page, follows it on a spring a little behind, and shrinks away when it leaves (the field's `zone` setting, tuned in `ZONE` in `settings.ts`; both renderers draw it; a tap shows it for a moment on a touch screen; it stays off under reduced motion). Scrolling on is one continuous print in the field's own cells: the line at the foot goes a letter at a time, the field drains in steps to the night while a tile condenses out of it in the middle, its cells coming in scattered all over it and hot as they land, and the tagline types in, each letter's mark (a small square of cells) stepping up from red to white beside it as it lands and going out; the tile flies into the square after "anything", and swells, hung from its top, into the print's own planet: its lit edge across the top third of the screen, red haze thinning into yellow, white and the cool day, its face calm under soft swirls of cloud, home up it under the edge. The route runs out to the next trips, a white line cased in the night with the tile flying it in a ring of the ground, while the globe draws back over the copy, the light swinging round in front of it and a faint current of weather coming up behind it; each place's name sits beside its pin, clear of the pins and of each other (on a phone only home's and the leg being flown), and the light is let down under the top bar so its name reads. Scrolling on again takes the copy and the route away, drains the weather, and brings up a hand out of the dark, the team's reference hand in its own white dots (the reference's tone printed as an ordered dither in the print's cells, its dark the ground): it rises as a dark shape, the globe comes down into its palm, and the dots come on as the globe's light comes up, the fingers by it lit cyan. The fingers close round it, the one the reference shows in front over its face, and stroke it while embers leave its sunlit edge and specks orbit it. Under the screen the night thins out cell by cell into the page. Every mark of it, the tile, the letters' marks, the globe, its route and pins, the traveller, the hand, its light and the seam, is a square cell 1.5 px a side on the field's own tilted lattice, in one of the print's inks: the painters (`lib/openingLight.ts`, `lib/globeLight.ts`, `lib/handLight.ts`, the hand worked out in a worker) paint light, and `dither-field/printLayer.ts` prints each canvas's frame in one go by the field's own rule, at the field's own density, on the GPU where it can and on the CPU where it can't; marks of a single cell (the hand's spray, embers and specks) go to it as cells, not as pictures. Once the field has drained to the night it stops working out its currents, and draws only its ground and the stars' beat. Type over the print comes and goes a whole letter or line at a time, never in a fade: the line at the foot, the tagline lifting away for the globe, and the copy under it.
+
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Site and API with hot reload, local D1 |
@@ -28,6 +30,8 @@ npm run dev                      # http://localhost:5173
 | `npm run cf-typegen` | Regenerate `worker/worker-configuration.d.ts` after changing `wrangler.jsonc` or `.dev.vars` |
 | `npm run discord:commands` | Register the Discord bot's slash commands in the Proto server (see *Setting up the Discord bot*) |
 | `npm run deploy` | Build, migrate the production D1, deploy the Worker |
+
+Before a release that touches the landing's print, check the GPU and CPU printers against each other in a real browser: with the dev server up and a Chrome started with `--remote-debugging-port`, run `SITE=<dev url> CDP=<devtools url> node scripts/print-smoke.mjs` (it prints the same pictures and single cells both ways at 1, 2 and 3 device px per CSS px, moves them, and loses and restores the GPU context; exit 0 is a pass).
 
 ## Pages
 
@@ -54,7 +58,7 @@ The portal lives at `/admin`; see [Admin portal](#admin-portal).
 
 ## Admin portal
 
-`/admin` is where the team edits events, hackathons, wins and roles (and who holds each); looks after members, the fund interest list and role applications; reads an event's RSVPs; emails people (lists from Compose, one person at a time from the Inbox, where Claude drafts the replies); asks people for things; and decides who else gets in. It's a separate, lazy-loaded part of the app with its own layout (no ASCII field), so none of it ships to public visitors.
+`/admin` is where the team edits events, hackathons, wins and roles (and who holds each); looks after members, the fund interest list and role applications; reads an event's RSVPs; emails people (lists from Compose, one person at a time from the Inbox, where Claude drafts the replies); asks people for things; and decides who else gets in. It's a separate, lazy-loaded part of the app with its own layout (no dithered field), so none of it ships to public visitors.
 
 **Who gets in.** Sign-in is Google only (any Google account: Gmail, or BU's Google Workspace). Emails in the `ADMIN_EMAILS` secret (comma-separated) are owners: always allowed, never removable in the portal. Owners and admins add everyone else on the Access page, by email; the new person gets an email with the sign-in link (*Resend email* in their row's dialog sends it again, at most every 10 minutes). They must sign in with a Google account whose verified address is exactly that email. Removing someone ends their sessions right away.
 
@@ -165,9 +169,9 @@ The forms post to the Worker: `/join` to `POST /api/join`, the `/grants` interes
 
 ## Using the field
 
-- **Move the cursor.** The characters slide with the wind and ease back into place. Along your path they turn into `○ > _` and dissolve back into the field within about a second. The trail uses the background's own grid at whatever glyph size is set.
+- **Move the cursor.** The squares slide with the wind and ease back into place. Along your path the dark sky lights up, royal then cyan, and fades back within about a second.
 - **Click.** An expanding shockwave.
-- **Leave it alone.** The field keeps breathing: the gradient sways slowly, glyphs shimmer, and every few seconds a patch of characters swells sideways and settles.
+- **Leave it alone.** The field keeps moving: its grain streams one way along the picture's cloud, the picture sways slowly, the landing's currents ripple and weather drifts through them, and a few stars twinkle.
 - With `prefers-reduced-motion`, the field renders once and the simulation stays off.
 
 ## Layout
@@ -175,22 +179,26 @@ The forms post to the Worker: `/join` to `POST /api/join`, the `/grants` interes
 ```
 src/
   App.tsx                the routes; every page renders inside Layout
-  ascii-field/           background engine (plain TypeScript) and its React wrapper
-    AsciiField.tsx       <AsciiField>: owns the canvas and the engine's lifecycle
-    engine.ts            animation loop, input and resize handling; lays the trail into the grid
-    fluid.ts             Stable-Fluids solver: the trail's fog and the wind that slides the characters
-    renderer.ts          renderer interface, glyph atlas, WebGL2-or-Canvas-2D choice
+  dither-field/          background engine (plain TypeScript) and its React wrapper
+    DitherField.tsx      <DitherField>: owns the canvas and the engine's lifecycle
+    engine.ts            animation loop, input and resize handling; lays the wake into the grid
+    dither.ts            the rules: the inks, the 8×8 Bayer matrix, red, green and blue read against it, the sky, the tilted lattice
+    shapes.ts            the pictures the field dithers, as light, one per ground (the landing's is swell)
+    fluid.ts             Stable-Fluids solver: the wake's fog and the wind that slides the squares
+    renderer.ts          renderer interface, WebGL2-or-Canvas-2D choice
     webglRenderer.ts     draws every pixel in one fragment shader (the normal path)
     canvasRenderer.ts    Canvas 2D fallback for browsers without WebGL2
-    ambient.ts           the gradient's slow sway and the glyph tint
-    gradient.ts          bilinear sampling of the colormap
-    colormap.ts          48×30 gradient sampled from the reference design
-    noise.ts             value noise that picks ○ or > inside the trail
-    textClearing.ts      keeps the trail off text marked data-fog-clear
+    detail.ts            the fine cloud every picture is weathered with: one repeating tile, drawn out in streaks
+    ambient.ts           the picture's slow sway and the cloud's drift
+    gradient.ts          bilinear sampling of a picture
+    noise.ts             value noise that grains the cursor's wake
+    textClearing.ts      dims the field behind text marked data-fog-clear
+    printLayer.ts        prints pictures of light and single cells in the field's own cells, on its lattice, on any canvas, a frame at a time (the landing's hero)
     settings.ts          settings type, defaults and every tuning constant
   admin/                 the portal at /admin: shell, sign-in, dashboard, editors, people and email pages
   components/
     Layout.tsx           mounts the field once, the top bar, the page and the footer
+    PixelHero.tsx        the landing's held screens: the tile, the globe and the hand, printed (painters in lib/openingLight, lib/globeLight, lib/handLight; timing in lib/pixelHero, lib/pixelGlobe, lib/pixelHand)
     TopBar, NavMenu, MenuSheet, Footer, Hero, ScheduleCard, PageIntro, SampleTag, Form, RouteStates, IconButton, icons
     ui.module.css        shared glass panels, buttons, the sample tag and the page intro
   content/               all copy, one typed file per page (see Content)
@@ -208,52 +216,62 @@ migrations/              D1 schema and the sample content seed
 wrangler.jsonc           the Worker, its assets, D1, the form rate limiter, vars
 ```
 
-`AsciiField` has no dependency on the rest of the page. Drop it into any layout:
+`DitherField` has no dependency on the rest of the page. Drop it into any layout:
 
 ```tsx
-<AsciiField settings={DEFAULT_FIELD_SETTINGS} className="field" />
-<h1 data-fog-clear>The trail fades out around this text</h1>
-<a data-fog-clear="box">…and around this whole button</a>
+<DitherField settings={DEFAULT_FIELD_SETTINGS} className="field" />
+<h1 data-fog-clear>The field dims behind this text</h1>
+<a data-fog-clear="box">…and behind this whole button</a>
 <div data-fog-ignore>Clicks in here don't trigger the shockwave</div>
+<div data-field-floor>The field goes out to plain ground just above this element</div>
 ```
 
 ## How the field works
 
-**Background.** Each cell of a monospace grid takes its character from the gradient's brightness at that cell, read bilinearly from a 48×30 colormap and mapped onto the ramp (default `.,:;'-~=+<>*xo%#@`). A column wave at the reference's rib spacing (about 67 ribs across) imitates its fluted glass. Glyphs are tinted with the gradient under them, lifted toward white so they read as texture over a wash of the same gradient on a dark ground.
+**Background.** The screen is a lattice of square cells (`grain` px each), tilted 14.9°, and every cell is one flat ink. The picture under the cells is not a colour but three amounts of light: red, green and blue, each 0 to 1. A cell reads each of the three at its middle against its own rank in the standard 8×8 Bayer matrix: red is on in the cell when the picture's red is over the cell's threshold, green the same, and blue climbs three steps (night, dusk, royal) the same way. What is on picks the ink: red alone is red, red and green yellow, green and blue cyan, all three white. The three share the one matrix, so they nest, which is the print's grain: red with dark gaps and yellow sparks, white with pink sparks and a few dark cells, cyan in royal in dusk. Tone is never a blend, only the share of cells that are on. Empty sky is the ground with a little dust (two cells in every 64, one step lighter) and a rare star.
 
-**Ambient motion.** The gradient sways slowly (about 1% of the viewport, over roughly 20 seconds), each glyph shimmers faintly, and every couple of seconds a swell slides a patch of characters a few pixels and lets it settle. Two layers of value noise also roll through the field, pushing each character up or down the ramp, while the fluted-glass ribs slide sideways. These waves ease off behind elements marked `data-fog-clear`, and `DEFAULT_FIELD_SETTINGS.drift` sets their strength (0 turns them off).
+The rule was read off the print cell by cell: fed the print's own tone, it gives back the print's red in 98 cells of 100, its green in 98, and its blue step in 82 (98 within one step).
 
-**Trail.** The trail follows the reference fog's math. A Stable Fluids solver runs diffuse, project, advect and project each frame. Each pointer move adds the pointer's velocity as force and deposits fog with a smoothstep brush that grows with speed; the fog is laid every half brush along the move, so fast flicks and slow frames still leave an unbroken trail. A click starts four rings that ease outward together. Fog drifts with the wind and decays as `exp(−1.2·dt)`.
+**Pictures.** Each ground has its own picture (`shapes.ts`), painted as light along two ramps taken from the print: a warm one (red, then yellow, then white-hot) and a cool one (night, dusk, royal, cyan, white). The tides are the field's first picture: four currents spread down the left edge that draw into one bundle at the right, on one arc they all sweep along, low on the left and risen clear of the middle, the way the print's bands round its planet; they are also the default, behind the portal's sign-in. The landing's picture is `swell`, the tides as the print has them under a night sky: the whole picture let down into the lower half of the screen and pressed (`sky`), on a flatter arc, the currents rolling in waves all the way across, the blue patched with deep navy (`shadows`), the sea reaching further down before it goes out (`foot`). On a screen taller than it is wide the landing shows the right-hand half of that picture (`span`), not the whole of it pressed narrow. From the top they are the print's order of light, red air thinning into the sky, white-hot, ice and cyan, royal, over a sea that goes out at the foot of the screen, with weather drifting through all of it. Red and blue never touch; white is between them. The other pages keep their light to the right, off the side the copy stands on, and go out to plain ground under the page's intro (`data-field-floor`).
 
-For each cell the fog covers, `luma = texture × min(density, 1)` runs through contrast, gamma, invert and quantize to give `○`, `>`, `_` or blank. Density decides whether a glyph exists at all, and a slowly scrolling noise texture decides which one. Those glyphs replace the background's characters in the same cells, at the same size, and a veil dims the characters beneath the fog by up to 60% so the trail reads clearly. The fluid grid and the brush scale with the glyph size (the reference uses 11px characters), so the trail keeps its proportions at any setting.
+**Grain and cloud.** A picture painted in smooth gradients dithers into the matrix's own regular weave and reads as a grid of squares. The print doesn't: its tone moves at every scale down to a few cells, in streaks drawn out along its bands. So every picture is weathered before it is dithered (`detail.ts`): one 256-texel tile of gradient noise, repeated, read twice at two scales, stretched four to one along a line that rises 10° to the right. It swells and thins light that is part on and leaves alone what is fully on or off, and never changes which of two amounts is the greater, so what nests still nests. Its strength per channel is set to the print's measure (tone eight cells across against tone thirty-two across: about 0.07 for red, 0.04 for green and blue). The cells are 1.5 CSS px, the size the print's are seen at.
 
-**Character push.** A fraction of the wind (the panel's *Character push*, 25% by default) carries a second field: where each character sits relative to its home. The shader slides every glyph by that amount, blurred over about 20px so the grid moves as one smooth sheet, and capped so a glyph never stretches by more than 40% and the grid never folds. Characters ease back home at 2.5/s, and the wind calms down half a second after the pointer stops. The colors are always the gradient at the pixel itself, so nothing about the gradient moves with the cursor.
+**Ambient motion.** The cloud drifts along its line at 7 cells a second, its finer reading faster, so the grain streams one way and slowly changes shape; because each cell has its own threshold, a swell passing over lights its cells one at a time, in rank order. Under it the picture sways slowly (about 1% of the viewport, over roughly 20 seconds). A moving picture is painted 12 times a second and the renderers blend each painting into the next, so it changes every frame. Every couple of seconds a swell slides a patch of cells a few pixels and lets it settle. `DEFAULT_FIELD_SETTINGS.drift` sets the cloud's strength (0 turns it off).
 
-**Rendering.** The CPU runs the fluid and writes 4 bytes per cell for the cells the fog touches, plus the slide field. One WebGL2 fragment shader then does the rest per pixel: the swaying gradient, which character has slid over the pixel, that character's glyph (picked from the brightness at its home), the trail glyph, the tint and the wash. Where WebGL2 isn't available, a Canvas 2D renderer draws the same field with the glyphs picked on the CPU and held in place. When nothing moves, the solver sleeps until the next stroke, click or swell.
+**Wake.** A Stable Fluids solver runs diffuse, project, advect and project each frame. Each pointer move adds the pointer's velocity as force and deposits fog with a smoothstep brush that grows with speed; the fog is laid every half brush along the move, so fast flicks and slow frames still leave an unbroken trail. A click starts four rings that ease outward together. Fog drifts with the wind and decays as `exp(−1.2·dt)`. Where there's fog, blue and some green are added to a cell's light before it's dithered, so the wake is drawn in the same inks as everything else: over empty sky it climbs night, dusk and royal and turns cyan at its heart.
 
-**Readability.** Elements marked `data-fog-clear` (their text lines) or `data-fog-clear="box"` (their whole box) are rasterized onto the character grid and blurred, and the trail steps back from them. The engine re-measures on resize, scroll, font loads and when the marked elements change size.
+**Push.** A fraction of the wind (`push`, 25% by default) carries a second field: where each cell sits relative to its home. The shader slides the lattice by that amount, blurred over about 20px so it moves as one sheet, and capped so it never folds. Cells ease back home at 2.5/s, and the wind calms down half a second after the pointer stops.
+
+**Reveal.** A page can show only part of the field: `setReveal({ level, x, y })` draws the cells nearest a point first, with a ragged edge; past it, the empty sky's own dust and stars. The landing uses it to bring the field up on load and to drain it into the hero's tile on scroll, leaving the night the globe and the hand are printed on. Drained all the way, the field skips its wind, its wake and its currents and draws only that ground, the stars on their beat. What prints over the field takes its density from it (`watchGeometry` on the field's handle, `watchFieldGeometry` in the layout's outlet, `PrintLayer.setField`), so its cells stay the field's on any screen, and after a move to a screen of another density.
+
+**Rendering.** The CPU runs the fluid and writes 4 bytes per cell of the wake's grid (how much light the cell keeps, how open the sky is, the wake), plus the slide field. One WebGL2 fragment shader does the rest per pixel. Where WebGL2 isn't available, a Canvas 2D renderer draws the same field one pixel per cell, up to 30 times a second, without the slide: it reads the picture's light at nodes eight cells apart, weathers it a block of four cells at a time, and gives each cell its own threshold. When nothing moves, the solver sleeps until the next stroke, click or swell.
+
+**Readability.** Elements marked `data-fog-clear` (their text lines) or `data-fog-clear="box"` (their whole box) are rasterized onto the wake's grid and blurred, and the picture's light behind them comes down to `FIELD.TEXT_LIGHT`. The engine re-measures on resize, scroll, font loads and when the marked elements change size.
+
+**Art.** Pictures elsewhere on the site are set in a ramp of characters (`lib/glyphArt.ts`) and drawn as blocks of dither squares: by the art font for text (`--font-dither`, built by `node scripts/dither-font.mjs`) and by the canvas sheet for scenes (`lib/glyphAtlas.ts`). Both follow `lib/ditherGlyph.ts`.
 
 ## Tuning
 
-Every constant lives in `src/ascii-field/settings.ts`. Start with these:
+Every constant lives in `src/dither-field/settings.ts`; the inks and the dither's rule are in `dither.ts`, the pictures' ramps in `shapes.ts`. Start with these:
 
 | Constant | Default | Effect |
 | --- | --- | --- |
-| `FOG.HOVER_RADIUS` | 13 | Brush radius in px at 11px glyphs (scales with glyph size); grows by up to `FOG.DRAG_MAX` with speed |
+| `FOG.HOVER_RADIUS` | 13 | Brush radius in px (at the reference cell); grows with speed |
 | `FOG.FORCE_SCALE` | 0.5 | How much of the pointer's velocity becomes wind |
-| `FOG.DEN_DISSIP` | 1.2 | How fast the trail fades; lower lingers longer |
-| `FOG.DIFFUSION` | 0.7 | Velocity diffusion per frame; higher keeps the trail closer to the path |
-| `FOG.TEX_SHAPE` | 1.8 | Ratio of `○` to `>`; lower gives more `○` |
-| `FOG.VEIL` | 0.6 | How much the characters under the trail are dimmed |
-| `FOG.SPLASH_RANGE` | 170 | Shockwave reach in px at 11px glyphs |
-| `FIELD.PUSH_RELAX` | 2.5 | How fast pushed characters return home, per second |
-| `FIELD.WARP_BLUR` / `WARP_LIMIT` | 20 / 0.4 | Smoothness of the slide (px) and the most a glyph may stretch |
+| `FOG.DEN_DISSIP` | 1.2 | How fast the wake fades; lower lingers longer |
+| `FOG.DIFFUSION` | 0.7 | Velocity diffusion per frame; higher keeps the wake closer to the path |
+| `FOG.LIFT` | 0.62 | How much light a full wake adds to a cell |
+| `FOG.SPLASH_RANGE` | 170 | Shockwave reach in px |
+| `FIELD.PUSH_RELAX` | 2.5 | How fast pushed cells return home, per second |
+| `FIELD.WARP_BLUR` / `WARP_LIMIT` | 20 / 0.4 | Smoothness of the slide (px) and the most the lattice may stretch |
 | `FIELD.GUST_SLIDE` / `GUST_EVERY` | 14 / 2.4 | Ambient swells: how far (px) and how often (s) |
-| `FIELD.SWAY_X` / `SWAY_Y` | 0.01 / 0.008 | Ambient sway of the gradient, as a fraction of the viewport |
-| `FIELD.DRIFT_AMOUNT` / `DRIFT_FLOW` | 0.16 / 0.22 | Character waves: how far they swing density, and how fast they travel |
-| `FIELD.RIBS_ACROSS` | 67 | Fluted-glass ribs across the viewport |
+| `FIELD.SWAY_X` / `SWAY_Y` | 0.01 / 0.008 | Ambient sway of the picture, as a fraction of the viewport |
+| `FIELD.DRIFT_AMOUNT` / `DRIFT_FLOW` / `DRIFT_SHEAR` | 0.8 / 7 / 1.6 | The cloud: how far it swings light that is half on, how fast it drifts (cells a second), and how much faster its finer reading goes |
+| `DETAIL.lie` / `stretch` / `gain` (`detail.ts`) | −10° / 4 / 1, 0.8, 0.4 | The cloud's line on screen, how far it is drawn out along it, and how much of it red, green and blue take |
+| `FIELD.TEXT_LIGHT` | 0.22 | The share of the picture's light left behind marked text |
+| `FIELD.FLOOR_FADE` | 260 | The height (px) over which the field goes out above a page's floor |
 
-The defaults behind the panel's controls are `DEFAULT_FIELD_SETTINGS` in the same file.
+The defaults behind a ground's settings are `DEFAULT_FIELD_SETTINGS` in the same file; each page's ground is in `src/lib/pageGround.ts`.
 
 ## Deploys
 
@@ -297,6 +315,6 @@ The public forms (join, fund interest, role application, RSVP) carry Cloudflare 
 
 ## Notes
 
-- Inter and JetBrains Mono load from Google Fonts (see `index.html`). The engine waits briefly for JetBrains Mono so its glyph grid starts with the right metrics.
+- Inter and JetBrains Mono load from Google Fonts (see `index.html`). The line along the foot of the landing is set in Helvetica Neue, the print's headline face, from the system (macOS and iOS have it; elsewhere Helvetica or Arial stands in). The art font, Proto Dither, ships with the site (`src/assets/fonts/proto-dither.ttf`).
 - The seal (`public/proto-seal.svg`) is a filled flat mark, used as-is for the top bar and the favicon.
-- Credits: the trail is modeled on the [Fluid ASCII technical note](https://vector-terminal-fluid-demo.pages.dev/), a Codex-style stable-fluids fog. The solver follows Jos Stam, *Stable Fluids* (SIGGRAPH 1999).
+- Credits: the wake is modeled on the [Fluid ASCII technical note](https://vector-terminal-fluid-demo.pages.dev/), a Codex-style stable-fluids fog. The solver follows Jos Stam, *Stable Fluids* (SIGGRAPH 1999).

@@ -11,12 +11,12 @@
 
   /* Grounds, darkest first: the frame round everything, the sheet pages sit on (the site's own
      harbor), panels a step above it, and what floats over those. Inputs are sunk into panels. */
-  /* Each is a clear step lighter than the one before (black, 0e, 19, 22), so the sheet reads as
-     lit beside the sidebar and a panel stands off the sheet without leaning on its border. */
-  --side: #000;
-  --ground: #0e0e0e;
-  --surface: #191919;
-  --surface-raised: #222;
+  /* Each is a clear step lighter than the one before, so the sheet reads as lit beside the sidebar
+     and a panel stands off the sheet without leaning on its border. */
+  --side: #071620;
+  --ground: var(--harbor);
+  --surface: var(--navy);
+  --surface-raised: #1c3440;
   --surface-sunk: rgb(0 0 0 / 0.42);
   --scrim: rgb(0 0 0 / 0.66);
 
@@ -43,9 +43,9 @@
   --ink-dim: rgb(var(--frost-rgb) / 0.66);
 
   /* States: always the word in colour, never a capsule. Info is a pale sample of the field's blue. */
-  --ok-ink: var(--mint);
-  --ok-edge: rgb(var(--mint-rgb) / 0.34);
-  --ok-wash: rgb(var(--mint-rgb) / 0.07);
+  --ok-ink: var(--sun);
+  --ok-edge: rgb(var(--sun-rgb) / 0.34);
+  --ok-wash: rgb(var(--sun-rgb) / 0.07);
   --warn-ink: var(--amber);
   --warn-edge: rgb(var(--amber-rgb) / 0.4);
   --warn-wash: rgb(var(--amber-rgb) / 0.07);
@@ -55,9 +55,9 @@
   --danger-wash-strong: rgb(var(--coral-rgb) / 0.15);
   --info-ink: #a8cfff;
 
-  --primary-hover: color-mix(in srgb, var(--frost) 86%, var(--mint));
-  --focus: var(--mint);
-  --focus-ring: 0 0 0 3px rgb(var(--mint-rgb) / 0.2);
+  --primary-hover: color-mix(in srgb, var(--frost) 86%, var(--sun));
+  --focus: var(--sun);
+  --focus-ring: 0 0 0 3px rgb(var(--sun-rgb) / 0.2);
   --pop: 0 0 0 1px rgb(0 0 0 / 0.25), 0 12px 28px -8px rgb(0 0 0 / 0.5), 0 32px 80px -24px rgb(0 0 0 / 0.6);
 
   /* Older names some page styles still read. */
@@ -120,13 +120,13 @@
   white-space: nowrap;
 }
 
-/* A thin mint line while the next page's data loads. */
+/* A thin yellow line while the next page's data loads. */
 .progress {
   position: fixed;
   inset: 0 0 auto;
   z-index: 65;
   height: 2px;
-  background: linear-gradient(90deg, transparent, var(--mint) 40%);
+  background: linear-gradient(90deg, transparent, var(--sun) 40%);
   opacity: 0;
   transform: scaleX(0);
   transform-origin: left;
@@ -338,7 +338,7 @@
 
 /* How many are waiting in a section: a figure in the accent, not a capsule. */
 .navBadge {
-  color: var(--mint);
+  color: var(--sun);
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
@@ -392,8 +392,8 @@
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: rgb(var(--mint-rgb) / 0.14);
-  color: var(--mint);
+  background: rgb(var(--sun-rgb) / 0.14);
+  color: var(--sun);
   font-size: 12.5px;
   font-weight: 600;
   object-fit: cover;

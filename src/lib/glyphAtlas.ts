@@ -2,18 +2,19 @@
 // smooth noise to make the grain flow, the page's palette read off its variables, and a sheet of
 // every glyph in every colour, drawn once, so a frame is only copies of it.
 
+import { litCells, SUB } from './ditherGlyph'
 import { FINE_RAMP, hash } from './glyphArt'
 
 export const RAMP_TOP = FINE_RAMP.length - 1
 
 /**
- * The colours a sheet carries, in this order: each is its CSS variable's name less `-rgb`. Mint is
+ * The colours a sheet carries, in this order: each is its CSS variable's name less `-rgb`. Sun is
  * the site's accent (what's open, what's yours); harbor is the page's dark ground.
  */
-export const GLYPH_HUES = ['sky', 'iris', 'rose', 'frost', 'mint', 'harbor'] as const
+export const GLYPH_HUES = ['sky', 'iris', 'rose', 'frost', 'sun', 'harbor'] as const
 export type GlyphHue = (typeof GLYPH_HUES)[number]
 export const FROST = GLYPH_HUES.indexOf('frost')
-export const MINT = GLYPH_HUES.indexOf('mint')
+export const SUN = GLYPH_HUES.indexOf('sun')
 /** The page's own dark ground, for glyphs that break a dark band up over what's behind it. */
 export const HARBOR = GLYPH_HUES.indexOf('harbor')
 
@@ -62,33 +63,40 @@ export function drawAtlas(font: string, cellW: number, cellH: number, dpr: numbe
   image.height = height * GLYPH_HUES.length * 2
   const context = image.getContext('2d')
   if (!context) return null
-  context.font = font
-  context.textAlign = 'center'
-  context.textBaseline = 'middle'
+  // Each glyph is its block of dither squares (lib/ditherGlyph), as the art font draws it, with
+  // every square's edges on whole device pixels. `font` gives the cell; no text is set.
+  void font
+  const edge = (k: number, of: number, size: number) => Math.round((k / of) * size * dpr) / dpr
+  const stamp = (g: number, left: number, top: number) => {
+    for (const [col, row] of litCells(g, RAMP_TOP)) {
+      const x0 = edge(col, SUB.cols, cellW)
+      const y0 = edge(row, SUB.rows, cellH)
+      context.fillRect(left + x0, top + y0, edge(col + 1, SUB.cols, cellW) - x0, edge(row + 1, SUB.rows, cellH) - y0)
+    }
+  }
   const away = 100000
   GLYPH_HUES.forEach((hue, h) => {
     const core = cssColor(`--${hue}-rgb`, 1)
-    // Frost and mint glow in their own colour; the field's three in their deeper shade.
+    // Frost and sun glow in their own colour; the field's three in their deeper shade.
     const deep =
       hue === 'frost' || hue === 'harbor'
         ? cssColor(`--${hue}-rgb`, 0.5)
-        : hue === 'mint'
-          ? cssColor('--mint-rgb', 0.6)
+        : hue === 'sun'
+          ? cssColor('--sun-rgb', 0.6)
           : cssColor(`--${hue}-deep-rgb`, 0.85)
     for (let g = 1; g <= RAMP_TOP; g++) {
-      const glyph = FINE_RAMP[g]!
       const x = (g - 1) * width
       // The core.
       context.setTransform(dpr, 0, 0, dpr, x, h * 2 * height)
       context.shadowColor = 'transparent'
       context.fillStyle = core
-      context.fillText(glyph, pad + cellW / 2, pad + cellH / 2)
+      stamp(g, pad, pad)
       // The glow alone: the glyph drawn far off the sheet, its shadow thrown back onto it.
       context.setTransform(dpr, 0, 0, dpr, x, (h * 2 + 1) * height)
       context.shadowColor = deep
       context.shadowBlur = blur * dpr
       context.shadowOffsetX = away * dpr
-      context.fillText(glyph, pad + cellW / 2 - away, pad + cellH / 2)
+      stamp(g, pad - away, pad)
       context.shadowOffsetX = 0
       context.shadowBlur = 0
     }

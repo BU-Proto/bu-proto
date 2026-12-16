@@ -1,5 +1,5 @@
 /* The guides' diagrams. They stand on the page's ground with the article's text, so they draw
-   with the mint accent and space rather than boxes or runs of rules. */
+   with the yellow accent and space rather than boxes or runs of rules. */
 
 .graphic {
   display: grid;
@@ -133,7 +133,7 @@
   height: 14px;
   border-radius: 7px;
   background: var(--accent);
-  box-shadow: 0 0 18px rgb(var(--mint-rgb) / 0.35);
+  box-shadow: 0 0 18px rgb(var(--sun-rgb) / 0.35);
   transform: translateY(-50%);
 }
 
@@ -236,7 +236,7 @@
   display: grid;
   place-items: center;
   border-right: 2px solid rgb(var(--navy-rgb) / 0.9);
-  background: rgb(var(--mint-rgb) / 0.42);
+  background: rgb(var(--sun-rgb) / 0.42);
   color: var(--on-light);
   font-size: 14px;
   font-weight: 600;
@@ -340,7 +340,7 @@
   height: 6px;
   border-radius: 3px;
   background: var(--accent);
-  box-shadow: 0 0 18px rgb(var(--mint-rgb) / 0.35);
+  box-shadow: 0 0 18px rgb(var(--sun-rgb) / 0.35);
 }
 
 .stop:last-child::before {
@@ -421,7 +421,7 @@
   height: 12px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 12px rgb(var(--mint-rgb) / 0.5);
+  box-shadow: 0 0 12px rgb(var(--sun-rgb) / 0.5);
   vertical-align: middle;
 }
 
@@ -674,9 +674,9 @@
   color: var(--ink-soft);
 }
 
-/* The last phase is everyone's: a faint mint wash down the column, the words at full ink. */
+/* The last phase is everyone's: a faint yellow wash down the column, the words at full ink. */
 .roles [data-shared='true'] {
-  background: rgb(var(--mint-rgb) / 0.08);
+  background: rgb(var(--sun-rgb) / 0.08);
   color: var(--ink);
 }
 
@@ -734,7 +734,7 @@
 
 .pathStep[data-status='real'] .pathMark {
   background: var(--accent);
-  box-shadow: 0 0 14px rgb(var(--mint-rgb) / 0.55);
+  box-shadow: 0 0 14px rgb(var(--sun-rgb) / 0.55);
 }
 
 .pathStep[data-status='faked'] .pathMark {

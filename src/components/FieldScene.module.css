@@ -88,9 +88,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* While a charge is building, the readout turns mint. */
+/* While a charge is building, the readout turns yellow. */
 .scene[data-charging] .where {
-  color: var(--mint);
+  color: var(--sun);
 }
 
 .hint {
@@ -117,7 +117,7 @@
   }
 }
 
-/* A find, named for a few seconds over the readout: how rare it is in mint, then what it is. The
+/* A find, named for a few seconds over the readout: how rare it is in yellow, then what it is. The
    rarest two get a glow. */
 .find {
   bottom: 28px;
@@ -129,11 +129,11 @@
 }
 
 .findTier {
-  color: var(--mint);
+  color: var(--sun);
 }
 
 .findTier:is([data-tier='epic'], [data-tier='legendary']) {
-  text-shadow: 0 0 10px rgb(var(--mint-rgb) / 0.8);
+  text-shadow: 0 0 10px rgb(var(--sun-rgb) / 0.8);
 }
 
 @keyframes found {

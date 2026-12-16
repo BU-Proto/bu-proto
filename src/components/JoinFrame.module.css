@@ -91,7 +91,7 @@
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  font-family: var(--font-art);
+  font-family: var(--font-dither);
   font-size: clamp(10px, min(1.45vh, 1.35vw), 15px);
   line-height: 1;
   letter-spacing: 0;

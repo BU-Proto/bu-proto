@@ -1,8 +1,10 @@
-// Static glyph art drawn from the field's own vocabulary: its fine ramp for shapes, and the
-// ░▒▓█ shades (as real 2px dithers, so no font has to carry the block characters) for edges.
+// Static art in the field's own vocabulary: pictures set in the fine ramp's characters, which the
+// art font and the canvas sheet draw as blocks of dither squares (lib/ditherGlyph), and a quiet
+// dither texture for solid grounds.
 
-/** The field's fine ramp, empty to dense. */
-export const FINE_RAMP = " .,:;'-~=+<>*xo%#@"
+import { FINE_RAMP } from './ditherGlyph'
+
+export { FINE_RAMP }
 
 /** A stable 0–1 value per integer pair, so the art never reshuffles between renders. */
 export function hash(x: number, y: number): number {
@@ -169,146 +171,35 @@ export function asciiDrawing(name: string, draw: (ctx: CanvasRenderingContext2D)
   return out
 }
 
-export type EdgeMode = 'dissolve' | 'steps'
-
-/** Which of the four 2×2 pixels a shade fills: ░ one, ▒ two (a checker), ▓ three, █ all. */
-const SHADE_PIXELS = [[], [[0, 0]], [[0, 0], [1, 1]], [[0, 0], [1, 1], [1, 0]], [[0, 0], [0, 1], [1, 0], [1, 1]]]
-
-const edgeCache = new Map<string, string>()
-
-/**
- * A strip, as a data URL to repeat across a band's edge, where `color` goes from solid at the
- * bottom to nothing at the top. `dissolve` breaks up like the field's glyphs; `steps` runs the
- * ░▒▓ shades in even rows, like an old terminal gradient. Cells are `cell` px, drawn at 2×.
- */
-export function edgeStrip(color: string, mode: EdgeMode, rows = 10, cell = 8, cols = 180): string {
-  const key = `${color}|${mode}|${rows}|${cell}|${cols}`
-  const cached = edgeCache.get(key)
-  if (cached) return cached
-  if (typeof document === 'undefined') return ''
-  const scale = 2
-  const canvas = document.createElement('canvas')
-  canvas.width = cols * cell * scale
-  canvas.height = rows * cell * scale
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return ''
-  ctx.scale(scale, scale)
-  ctx.fillStyle = color
-  ctx.textBaseline = 'top'
-  ctx.font = `${cell + 1}px ui-monospace, Menlo, Consolas, monospace`
-  const dot = cell / 4
-  for (let j = 0; j < rows; j++) {
-    // 0 at the top row, 1 at the bottom.
-    const depth = (j + 1) / rows
-    for (let i = 0; i < cols; i++) {
-      const level =
-        mode === 'steps'
-          ? Math.min(4, Math.floor(depth * 5))
-          : Math.round(clamp01(depth ** 1.5 + (hash(i, j) - 0.5) * 0.7) * 4)
-      const x0 = i * cell
-      const y0 = j * cell
-      if (level === 0) {
-        // The far edge: a few loose glyphs, so the band frays into the field's characters.
-        if (mode === 'dissolve' && hash(j, i) < depth * 0.55) {
-          ctx.fillText(FINE_RAMP[1 + Math.floor(hash(i + 7, j) * 8)], x0, y0 - 1)
-        }
-        continue
-      }
-      if (level === 4) {
-        ctx.fillRect(x0, y0, cell, cell)
-        continue
-      }
-      // Each 2×2 block of dots inside the cell takes the shade's pattern.
-      for (let by = 0; by < 2; by++) {
-        for (let bx = 0; bx < 2; bx++) {
-          for (const [px, py] of SHADE_PIXELS[level]) {
-            ctx.fillRect(x0 + (bx * 2 + px) * dot, y0 + (by * 2 + py) * dot, dot, dot)
-          }
-        }
-      }
-    }
-  }
-  const url = canvas.toDataURL('image/png')
-  edgeCache.set(key, url)
-  return url
-}
-
-const drainCache = new Map<string, string>()
-
-/**
- * Where the field meets a solid ground. Read from the field's side: first the ground's colour
- * rises under the field row by row, but it leaves the field's own characters cut out of it, so
- * the wash drains away and the glyphs stay lit by the live field behind; then the glyphs thin
- * out down the ramp (@ to %, to +, to .) until only the ground is left. `towards` is the side the
- * solid ground is on. Cells are `cell` px tall and one mono advance wide, like the field's.
- */
-export function drainStrip(color: string, rows = 32, cell = 10, towards: 'top' | 'bottom' = 'bottom', cols = 320): string {
-  const key = `${color}|${rows}|${cell}|${towards}|${cols}`
-  const cached = drainCache.get(key)
-  if (cached) return cached
-  if (typeof document === 'undefined') return ''
-  const scale = 2
-  const cw = cell * 0.62
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(cols * cw * scale)
-  canvas.height = rows * cell * scale
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return ''
-  ctx.scale(scale, scale)
-  ctx.textBaseline = 'top'
-  ctx.font = `${cell}px ui-monospace, Menlo, Consolas, monospace`
-  const top = FINE_RAMP.length - 1
-  const width = cols * cw
-  for (let j = 0; j < rows; j++) {
-    // 0 on the field's side, 1 on the ground's.
-    const depth = (j + 0.5) / rows
-    const y = (towards === 'bottom' ? j : rows - 1 - j) * cell
-    // The wash goes first and is gone by about two thirds of the way.
-    const wash = clamp01(depth / 0.66) ** 1.35
-    ctx.globalCompositeOperation = 'source-over'
-    ctx.globalAlpha = wash
-    ctx.fillStyle = color
-    ctx.fillRect(0, y, width, cell)
-    // Then the characters, cut out of the ground so the field shows through them.
-    const thin = clamp01((depth - 0.1) / 0.86)
-    if (thin >= 1) continue
-    ctx.globalCompositeOperation = 'destination-out'
-    ctx.globalAlpha = 1
-    for (let i = 0; i < cols; i++) {
-      if (hash(i + 3, j * 7) > (1 - thin) ** 0.7 * 1.05) continue
-      const v = clamp01((1 - thin) ** 1.1 + (hash(i, j) - 0.5) * 0.3)
-      const char = FINE_RAMP[Math.round(v * top)]
-      if (char !== ' ') ctx.fillText(char, i * cw, y)
-    }
-  }
-  const url = canvas.toDataURL('image/png')
-  drainCache.set(key, url)
-  return url
-}
-
 const textureCache = new Map<string, string>()
 
+/** The standard 8 × 8 ordered-dither matrix, as the field's own (dither-field/dither). */
+const BAYER8 = [
+  0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22, 3, 35, 11, 43, 1, 33, 9,
+  41, 51, 19, 59, 27, 49, 17, 57, 25, 15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21,
+] as const
+
+/** The texture tile: square cells of `cell` px, a whole number of dither matrices each way. */
+export const TEXTURE = { cols: 288, rows: 200, cell: 2 } as const
+
 /**
- * A quiet tile of the fine ramp for a solid ground: glyph density follows slow waves, like the
- * field frozen and turned almost all the way down. Tiles seamlessly; `color` should be faint.
+ * A quiet tile of dither for a solid ground: small squares whose density follows slow waves, like
+ * the field frozen and turned almost all the way down, never as far as a checkerboard. Tiles
+ * seamlessly (576 × 400 px); `color` should be faint.
  */
-export function glyphTexture(color: string, cols = 96, rows = 40, cell = 10): string {
-  const key = `${color}|${cols}|${rows}|${cell}`
-  const cached = textureCache.get(key)
+export function glyphTexture(color: string): string {
+  const cached = textureCache.get(color)
   if (cached) return cached
   if (typeof document === 'undefined') return ''
+  const { cols, rows, cell } = TEXTURE
   const scale = 2
-  const cw = cell * 0.62
+  const size = cell * scale
   const canvas = document.createElement('canvas')
-  canvas.width = Math.round(cols * cw * scale)
-  canvas.height = rows * cell * scale
+  canvas.width = cols * size
+  canvas.height = rows * size
   const ctx = canvas.getContext('2d')
   if (!ctx) return ''
-  ctx.scale(scale, scale)
   ctx.fillStyle = color
-  ctx.textBaseline = 'top'
-  ctx.font = `${cell}px ui-monospace, Menlo, Consolas, monospace`
-  const top = FINE_RAMP.length - 1
   const tau = Math.PI * 2
   for (let j = 0; j < rows; j++) {
     for (let i = 0; i < cols; i++) {
@@ -317,13 +208,13 @@ export function glyphTexture(color: string, cols = 96, rows = 40, cell = 10): st
         0.5 +
         0.28 * Math.sin((i / cols) * tau * 2 + (j / rows) * tau) +
         0.22 * Math.sin((j / rows) * tau * 2 - (i / cols) * tau)
-      const v = clamp01(wave * 0.8 + (hash(i, j) - 0.5) * 0.35)
-      const char = FINE_RAMP[Math.round(v * top)]
-      if (char !== ' ') ctx.fillText(char, i * cw, j * cell)
+      // A little grain, in patches a few cells across, so the bands don't run ruler-straight.
+      const v = clamp01(wave * 0.8 - 0.14 + (hash(i >> 2, j >> 2) - 0.5) * 0.2) * 0.42
+      if (v > (BAYER8[(j & 7) * 8 + (i & 7)]! + 0.5) / 64) ctx.fillRect(i * size, j * size, size, size)
     }
   }
   const url = canvas.toDataURL('image/png')
-  textureCache.set(key, url)
+  textureCache.set(color, url)
   return url
 }
 

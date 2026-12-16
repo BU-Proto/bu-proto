@@ -122,12 +122,12 @@
 }
 
 .role:has(.link:hover) .slot {
-  border-bottom: 1px solid var(--mint);
+  border-bottom: 1px solid var(--sun);
   color: var(--ink);
 }
 
 .role:has(.link:hover) .arrow {
-  color: var(--mint);
+  color: var(--sun);
 }
 
 /* The shorter sheet under a role's own page: the same lines at reading size. */

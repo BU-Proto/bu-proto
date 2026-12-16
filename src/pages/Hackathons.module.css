@@ -64,7 +64,7 @@
   background:
     radial-gradient(ellipse 60% 70% at 50% 50%, rgb(var(--iris-deep-rgb) / 0.42), transparent 75%),
     radial-gradient(ellipse 50% 60% at 100% 100%, rgb(var(--rose-deep-rgb) / 0.3), transparent 75%),
-    var(--texture) var(--offset, 0 0) / 595px 400px;
+    var(--texture) var(--offset, 0 0) / 576px 400px;
 }
 
 .photo {

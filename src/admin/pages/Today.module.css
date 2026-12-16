@@ -254,7 +254,7 @@ a.row:focus-visible,
 
 /* Something waiting gets the accent, as the sidebar's badges do. */
 .countRow:not([data-zero]) .countValue {
-  color: var(--mint);
+  color: var(--sun);
 }
 
 .countRow[data-zero] .countValue {
@@ -291,8 +291,8 @@ a.row:focus-visible,
 }
 
 .check[aria-checked='true'] {
-  border-color: var(--mint);
-  background: var(--mint);
+  border-color: var(--sun);
+  background: var(--sun);
 }
 
 .check:focus-visible {
@@ -307,7 +307,7 @@ a.row:focus-visible,
 
 @media (hover: hover) and (pointer: fine) {
   .check:not(:disabled):hover {
-    border-color: var(--mint);
+    border-color: var(--sun);
   }
 }
 
@@ -367,7 +367,7 @@ a.row:focus-visible,
 
 .kind[data-kind='joined'],
 .kind[data-kind='win'] {
-  color: var(--mint);
+  color: var(--sun);
 }
 
 .kind[data-kind='intro'] {

@@ -2,7 +2,7 @@
 // module dynamically), so three only reaches the browser on the Founders page.
 //
 // Tens of thousands of points make a living surface that rolls slowly into the fog: everyone at
-// Proto. At its center a ring of the same points rises out of the surface and glows mint: the
+// Proto. At its center a ring of the same points rises out of the surface and glows yellow: the
 // Circle, part of the same ground and standing apart from it. The first time it's seen the camera
 // comes down from overhead, the field lights outward from the center and the ring rises.
 //
@@ -13,7 +13,7 @@
 // a rocket with a flickering flame) and the finds (see FINDS): a chip, Boston's skyline, a graphics
 // card with its fans spinning, the Zakim, the Lorenz attractor, a black hole. Somewhere among them,
 // once a run, is the Proto mark, read from /proto-seal.svg and built as a solid; when it comes
-// first it's printed in from the bottom up with a mint line at its edge, then held while a band of
+// first it's printed in from the bottom up with a yellow line at its edge, then held while a band of
 // light crosses it. Each build blooms outward and swirls into the next, before it all pours back
 // down into the field. The camera circles slowly on its own and looks up at whatever is being built.
 //
@@ -374,7 +374,7 @@ const VERTEX = /* glsl */ `
   }
 
   // A point's place on one of the shapes, from its own random numbers, around BUILD_CENTER. age is
-  // seconds since the shape began, for the ones that move. fx.x is how mint the point glows, fx.y
+  // seconds since the shape began, for the ones that move. fx.x is how yellow the point glows, fx.y
   // whether it's hidden. Only points with aSeed.z under 0.55 build, so z is that share stretched
   // back to 0 to 1.
   vec3 shapeAt(float id, vec4 s, float t, float age, out vec2 fx) {
@@ -418,7 +418,7 @@ const VERTEX = /* glsl */ `
       return vec3(cos(a) * radius, y, sin(a) * radius) + 0.1 * vec3(cos(u), 0.0, sin(u));
     }
     if (id < 4.5) {
-      // A rocket, nose up, its flame flickering mint.
+      // A rocket, nose up, its flame flickering yellow.
       vec3 p = rocketAt(z, u, v, w, h1, h3, t, 1.0, hot);
       fx.x = hot * 0.7;
       return p + vec3(0.0, 0.25, 0.0);
@@ -840,7 +840,7 @@ const VERTEX = /* glsl */ `
     // Building: about half the points near the center (never the ring's), and the points kept
     // just for building, lift off and take their place on the shape, each leaving at its own moment
     // and spiralling in on the way. For the Proto mark every point near the center joins in, and it
-    // prints in from the bottom up, each point flashing mint as it lands.
+    // prints in from the bottom up, each point flashing yellow as it lands.
     float m = uShapeMix;
     float logo = (uShapeA > ${(LOGO - 0.5).toFixed(1)} ? 1.0 - m : 0.0) + (uShapeB > ${(LOGO - 0.5).toFixed(1)} ? m : 0.0);
     float shapeBuilder = step(aSeed.z, 0.55) * (1.0 - smoothstep(7.0, 12.0, r));
@@ -890,8 +890,8 @@ const VERTEX = /* glsl */ `
     float reach = uBoot * 80.0;
     float on = 1.0 - smoothstep(reach - 8.0, reach, r);
     float shimmer = 0.5 + 0.5 * sin(t * 3.0 + aSeed.x * 30.0);
-    // The Proto mark is drawn white, as it is everywhere else; the other shapes shimmer mint, and
-    // the parts of a find that light up glow mint.
+    // The Proto mark is drawn white, as it is everywhere else; the other shapes shimmer yellow, and
+    // the parts of a find that light up glow yellow.
     vMint = clamp(ring * uBoot * (0.75 + 0.25 * uRingHover) + near * 0.8 + core + wave * 0.9 + lifted * (1.0 - logo) * (0.25 + 0.35 * shimmer) + lifted * fx.x * 0.7 + landing * 0.9 + alive, 0.0, 1.0);
     vScan = max(scan, mark * 0.6 + glint * 0.9);
     vAlpha = max(on, lifted) * (1.0 - fog) * (0.42 + 0.58 * clamp(lift + scan * 0.8 + mark + glint, 0.0, 1.0));
@@ -1208,7 +1208,7 @@ export interface FieldOptions {
 export function mountField(host: HTMLElement, { onReady, onApply, readout, labels, fov = 36, onFind }: FieldOptions): () => void {
   const frame = host.parentElement ?? host
   const css = getComputedStyle(host)
-  const mint = new THREE.Color(css.getPropertyValue('--mint').trim() || '#9df0a8')
+  const sun = new THREE.Color(css.getPropertyValue('--sun').trim() || '#fbf989')
   const frost = new THREE.Color(css.getPropertyValue('--frost').trim() || '#ffffff')
 
   const phone = window.innerWidth < 700
@@ -1275,7 +1275,7 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, label
       uBlocksN: { value: blocksCount.value },
       uPulses: { value: pulses },
       uColor: { value: frost },
-      uAccent: { value: mint },
+      uAccent: { value: sun },
     },
   })
   scene.add(new THREE.Points(geometry, material))
@@ -1513,7 +1513,7 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, label
 
   if (!consoleHint.shown) {
     consoleHint.shown = true
-    console.info('%cThe field takes requests.', 'color: #9df0a8', 'Try typing gpu, boston or launch anywhere on the page. Some things it only builds once in a while.')
+    console.info('%cThe field takes requests.', 'color: #fbf989', 'Try typing gpu, boston or launch anywhere on the page. Some things it only builds once in a while.')
   }
 
   // The camera: where it's going and where it is, eased toward each other. It starts overhead,

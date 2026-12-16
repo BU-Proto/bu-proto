@@ -40,6 +40,13 @@ header.top[class] {
   letter-spacing: -0.015em;
 }
 
+/* Where the page under the bar keeps its own light down there (the landing's print dims the globe
+   under the bar to its night), the mark needs no shade: a blurred glow has no place over the
+   print's flat cells. The landing sets data-bar-printed on the root while it does. */
+:global(:root[data-bar-printed]) .logo {
+  filter: none;
+}
+
 /* The seal, cut out of the name's own colour. */
 .seal {
   width: 1.45em;
@@ -60,7 +67,9 @@ header.top[class] {
   padding: 5px;
   border: 1px solid rgb(var(--frost-rgb) / 0.12);
   border-radius: 999px;
-  background: var(--pill);
+  /* Dark enough on its own to carry white labels over the field's white band: the field is not
+     dimmed behind it, which left a smudge round the pill. */
+  background: rgb(var(--navy-rgb) / 0.88);
   -webkit-backdrop-filter: blur(14px) saturate(130%);
   backdrop-filter: blur(14px) saturate(130%);
 }

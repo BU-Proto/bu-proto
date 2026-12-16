@@ -137,7 +137,7 @@
   transition: color 160ms ease;
 }
 
-/* Where you are: the text brightens and a small mint dot sits in the gutter before it. */
+/* Where you are: the text brightens and a small yellow dot sits in the gutter before it. */
 .contentsList a::before {
   content: '';
   position: absolute;
@@ -281,7 +281,7 @@
   line-height: 1;
 }
 
-/* A rule of thumb: a short mint rule, a label, the line set a size up. */
+/* A rule of thumb: a short yellow rule, a label, the line set a size up. */
 .callout {
   display: grid;
   gap: 6px;

@@ -17,7 +17,7 @@ import styles from './FoundersApply.module.css'
  * The Founders Circle's application, on its own page, in the field's look: a smaller band of the
  * same 3D field as the Circle's page (just the field, the ring not a link here) under the top bar,
  * with "Apply" resolving over it and nothing above the title, as on that page. Then the form, on a
- * dark sheet rounded like the site's others, in the Circle's black and mint.
+ * dark sheet rounded like the site's others, in the Circle's dark ground and yellow.
  */
 export function FoundersApply() {
   const revealRef = useReveal<HTMLDivElement>()

@@ -56,7 +56,7 @@
 }
 
 .tick {
-  stroke: var(--mint);
+  stroke: var(--sun);
   stroke-width: 2;
 }
 
@@ -72,14 +72,14 @@
   text-wrap: pretty;
 }
 
-/* The words that say it can be clicked, with the site's mint rule under them. */
+/* The words that say it can be clicked, with the site's yellow rule under them. */
 .choose {
-  border-bottom: 1px solid rgb(var(--mint-rgb) / 0.62);
+  border-bottom: 1px solid rgb(var(--sun-rgb) / 0.62);
   font-weight: 500;
 }
 
 .drop:hover .choose {
-  border-bottom-color: var(--mint);
+  border-bottom-color: var(--sun);
 }
 
 .rules {
@@ -136,15 +136,15 @@
   stroke: var(--ink);
 }
 
-/* A file held over it: mint, the colour of acting. */
+/* A file held over it: yellow, the colour of acting. */
 .drop[data-state='over'] {
   border-style: solid;
-  border-color: var(--mint);
-  background: rgb(var(--mint-rgb) / 0.07);
+  border-color: var(--sun);
+  background: rgb(var(--sun-rgb) / 0.07);
 }
 
 .drop[data-state='over'] .page {
-  stroke: var(--mint);
+  stroke: var(--sun);
 }
 
 /* Refused, by the browser's check or the server's. */

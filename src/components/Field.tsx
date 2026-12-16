@@ -4,7 +4,7 @@ import styles from './Field.module.css'
 
 /*
  * The Founders Circle's picture, flat: a floor of dots running to the horizon, everyone at Proto,
- * and a ring of mint dots lifted at its center, the Circle. FieldScene draws it in 3D where it can;
+ * and a ring of yellow dots lifted at its center, the Circle. FieldScene draws it in 3D where it can;
  * this stands in until then and for anyone who asked for less motion. Drawn in a 1200 × 600 box,
  * cropped to fit, so the ring stays centered at any width.
  */
@@ -118,7 +118,7 @@ export function Field({ label }: { label?: string }) {
   )
 }
 
-/** The small, still field: a few rows of floor and the mint ring, for the home page's row. */
+/** The small, still field: a few rows of floor and the yellow ring, for the home page's row. */
 const MARK_DOTS = [0.7, 1.1, 1.7, 2.6, 4].flatMap((z, row) =>
   Array.from({ length: 9 }, (_, i) => {
     const x = 60 + ((i - 4) * 16) / z

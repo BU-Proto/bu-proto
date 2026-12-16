@@ -1,5 +1,5 @@
 /*
- * The Founders Circle's application, in the field's look: harbor, frost hairlines, and mint for
+ * The Founders Circle's application, in the field's look: harbor, frost hairlines, and yellow for
  * what's yours (the field in focus, the button), with the site's rounded fields and sheet. A
  * smaller band of the 3D field sits under the top bar beside the title.
  */
@@ -102,17 +102,17 @@
   padding: clamp(20px, 3.4vw, 36px);
   border: 1px solid rgb(var(--frost-rgb) / 0.12);
   border-radius: 22px;
-  background: #060606;
+  background: #081821;
 }
 
 .form {
   gap: 20px 16px;
 }
 
-/* The site's own fields and labels, on the sheet's black; mint when in use. */
+/* The site's own fields and labels, on the sheet's dark ground; yellow when in use. */
 .form :is(input:not([name='website']), textarea, [role='combobox']) {
   border-color: rgb(var(--frost-rgb) / 0.16);
-  background: #0b0b0b;
+  background: var(--harbor);
   transition:
     border-color 160ms ease,
     box-shadow 160ms ease;
@@ -123,16 +123,16 @@
 }
 
 .form :is(input:not([name='website']), textarea, [role='combobox']):focus-visible {
-  border-color: var(--mint);
+  border-color: var(--sun);
   outline: none;
-  box-shadow: 0 0 0 3px rgb(var(--mint-rgb) / 0.16);
+  box-shadow: 0 0 0 3px rgb(var(--sun-rgb) / 0.16);
 }
 
-/* The site's pill button, in mint, turning white on hover. */
+/* The site's pill button, in yellow, turning white on hover. */
 .form button[type='submit'] {
-  border-color: var(--mint);
-  background: var(--mint);
-  color: #000;
+  border-color: var(--sun);
+  background: var(--sun);
+  color: var(--harbor);
 }
 
 .form button[type='submit']:not(:disabled):hover {

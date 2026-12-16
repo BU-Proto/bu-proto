@@ -168,7 +168,7 @@
 }
 
 .stepNumber {
-  color: var(--mint);
+  color: var(--sun);
 }
 
 /* The application: who's asking and why on the left, the fields on the right. */
@@ -190,7 +190,7 @@
 /* Which role the sheet is for, in the accent of what's open. */
 .applyFor {
   margin: -4px 0 4px;
-  color: var(--mint);
+  color: var(--sun);
   font-size: 15px;
 }
 

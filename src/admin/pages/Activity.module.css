@@ -5,7 +5,7 @@
 }
 
 .link:hover {
-  color: var(--mint);
+  color: var(--sun);
 }
 
 .link:focus-visible,
@@ -70,7 +70,7 @@
   height: 18px;
   margin: 0;
   vertical-align: middle;
-  accent-color: var(--mint);
+  accent-color: var(--sun);
   cursor: pointer;
 }
 
@@ -141,7 +141,7 @@ a.sub:hover {
 }
 
 .statusPick[data-tone='live'] {
-  --tone: var(--mint);
+  --tone: var(--sun);
 }
 
 .statusPick[data-tone='sample'] {

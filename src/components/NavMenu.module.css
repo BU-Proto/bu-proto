@@ -72,7 +72,7 @@
   padding: 6px;
   border: 1px solid rgb(var(--frost-rgb, 246 251 255) / 0.14);
   border-radius: 16px;
-  background: var(--navy, #131313);
+  background: var(--navy, #142833);
   box-shadow: 0 28px 56px -28px rgb(var(--harbor-rgb, 0 0 0) / 0.95);
   text-shadow: none;
 }
@@ -129,7 +129,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--accent, #9df0a8);
+  background: var(--accent, #fbf989);
 }
 
 .line {

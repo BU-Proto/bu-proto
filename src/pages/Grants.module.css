@@ -2,7 +2,7 @@
  * The fund's coming-soon page. Plain harbor under the intro, like the other inner pages, with two
  * navy sheets on it: the plan, cut like a ticket, at the top, and the interest form at the foot.
  * Between them nothing is boxed: the stops are signs drawn in the field's characters, straight
- * on the ground. Colour is the field's gradient (the ticket's line, the signs) and mint, the
+ * on the ground. Colour is the field's gradient (the ticket's line, the signs) and yellow, the
  * site's colour for what's yours, which here is the button.
  */
 
@@ -197,9 +197,9 @@
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 500;
+  /* The rail's characters as dither: a checkered track with a solid block at each tie. */
+  font-family: var(--font-dither);
+  font-size: 10px;
   /* No ligatures: every rail is its own character, as in the field. */
   font-variant-ligatures: none;
   line-height: 1;
@@ -334,10 +334,10 @@
   gap: 18px 16px;
 }
 
-/* The submit is the one thing on the page that's yours to do, so it's mint. */
+/* The submit is the one thing on the page that's yours to do, so it's yellow. */
 .form button[type='submit'] {
-  border-color: var(--mint);
-  background: var(--mint);
+  border-color: var(--sun);
+  background: var(--sun);
   color: var(--harbor);
 }
 
@@ -395,5 +395,66 @@
 @media (max-width: 640px) {
   .form {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* No room for the stub beside the plan: it hangs under it, torn along the same perforation,
+     which now runs across. The bites move to the seam's two ends, left and right. */
+  .ticket {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ticketBody {
+    border-right: 1px solid var(--slab-edge);
+    border-bottom: 0;
+    border-radius: 22px 22px 0 0;
+    background:
+      radial-gradient(circle calc(var(--notch) + 1px) at 0 100%, var(--slab-edge) 99%, transparent),
+      radial-gradient(circle calc(var(--notch) + 1px) at 100% 100%, var(--slab-edge) 99%, transparent),
+      radial-gradient(60% 60% at 0% 0%, rgb(var(--sky-deep-rgb) / 0.18), transparent 70%), var(--navy);
+    -webkit-mask-image:
+      radial-gradient(circle var(--notch) at 0 100%, transparent 97%, #000),
+      radial-gradient(circle var(--notch) at 100% 100%, transparent 97%, #000);
+    mask-image:
+      radial-gradient(circle var(--notch) at 0 100%, transparent 97%, #000),
+      radial-gradient(circle var(--notch) at 100% 100%, transparent 97%, #000);
+    -webkit-mask-position: left, right;
+    mask-position: left, right;
+    -webkit-mask-size: 51% 100%;
+    mask-size: 51% 100%;
+  }
+
+  .stub {
+    padding-left: clamp(22px, 3.2vw, 40px);
+    border-top: 0;
+    border-left: 1px solid var(--slab-edge);
+    border-radius: 0 0 22px 22px;
+    background:
+      radial-gradient(circle calc(var(--notch) + 1px) at 0 0, var(--slab-edge) 99%, transparent),
+      radial-gradient(circle calc(var(--notch) + 1px) at 100% 0, var(--slab-edge) 99%, transparent),
+      radial-gradient(90% 60% at 100% 0%, rgb(var(--rose-deep-rgb) / 0.14), transparent 70%), var(--navy);
+    -webkit-mask-image:
+      radial-gradient(circle var(--notch) at 0 0, transparent 97%, #000),
+      radial-gradient(circle var(--notch) at 100% 0, transparent 97%, #000);
+    mask-image:
+      radial-gradient(circle var(--notch) at 0 0, transparent 97%, #000),
+      radial-gradient(circle var(--notch) at 100% 0, transparent 97%, #000);
+    -webkit-mask-position: left, right;
+    mask-position: left, right;
+    -webkit-mask-size: 51% 100%;
+    mask-size: 51% 100%;
+  }
+
+  .stub::before {
+    top: -2px;
+    right: calc(var(--notch) + 8px);
+    bottom: auto;
+    left: calc(var(--notch) + 8px);
+    width: auto;
+    height: 4px;
+    background: radial-gradient(circle, rgb(var(--harbor-rgb) / 0.9) 1.4px, transparent 1.9px) left center / 10px 4px repeat-x;
   }
 }

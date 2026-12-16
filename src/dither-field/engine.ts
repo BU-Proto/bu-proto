@@ -1,24 +1,23 @@
-import { driftPose, swayPhases, swayU, swayV } from './ambient'
 import { FluidField } from './fluid'
-import { sampleGradient } from './gradient'
 import { createValueNoise } from './noise'
-import { shapeMap } from './shapes'
-import {
-  createFieldRenderer,
-  drawGlyphAtlas,
-  type FieldGeometry,
-  type FieldRenderer,
-  type GlyphAtlas,
-  type WarpField,
-} from './renderer'
-import { FIELD, FOG, MONO_FAMILY, MONO_STACK, RAMPS, type FieldSettings } from './settings'
+import { createFieldRenderer, type FieldGeometry, type FieldRenderer, type Reveal, type WarpField } from './renderer'
+import { FIELD, FOG, ZONE, type FieldSettings } from './settings'
 import { buildClearMask, CLEAR_SELECTOR } from './textClearing'
 
 /** Pointer-downs inside elements marked `data-fog-ignore` (e.g. the tweak panel) don't splash. */
 const IGNORE_SELECTOR = '[data-fog-ignore]'
-const TAU = Math.PI * 2
+/** The zone's springs are stepped this often, in seconds. */
+const ZONE_STEP = 1 / 240
+/** The element whose top edge is the field's floor on this page, if it has one. */
+const FLOOR_SELECTOR = '[data-field-floor]'
+/**
+ * Drained, the field is only its ground, whose one motion is the stars' beat: a star dims and
+ * comes back a few times a minute. Drawn this often, in seconds, no step of it is late enough to see.
+ */
+const GROUND_BEAT = 1 / 8
 
-const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
+/** Whether a reveal leaves nothing of the field but its ground. */
+const drains = (reveal: Reveal | null) => reveal !== null && reveal.level <= 0
 
 /**
  * Box-blur a grid of w × h nodes holding two interleaved floats each, in place, with edges
@@ -80,29 +79,26 @@ function sampleNodes(
 }
 
 /**
- * Runs the hero background in a full-viewport canvas: one grid of monospace glyphs.
+ * Runs the field in a full-viewport canvas: a tilted lattice of small square cells, each one flat
+ * ink, dithered from a picture of light (see dither.ts and shapes.ts).
  *
- * - The gradient's colors stay where they are apart from a slow ambient sway. Each cell's
- *   character comes from the gradient's brightness, with a column wave that imitates fluted
- *   glass and a faint shimmer.
- * - The cursor's wind (a Stable-Fluids simulation) carries the characters: the glyphs slide
- *   around the pointer and ease back, while the colors stay put. Every few seconds a gentle
- *   swell slides a patch of them on its own, so the field keeps breathing.
- * - Along the path, cells switch to the fog's ○ > _ glyphs, born where the pointer passes and
- *   dissolved within about a second, over a soft veil that dims the art beneath.
+ * - The picture stays where it is apart from a slow ambient sway and the waves that drift through
+ *   its brightness.
+ * - The cursor's wind (a Stable-Fluids simulation) carries the picture: it slides under the cells
+ *   around the pointer and eases back, while the cells stay put. Every few seconds a gentle swell
+ *   slides a patch of it on its own, so the field keeps breathing.
+ * - Along the pointer's path a fog is laid down that lights the cells under it, born where the
+ *   pointer passes and gone within about a second.
+ * - Behind marked text the picture's light comes down, so copy set on the field stays readable.
  *
- * The CPU runs the fluid, lays the fog into the grid and works out how far the glyphs have
- * slid. The WebGL2 renderer does the rest per pixel on the GPU; where WebGL2 isn't available,
- * a Canvas 2D renderer draws the same field with the glyphs picked on the CPU and held in
- * place. The engine owns its DOM listeners and animation loop; call `destroy()` to release them.
+ * The CPU runs the fluid, lays the fog onto a coarse grid and works out how far the picture has
+ * slid. The WebGL2 renderer does the rest per cell on the GPU; where WebGL2 isn't available, a
+ * Canvas 2D renderer draws the same field a few times a second, held in place. The engine owns
+ * its DOM listeners and animation loop; call `destroy()` to release them.
  */
-export class AsciiFieldEngine {
+export class DitherFieldEngine {
   private readonly renderer: FieldRenderer
-  /** Off-screen canvases for measuring the mono face and drawing the glyph atlas. */
-  private readonly measureCtx: CanvasRenderingContext2D
-  private readonly atlasCanvas = document.createElement('canvas')
   private readonly noise = createValueNoise(FOG.NOISE_N)
-  private readonly rgb = new Float32Array(3)
   private readonly motionQuery: MediaQueryList
   private readonly clearObserver: ResizeObserver | null
 
@@ -111,29 +107,24 @@ export class AsciiFieldEngine {
 
   // Grid.
   private geometry: FieldGeometry | null = null
-  private atlas: GlyphAtlas | null = null
-  /** Glyph size relative to the reference fog's 11px cells; scales brush and rings. */
-  private sizeScale = 1
-  /** 4 bytes per cell for the renderer: glyph, its opacity, trail glyph, its opacity. */
+  /** The wake's cell size relative to the reference fog's 11px cells; scales brush and rings. */
+  private readonly sizeScale = FOG.CELL / FOG.REF_CELL
+  /** 4 bytes per cell of the wake's grid for the renderer: its share of the light, a spare, wake on, wake strength. */
   private cells = new Uint8Array(0)
+  /** How much of the field is drawn; null is all of it. */
+  private reveal: Reveal | null = null
 
-  // Per column / row / cell, fixed for a given grid.
+  // Per column / row, fixed for a given grid.
   private colX = new Float32Array(0)
-  private colU = new Float32Array(0)
-  private colRib = new Float32Array(0)
-  private colSway = new Float32Array(0)
   private colNode = new Int32Array(0)
   private colFrac = new Float32Array(0)
   private rowY = new Float32Array(0)
-  private rowV = new Float32Array(0)
   private rowNode = new Int32Array(0)
   private rowFrac = new Float32Array(0)
-  private phaseSin = new Float32Array(0)
-  private phaseCos = new Float32Array(0)
 
   // Fluid.
   private fluid: FluidField | null = null
-  /** How far the wind has carried the characters, for the renderer to slide the glyphs. */
+  /** How far the wind has carried the picture, for the renderer to slide it. */
   private warp: WarpField | null = null
   private warpScratch = new Float32Array(0)
   /** Longest slide in the warp field, CSS px. */
@@ -142,14 +133,35 @@ export class AsciiFieldEngine {
   private fogRect: [number, number, number, number] | null = null
   private clearMask: Float32Array = new Float32Array(0)
   /** The clear mask changed, so `cells` needs uploading even if the fog didn't move. */
-  private calmChanged = false
+  private shareChanged = false
   private texTime = 0
 
   // Pointer.
   private hasPointer = false
+  /**
+   * The zone round the cursor: whether it's out, its middle and radius (CSS px) and how fast each
+   * is moving, and how long it stays where a finger touched.
+   */
+  private zoneOut = false
+  private zoneX = 0
+  private zoneY = 0
+  private zoneVX = 0
+  private zoneVY = 0
+  private zoneR = 0
+  private zoneVR = 0
+  private zoneHold = 0
   private pointerX = 0
   private pointerY = 0
   private pointerTime = 0
+
+  // Drained (see GROUND_BEAT): when the ground was last drawn, and whether text has moved
+  // since the clear mask was last measured.
+  private groundAt = -Infinity
+  private clearStale = false
+
+  // The screen's density: watched, as moving to another screen or zooming changes it.
+  private densityQuery: MediaQueryList | null = null
+  private readonly geometryListeners = new Set<(geometry: FieldGeometry) => void>()
 
   // Lifecycle.
   private booted = false
@@ -163,9 +175,6 @@ export class AsciiFieldEngine {
   constructor(canvas: HTMLCanvasElement, settings: FieldSettings) {
     this.settings = settings
     this.renderer = createFieldRenderer(canvas, this.onRendererRestored)
-    const measureCtx = document.createElement('canvas').getContext('2d')
-    if (!measureCtx) throw new Error('Canvas 2D is not supported in this browser')
-    this.measureCtx = measureCtx
     this.motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
     this.reduceMotion = this.motionQuery.matches
     this.clearObserver =
@@ -177,17 +186,13 @@ export class AsciiFieldEngine {
     window.addEventListener('resize', this.onResize)
     window.addEventListener('scroll', this.scheduleClearMask, { passive: true })
     document.addEventListener('visibilitychange', this.onVisibilityChange)
-    document.fonts.addEventListener('loadingdone', this.onFontsLoaded)
+    // Copy set in a face that arrives late moves when it does: measure the clearing again.
+    document.fonts.addEventListener('loadingdone', this.scheduleClearMask)
     this.motionQuery.addEventListener('change', this.onMotionChange)
 
-    // Wait briefly for the mono face so the glyph grid starts with real metrics.
-    const boot = () => {
-      if (this.destroyed) return
-      this.booted = true
-      this.build()
-      this.start()
-    }
-    Promise.race([document.fonts.load(`500 13px ${MONO_FAMILY}`), wait(1500)]).then(boot, boot)
+    this.booted = true
+    this.build()
+    this.start()
   }
 
   /** Which renderer is drawing: 'webgl2', or 'canvas2d' where WebGL2 isn't available. */
@@ -195,17 +200,56 @@ export class AsciiFieldEngine {
     return this.renderer.kind
   }
 
-  /** Apply new settings; rebuilds the grid only when the glyph size changes. */
+  /**
+   * The field's size and density as it draws now: its px to a CSS px (dpr, at most 2) and its
+   * cells' side in device px (grainPx). What prints on the field should take its cells from here
+   * (PrintLayer.setField), so the two are one lattice on any screen.
+   */
+  get fieldGeometry(): FieldGeometry | null {
+    return this.geometry
+  }
+
+  /** Call `listener` with the field's geometry each time it changes; returns a function to stop. */
+  watchGeometry(listener: (geometry: FieldGeometry) => void): () => void {
+    this.geometryListeners.add(listener)
+    return () => this.geometryListeners.delete(listener)
+  }
+
+  /** Apply new settings; rebuilds the grid only when the grain changes. */
   setSettings(next: FieldSettings): void {
     const prev = this.settings
     this.settings = next
     if (!this.booted || this.destroyed) return
-    if (next.cellSize !== prev.cellSize) this.build()
-    else if (next.ramp !== prev.ramp) this.redrawAtlas()
+    if (next.grain !== prev.grain) this.build()
     if (!this.running) this.render(0)
   }
 
-  /** Clear the trail, still the wind and put every character back in place. */
+  /** Draw only part of the field, out from a point; null draws all of it. */
+  setReveal(reveal: Reveal | null): void {
+    const was = this.reveal
+    if (was === reveal || (was && reveal && was.level === reveal.level && was.x === reveal.x && was.y === reveal.y)) return
+    this.reveal = reveal
+    if (!this.booted || this.destroyed) return
+    const drained = drains(reveal)
+    if (drained === drains(was)) {
+      // Drained, where the drain points to changes nothing on the screen.
+      if (!this.running && !drained) this.render(0)
+      return
+    }
+    if (drained) {
+      // Nothing of the picture shows from here on: the wind and its fog are let go, so the field
+      // comes back still.
+      this.fluid?.reset()
+    } else if (this.clearStale) {
+      // Text moved while the field was drained: measure it before the picture shows round it again.
+      this.clearStale = false
+      this.measureClearMask(document.querySelectorAll(CLEAR_SELECTOR))
+    }
+    this.groundAt = -Infinity
+    if (!this.running) this.render(0)
+  }
+
+  /** Clear the wake, still the wind and put the picture back in place. */
   settle(): void {
     this.fluid?.reset()
     if (this.booted && !this.running) this.render(0)
@@ -218,6 +262,9 @@ export class AsciiFieldEngine {
     if (this.clearObserver) {
       this.clearObserver.disconnect()
       for (const element of elements) this.clearObserver.observe(element)
+      // The floor moves when the page's ground does, which changes its height.
+      const floor = document.querySelector(FLOOR_SELECTOR)
+      if (floor) this.clearObserver.observe(floor)
     }
     this.measureClearMask(elements)
   }
@@ -229,33 +276,27 @@ export class AsciiFieldEngine {
     cancelAnimationFrame(this.clearFrame)
     window.clearTimeout(this.resizeTimer)
     this.clearObserver?.disconnect()
+    this.densityQuery?.removeEventListener('change', this.onDensityChange)
+    this.densityQuery = null
+    this.geometryListeners.clear()
     window.removeEventListener('pointermove', this.onPointerMove)
     window.removeEventListener('pointerdown', this.onPointerDown)
     window.removeEventListener('pointerout', this.onPointerOut)
     window.removeEventListener('resize', this.onResize)
     window.removeEventListener('scroll', this.scheduleClearMask)
     document.removeEventListener('visibilitychange', this.onVisibilityChange)
-    document.fonts.removeEventListener('loadingdone', this.onFontsLoaded)
+    document.fonts.removeEventListener('loadingdone', this.scheduleClearMask)
     this.motionQuery.removeEventListener('change', this.onMotionChange)
     this.renderer.destroy()
   }
 
   // ---- setup --------------------------------------------------------------------------------
 
-  /** The mono face's advance at the current glyph size, CSS px. */
-  private measureAdvance(): number {
-    const { cellSize } = this.settings
-    this.measureCtx.font = `500 ${cellSize}px ${MONO_STACK}`
-    return this.measureCtx.measureText('M').width || cellSize * 0.6
-  }
-
   private build(): void {
     const width = Math.max(1, window.innerWidth)
     const height = Math.max(1, window.innerHeight)
     const dpr = Math.min(2, window.devicePixelRatio || 1)
-    const { cellSize } = this.settings
-    const cellPxW = Math.max(1, Math.round(this.measureAdvance() * dpr))
-    const cellPxH = Math.max(1, Math.round(cellSize * dpr))
+    const cellPx = Math.max(1, Math.round(FOG.CELL * dpr))
     const pixelWidth = Math.max(1, Math.round(width * dpr))
     const pixelHeight = Math.max(1, Math.round(height * dpr))
     const geometry: FieldGeometry = {
@@ -264,24 +305,23 @@ export class AsciiFieldEngine {
       dpr,
       pixelWidth,
       pixelHeight,
-      cols: Math.ceil(pixelWidth / cellPxW),
-      rows: Math.ceil(pixelHeight / cellPxH),
-      cellPxW,
-      cellPxH,
-      cellW: cellPxW / dpr,
-      cellH: cellPxH / dpr,
-      ribPeriod: Math.max((2.2 * cellPxW) / dpr, width / FIELD.RIBS_ACROSS),
+      grainPx: Math.max(2, Math.round(this.settings.grain * dpr)),
+      cols: Math.ceil(pixelWidth / cellPx),
+      rows: Math.ceil(pixelHeight / cellPx),
+      cellPxW: cellPx,
+      cellPxH: cellPx,
+      cellW: cellPx / dpr,
+      cellH: cellPx / dpr,
     }
     this.geometry = geometry
-    this.sizeScale = cellSize / FOG.REF_CELL
     this.cells = new Uint8Array(geometry.cols * geometry.rows * 4)
-    for (let o = 1; o < this.cells.length; o += 4) this.cells[o] = 255
+    for (let o = 0; o < this.cells.length; o += 4) this.cells[o] = this.cells[o + 1] = 255
     this.fogRect = null
 
-    // The reference sizes its fluid grid from square character cells × RES_SCALE. Here a
-    // square cell is one row tall, so the trail and the push keep their proportions at any size.
-    let fluidCols = Math.ceil(width / cellSize) * FOG.RES_SCALE
-    let fluidRows = Math.ceil(height / cellSize) * FOG.RES_SCALE
+    // The reference sizes its fluid grid from its character cells × RES_SCALE; the wake's grid
+    // stands in for them here.
+    let fluidCols = Math.ceil(width / FOG.CELL) * FOG.RES_SCALE
+    let fluidRows = Math.ceil(height / FOG.CELL) * FOG.RES_SCALE
     const crowding = Math.sqrt((fluidCols * fluidRows) / FOG.MAX_NODES)
     if (crowding > 1) {
       fluidCols /= crowding
@@ -298,53 +338,41 @@ export class AsciiFieldEngine {
     }
     this.warpScratch = new Float32Array(fluid.size * 2)
     this.layoutCells(geometry, fluid)
-    this.atlas = drawGlyphAtlas(this.atlasCanvas, RAMPS[this.settings.ramp], geometry, cellSize)
-    this.renderer.setGeometry(geometry, this.atlas)
+    this.renderer.setGeometry(geometry)
+    this.watchDensity(window.devicePixelRatio || 1)
     this.refreshClearMask()
+    for (const listener of this.geometryListeners) listener(geometry)
   }
 
-  private redrawAtlas(): void {
-    if (!this.geometry) return
-    this.atlas = drawGlyphAtlas(this.atlasCanvas, RAMPS[this.settings.ramp], this.geometry, this.settings.cellSize)
-    this.renderer.setAtlas(this.atlas)
+  /** Rebuild when the screen's density moves off `dpr` (another screen, or the page zoomed). */
+  private watchDensity(dpr: number): void {
+    this.densityQuery?.removeEventListener('change', this.onDensityChange)
+    this.densityQuery = window.matchMedia(`(resolution: ${dpr}dppx)`)
+    this.densityQuery.addEventListener('change', this.onDensityChange)
   }
 
-  /** Precompute where each column and row sits on the gradient and on the fluid grid. */
+  /** Precompute where each column and row of the wake's grid sits on the fluid grid. */
   private layoutCells(geometry: FieldGeometry, fluid: FluidField): void {
-    const { cols, rows, cellW, cellH, width, height } = geometry
+    const { cols, rows, cellW, cellH } = geometry
     this.colX = new Float32Array(cols)
-    this.colU = new Float32Array(cols)
-    this.colRib = new Float32Array(cols)
-    this.colSway = new Float32Array(cols)
     this.colNode = new Int32Array(cols)
     this.colFrac = new Float32Array(cols)
     for (let i = 0; i < cols; i++) {
       const x = (i + 0.5) * cellW
       const node = Math.min(x * fluid.scaleX, fluid.cols - 1.001)
       this.colX[i] = x
-      this.colU[i] = x / width
       this.colNode[i] = node | 0
       this.colFrac[i] = node - (node | 0)
     }
     this.rowY = new Float32Array(rows)
-    this.rowV = new Float32Array(rows)
     this.rowNode = new Int32Array(rows)
     this.rowFrac = new Float32Array(rows)
     for (let j = 0; j < rows; j++) {
       const y = (j + 0.5) * cellH
       const node = Math.min(y * fluid.scaleY, fluid.rows - 1.001)
       this.rowY[j] = y
-      this.rowV[j] = y / height
       this.rowNode[j] = node | 0
       this.rowFrac[j] = node - (node | 0)
-    }
-    const count = cols * rows
-    this.phaseSin = new Float32Array(count)
-    this.phaseCos = new Float32Array(count)
-    for (let k = 0; k < count; k++) {
-      const phase = Math.random() * TAU
-      this.phaseSin[k] = Math.sin(phase)
-      this.phaseCos[k] = Math.cos(phase)
     }
   }
 
@@ -376,7 +404,16 @@ export class AsciiFieldEngine {
     if (dt > 0.05) dt = 0.05
     else if (dt <= 0) dt = 0.016
     const time = now / 1000
+    if (drains(this.reveal)) {
+      // Only the ground shows: no picture to carry, no fog, no zone over it. It is drawn at the
+      // stars' beat, or at once when how open the sky is changes.
+      this.moveZone(dt)
+      if (this.shareChanged || time - this.groundAt >= GROUND_BEAT || time < this.groundAt) this.render(time)
+      this.raf = requestAnimationFrame(this.frame)
+      return
+    }
     fluid.step(dt, this.settings.trailLength, this.renderer.canWarp ? this.settings.push : 0)
+    this.moveZone(dt)
     this.texTime += dt
     this.render(time)
     this.raf = requestAnimationFrame(this.frame)
@@ -386,26 +423,66 @@ export class AsciiFieldEngine {
 
   private render(time: number): void {
     if (!this.geometry) return
-    const warping = this.renderer.canWarp && this.updateWarp()
-    let cellsChanged = this.paintFog(warping) || this.calmChanged
-    this.calmChanged = false
-    if (!this.renderer.picksGlyphs) {
-      this.pickGlyphs(time)
-      cellsChanged = true
+    if (drains(this.reveal)) {
+      // The renderers draw drained ground from how open the sky is and the time alone.
+      this.groundAt = time
+      const cellsChanged = this.shareChanged
+      this.shareChanged = false
+      this.renderer.draw({ time, cells: this.cells, cellsChanged, settings: this.settings, warp: null, reveal: this.reveal, zone: null })
+      return
     }
+    const warping = this.renderer.canWarp && this.updateWarp()
+    const cellsChanged = this.paintFog(warping) || this.shareChanged
+    this.shareChanged = false
     this.renderer.draw({
       time,
       cells: this.cells,
       cellsChanged,
       settings: this.settings,
       warp: warping ? this.warp : null,
+      reveal: this.reveal,
+      zone: this.zoneOut && this.running && this.zoneR > 0.5 ? { x: this.zoneX, y: this.zoneY, radius: this.zoneR } : null,
     })
   }
 
   /**
-   * Turn the fluid's character coordinates into the displacement the renderer slides the
-   * glyphs by. Where the wind shears hard, the whole field is scaled back so the grid stretches
-   * at most by WARP_LIMIT and never folds over itself. Returns false when nothing has moved.
+   * The zone round the cursor: it comes out where the pointer is, growing from nothing, follows it
+   * on a spring, a little behind, and shrinks away when the pointer leaves.
+   */
+  private moveZone(dt: number): void {
+    this.zoneHold = Math.max(0, this.zoneHold - dt)
+    const wanted = this.settings.zone > 0 && (this.hasPointer || this.zoneHold > 0)
+    if (wanted && !this.zoneOut) {
+      this.zoneOut = true
+      this.zoneX = this.pointerX
+      this.zoneY = this.pointerY
+      this.zoneVX = this.zoneVY = this.zoneR = this.zoneVR = 0
+    }
+    if (!this.zoneOut) return
+    const width = this.geometry?.width ?? 0
+    const radius = wanted ? Math.min(ZONE.MAX, Math.max(ZONE.MIN, width * ZONE.SIZE)) * Math.min(1, this.settings.zone) : 0
+    const [follow, followDamping] = ZONE.FOLLOW
+    const [grow, growDamping] = ZONE.GROW
+    // In short steps, so the springs stay steady whatever the frame rate.
+    for (let left = dt; left > 0; left -= ZONE_STEP) {
+      const h = Math.min(left, ZONE_STEP)
+      this.zoneVX += (follow * (this.pointerX - this.zoneX) - followDamping * this.zoneVX) * h
+      this.zoneVY += (follow * (this.pointerY - this.zoneY) - followDamping * this.zoneVY) * h
+      this.zoneVR += (grow * (radius - this.zoneR) - growDamping * this.zoneVR) * h
+      this.zoneX += this.zoneVX * h
+      this.zoneY += this.zoneVY * h
+      this.zoneR += this.zoneVR * h
+    }
+    if (!wanted && this.zoneR < 0.5) {
+      this.zoneOut = false
+      this.zoneR = 0
+    }
+  }
+
+  /**
+   * Turn the fluid's carried coordinates into the displacement the renderer slides the picture
+   * by. Where the wind shears hard, the whole field is scaled back so the picture stretches at
+   * most by WARP_LIMIT and never folds over itself. Returns false when nothing has moved.
    */
   private updateWarp(): boolean {
     const { fluid, geometry, warp } = this
@@ -429,12 +506,12 @@ export class AsciiFieldEngine {
     if (moved < 0.05) return false
 
     // The wind is concentrated in a narrow band along the path; blur its displacement so the
-    // glyphs slide as one smooth sheet instead of tearing at the band's edges.
+    // picture slides as one smooth sheet instead of tearing at the band's edges.
     const radius = Math.max(1, Math.round(FIELD.WARP_BLUR * Math.min(scaleX, scaleY)))
     blurPairs(data, this.warpScratch, w, h, radius)
     blurPairs(data, this.warpScratch, w, h, radius)
 
-    // The steepest stretch anywhere: an upper bound on how much a glyph is scaled.
+    // The steepest stretch anywhere: an upper bound on how much the picture is scaled.
     let shear = 0
     for (let j = 0; j < h - 1; j++) {
       for (let i = 0, k = j * w; i < w - 1; i++, k++) {
@@ -461,62 +538,10 @@ export class AsciiFieldEngine {
   }
 
   /**
-   * Each cell's background glyph (for renderers that don't pick glyphs themselves): the
-   * gradient's brightness at its home, ribbed, shimmering and drifting, with the drift calmed
-   * behind marked text. The renderer may slide the glyph with the wind; its color is always the
-   * gradient under it.
-   */
-  private pickGlyphs(time: number): void {
-    const { geometry, cells, rgb, noise, clearMask } = this
-    if (!geometry) return
-    const { cols, rows } = geometry
-    const { colX, colU, colRib, colSway, rowY, rowV, phaseSin, phaseCos } = this
-    const { amount, ribShift, flow } = driftPose(time, this.settings.drift)
-    const ribK = TAU / geometry.ribPeriod
-    const { ribbing } = this.settings
-    const map = shapeMap(this.settings.shape, time)
-    const steps = RAMPS[this.settings.ramp].length - 1
-    const toGlyph = steps / (FIELD.DENSITY_HI - FIELD.DENSITY_LO)
-    const ribBase = 1 - ribbing * 0.08
-    const ribAmp = ribbing * 0.16
-    const shimmerSin = FIELD.SHIMMER * Math.sin(time * FIELD.SHIMMER_SPEED)
-    const shimmerCos = FIELD.SHIMMER * Math.cos(time * FIELD.SHIMMER_SPEED)
-    const [phaseX, phaseY] = swayPhases(time)
-    for (let i = 0; i < cols; i++) {
-      colSway[i] = swayV(colX[i], phaseY)
-      colRib[i] = 0.5 + 0.5 * Math.sin(colX[i] * ribK + ribShift)
-    }
-    for (let j = 0; j < rows; j++) {
-      const sway = swayU(rowY[j], phaseX)
-      const v = rowV[j]
-      const waveY = rowY[j] * FIELD.DRIFT_SCALE
-      for (let i = 0; i < cols; i++) {
-        const k = j * cols + i
-        sampleGradient(map, colU[i] + sway, v + colSway[i], rgb)
-        const r = rgb[0]
-        const g = rgb[1]
-        const b = rgb[2]
-        const bright = (0.7 * (0.2126 * r + 0.7152 * g + 0.0722 * b) + 0.3 * (r > g ? (r > b ? r : b) : g > b ? g : b)) / 255
-        let dens = bright * (ribBase + ribAmp * colRib[i]) + shimmerSin * phaseCos[k] + shimmerCos * phaseSin[k]
-        if (amount > 0) {
-          const waveX = colX[i] * FIELD.DRIFT_SCALE
-          const wave =
-            noise.sample(waveX + flow[0], waveY + flow[1]) +
-            noise.sample(waveX * 1.7 + flow[2], waveY * 1.7 + flow[3]) -
-            1
-          dens += wave * amount * (1 - clearMask[k])
-        }
-        const gi = Math.round((dens - FIELD.DENSITY_LO) * toGlyph)
-        cells[k * 4] = gi < 0 ? 0 : gi > steps ? steps : gi
-      }
-    }
-  }
-
-  /**
-   * The fog's part of each cell: ○ > _ where it is dense enough (replacing the background
-   * glyph) and a veil that dims the art beneath it. Only the cells around the fog are visited.
-   * With `warping`, the renderer draws each cell where the wind has carried it, so the fog is
-   * read there. Returns whether any cell changed.
+   * The fog's part of each cell of the wake's grid: how strongly it lights the cells under it,
+   * grained by a drifting noise so it reads as light through mist. Only the cells around the fog
+   * are visited. With `warping`, the renderer draws the picture where the wind has carried it, so
+   * the fog is read there. Returns whether any cell changed.
    */
   private paintFog(warping: boolean): boolean {
     const { fluid, geometry, warp, cells, clearMask, noise } = this
@@ -529,7 +554,6 @@ export class AsciiFieldEngine {
       const [a0, b0, a1, b1] = this.fogRect
       for (let j = b0; j <= b1; j++) {
         for (let o = (j * cols + a0) * 4, end = (j * cols + a1) * 4; o <= end; o += 4) {
-          cells[o + 1] = 255
           cells[o + 2] = 0
           cells[o + 3] = 0
         }
@@ -553,7 +577,6 @@ export class AsciiFieldEngine {
     const shift = warp.data
     const flow = this.texTime * FOG.TEX_FLOW
     const texStepX = (cellW / cellH) * FOG.TEX_SCALE
-    const veilSpan = FOG.VEIL_HI - FOG.VEIL_LO
     for (let j = j0; j <= j1; j++) {
       const y = rowY[j]
       const fy = rowFrac[j]
@@ -584,18 +607,10 @@ export class AsciiFieldEngine {
         if (keep < 0.5) continue
         if (d > 1) d = 1
         const o = k * 4
-        let q = (d - FOG.VEIL_LO) / veilSpan
-        q = q < 0 ? 0 : q > 1 ? 1 : q
-        cells[o + 1] = ((1 - FOG.VEIL * q * q * (3 - 2 * q) * keep) * 255 + 0.5) | 0
         const n = noise.sample(i * texStepX + flow, j * FOG.TEX_SCALE - flow * 0.7)
         const texture = FOG.TEX_FLOOR + (1 - FOG.TEX_FLOOR) * Math.pow(n, FOG.TEX_SHAPE)
-        let t = (texture * d - 0.5) * FOG.CONTRAST + 0.5
-        t = t < 0 ? 0 : t > 1 ? 1 : t
-        const fogGlyph = Math.floor((1 - Math.pow(t, FOG.GAMMA)) * 4)
-        if (fogGlyph <= 2) {
-          cells[o + 2] = fogGlyph + 1
-          cells[o + 3] = (FOG.ALPHA * keep * 255 + 0.5) | 0
-        }
+        cells[o + 2] = 1
+        cells[o + 3] = (texture * d * keep * 255 + 0.5) | 0
       }
     }
     return true
@@ -606,10 +621,29 @@ export class AsciiFieldEngine {
     if (!geometry) return
     const mask = buildClearMask(elements, geometry.cols, geometry.rows, geometry.cellW, geometry.cellH)
     this.clearMask = mask
-    if (this.renderer.picksGlyphs) {
-      // Hand the shader its share of the drift through the unused glyph byte.
-      for (let k = 0; k < mask.length; k++) this.cells[k * 4] = ((1 - mask[k]) * 255 + 0.5) | 0
-      this.calmChanged = true
+    // Each cell's share of the picture's light: all of it on open ground, less behind text.
+    for (let k = 0; k < mask.length; k++) this.cells[k * 4] = ((1 - mask[k]! * (1 - FIELD.TEXT_LIGHT)) * 255 + 0.5) | 0
+    this.shareChanged = true
+    this.measureFloor()
+    if (!this.running) this.render(0)
+  }
+
+  /**
+   * How open the sky is, row by row: all of it, down to nothing at the page's floor. Marks the
+   * cells changed only where a row's openness did.
+   */
+  private measureFloor(): void {
+    const { geometry, cells } = this
+    if (!geometry) return
+    const floor = document.querySelector(FLOOR_SELECTOR)
+    const top = floor ? floor.getBoundingClientRect().top : Infinity
+    for (let j = 0; j < geometry.rows; j++) {
+      const t = Math.min(1, Math.max(0, (top - this.rowY[j]!) / FIELD.FLOOR_FADE))
+      const open = (t * t * (3 - 2 * t) * 255 + 0.5) | 0
+      const start = j * geometry.cols * 4 + 1
+      if (cells[start] === open) continue
+      this.shareChanged = true
+      for (let o = start, end = (j + 1) * geometry.cols * 4; o < end; o += 4) cells[o] = open
     }
   }
 
@@ -626,7 +660,8 @@ export class AsciiFieldEngine {
     this.pointerX = event.clientX
     this.pointerY = event.clientY
     this.pointerTime = event.timeStamp
-    if (!hadPointer || !this.running || !this.fluid) return
+    // Drained, there is no picture for the wind to carry.
+    if (!hadPointer || !this.running || !this.fluid || drains(this.reveal)) return
     this.fluid.stroke(dx, dy, event.clientX, event.clientY, elapsed, this.settings.wind, this.sizeScale)
   }
 
@@ -636,12 +671,25 @@ export class AsciiFieldEngine {
     this.pointerX = event.clientX
     this.pointerY = event.clientY
     this.pointerTime = event.timeStamp
-    if (this.running) this.fluid?.splash(event.clientX, event.clientY, this.sizeScale)
+    // A finger has no hover: the zone comes out where it touched, and stays a moment.
+    if (event.pointerType === 'touch') {
+      this.hasPointer = false
+      this.zoneHold = ZONE.TOUCH_HOLD
+    }
+    if (this.running && !drains(this.reveal)) this.fluid?.splash(event.clientX, event.clientY, this.sizeScale)
   }
 
   private readonly onPointerOut = (event: PointerEvent): void => {
     // Leaving the window: forget the last position so re-entry doesn't count as a long, fast move.
     if (!event.relatedTarget) this.hasPointer = false
+  }
+
+  /** The screen's density changed: draw at the new one at once, and tell what prints on the field. */
+  private readonly onDensityChange = (): void => {
+    if (!this.booted || this.destroyed) return
+    window.clearTimeout(this.resizeTimer)
+    this.build()
+    this.render(this.running ? performance.now() / 1000 : 0)
   }
 
   private readonly onResize = (): void => {
@@ -667,27 +715,27 @@ export class AsciiFieldEngine {
     this.start()
   }
 
-  /** A face finished loading: redraw the atlas, or rebuild if the mono metrics changed. */
-  private readonly onFontsLoaded = (): void => {
-    if (!this.booted || this.destroyed || !this.geometry) return
-    const cellPxW = Math.max(1, Math.round(this.measureAdvance() * this.geometry.dpr))
-    if (cellPxW !== this.geometry.cellPxW) this.build()
-    else this.redrawAtlas()
-    this.scheduleClearMask()
-    if (!this.running) this.render(0)
-  }
-
   /** A lost WebGL context came back: repaint a still frame (a running loop repaints anyway). */
   private readonly onRendererRestored = (): void => {
     if (this.booted && !this.destroyed && !this.running) this.render(0)
   }
 
-  /** Text moved or resized: recompute the clear mask on the next frame. */
+  /**
+   * Text moved or resized: recompute the clear mask on the next frame. Drained, nothing of the
+   * picture shows to step back from text, so only the floor is followed, and the text is measured
+   * when the field comes back.
+   */
   private readonly scheduleClearMask = (): void => {
     if (this.clearFrame || this.destroyed) return
     this.clearFrame = requestAnimationFrame(() => {
       this.clearFrame = 0
       if (!this.booted || this.destroyed) return
+      if (drains(this.reveal)) {
+        this.clearStale = true
+        if (document.querySelector(FLOOR_SELECTOR)) this.measureFloor()
+        if (this.shareChanged && !this.running) this.render(0)
+        return
+      }
       this.measureClearMask(document.querySelectorAll(CLEAR_SELECTOR))
     })
   }

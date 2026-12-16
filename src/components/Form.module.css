@@ -144,7 +144,7 @@ select.input option {
   height: 52px;
   margin-bottom: 6px;
   border-radius: 50%;
-  background: var(--mint);
+  background: var(--sun);
   color: var(--navy);
   font-size: 22px;
   font-weight: 600;

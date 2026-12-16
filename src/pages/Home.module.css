@@ -241,13 +241,14 @@
   z-index: -1;
   background: var(--field-sweep);
   opacity: 0.3;
-  -webkit-mask-image: var(--texture-mask), linear-gradient(transparent, #000 var(--fade));
-  mask-image: var(--texture-mask), linear-gradient(transparent, #000 var(--fade));
+  /* It eases out again over the band's foot, so the dawn under it starts from plain harbor. */
+  -webkit-mask-image: var(--texture-mask), linear-gradient(transparent, #000 var(--fade), #000 calc(100% - 220px), transparent);
+  mask-image: var(--texture-mask), linear-gradient(transparent, #000 var(--fade), #000 calc(100% - 220px), transparent);
   -webkit-mask-size:
-    595px 400px,
+    576px 400px,
     100% 100%;
   mask-size:
-    595px 400px,
+    576px 400px,
     100% 100%;
   -webkit-mask-repeat: repeat, no-repeat;
   mask-repeat: repeat, no-repeat;

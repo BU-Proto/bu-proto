@@ -26,13 +26,13 @@ export const FOUNDERS_STATUS = {
 
 /**
  * The page's picture: a living field of points that runs to the horizon, everyone at Proto, with a
- * ring of the same points rising at its center and lit mint: the Circle, part of the same ground
+ * ring of the same points rising at its center and lit yellow: the Circle, part of the same ground
  * and standing apart from it.
  */
 export const FOUNDERS_FEATURE = {
   /** For screen readers, in place of the picture. */
   description:
-    'A wide field of points rolling to the horizon, with a ring of points rising from its center and lit in mint: the Circle, on the open ground of everything else at Proto.',
+    'A wide field of points rolling to the horizon, with a ring of points rising from its center and lit in yellow: the Circle, on the open ground of everything else at Proto.',
   /** The readout at the bottom left, while a charge builds. */
   hud: { charge: 'Charge', overcharge: 'Overcharge' },
   /**

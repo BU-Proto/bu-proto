@@ -126,7 +126,7 @@
 }
 
 .item[aria-selected='true'] .itemIcon {
-  color: var(--mint);
+  color: var(--sun);
 }
 
 .item[aria-selected='true'] .itemGo {

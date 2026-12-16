@@ -182,7 +182,7 @@
 }
 
 .meta a:hover {
-  color: var(--mint);
+  color: var(--sun);
 }
 
 .stats {
@@ -258,7 +258,7 @@
 }
 
 a.t1:hover {
-  color: var(--mint);
+  color: var(--sun);
 }
 
 .t2 {

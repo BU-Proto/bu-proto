@@ -207,7 +207,7 @@
   white-space: pre-line;
 }
 
-/* A list as a list, its markers in mint as in the guides. */
+/* A list as a list, its markers in yellow as in the guides. */
 .proseList {
   display: grid;
   gap: 10px;

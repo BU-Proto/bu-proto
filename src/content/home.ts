@@ -6,6 +6,10 @@ import type { Hue, Link, TrackName } from './types'
 export const HERO_COPY = {
   /** The browser tab's title on the home page, after the name. */
   tab: 'Build nights, hackathon trips and firesides',
+  /** What the seal breaks open on, a line to a string; the tile lands after the last. */
+  tagline: ['Anyone can', 'build anything'],
+  /** Set along the foot of the first screen, in the print's headline face. */
+  caption: 'Anyone can build anything',
 } as const
 
 /**

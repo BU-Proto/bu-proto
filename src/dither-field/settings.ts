@@ -1,0 +1,175 @@
+import type { ShapeName } from './shapes.ts'
+
+/** Everything a page can tune (see lib/pageGround). */
+export interface FieldSettings {
+  /** A dither cell's side in CSS px: the field's grain. */
+  grain: number
+  /** Multiplier on the force the cursor puts into the fluid. */
+  wind: number
+  /** Multiplier on how long the cursor's wake lingers. */
+  trailLength: number
+  /** Fraction of the wind that slides the picture under the cells, 0–1 (0 keeps it still). */
+  push: number
+  /** Strength of the fine weather that drifts through the picture's light; 0 turns it off. */
+  drift: number
+  /** How bright the picture is, 0–1: a page can turn its light down, never recolour it. */
+  light: number
+  /** Which shape the light takes (see shapes.ts). */
+  shape: ShapeName
+  /**
+   * The part of the picture's width the screen shows, from and to, each 0–1. The whole of it by
+   * default; a tall screen can show a part, so the picture isn't pressed narrow.
+   */
+  span: readonly [number, number]
+  /**
+   * A zone round the cursor where the print turns to coarse black and white, 0–1 (0, the default,
+   * has none; between, it is that much smaller): see ZONE.
+   */
+  zone: number
+}
+
+export const DEFAULT_FIELD_SETTINGS: FieldSettings = {
+  grain: 1.5,
+  wind: 1,
+  trailLength: 1,
+  push: 0.25,
+  drift: 1,
+  light: 1,
+  shape: 'tides',
+  span: [0, 1],
+  zone: 0,
+}
+
+/**
+ * The zone round the cursor. Inside it the print's light is read in cells STEP of the field's to a
+ * side, and each is white or the ground by the same ordered matrix: coarse black and white. Its
+ * edge is ragged: RAYS streaks round it reach past its radius by a share of it (REACH, from and
+ * to), broken by gaps, thinning out as they go.
+ */
+export const ZONE = {
+  /** Its radius: a share of the screen's width, within MIN and MAX CSS px. */
+  SIZE: 0.07,
+  MIN: 72,
+  MAX: 120,
+  STEP: 3,
+  RAYS: 200,
+  REACH: [0.1, 0.65],
+  /** How it reads the light: GAIN times as bright, plus FLOOR, so the night sky keeps a few white cells. */
+  GAIN: 1.1,
+  FLOOR: 0.03,
+  /**
+   * Springs, as stiffness and damping per unit mass: its middle following the cursor, a little
+   * behind and gliding; its radius growing in when the cursor comes and shrinking away when it goes.
+   */
+  FOLLOW: [300, 25],
+  GROW: [120, 20],
+  /** A finger has no hover: how long the zone stays where it touched, in seconds. */
+  TOUCH_HOLD: 0.9,
+} as const
+
+/** The picture under the cells: how it sways and drifts on its own. */
+export const FIELD = {
+  /**
+   * Ambient life: the picture sways slowly (amplitude as a fraction of the viewport, spatial
+   * frequency per px, phase speed in rad/s).
+   */
+  SWAY_X: 0.01,
+  SWAY_X_FREQ: 0.0149,
+  SWAY_X_SPEED: 0.33,
+  SWAY_Y: 0.008,
+  SWAY_Y_FREQ: 0.0123,
+  SWAY_Y_SPEED: -0.27,
+  /**
+   * The fine weather in the light (detail.ts): how far it swings light that is half on, at a
+   * `drift` setting of 1, how fast it drifts along the lattice's rows, in dither cells a second,
+   * and how much faster its finer reading goes.
+   */
+  DRIFT_AMOUNT: 0.8,
+  DRIFT_FLOW: 7,
+  DRIFT_SHEAR: 1.6,
+  /**
+   * The cursor moves the picture, not the cells: it slides with a fraction of the wind (the
+   * `push` setting) and eases back home at PUSH_RELAX per second. The slide is blurred over
+   * about WARP_BLUR px so the picture moves as one smooth sheet, and where the wind shears hard
+   * it is scaled back so it stretches by at most WARP_LIMIT and never folds.
+   */
+  PUSH_RELAX: 2.5,
+  WARP_BLUR: 20,
+  WARP_LIMIT: 0.4,
+  /** Extra damping (per second) on the wind from CALM_AFTER seconds after the pointer stops. */
+  CALM_AFTER: 0.5,
+  CALM_DAMPING: 1.5,
+  /**
+   * Ambient breathing: every GUST_EVERY seconds or so, a patch about GUST_RADIUS px across
+   * slides up to GUST_SLIDE px over GUST_LIFE seconds and eases back.
+   */
+  GUST_EVERY: 2.4,
+  GUST_RADIUS: 150,
+  GUST_SLIDE: 14,
+  GUST_LIFE: 1.8,
+  /**
+   * A page can give the field a floor (an element marked data-field-floor): over this many px above
+   * it the picture's light, the wake and the sky's own dust go out, so the field ends on plain
+   * ground exactly where the page's ground begins.
+   */
+  FLOOR_FADE: 260,
+  /** Behind marked text the picture's light comes down to this share, so the copy reads. */
+  TEXT_LIGHT: 0.22,
+} as const
+
+/**
+ * The cursor's wake: a Stable-Fluids fog that lights the cells it passes over. Constants and
+ * formulas follow the reference fog (fluid-simulation.js). Its lengths are px on an 11px grid
+ * (REF_CELL) and scale with the wake's own grid, so it keeps its proportions.
+ */
+export const FOG = {
+  REF_CELL: 11,
+  /** The wake's grid, CSS px a cell: what the fluid, the wake and the text clearing are laid on. */
+  CELL: 10,
+  /**
+   * Fluid grid resolution relative to that grid, capped at MAX_NODES so very large screens stay
+   * smooth (the wake just gets slightly softer there).
+   */
+  RES_SCALE: 1.3,
+  MAX_NODES: 50000,
+  /** Pointer velocity (px/s) to force, brush radius (px), speed-based brush growth. */
+  FORCE_SCALE: 0.5,
+  HOVER_RADIUS: 13,
+  DRAG_SCALE: 0.015,
+  DRAG_MAX: 14,
+  /** Velocity diffusion per step and solver iterations. */
+  DIFFUSION: 0.7,
+  ITERATIONS: 5,
+  PROJECT_ITERS: 10,
+  /** exp(-k·dt) decay: the wind lingers, the fog fades in about a second. */
+  VEL_DISSIP: 0.3,
+  DEN_DISSIP: 1.2,
+  /** Density a stroke deposits, and the ceilings for strokes and clicks. */
+  STRENGTH: 1.15,
+  MOVE_CAP: 1.4,
+  SPLASH_CAP: 1.8,
+  /** Click shockwave: four rings that ease outward and fade. */
+  SPLASH_RANGE: 170,
+  SPLASH_THICKNESS: 90,
+  SPLASH_RINGS: 4,
+  SPLASH_LIFE: 0.4,
+  SPLASH_DEPOSIT: 0.15,
+  SPLASH_FORCE_MAG: 2.5,
+  SPLASH_TRAVEL_EASE: 2.5,
+  SPLASH_DEN_DECAY: 2,
+  SPLASH_FORCE_DECAY: 1.2,
+  /** Value-noise texture that grains the wake, so it reads as light through mist, not a smear. */
+  NOISE_N: 64,
+  TEX_SCALE: 0.06,
+  TEX_FLOW: 0.16,
+  TEX_FLOOR: 0.42,
+  TEX_SHAPE: 1.8,
+  /** Cells below this density are untouched by the fog. */
+  MIN_DENSITY: 0.02,
+  /** How much light the densest wake adds to the cells under it (see dither's LIFT_LIGHT). */
+  LIFT: 0.62,
+  /** The fog steps back where it crosses elements marked data-fog-clear. */
+  CLEAR_GAIN: 2.4,
+  CLEAR_PAD: 5,
+  CLEAR_BLUR: 2,
+} as const

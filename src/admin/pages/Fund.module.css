@@ -95,7 +95,7 @@
   min-inline-size: 3px;
   block-size: 6px;
   border-radius: 3px;
-  background: var(--mint);
+  background: var(--sun);
 }
 
 /* ---- Entries ---- */
@@ -181,7 +181,7 @@
 
 .status button[data-tone='approved'],
 .status button[data-tone='accepted'] {
-  --tone: var(--mint);
+  --tone: var(--sun);
 }
 
 .status button[data-tone='declined'] {

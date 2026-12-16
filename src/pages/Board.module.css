@@ -95,7 +95,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: var(--texture) 0 0 / 595px 400px;
+  background: var(--texture) 0 0 / 576px 400px;
   -webkit-mask-image: radial-gradient(ellipse 58% 52% at 50% 46%, transparent 40%, #000 92%);
   mask-image: radial-gradient(ellipse 58% 52% at 50% 46%, transparent 40%, #000 92%);
 }
@@ -140,7 +140,7 @@
 /* Where a member's role goes, an open seat says it's open, in the page's one accent. */
 .status {
   margin: 0;
-  color: var(--mint);
+  color: var(--sun);
   font-size: 15px;
 }
 

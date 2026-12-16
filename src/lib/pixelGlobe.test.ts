@@ -6,29 +6,24 @@ import { HOME_PLACE, placeOf } from '../content/places.ts'
 import { isLand } from './landMask.ts'
 import {
   BEATS,
-  cloudAt,
-  coverOf,
-  frameOf,
+  chipPlaces,
+  CHIPS,
+  chipsFor,
   type GlobeLayout,
-  globePose,
-  gridOf,
   kmBetween,
-  lookAt,
+  marksOf,
   MAX_STOPS,
   middleOf,
   NEAR_KM,
   planStops,
   project,
-  seamHeight,
-  seamPaint,
-  SEAM_ROWS,
   SPIN,
+  storyLook,
+  storyPose,
   toVec,
   type Trip,
-  unproject,
   viewOf,
 } from './pixelGlobe.ts'
-import { tileTurned } from './pixelHero.ts'
 
 const TODAY = '2026-12-13'
 
@@ -75,14 +70,7 @@ test('the land mask knows land from sea', () => {
   assert.equal(isLand(180, -17), isLand(-180, -17))
 })
 
-test('clouds wrap round the globe without a seam', () => {
-  for (let lat = -80; lat <= 80; lat += 5) assert.equal(cloudAt(-180, lat), cloudAt(180, lat), `at ${lat}`)
-  let some = 0
-  for (let lon = -180; lon < 180; lon += 3) for (let lat = -60; lat <= 60; lat += 3) some += cloudAt(lon, lat) > 0 ? 1 : 0
-  assert.ok(some > 0, 'there is some cloud')
-})
-
-test('a place looked at sits in the middle, and a point on the face finds its place again', () => {
+test('a place looked at sits in the middle, north up and east right, and the far side out of sight', () => {
   const view = viewOf(HOME_PLACE.at)
   const middle = project(toVec(HOME_PLACE.at), view)
   assert.ok(Math.abs(middle.x) < 1e-9 && Math.abs(middle.y) < 1e-9 && Math.abs(middle.depth - 1) < 1e-9)
@@ -91,12 +79,12 @@ test('a place looked at sits in the middle, and a point on the face finds its pl
   assert.ok(project(toVec([-60, 42]), view).x > 0)
   for (const at of [[-75, 40], [-71.4, 41.8], [-100, 30], [-20, 60]] as const) {
     const p = project(toVec(at), view)
-    assert.ok(p.depth > 0)
-    const back = unproject(p.x, p.y, view)
-    assert.ok(back, `${at} is on the face`)
-    assert.ok(kmBetween(back, at) < 0.01, `${at} comes back as ${back}`)
+    assert.ok(p.depth > 0, `${at} is on the face`)
+    assert.ok(Math.abs(Math.hypot(p.x, p.y) ** 2 + p.depth ** 2 - 1) < 1e-9, `${at} is on the sphere`)
   }
-  assert.equal(unproject(0.8, 0.8, view), null, 'off the face is nowhere')
+  const across = project(toVec([HOME_PLACE.at[0] + 180, -HOME_PLACE.at[1]]), view)
+  assert.ok(Math.abs(across.depth + 1) < 1e-9, 'the far side faces away')
+  assert.ok(Math.abs(kmBetween(HOME_PLACE.at, [HOME_PLACE.at[0] + 180, -HOME_PLACE.at[1]]) - Math.PI * 6371) < 1, 'half the world away')
 })
 
 test('places read their locations whatever the case or a trailing country', () => {
@@ -141,124 +129,48 @@ test('past the most stops, the route keeps the nearest, the middle and the farth
   )
 })
 
-test('the cover disc reaches past every corner of the screen', () => {
-  for (const [w, h] of SCREENS) {
-    const { cx, cy, r } = coverOf(w, h)
-    for (const [x, y] of [[0, 0], [w, 0], [0, h], [w, h]]) assert.ok(Math.hypot(x - cx, y - cy) < r, `${w}x${h}`)
+test("the story's beats: nothing at its start, everything at its end, and nothing goes back", () => {
+  const layout = layoutFor(1440, 900)
+  const first = storyPose(layout, 0, 2)
+  assert.equal(first.fade, 0)
+  assert.equal(first.copy, 0)
+  assert.equal(first.route, 0)
+  assert.deepEqual(first.shown, [0, 0, 0])
+  const last = storyPose(layout, 1, 2)
+  assert.equal(last.route, 2)
+  assert.equal(last.copy, 1)
+  assert.deepEqual(last.shown, [1, 1, 1])
+  let before = first
+  for (let p = 0.0005; p <= 1; p += 0.0005) {
+    const now = storyPose(layout, p, 2)
+    assert.ok(now.route >= before.route && now.copy >= before.copy && now.fade >= before.fade && now.turn >= before.turn, 'nothing goes back')
+    before = now
   }
 })
 
-test('the globe grows from the tile, covers the screen, and draws back to rest without a jump', () => {
-  for (const [w, h] of SCREENS) {
-    const layout = layoutFor(w, h)
-    const { slot, rest } = layout
-    const first = globePose(layout, 0, 2)
-    assert.deepEqual(first.disc, { cx: slot.x + slot.size / 2, cy: slot.y + slot.size / 2, r: slot.size / 2 })
-    assert.equal(first.field, false)
-    assert.equal(first.fade, 0)
-    assert.equal(first.copy, 0)
-    const last = globePose(layout, 1, 2)
-    assert.ok(Math.abs(last.disc.r - rest.r) < 1e-6 && Math.abs(last.disc.cx - rest.cx) < 1e-6 && Math.abs(last.disc.cy - rest.cy) < 1e-6)
-    assert.equal(last.route, 2)
-    assert.equal(last.copy, 1)
-    assert.deepEqual(last.shown, [1, 1, 1])
-
-    let before = first
-    for (let p = 0.0005; p <= 1; p += 0.0005) {
-      const now = globePose(layout, p, 2)
-      const moved = Math.hypot(now.disc.cx - before.disc.cx, now.disc.cy - before.disc.cy)
-      const grew = now.disc.r / before.disc.r
-      assert.ok(moved < 8, `${w}x${h} at ${p.toFixed(4)}: the centre jumps ${moved}px`)
-      assert.ok(grew < 1.05 && grew > 1 / 1.05, `${w}x${h} at ${p.toFixed(4)}: the size jumps ×${grew}`)
-      assert.ok(now.route >= before.route && now.copy >= before.copy && now.fade >= before.fade, 'nothing goes back')
-      // The field comes on once the globe covers the screen, and not before.
-      if (now.field && !before.field) {
-        const { cx, cy, r } = now.disc
-        for (const [x, y] of [[0, 0], [w, 0], [0, h], [w, h]]) assert.ok(Math.hypot(x - cx, y - cy) <= r, 'covered')
-      }
-      if (now.field) assert.ok(p >= BEATS.grow[1] - 1e-9)
-      before = now
-    }
-  }
-})
-
-test('the tile turns into the globe corners first, and every cell by the end', () => {
-  const across = 14
-  const turned = (turn: number) => {
-    let n = 0
-    for (let row = 0; row < across; row++) for (let col = 0; col < across; col++) n += tileTurned(col, row, across, turn) ? 1 : 0
-    return n
-  }
-  assert.equal(turned(0), 0)
-  assert.equal(turned(1), across * across)
-  let last = 0
-  for (let t = 0.05; t < 1; t += 0.05) {
-    const n = turned(t)
-    assert.ok(n >= last, 'more cells turn as it goes')
-    last = n
-    if (tileTurned(7, 7, across, t)) assert.ok(tileTurned(0, 0, across, t), 'the middle never before a corner')
-  }
-})
-
-/** The cells a paint covers, by "col,row". */
-function cellsOf(paint: Map<number, number[]>, cell: number) {
-  const out = new Map<string, number>()
-  for (const [fill, rects] of paint)
-    for (let i = 0; i < rects.length; i += 4) out.set(`${Math.round(rects[i]! / cell)},${Math.round(rects[i + 1]! / cell)}`, fill)
-  return out
-}
-
-test('the globe paints only on its face until the field comes on, then every cell but inland', () => {
-  const stops = planStops([{ name: 'Providence', starts: '2027-01-15', location: 'Providence, RI' }], TODAY)
-  const view = viewOf(HOME_PLACE.at)
+test('the marks fall on the globe: home under the middle when the view is on it, the traveller over the route', () => {
+  const stops = planStops(
+    [
+      { name: 'Providence', starts: '2027-01-15', location: 'Providence, RI' },
+      { name: 'Stanford', starts: '2027-02-15', location: 'Stanford, CA' },
+    ],
+    TODAY,
+  )
   for (const [w, h] of SCREENS) {
     const layout = layoutFor(w, h)
-    const grid = gridOf(w, h, layout.cell)
-    const { cell } = layout
-
-    const small = globePose(layout, 0.1, 1)
-    assert.equal(small.field, false)
-    const { cx, cy, r } = small.disc
-    for (const key of cellsOf(frameOf(layout, grid, small, stops, view).paint, cell).keys()) {
-      const [col, row] = key.split(',').map(Number) as [number, number]
-      const d = Math.hypot((col + 0.5) * cell - cx, (row + 0.5) * cell - cy)
-      assert.ok(d <= r + cell, `${w}x${h}: ${key} is off the globe`)
+    const big = storyPose(layout, 0.25, stops.length - 1)
+    const marks = marksOf(big, stops, viewOf(HOME_PLACE.at))
+    assert.equal(marks.pins.length, stops.length)
+    assert.ok(Math.abs(marks.pins[0]!.x - big.disc.cx) < 1e-6 && Math.abs(marks.pins[0]!.y - big.disc.cy) < 1e-6)
+    assert.equal(marks.pins[0]!.seen, true)
+    for (const progress of [0.3, 0.6, 0.9]) {
+      const pose = storyPose(layout, progress, stops.length - 1)
+      const { traveller, shadow, flown } = marksOf(pose, stops, viewOf(storyLook(stops, progress, pose.route, 0, pose.lean)))
+      const { cx, cy, r } = pose.disc
+      assert.ok(Math.hypot(shadow.x - cx, shadow.y - cy) <= r + 1e-6, `${w}x${h} at ${progress}: the shadow is on the globe`)
+      assert.ok(Math.hypot(traveller.x - cx, traveller.y - cy) <= r * 1.2, `${w}x${h} at ${progress}: the traveller is close over it`)
+      assert.ok(flown.length > 0, 'some of the route is flown')
     }
-
-    const big = globePose(layout, 0.25, 1)
-    assert.equal(big.field, true)
-    const frame = frameOf(layout, grid, big, stops, view)
-    const painted = cellsOf(frame.paint, cell)
-    for (let row = 0; row < grid.rows; row++)
-      for (let col = 0; col < grid.cols; col++) {
-        if (painted.has(`${col},${row}`)) continue
-        const u = ((col + 0.5) * cell - big.disc.cx) / big.disc.r
-        const v = (big.disc.cy - (row + 0.5) * cell) / big.disc.r
-        const at = unproject(u, v, view)
-        assert.ok(at && isLand(at[0], at[1]), `${w}x${h}: ${col},${row} is bare but not land`)
-      }
-    // Home is under the middle when the view is on it.
-    assert.ok(Math.abs(frame.pins[0]!.x - big.disc.cx) < 1e-6 && Math.abs(frame.pins[0]!.y - big.disc.cy) < 1e-6)
-    assert.equal(frame.pins[0]!.seen, true)
-  }
-})
-
-test('the seam ends on a whole cell and meets the field in its hues', () => {
-  for (const [w, h] of [[1440, 905], [390, 844], [2560, 1440]] as const) {
-    const cell = w < 810 ? 10 : 12
-    const tall = seamHeight(h, cell)
-    assert.equal((h + tall) % cell, 0)
-    assert.ok(tall > (SEAM_ROWS - 1) * cell && tall <= SEAM_ROWS * cell)
-    const grid = gridOf(w, h, cell)
-    const paint = seamPaint(w, h, cell, grid)
-    const first = Math.floor(h / cell)
-    for (const [fill, rects] of paint)
-      for (let i = 0; i < rects.length; i += 4) {
-        const [x, y, rw, rh] = rects.slice(i, i + 4) as [number, number, number, number]
-        assert.ok(x >= 0 && y >= 0 && x + rw <= w + 1e-9 && y + rh <= tall + 1e-9, `${w}x${h}: a cell out of the seam`)
-        // The partial row the screen ends in carries on in the same hue.
-        if (y === 0 && first < grid.rows) assert.equal(Math.floor(fill / 5), grid.hues[first * grid.cols + Math.round(x / cell)])
-      }
   }
 })
 
@@ -294,10 +206,10 @@ test('the globe turns with the scroll, the way the route goes, a long way and ne
   for (const [name, way] of [['west', -1], ['far', -1], ['east', 1]] as const) {
     const stops = planStops(ROUTES[name]!, TODAY)
     const layout = layoutFor(1440, 900)
-    let before = lookAt(stops, 0, 0)
+    let before = storyLook(stops, 0, 0)
     let turned = 0
     for (let p = 0.001; p <= 1 + 1e-9; p += 0.001) {
-      const now = lookAt(stops, p, globePose(layout, p, stops.length - 1).route)
+      const now = storyLook(stops, p, storyPose(layout, p, stops.length - 1).route)
       const step = lonStep(before[0], now[0])
       assert.ok(step * way >= -1e-9, `${name} at ${p.toFixed(3)}: the globe turns back ${step}°`)
       turned += step
@@ -305,30 +217,115 @@ test('the globe turns with the scroll, the way the route goes, a long way and ne
     }
     // It spins in as it grows, then keeps on turning to the end.
     assert.ok(Math.abs(turned) >= SPIN.into + 50, `${name}: it turns only ${turned}°`)
-    // Home is under the middle once the globe has grown.
-    const home = lookAt(stops, BEATS.home[1], 0)
+    // Home is under the middle once the globe has grown, the view not leaning.
+    const home = storyLook(stops, BEATS.home[1], 0)
     assert.ok(Math.abs(lonStep(home[0], HOME_PLACE.at[0])) < 1e-6 && Math.abs(home[1] - HOME_PLACE.at[1]) < 1e-6)
   }
 })
 
-test('every place shown is well on the globe and on the screen, at every step of the turn', () => {
+test('the story hangs the globe from its top: it swells to lie across the top third, then draws back to rest', () => {
+  for (const [w, h] of SCREENS) {
+    const layout = layoutFor(w, h)
+    const { slot, rest } = layout
+    const first = storyPose(layout, 0, 2)
+    assert.deepEqual(first.disc, { cx: slot.x + slot.size / 2, cy: slot.y + slot.size / 2, r: slot.size / 2 })
+    assert.equal(first.lean, 0)
+    const last = storyPose(layout, 1, 2)
+    assert.ok(Math.abs(last.disc.r - rest.r) < 1e-6 && Math.abs(last.disc.cx - rest.cx) < 1e-6 && Math.abs(last.disc.cy - rest.cy) < 1e-6)
+    assert.equal(last.lean, 0)
+    // Its top edge, which the eye follows, never jumps, and nor does its size.
+    let before = first
+    for (let p = 0.0005; p <= 1; p += 0.0005) {
+      const now = storyPose(layout, p, 2)
+      const moved = Math.hypot(now.disc.cx - before.disc.cx, now.disc.cy - now.disc.r - (before.disc.cy - before.disc.r))
+      const grew = now.disc.r / before.disc.r
+      assert.ok(moved < 8, `${w}x${h} at ${p.toFixed(4)}: the top jumps ${moved}px`)
+      assert.ok(grew < 1.05 && grew > 1 / 1.05, `${w}x${h} at ${p.toFixed(4)}: the size jumps ×${grew}`)
+      assert.ok(Math.abs(now.lean - before.lean) < 1, `${w}x${h} at ${p.toFixed(4)}: the lean jumps`)
+      before = now
+    }
+    // Grown, its edge lies across the top third, and it runs off both sides and the bottom.
+    for (const p of [BEATS.grow[1], BEATS.zoom[0]]) {
+      const { cx, cy, r } = storyPose(layout, p, 2).disc
+      assert.ok(cy - r > h * 0.15 && cy - r < h * 0.4, `${w}x${h}: the edge is at ${Math.round(cy - r)}`)
+      assert.ok(cx - r < 0 && cx + r > w && cy + r > h, `${w}x${h}: the face fills the screen below the edge`)
+    }
+  }
+})
+
+test('leaning the view moves the middle south by as much, and nothing else', () => {
+  const stops = planStops(ROUTES.west!, TODAY)
+  for (const p of [0, 0.2, 0.25, 0.5, 0.9]) {
+    const route = storyPose(layoutFor(1440, 900), p, stops.length - 1).route
+    const [upright, level] = storyLook(stops, p, route, 0, 0)
+    const [lon, lat] = storyLook(stops, p, route, 0, 30)
+    assert.equal(lon, upright)
+    assert.ok(Math.abs(lat - (level - 30)) < 1e-9)
+  }
+})
+
+test('in the story every place shown is well on the globe and on the screen, the cover included', () => {
   for (const [name, trips] of Object.entries(ROUTES))
     for (const [w, h] of SCREENS) {
       const layout = layoutFor(w, h)
       const stops = planStops(trips, TODAY)
       for (let p = 0; p <= 1 + 1e-9; p += 0.005) {
-        const pose = globePose(layout, p, stops.length - 1)
-        const view = viewOf(lookAt(stops, p, pose.route))
+        const pose = storyPose(layout, p, stops.length - 1)
+        const view = viewOf(storyLook(stops, p, pose.route, 0, pose.lean))
         stops.forEach((stop, i) => {
           if (pose.shown[i]! <= 0) return
           const q = project(toVec(stop.at), view)
           const x = pose.disc.cx + q.x * pose.disc.r
           const y = pose.disc.cy - q.y * pose.disc.r
           const where = `${name} ${w}x${h} at ${p.toFixed(3)}: ${stop.name}`
-          // No more than 60° from the middle, well in from the edge, whatever the idle sway adds.
           assert.ok(q.depth > 0.5, `${where} is at the globe's edge (${q.depth.toFixed(2)})`)
           assert.ok(x > 0 && x < w && y > 0 && y < h, `${where} is off the screen at ${Math.round(x)},${Math.round(y)}`)
         })
       }
     }
+})
+
+test('chips sit by their pins, never over a pin, the ring or each other, and stay on the screen', () => {
+  const overlap = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }, pad: number) =>
+    a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad
+  const disc = { cx: 720, cy: 400, r: 240 }
+  const sizes = [
+    { w: 120, h: 40 },
+    { w: 150, h: 40 },
+    { w: 140, h: 40 },
+    { w: 130, h: 40 },
+  ]
+  // Pins crowded together, as the east coast is at rest, a traveller over them, and pins near the edges.
+  const cases = [
+    { pins: [{ x: 825, y: 370 }, { x: 822, y: 376 }, { x: 812, y: 392 }, { x: 640, y: 420 }], traveller: { x: 810, y: 360, size: 16 } },
+    { pins: [{ x: 1430, y: 10 }, { x: 10, y: 890 }, { x: 720, y: 400 }, { x: 724, y: 404 }], traveller: null },
+  ]
+  for (const { pins, traveller } of cases) {
+    const points = pins.map((p) => ({ ...p, seen: true }))
+    const places = chipPlaces({ width: 1440, height: 900, disc, cell: 12, grain: 1.5, pins: points, shown: [1, 1, 1, 1], sizes, traveller })
+    const on = places.filter((c) => c.on)
+    assert.ok(on.length >= 3, 'room is found for most of them')
+    for (const [i, c] of places.entries()) {
+      if (!c.on) continue
+      assert.ok(c.x >= CHIPS.margin && c.y >= CHIPS.margin && c.x + c.w <= 1440 - CHIPS.margin && c.y + c.h <= 900 - CHIPS.margin, `chip ${i} is off the screen`)
+      for (const p of points) assert.ok(!overlap(c, { x: p.x - 6, y: p.y - 6, w: 12, h: 12 }, 0), `chip ${i} covers a pin`)
+      if (traveller) {
+        const ring = 2 * 1.5 + CHIPS.ring * 1.5
+        assert.ok(!overlap(c, { x: traveller.x - ring, y: traveller.y - ring, w: traveller.size + ring * 2, h: traveller.size + ring * 2 }, 0), `chip ${i} covers the ring`)
+      }
+      for (const [k, d] of places.entries()) if (k !== i && d.on) assert.ok(!overlap(c, d, CHIPS.apart - 1e-6), `chips ${i} and ${k} are too close`)
+      // A chip pushed off its pin has a leader back to it.
+      if (c.leader) assert.ok(c.fromX === pins[i]!.x && c.fromY === pins[i]!.y)
+    }
+  }
+  // A pin out of sight or not yet in has no chip.
+  const hidden = chipPlaces({ width: 1440, height: 900, disc, cell: 12, grain: 1.5, pins: [{ x: 700, y: 400, seen: false }, { x: 760, y: 400, seen: true }], shown: [1, 0], sizes })
+  assert.ok(!hidden[0]!.on && !hidden[1]!.on)
+})
+
+test('on a narrow screen only home and the leg flying show their chips', () => {
+  assert.deepEqual(chipsFor(1440, 1.5, 4), [true, true, true, true])
+  assert.deepEqual(chipsFor(390, 0.4, 4), [true, true, false, false])
+  assert.deepEqual(chipsFor(390, 1.5, 4), [true, false, true, false])
+  assert.deepEqual(chipsFor(390, 3, 4), [true, false, false, true])
 })

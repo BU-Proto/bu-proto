@@ -358,7 +358,7 @@
 .need:hover .want {
   text-decoration: underline;
   text-decoration-thickness: 1px;
-  text-decoration-color: rgb(var(--mint-rgb) / 0.7);
+  text-decoration-color: rgb(var(--sun-rgb) / 0.7);
   text-underline-offset: 6px;
 }
 

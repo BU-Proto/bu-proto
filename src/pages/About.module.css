@@ -118,7 +118,7 @@
 
 /* Each track in its own light, as on the landing's stair: Start sky, Build iris, Launch rose. */
 .glyph {
-  color: var(--hue, var(--accent, #9df0a8));
+  color: var(--hue, var(--accent, #fbf989));
   font-size: 22px;
   line-height: 1;
 }
@@ -227,7 +227,7 @@
 }
 
 .soon {
-  color: var(--amber, #ffd38a);
+  color: var(--amber, #ffb066);
   font-weight: 500;
 }
 
@@ -272,7 +272,7 @@
 
 .seatsLead {
   margin: 0;
-  color: var(--accent, #9df0a8);
+  color: var(--accent, #fbf989);
   font-size: 15px;
   font-weight: 500;
 }

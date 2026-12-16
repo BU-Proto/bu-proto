@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { useLocation, useNavigate, useRevalidator, useSearchParams } from 'react-router'
 import { AUTH_CHANNEL } from '../../shared/constants'
-import { AsciiField, DEFAULT_FIELD_SETTINGS } from '../ascii-field'
+import { DEFAULT_FIELD_SETTINGS, DitherField } from '../dither-field'
 import styles from './SignIn.module.css'
 import { pageTitle } from './lib/format'
 
@@ -24,7 +24,7 @@ function errorMessage(error: string | null, email: string | null) {
 
 /**
  * Shown at /admin/* whenever nobody is signed in, including after a session runs out. It's the
- * one portal screen with the site's ASCII field behind it: the door still looks like Proto.
+ * one portal screen with the site's dithered field behind it: the door still looks like Proto.
  */
 export function SignIn({ expired = false }: { expired?: boolean }) {
   const location = useLocation()
@@ -93,7 +93,7 @@ export function SignIn({ expired = false }: { expired?: boolean }) {
   return (
     <>
       <title>{pageTitle('Sign in')}</title>
-      <AsciiField settings={DEFAULT_FIELD_SETTINGS} className={styles.field} />
+      <DitherField settings={DEFAULT_FIELD_SETTINGS} className={styles.field} />
 
       <main className={styles.screen}>
         <a className={styles.brand} href="/" data-fog-clear>

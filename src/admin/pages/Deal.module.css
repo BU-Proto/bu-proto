@@ -32,10 +32,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Stages behind it are done: a filled mint number. */
+/* Stages behind it are done: a filled yellow number. */
 .step[data-done] .stepNum {
   border-color: transparent;
-  background: rgb(var(--mint-rgb) / 0.85);
+  background: rgb(var(--sun-rgb) / 0.85);
   color: var(--navy);
 }
 
@@ -205,7 +205,7 @@
 }
 
 a.eventTitle:hover {
-  color: var(--mint);
+  color: var(--sun);
 }
 
 .eventDetail {
@@ -274,7 +274,7 @@ a.eventTitle:hover {
   width: 18px;
   height: 18px;
   margin: 1px 0 0;
-  accent-color: var(--mint);
+  accent-color: var(--sun);
   cursor: pointer;
 }
 
