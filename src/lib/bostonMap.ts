@@ -1,8 +1,9 @@
 // Boston, as the landing's last screen draws it: its ground and its buildings, worked out once from
-// coordinates and kept. Nothing is read from a map file: the river, the bridges, the avenues, the
-// parks and the harbor are laid down here from their latitudes and longitudes, and the blocks and
-// buildings are grown over each district's own street grid, so the city reads as Boston from above
-// at night without a picture of it.
+// coordinates and kept. Nothing is read from a map file: the river, the bridges, the avenues and the
+// parks are laid down here from their latitudes and longitudes, the shore of the harbor and the bay
+// from OpenStreetMap's coastline as lib/bostonCoast keeps it, and the blocks and buildings are grown
+// over each district's own street grid, so the city reads as Boston from above at night without a
+// picture of it.
 //
 // The Charles runs across the middle, broad between the BU Bridge and the Longfellow, narrow and
 // winding up past Harvard. On its Boston bank the Esplanade, Storrow Drive and Back Bay's grid,
@@ -20,6 +21,7 @@
 // stands up and lights. No DOM here.
 
 import { cool } from '../dither-field/shapes.ts'
+import { COAST_RINGS } from './bostonCoast.ts'
 import { toPlane } from './pixelCity.ts'
 
 /** The ground's extent, km either side of the plane's middle, and its texel's side, km. */
@@ -122,35 +124,6 @@ const CHARLES: readonly (readonly [lat: number, lon: number, wide: number])[] = 
   [42.369, -71.064, 0.16],
   [42.3712, -71.059, 0.2],
   [42.3735, -71.0555, 0.26],
-]
-
-/** The harbor, the sea side of the waterfront from Charlestown round to Dorchester Bay and out past Logan. */
-/** How far the outer harbor's shore is pushed to and fro, km, to break up its outline's straight runs. */
-const HARBOR_SHORE = 0.45
-
-const HARBOR: readonly LL[] = [
-  [42.3765, -71.0575],
-  [42.3742, -71.0525],
-  [42.372, -71.0505],
-  [42.365, -71.0495],
-  [42.3605, -71.0485],
-  [42.3555, -71.0495],
-  [42.3535, -71.0475],
-  [42.353, -71.042],
-  [42.35, -71.033],
-  [42.344, -71.027],
-  [42.338, -71.03],
-  [42.332, -71.026],
-  [42.324, -71.04],
-  [42.315, -71.045],
-  [42.305, -71.04],
-  [42.28, -70.95],
-  [42.36, -70.94],
-  [42.355, -70.995],
-  [42.362, -71.02],
-  [42.368, -71.03],
-  [42.3735, -71.0385],
-  [42.378, -71.045],
 ]
 
 /** Water inland: Fort Point Channel, the Public Garden's lagoon, the Fens' reeds, Jamaica Pond and the reservoir. */
@@ -421,21 +394,6 @@ function noise2(x: number, y: number, s: number) {
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
 }
 
-/** Value noise in octaves, each twice as fine and half as strong: 0 to 1, rough at every scale, as a shore is. */
-function fbm2(x: number, y: number, s: number) {
-  let sum = 0
-  let weight = 0
-  let w = 1
-  let f = 1
-  for (let o = 0; o < 4; o++) {
-    sum += noise2(x * f, y * f, s + o) * w
-    weight += w
-    w *= 0.5
-    f *= 2
-  }
-  return sum / weight
-}
-
 // The ground, as it is built.
 
 type Grid = { cls: Uint8Array; district: Uint8Array; tone: Uint8Array }
@@ -470,7 +428,7 @@ export function inside(points: readonly (readonly [number, number])[], e: number
 }
 
 /** Sets every texel inside a polygon that `may` allows. */
-function fillPolygon(grid: Uint8Array, points: readonly (readonly [number, number])[], value: number, may: (was: number) => boolean, ragged = 0) {
+function fillPolygon(grid: Uint8Array, points: readonly (readonly [number, number])[], value: number, may: (was: number) => boolean) {
   let west = Infinity
   let east = -Infinity
   let south = Infinity
@@ -481,30 +439,77 @@ function fillPolygon(grid: Uint8Array, points: readonly (readonly [number, numbe
     south = Math.min(south, n)
     north = Math.max(north, n)
   }
-  const { i0, i1, j0, j1 } = texelBox(west - ragged, south - ragged, east + ragged, north + ragged)
+  const { i0, i1, j0, j1 } = texelBox(west, south, east, north)
   for (let j = j0; j <= j1; j++)
     for (let i = i0; i <= i1; i++) {
       const k = j * SIZE + i
-      if (!may(grid[k]!)) continue
-      let e = centreE(i)
-      let n = centreN(j)
-      if (ragged > 0) {
-        // Its edge pushed to and fro, more the further out from the middle of the city, so the
-        // outline's long straight runs out in the harbor break up as a shore does, and the
-        // waterfront downtown stays where it is.
-        const far = ragged * smoothstep(2.5, 6, Math.hypot(e, n))
-        if (far > 0) {
-          e += far * (fbm2(e / 0.9, n / 0.9, 51) - 0.5) * 2
-          n += far * (fbm2(e / 0.9, n / 0.9, 57) - 0.5) * 2
-        }
-      }
-      if (inside(points, e, n)) grid[k] = value
+      if (may(grid[k]!) && inside(points, centreE(i), centreN(j))) grid[k] = value
     }
 }
 
-const smoothstep = (a: number, b: number, t: number) => {
-  const x = Math.min(1, Math.max(0, (t - a) / (b - a)))
-  return x * x * (3 - 2 * x)
+/** The shore's rings (bostonCoast) on the plane, as edges: four numbers each, its two ends. */
+let coastEdges: Float64Array | null = null
+
+function shoreEdges(): Float64Array {
+  if (!coastEdges) {
+    const edges: number[] = []
+    for (const ring of COAST_RINGS) {
+      const count = ring.length / 2
+      for (let a = 0, b = count - 1; a < count; b = a++) {
+        const [ea, na] = P([ring[2 * a]!, ring[2 * a + 1]!])
+        const [eb, nb] = P([ring[2 * b]!, ring[2 * b + 1]!])
+        edges.push(ea, na, eb, nb)
+      }
+    }
+    coastEdges = Float64Array.from(edges)
+  }
+  return coastEdges
+}
+
+/** Whether a point of the plane is in the sea: west of it, the shore's edges are crossed an even number of times. */
+export function seaAt(e: number, n: number): boolean {
+  const edges = shoreEdges()
+  let land = false
+  for (let x = 0; x < edges.length; x += 4) {
+    const na = edges[x + 1]!
+    const nb = edges[x + 3]!
+    if (na > n === nb > n) continue
+    const ea = edges[x]!
+    if (ea + ((edges[x + 2]! - ea) * (n - na)) / (nb - na) < e) land = !land
+  }
+  return !land
+}
+
+/**
+ * The sea over a square picture of the plane, `half` km either side of its middle and a texel
+ * every `texel` km, row by row from the north-west: 1 where a texel's middle is in the sea. A row
+ * at a time, it finds where the shore's edges cross the row, and a texel is land when an odd
+ * number of crossings lie west of it, which is the even-odd rule the rings are kept for.
+ */
+function seaOf(half: number, texel: number): Uint8Array {
+  const edges = shoreEdges()
+  const size = Math.round((2 * half) / texel)
+  const sea = new Uint8Array(size * size).fill(1)
+  const crossings: number[] = []
+  for (let j = 0; j < size; j++) {
+    const n = half - (j + 0.5) * texel
+    crossings.length = 0
+    for (let x = 0; x < edges.length; x += 4) {
+      const na = edges[x + 1]!
+      const nb = edges[x + 3]!
+      if (na > n === nb > n) continue
+      const ea = edges[x]!
+      crossings.push(ea + ((edges[x + 2]! - ea) * (n - na)) / (nb - na))
+    }
+    crossings.sort((a, b) => a - b)
+    // Between the first crossing and the second is land, the second and the third sea, and so on.
+    for (let c = 0; c + 1 < crossings.length; c += 2) {
+      const i0 = Math.max(0, Math.ceil((crossings[c]! + half) / texel - 0.5))
+      const i1 = Math.min(size - 1, Math.ceil((crossings[c + 1]! + half) / texel - 0.5) - 1)
+      for (let i = i0; i <= i1; i++) sea[j * size + i] = 0
+    }
+  }
+  return sea
 }
 
 /** Sets every texel within `wide` / 2 of a line through `points` (its width at each point if given) that `may` allows. */
@@ -754,34 +759,11 @@ class Marks {
 // small on the screen, so Boston comes up out of the night as a patch of light that grows, and
 // the city's own ground takes over from it in the middle.
 
-/** The metro's extent, km either side of the plane's middle, and its texel's side, km. */
 /**
- * The metro round the city: its picture's half side and texel, km; how far its shore is pushed to
- * and fro to break up the outline's straight runs, km; and the night's light on its sea and land
- * (cool ramp), as the globe's night face has it, so the two meet without an edge.
+ * The metro round the city: its picture's half side and texel, km, and the night's light on its
+ * sea and land (cool ramp), as the globe's night face has it, so the two meet without an edge.
  */
-export const METRO = { half: 40, texel: 0.1, shore: 3.2, night: [0.08, 0.11] as const } as const
-
-/** The coast from Cape Ann round to Plymouth, north to south: the sea is east of it. */
-const COAST: readonly LL[] = [
-  [42.75, -70.62],
-  [42.61, -70.66],
-  [42.56, -70.78],
-  [42.5, -70.85],
-  [42.46, -70.93],
-  [42.41, -70.98],
-  [42.37, -70.97],
-  [42.36, -71.03],
-  [42.33, -71.04],
-  [42.3, -71.02],
-  [42.29, -70.95],
-  [42.3, -70.9],
-  [42.25, -70.82],
-  [42.2, -70.73],
-  [42.1, -70.67],
-  [41.95, -70.62],
-  [41.9, -70.55],
-]
+export const METRO = { half: 40, texel: 0.1, night: [0.08, 0.11] as const } as const
 
 /** The towns round Boston, and how big and how bright each is (km across its lights, 0 to 1). */
 const TOWNS: readonly (readonly [lat: number, lon: number, size: number, bright: number])[] = [
@@ -823,9 +805,8 @@ const HIGHWAYS: readonly (readonly LL[])[] = [
 function metroLevels(): GroundLevel[] {
   const size = Math.round((2 * METRO.half) / METRO.texel)
   const data = new Uint8Array(size * size * 3)
-  const coast = path(COAST)
-  // The sea: east of the coast, closed round the east edge.
-  const sea = [...coast, [METRO.half * 2, coast.at(-1)![1]] as [number, number], [METRO.half * 2, coast[0]![1]] as [number, number]]
+  // The sea, the same shore as the city's own ground has where the two meet.
+  const sea = seaOf(METRO.half, METRO.texel)
   const towns = TOWNS.map(([lat, lon, size, bright]) => {
     const [e, n] = P([lat, lon])
     return { e, n, r: size / 2, bright }
@@ -848,10 +829,8 @@ function metroLevels(): GroundLevel[] {
       const e = -METRO.half + (i + 0.5) * METRO.texel
       const n = METRO.half - (j + 0.5) * METRO.texel
       const k = j * size + i
-      // The sea, its shore ragged as a real one is rather than the outline's straight runs, and the
-      // night's own faint light on land and water alike, as the globe's night face has it.
-      const ragged = METRO.shore * (fbm2(e / 3.2, n / 3.2, 41) - 0.5)
-      if (inside(sea, e + ragged, n + ragged * 0.6)) {
+      // The sea, in the night's own faint light, as the globe's night face has it.
+      if (sea[k]) {
         const c = cool(METRO.night[0])
         data[k * 3] = Math.round(c[0]! * 255)
         data[k * 3 + 1] = Math.round(c[1]! * 255)
@@ -865,9 +844,20 @@ function metroLevels(): GroundLevel[] {
         if (d < 3) dense = Math.max(dense, town.bright * Math.exp(-d * d))
       }
       dense *= 0.55 + 0.45 * noise2(e * 1.3, n * 1.3, 33)
-      const spark = hash3(i, j, 35) < dense * 0.5 ? 0.42 : 0
+      // The shore: a faint line of light along the water's edge, the seafront's roads and lamps,
+      // which is how a coast reads from above at night. Fullest on the texels at the water, half
+      // as much a texel further in.
+      let shore = 0
+      for (let dj = -2; dj <= 2 && shore < 1; dj++)
+        for (let di = -2; di <= 2; di++) {
+          const x = i + di
+          const y = j + dj
+          if (x < 0 || y < 0 || x >= size || y >= size || !sea[y * size + x]) continue
+          shore = Math.max(shore, Math.abs(di) <= 1 && Math.abs(dj) <= 1 ? 1 : 0.5)
+        }
+      const spark = hash3(i, j, 35) < dense * 0.5 + 0.1 * shore ? 0.42 : 0
       const road = lit[k] ? 0.5 : 0
-      const c = cool(Math.min(1, METRO.night[1] + 0.16 * dense + spark + road * (0.4 + 0.6 * Math.min(1, dense + 0.3))))
+      const c = cool(Math.min(1, METRO.night[1] + 0.16 * dense + 0.05 * shore + spark + road * (0.4 + 0.6 * Math.min(1, dense + 0.3))))
       data[k * 3] = Math.round(c[0]! * 255)
       data[k * 3 + 1] = Math.round(Math.min(1, c[1]! + (road ? 0.1 : 0)) * 255)
       data[k * 3 + 2] = Math.round(c[2]! * 255)
@@ -895,8 +885,9 @@ function buildCity(): CityModel {
   const grid: Grid = { cls: new Uint8Array(SIZE * SIZE), district: new Uint8Array(SIZE * SIZE), tone: new Uint8Array(SIZE * SIZE) }
   const { cls } = grid
 
-  // Water first: the harbor, the river, the channel and the ponds.
-  fillPolygon(cls, path(HARBOR), GROUND.water, always, HARBOR_SHORE)
+  // Water first: the harbor and the bay, the river, the channel and the ponds.
+  const sea = seaOf(MAP.half, MAP.texel)
+  for (let k = 0; k < sea.length; k++) if (sea[k]) cls[k] = GROUND.water
   fillLine(cls, CHARLES.map(([lat, lon]) => P([lat, lon])), CHARLES.map(([, , wide]) => wide), GROUND.water, always)
   fillLine(cls, path(CHANNEL), 0.06, GROUND.water, always)
 
