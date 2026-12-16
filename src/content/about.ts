@@ -80,7 +80,7 @@ export const OFFER = {
     },
     {
       name: 'Startup programs',
-      text: 'What’s open to people building a company across Boston, and for BU students a path into Spark! and Innovate@BU. Nothing is official with either yet.',
+      text: 'What’s open to people building a company across Boston, and for BU students a path into Spark! and Innovate@BU. We’re affiliated with Spark!; nothing is official with Innovate@BU yet.',
       where: { label: 'What each one does', href: '/resources' },
     },
     {

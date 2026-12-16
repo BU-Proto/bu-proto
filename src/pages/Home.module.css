@@ -342,8 +342,7 @@
 .joinTitle {
   max-width: none;
   margin: 0;
-  /* --join-scale is the review slider's (JoinSizeSlider): a share of the size the title had. */
-  font-size: calc(clamp(56px, 11vw, 168px) * var(--join-scale, 0.77));
+  font-size: clamp(43px, 8.47vw, 129px);
   font-weight: 300;
   letter-spacing: -0.05em;
   line-height: 0.9;

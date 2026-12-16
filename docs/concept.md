@@ -40,4 +40,4 @@ Everything else stays open to everyone. Invite-only events show on the public ca
 
 ## fits with BU
 
-we're the community layer that feeds BU's existing programs (Spark!, Innovate@BU), not a competitor. nothing is official with them yet.
+we're the community layer that feeds BU's existing programs (Spark!, Innovate@BU), not a competitor. we're affiliated with Spark!; nothing is official with Innovate@BU yet.

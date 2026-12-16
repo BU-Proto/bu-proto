@@ -6,11 +6,11 @@
 // lists that link out. Those describe other people's programs: every line was checked against
 // the page it links to in CHECKED, and says no more than that page does.
 //
-// Spark! and Innovate@BU are BU's, not ours, and nothing is official with either yet, so these
-// pages describe them and point at them, never speak for them. Every fact about them below was
-// checked against their own sites (bu.edu/spark and bu.edu/innovate) in CHECKED. Dates, amounts
-// and deadlines change every year: when you touch this file, check their pages again and move
-// CHECKED. Never add a fact you haven't read there.
+// Spark! and Innovate@BU are BU's, not ours. We're affiliated with Spark!, and nothing is official
+// with Innovate@BU yet. Either way these pages describe them and point at them, never speak for
+// them. Every fact about them below was checked against their own sites (bu.edu/spark and
+// bu.edu/innovate) in CHECKED. Dates, amounts and deadlines change every year: when you touch
+// this file, check their pages again and move CHECKED. Never add a fact you haven't read there.
 
 import { EVENT_COVERS, type CoverPhoto } from './covers'
 import { PLAYBOOK_HREF } from './guides/links'
@@ -484,7 +484,7 @@ export const HUB_COPY = {
   boston: { id: 'boston-wide', title: 'Around Boston', line: 'Open to anyone in the city, at a school or not.' },
   schools: { id: 'other-schools', title: 'At other schools', line: 'Each is for that school’s own students. If you’re at one, it’s worth a look.' },
   newTab: '(opens in a new tab)',
-  note: `Spark!, Innovate@BU and everything listed here are run by others, not by us, and we're not affiliated with any of them; they're just good places to go. Checked against their own pages in ${CHECKED}; dates change, so check theirs before you go.`,
+  note: `Spark!, Innovate@BU and everything listed here are run by others, not by us. We're affiliated with Spark!, and not with the rest; they're just good places to go. Checked against their own pages in ${CHECKED}; dates change, so check theirs before you go.`,
 } as const
 
 /** Copy around a program's page. */
@@ -511,7 +511,11 @@ export const ORG_PAGE = {
   playbook: 'Back to the playbook',
   photoBy: 'Photo by',
   viaCommons: 'via Wikimedia Commons',
-  checked: `Run by BU, not by us, and nothing is official with them yet. Checked against their own site in ${CHECKED}. Dates and amounts change, so check theirs before you apply.`,
+  /** The note at the foot of each program's page: who runs it, where we stand with it, when we checked. */
+  checked: {
+    spark: `Run by BU, not by us. We’re affiliated with it. Checked against their own site in ${CHECKED}. Dates and amounts change, so check theirs before you apply.`,
+    innovate: `Run by BU, not by us, and nothing is official with them yet. Checked against their own site in ${CHECKED}. Dates and amounts change, so check theirs before you apply.`,
+  } satisfies Record<OrgId, string>,
   /** A Proto project that's been through Spark!. Shown on that page only. */
   example: {
     org: 'spark' as OrgId,

@@ -7,7 +7,7 @@
 import type { PageIntro } from './types'
 
 export const CONTACT_EMAIL = 'hello@proto.boston'
-export const EFFECTIVE_DATE = 'November 29, 2026'
+export const EFFECTIVE_DATE = 'December 16, 2026'
 
 /** A link inside legal copy. `/…` routes inside the site; anything else opens as a plain link. */
 export interface LegalLink {
@@ -56,7 +56,7 @@ export const PRIVACY: LegalDoc = {
       id: 'who',
       title: 'Who we are',
       body: [
-        'Proto (a working name) is a free home in Boston for anyone who makes things, at any school or none: weekly build nights, group hackathon trips and demo nights. It was started and is run by students at Boston University, and isn’t an official part of BU, Spark! or Innovate@BU.',
+        'Proto (a working name) is a free home in Boston for anyone who makes things, at any school or none: weekly build nights, group hackathon trips and demo nights. It was started and is run by students at Boston University. It’s affiliated with Spark!, and isn’t an official part of BU or Innovate@BU.',
         ['This policy covers proto.boston. When we say “we” or “us”, we mean the students who run it. Questions go to ', email, '.'],
       ],
     },
@@ -262,7 +262,7 @@ export const TERMS: LegalDoc = {
       title: 'What this site is',
       body: [
         'Proto (a working name) is a free home in Boston for anyone who makes things, started by students at Boston University. This site lists our build nights, events and hackathon trips, shows what members have built, and has forms to join, RSVP and say you’d use the planned fund.',
-        'It’s run by students. It isn’t an official BU site, and nothing here is official with Spark! or Innovate@BU yet. By using the site you agree to these terms. If you don’t, please don’t use it.',
+        'It’s run by students. It isn’t an official BU site. We’re affiliated with Spark!; nothing here is official with Innovate@BU yet. By using the site you agree to these terms. If you don’t, please don’t use it.',
       ],
     },
     {

@@ -17,6 +17,19 @@
   margin-bottom: clamp(140px, 22vh, 240px);
 }
 
+/* Under the scene its black runs on and goes into the page's ground over the room before the
+   footer, so the scene never ends on a straight edge above the footer's night. */
+.hero::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: clamp(140px, 22vh, 240px);
+  background: linear-gradient(#000, var(--harbor));
+  pointer-events: none;
+}
+
 /* A mark with no size at the field's top edge, where the site's background ends (see Layout). */
 .groundEnd {
   position: absolute;

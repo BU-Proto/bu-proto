@@ -5,7 +5,6 @@ import { JourneyScene } from '../components/JourneyScene'
 import { EventLine } from '../components/EventLine'
 import { ScrubWords } from '../components/motion/ScrubWords'
 import { LogoBand } from '../components/LogoBand'
-import { JoinSizeSlider } from '../components/JoinSizeSlider'
 import { PhotoRing } from '../components/PhotoRing'
 import { PixelHero } from '../components/PixelHero'
 import { RevealWords } from '../components/motion/RevealWords'
@@ -322,7 +321,6 @@ export function Home() {
           </Link>
           {ring && <PhotoRing photos={photos} onEmpty={dropRing} />}
         </section>
-        <JoinSizeSlider />
       </div>
     </>
   )

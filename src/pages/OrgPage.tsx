@@ -113,7 +113,7 @@ export function OrgPage() {
 
       <Others org={org} />
 
-      <p className={styles.note}>{ORG_PAGE.checked}</p>
+      <p className={styles.note}>{ORG_PAGE.checked[org.id]}</p>
     </div>
   )
 }

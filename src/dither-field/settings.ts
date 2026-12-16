@@ -154,7 +154,7 @@ export const TAKE = { mix: 0, front: 1, iris: 2, curtain: 3, tile: 4, assemble: 
  * the particles have made, and the rest of the way holds it whole before the story draws back.
  * What the page moves into each cell lands with it (lib/reassemble's arrivalAt).
  */
-export const ASSEMBLE = { arrive: [0.78, 0.9], sweep: 0, jitter: 0.12 } as const
+export const ASSEMBLE = { arrive: [0.62, 0.96], sweep: 0, jitter: 0.34 } as const
 
 /** The picture under the cells: how it sways and drifts on its own. */
 export const FIELD = {

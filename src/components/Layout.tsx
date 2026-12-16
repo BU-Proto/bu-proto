@@ -210,7 +210,7 @@ export function Layout() {
         <main className={styles.main}>
           <Outlet context={outlet} />
         </main>
-        <Footer />
+        <Footer watchFieldGeometry={outlet.watchFieldGeometry} simple={pathname === '/'} />
       </div>
       <ScrollRestoration />
       <ScrollCounter />
