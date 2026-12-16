@@ -350,14 +350,6 @@
   text-shadow: 0 2px 30px rgb(var(--harbor-rgb) / 0.35);
 }
 
-.joinLede {
-  max-width: 44ch;
-  margin: 0;
-  font-size: 17px;
-  text-wrap: balance;
-  text-shadow: var(--on-field-shadow);
-}
-
 .joinButton {
   margin-top: 10px;
   padding: 15px 26px;
@@ -379,8 +371,7 @@
 
 /* The words let a press through to the ring under them, so it can be turned from anywhere round
    the ask, not just between the photos. */
-.join[data-ring] > .joinTitle,
-.join[data-ring] > .joinLede {
+.join[data-ring] > .joinTitle {
   position: relative;
   z-index: 20;
   pointer-events: none;

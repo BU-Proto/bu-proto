@@ -44,7 +44,6 @@ import { scrollPageTo } from '../lib/smoothScroll'
 import { lightImage, paintTile, tilePicture, type TileState } from '../lib/travellerLight'
 import { assemblyCells, type Assembly } from '../lib/reassemble'
 import { Assembler } from '../lib/reassembleClient'
-import { onTransition, transitionNow } from '../lib/transitionChoice'
 import { reducedMotion } from '../lib/useInView'
 import {
   BEATS,
@@ -62,6 +61,7 @@ import {
   marksOf,
   MORPH,
   MORPH_SCREENS,
+  DEFAULT_TRANSITION,
   morphPose,
   project,
   STORY_SCREENS,
@@ -83,7 +83,6 @@ import { CITY_SCREENS, cityFrame, cityPose, placesSeen, toPlane, type CityFrame,
 import { ARRIVED_MS, clamp01, DRIFT_FPS, driftAt, emptyOpening, opening } from '../lib/pixelHero'
 import type { LayoutOutlet } from './Layout'
 import styles from './PixelHero.module.css'
-import { TransitionPicker } from './TransitionPicker'
 
 /** What the heading says, for those who hear it: the tagline along the first screen's foot. */
 const LABEL = HERO_COPY.caption
@@ -215,15 +214,13 @@ function whenIdle(step: (budget: number) => boolean) {
  * up.
  *
  * Scrolling turns the swell into the planet, in one gesture a screen long (lib/pixelGlobe's
- * morph), and the line goes a letter at a time from its first. By default the swell's own cells
- * are reassembled into the planet (transition f, lib/reassemble): the field's cells are read as
+ * morph), and the line goes a letter at a time from its first. The swell's own cells are
+ * reassembled into the planet (transition f, lib/reassemble): the field's cells are read as
  * they are on the screen when the scroll starts, and each lit one travels, a whole cell at a time
  * in its own ink, down a lane out from the planet's middle into a cell of the cover, its red air
  * into the planet's air, its crest into its crest and its sea into its face; the field brings the
- * planet's own cell on as each lands, from the air down, so the end is the cover exactly. The other
- * ways (gather, pull back, iris, roll up and blend) are kept behind a picker for comparison
- * (lib/transitionChoice, TransitionPicker); each is drawn in the field's own cells, the page
- * painting the planet's light and handing it to the field with how it takes the cells. At the cover
+ * planet's own cell on as each lands, from the air down, so the end is the cover exactly. The page
+ * paints the planet's light and hands it to the field with how it takes the cells. At the cover
  * every cell is the planet's, and this screen's canvas takes it over with the same cells while the
  * field goes to its night. (Where the field can't take a picture, without WebGL2, the planet is
  * printed here over the swell instead, coming in from its edge down behind a dithered front.)
@@ -765,8 +762,8 @@ export function PixelHero() {
       const away = painter.offThread
       const ready = away ? painter.ready : globeReady()
       const beat = Math.floor(run.beat / run.globeStep) * run.globeStep
-      // Which way it goes (lib/transitionChoice), read every frame so a change shows at once.
-      const kind = transitionNow()
+      // Which way it goes: the reassembly (transition f).
+      const kind = DEFAULT_TRANSITION
       const key = run.morphKey.begin().add(t).add(beat).add(layout.width).add(layout.height).add(run.fieldWidth).add(run.fieldHeight).add(ready ? 1 : 0)
       if (!key.add(kind.charCodeAt(0)).changed() && !run.owed && (run.pictureOn || !run.fieldTakes)) return
       // One job out at a time: a frame that changes while it is out is painted when it comes back.
@@ -1562,11 +1559,6 @@ export function PixelHero() {
       if (run.visible || run.seamVisible) kick()
     }
     document.addEventListener('scroll', onScroll, { capture: true, passive: true })
-    // Another transition picked: the morph is drawn again its way at once.
-    const stopTransition = onTransition(() => {
-      run.morphKey.reset()
-      kick()
-    })
     // Tabbing into the copy before it has come up: take the page to where it's whole.
     const onFocus = () => {
       if (still || run.copy >= 1) return
@@ -1590,7 +1582,6 @@ export function PixelHero() {
       tall.removeEventListener('change', onTall)
       root.removeAttribute('data-bar-printed')
       document.removeEventListener('scroll', onScroll, { capture: true })
-      stopTransition()
       story.removeEventListener('focusin', onFocus)
       painter.destroy()
       assembler?.destroy()
@@ -1656,7 +1647,6 @@ export function PixelHero() {
         </div>
       </div>
       <canvas ref={seamRef} className={styles.seam} aria-hidden="true" />
-      {!still && <TransitionPicker />}
     </section>
   )
 }

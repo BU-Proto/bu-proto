@@ -410,8 +410,8 @@ export function discThrough(width: number, height: number, line: (x: number) => 
 }
 
 /**
- * The ways the first screen can turn into the cover, each a screen of scroll, for the reader to
- * compare (the landing's picker, or `?transition=` on the address). Every one starts from the hero
+ * The ways the first screen can turn into the cover, each a screen of scroll. The landing shows
+ * `f` (DEFAULT_TRANSITION); the others were tried against it and are kept here. Every one starts from the hero
  * exactly as it stands and ends on the cover exactly as the story starts from it, so the hand-off
  * is never a step.
  * - `a` Gather: the swell is drawn in, every point straight toward the middle, into a square of its
@@ -429,10 +429,10 @@ export function discThrough(width: number, height: number, line: (x: number) => 
  */
 export const TRANSITIONS = { a: 'Gather', b: 'Pull back', c: 'Iris', d: 'Roll up', e: 'Blend', f: 'Reassemble' } as const
 export type Transition = keyof typeof TRANSITIONS
-/** The one the landing shows unless the reader picks another. */
+/** The one the landing shows. */
 export const DEFAULT_TRANSITION: Transition = 'f'
 
-/** A transition's key from what the address or the picker says, or null if it names none. */
+/** A transition's key from its letter, or null if it names none. */
 export const transitionOf = (value: string | null | undefined): Transition | null => {
   const key = value?.trim().toLowerCase()
   return key && key in TRANSITIONS ? (key as Transition) : null

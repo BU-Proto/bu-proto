@@ -316,9 +316,6 @@ export function Home() {
           <h2 id="join-cta" className={styles.joinTitle}>
             <ScrubWords text={JOIN_CTA.title} />
           </h2>
-          <p className={styles.joinLede}>
-            {JOIN_CTA.lede}
-          </p>
           <Link className={`${ui.primary} ${styles.joinButton}`} to={JOIN_CTA.cta.href}>
             {JOIN_CTA.cta.label}
           </Link>

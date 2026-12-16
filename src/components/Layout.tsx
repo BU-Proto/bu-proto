@@ -5,6 +5,7 @@ import { GROUNDS, groundFor, HOME_TALL, type GroundName } from '../lib/pageGroun
 import { pageScrollTop, useSmoothScroll } from '../lib/smoothScroll'
 import { reducedMotion } from '../lib/useInView'
 import { Footer } from './Footer'
+import { ScrollCounter } from './ScrollCounter'
 import { TopBar } from './TopBar'
 import styles from './Layout.module.css'
 
@@ -212,6 +213,7 @@ export function Layout() {
         <Footer />
       </div>
       <ScrollRestoration />
+      <ScrollCounter />
     </>
   )
 }
