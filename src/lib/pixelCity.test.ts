@@ -73,7 +73,7 @@ test('the Charles runs between MIT and the Boston bank, and the campuses stand o
   const crossing = Array.from({ length: 50 }, (_, k) => groundAt(city, be + ((me - be) * k) / 49, bn + ((mn - bn) * k) / 49))
   assert.ok(crossing.includes(GROUND.water), 'BU and MIT are either side of the river')
   // The Harvard Bridge carries Mass Ave over it.
-  const [ae, an] = toPlane([-71.0915, 42.3543])
+  const [ae, an] = toPlane([-71.0912, 42.3543])
   assert.equal(groundAt(city, ae, an), GROUND.bridge)
   // The harbor is east of downtown, the Common is a park, Fenway's field glows.
   assert.equal(groundAt(city, ...toPlane([-71.035, 42.356])), GROUND.water)
@@ -81,17 +81,34 @@ test('the Charles runs between MIT and the Boston bank, and the campuses stand o
   assert.equal(groundAt(city, ...toPlane([-71.097, 42.3465])), GROUND.field)
 })
 
-test('no building stands in the water, and the landmarks are the tallest', () => {
+test('the campuses stand up round their pins, few buildings else, none in the water, the landmarks the tallest', () => {
   const city = cityModel()
-  assert.ok(city.count > 3000, `${city.count} buildings`)
+  // Only the campuses and the skyline's towers stand: hundreds of buildings, not the city's thousands.
+  assert.ok(city.count > 300 && city.count < 1000, `${city.count} buildings`)
+  const near = CITY_PLACES.map(() => 0)
   let tallest = 0
   for (let b = 0; b < city.count; b++) {
     const o = b * BUILDING_FLOATS
-    assert.notEqual(groundAt(city, city.buildings[o]!, city.buildings[o + 1]!), GROUND.water)
-    tallest = Math.max(tallest, city.buildings[o + 6]!)
+    const [e, n] = [city.buildings[o]!, city.buildings[o + 1]!]
+    assert.notEqual(groundAt(city, e, n), GROUND.water)
+    tallest = Math.max(tallest, city.buildings[o + 2]!)
+    // Each campus's buildings are its own, round its pin.
+    const campus = city.buildings[o + 11]!
+    if (campus > 0) {
+      const [pe, pn] = toPlane(CITY_PLACES[campus - 1]!.at)
+      if (Math.hypot(e - pe, n - pn) < 0.6) near[campus - 1]!++
+    }
   }
+  near.forEach((count, i) => assert.ok(count > 30, `${count} of ${CITY_PLACES[i]!.name}'s buildings round its pin`))
   // 200 Clarendon, at 241 m.
   assert.ok(Math.abs(tallest - 0.241) < 1e-6)
+  // Every building's outline closes round its middle: its rings run on from one to the next.
+  for (let b = 0; b < city.count; b++) {
+    const o = b * BUILDING_FLOATS
+    const from = city.rings[city.buildings[o + 6]!]!
+    const to = city.rings[city.buildings[o + 7]!]!
+    assert.ok(to - from >= 3, 'a ring of three points at least')
+  }
 })
 
 test('settled, all four campuses are on the screen, under the horizon and clear of its edges', () => {

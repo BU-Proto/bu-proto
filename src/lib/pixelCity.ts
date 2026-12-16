@@ -3,11 +3,11 @@
 // turns the globe back west until Boston faces the screen. Then it comes down on the city: the
 // globe grows, evenly, a doubling for every few dozen px of scroll, as the light swings round
 // behind it and the night side comes up, and Boston's lights come up out of that night, first as a
-// web of streets, then as the river, the bridges and the blocks, until the blocks stand up as
-// buildings. As it settles the ground bends into a little planet of its own, the horizon curving
-// round the top of the screen the way the planet's lit edge curved across the cover, and the four
-// campuses come in one after another, nearest first: Northeastern, Boston University across
-// Kenmore, MIT across the river, and Harvard up the far bank.
+// web of streets, then as the river, the bridges and the campuses' footprints, until the campuses'
+// buildings rise out of them. As it settles the ground bends into a little planet of its own, the
+// horizon curving round the top of the screen the way the planet's lit edge curved across the
+// cover, and the four campuses come in one after another, nearest first: Northeastern, Boston
+// University across Kenmore, MIT across the river, and Harvard up the far bank.
 //
 // Nothing here is drawn: this keeps the stretch's timing, the camera (where the globe's disc is,
 // how far it has come in and how the ground bends), the city's own frame on a screen, and where its
@@ -94,7 +94,7 @@ export const CITY_FRAME = {
   near: 0.45,
   margin: [0.42, 0.3],
   east: 0.55,
-  far: 0.7,
+  far: 0.55,
   flattest: 40,
 } as const
 
@@ -412,8 +412,8 @@ export function seeGround(camera: CityCamera, e: number, n: number, h: number, o
   return out
 }
 
-/** How high over the ground each campus's pin stands, km: on its landmark's top, in CITY_PLACES' order. */
-export const PLACE_LIFT = [0.03, 0.045, 0.06, 0.03] as const
+/** How high over the ground a campus's pin stands, km: just over the open ground it marks. */
+export const PLACE_LIFT = 0.004
 
 /** Where each campus's pin is on the screen, as the globe's pins are (pixelGlobe's Point), into `out`. */
 export function placesSeen(camera: CityCamera, places: readonly CityPlace[] = CITY_PLACES, out: Seen[] = [], height = 1): Seen[] {
@@ -421,7 +421,7 @@ export function placesSeen(camera: CityCamera, places: readonly CityPlace[] = CI
   out.length = places.length
   for (let i = 0; i < places.length; i++) {
     const [e, n] = toPlane(places[i]!.at)
-    seeGround(camera, e, n, (PLACE_LIFT[i] ?? 0.03) * height, out[i]!)
+    seeGround(camera, e, n, PLACE_LIFT * height, out[i]!)
   }
   return out
 }

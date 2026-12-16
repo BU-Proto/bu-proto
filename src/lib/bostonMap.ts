@@ -1,34 +1,35 @@
 // Boston, as the landing's last screen draws it: its ground and its buildings, worked out once from
-// coordinates and kept. Nothing is read from a map file: the river, the bridges, the avenues and the
-// parks are laid down here from their latitudes and longitudes, the shore of the harbor and the bay
-// from OpenStreetMap's coastline as lib/bostonCoast keeps it, and the blocks and buildings are grown
-// over each district's own street grid, so the city reads as Boston from above at night without a
-// picture of it.
+// the map and kept. The river and its banks, the bridges, every street, the parks and the four
+// campuses' buildings are OpenStreetMap's (lib/bostonStreets, lib/bostonCampuses), traced from
+// above and baked in, and so is the shore of the harbor and the bay (lib/bostonCoast); the few
+// towers that make the skyline Boston's are laid down here from their latitudes and longitudes. So
+// the city reads as Boston from above at night, as the map has it, without a picture of it.
 //
 // The Charles runs across the middle, broad between the BU Bridge and the Longfellow, narrow and
-// winding up past Harvard. On its Boston bank the Esplanade, Storrow Drive and Back Bay's grid,
-// Commonwealth Avenue's mall down its middle, the Prudential and 200 Clarendon standing over it;
-// Kenmore, the Fens and Fenway Park to the west, Boston University strung along Commonwealth
-// Avenue past Kenmore by the river, Northeastern south of Back Bay on Huntington Avenue. Over the
-// river, MIT's main group round the Great Dome on Memorial Drive, Kendall's towers, Cambridge's low
-// grid, and up the river Harvard Square and the Yard. East, Beacon Hill, the Common and the Public
-// Garden, downtown's towers by the harbor, and the Zakim's cables over the river's mouth.
+// winding up past Harvard, with Storrow Drive and the Esplanade on its Boston bank and Memorial
+// Drive on its Cambridge one. The campuses are what stand up: Northeastern round Centennial Common
+// on Huntington Avenue, Boston University strung along Commonwealth Avenue by the river, MIT's
+// main group round the Great Dome and Killian Court, and Harvard Yard with the river houses below
+// it, each building its real footprint and height. The rest of the city lies flat as streets and
+// blocks, with only its skyline's few towers standing over it, so the campuses carry the picture.
 //
 // Everything is on the city's plane (lib/pixelCity PLANE): kilometres east and north. The ground is
 // a picture of light a texel every MAP.texel km, three amounts of light a texel as the print reads
 // them, with a halved copy for every level down, so the camera far off reads it as smoothly as up
-// close. The buildings are boxes, a footprint, a height and a tone each, which lib/cityLight
-// stands up and lights. No DOM here.
+// close. The buildings are footprints, rings of points, each with a height and a tone, which
+// lib/cityLight stands up and lights. No DOM here.
 
 import { cool } from '../dither-field/shapes.ts'
+import { CAMPUS_BUILDINGS } from './bostonCampuses.ts'
 import { COAST_RINGS } from './bostonCoast.ts'
+import { ISLANDS, PARKS, STREET_UNIT, STREETS, WATER } from './bostonStreets.ts'
 import { toPlane } from './pixelCity.ts'
 
 /** The ground's extent, km either side of the plane's middle, and its texel's side, km. */
 export const MAP = { half: 10, texel: 0.0125 } as const
 const SIZE = Math.round((2 * MAP.half) / MAP.texel)
 
-/** Where the buildings are grown: the plane's box, km, west, south, east, north. Past it the ground carries them as light. */
+/** Where the city's lights are, past which only the metro's are: the plane's box, km, west, south, east, north. */
 export const CORE = { west: -5.5, south: -4, east: 6, north: 4.5 } as const
 
 /** What a texel of the ground is. */
@@ -42,11 +43,12 @@ export const GROUND = {
   bridge: 6,
   field: 7,
   stand: 8,
-  block: 9,
-  roof: 10,
+  roof: 9,
+  /** A campus building's roof, lit as it is once it stands (lib/cityLight), so it rises out of its own footprint. */
+  campus: 10,
 } as const
 
-/** What a building is, beyond a box: the marks and shapes it carries. */
+/** What a building is, beyond its walls and roof: the marks and shapes it carries. */
 export const KIND = {
   plain: 0,
   /** A tower: a red light on its roof, blinking. */
@@ -57,18 +59,17 @@ export const KIND = {
   gold: 3,
   /** A spire. */
   spire: 4,
-  /** The Citgo sign on its roof. */
-  sign: 5,
   /** Glass, all of it catching the light: 200 Clarendon. */
-  glass: 6,
+  glass: 5,
 } as const
 
 /**
- * A building's numbers, BUILDING_FLOATS of them: the middle of its footprint (e, n), the way its
- * width runs (a unit vector, ax, ay), half its width along that and half its depth across it, its
- * height (km, as built), its tone (0 to 1), its kind and a hash.
+ * A building's numbers, BUILDING_FLOATS of them: the middle of its footprint (e, n), its height
+ * (km, as built), its tone (0 to 1), its kind and a hash; its first ring and the ring after its last
+ * (CityModel's rings); where what stands on its roof stands (e, n) and how big it is, km (a dome's
+ * radius, a spire's height); and which campus it is, by CITY_PLACES' order counted from 1, or 0.
  */
-export const BUILDING_FLOATS = 10
+export const BUILDING_FLOATS = 12
 
 /**
  * The marks the ground holds, MARK_FLOATS each: where (e, n, km), what (MARK), a hash, and how
@@ -88,6 +89,10 @@ export type CityModel = {
   ground: Uint8Array
   buildings: Float32Array
   count: number
+  /** The buildings' outlines: every ring's points, e and n each, km. */
+  points: Float32Array
+  /** Where each ring's points start (as a point's index), and after the last ring where its points end. */
+  rings: Uint32Array
   marks: Float32Array
   markCount: number
   /** The Zakim's deck ends, its towers and how high they stand, km. */
@@ -99,34 +104,17 @@ type LL = readonly [lat: number, lon: number]
 const P = ([lat, lon]: LL): [number, number] => toPlane([lon, lat])
 const path = (points: readonly LL[]) => points.map(P)
 
-/** The Charles, from upstream past Harvard to its mouth by the Zakim: its middle, and how wide it is there, km. */
-const CHARLES: readonly (readonly [lat: number, lon: number, wide: number])[] = [
-  [42.3712, -71.1460, 0.09],
-  [42.3722, -71.1380, 0.1],
-  [42.3712, -71.13, 0.11],
-  [42.3698, -71.124, 0.11],
-  [42.3688, -71.1205, 0.11],
-  [42.3665, -71.1172, 0.12],
-  [42.3635, -71.116, 0.12],
-  [42.359, -71.117, 0.14],
-  [42.3555, -71.116, 0.15],
-  [42.3532, -71.112, 0.17],
-  [42.3524, -71.106, 0.24],
-  [42.3527, -71.1, 0.36],
-  [42.3537, -71.095, 0.52],
-  [42.3545, -71.0905, 0.58],
-  [42.356, -71.084, 0.6],
-  [42.3578, -71.079, 0.56],
-  [42.3598, -71.0755, 0.46],
-  [42.3617, -71.0735, 0.34],
-  [42.365, -71.0712, 0.22],
-  [42.3675, -71.069, 0.16],
-  [42.369, -71.064, 0.16],
+/**
+ * The Charles below its dam, where the map's river ends and the harbor's tide comes up past the
+ * locks to meet it: its middle, and how wide it is there, km.
+ */
+const CHARLES_MOUTH: readonly (readonly [lat: number, lon: number, wide: number])[] = [
+  [42.3693, -71.0638, 0.16],
   [42.3712, -71.059, 0.2],
   [42.3735, -71.0555, 0.26],
 ]
 
-/** Water inland: Fort Point Channel, the Public Garden's lagoon, the Fens' reeds, Jamaica Pond and the reservoir. */
+/** Water the map leaves out: Fort Point Channel, and Jamaica Pond and the reservoir out past its streets. */
 const CHANNEL: readonly LL[] = [
   [42.3535, -71.0495],
   [42.349, -71.0525],
@@ -134,166 +122,52 @@ const CHANNEL: readonly LL[] = [
   [42.341, -71.058],
 ]
 const PONDS: readonly (readonly [lat: number, lon: number, r: number])[] = [
-  [42.354, -71.0702, 0.045],
-  [42.3445, -71.0935, 0.035],
-  [42.3425, -71.0952, 0.03],
   [42.3162, -71.1188, 0.33],
   [42.3335, -71.1615, 0.42],
 ]
 
-/** The parks. */
-const PARKS: readonly (readonly LL[])[] = [
-  // Boston Common.
-  [[42.3561, -71.0698], [42.3578, -71.0631], [42.3567, -71.0622], [42.3523, -71.0632], [42.3522, -71.0687]],
-  // The Public Garden.
-  [[42.3562, -71.07], [42.3557, -71.0735], [42.352, -71.072], [42.3522, -71.0688]],
-  // The Back Bay Fens.
-  [[42.348, -71.0905], [42.3462, -71.0915], [42.3438, -71.093], [42.3415, -71.0945], [42.3392, -71.0968], [42.3386, -71.099], [42.341, -71.0988], [42.344, -71.0962], [42.3466, -71.0937], [42.3482, -71.0918]],
-  // Harvard Yard.
-  [[42.3762, -71.1186], [42.3764, -71.115], [42.3726, -71.1148], [42.3724, -71.1186]],
-  // Cambridge Common.
-  [[42.3782, -71.1218], [42.3795, -71.1195], [42.3775, -71.1185], [42.3765, -71.121]],
-  // MIT's Killian Court, and Briggs Field.
-  [[42.3594, -71.0934], [42.3594, -71.0912], [42.358, -71.0907], [42.358, -71.0929]],
-  [[42.3588, -71.1035], [42.3592, -71.0985], [42.3573, -71.098], [42.3568, -71.1028]],
-  // Magazine Beach.
-  [[42.3575, -71.1175], [42.3576, -71.1135], [42.3555, -71.1128], [42.3553, -71.1165]],
-  // Northeastern's Centennial Common.
-  [[42.3405, -71.0902], [42.3406, -71.0884], [42.3392, -71.0882], [42.3391, -71.09]],
-  // BU's Nickerson Field.
-  [[42.3537, -71.1192], [42.3538, -71.1162], [42.3522, -71.1162], [42.3521, -71.119]],
-  // The Riverway and Olmsted Park, south-west.
-  [[42.3418, -71.1036], [42.3395, -71.1062], [42.33, -71.115], [42.3285, -71.112], [42.338, -71.104], [42.3405, -71.1015]],
-  // Franklin Park, far south.
-  [[42.31, -71.1], [42.312, -71.085], [42.3, -71.08], [42.296, -71.096]],
-]
+/** Franklin Park, far south, past the map's parks. */
+const FAR_PARKS: readonly (readonly LL[])[] = [[[42.31, -71.1], [42.312, -71.085], [42.3, -71.08], [42.296, -71.096]]]
 
-/** The Esplanade: the strip of park along the Boston bank between Storrow Drive and the river. */
-const ESPLANADE: readonly LL[] = [
-  [42.3612, -71.0718],
-  [42.3588, -71.0752],
-  [42.3555, -71.0812],
-  [42.3532, -71.0868],
-  [42.3519, -71.0925],
-  [42.3515, -71.0985],
-]
+/** How far apart the streetlights are down each class of street, km. */
+const LAMPS = { avenue: 0.12, road: 0.045, bridge: 0.03 } as const
 
-/** The avenues, a line of streetlights each. */
-const AVENUES: readonly (readonly LL[])[] = [
-  // Massachusetts Avenue, from Harvard Square through Central and MIT, over the Harvard Bridge, and down past Symphony.
-  [[42.3772, -71.1196], [42.3733, -71.119], [42.3652, -71.1035], [42.3615, -71.097], [42.3592, -71.0937], [42.3576, -71.0933], [42.3511, -71.0897], [42.3487, -71.0878], [42.3474, -71.0868], [42.3427, -71.0856], [42.34, -71.081], [42.333, -71.076]],
-  // Commonwealth Avenue, from the Public Garden through Back Bay, Kenmore and Boston University.
-  [[42.3523, -71.0712], [42.3487, -71.0878], [42.3485, -71.0905], [42.3489, -71.0953], [42.3502, -71.106], [42.3512, -71.114], [42.352, -71.124], [42.348, -71.138], [42.343, -71.151]],
-  // Beacon Street.
-  [[42.3577, -71.0631], [42.3561, -71.0698], [42.3529, -71.0835], [42.3515, -71.0905], [42.349, -71.0953], [42.346, -71.105], [42.342, -71.118], [42.338, -71.135]],
-  // Boylston Street.
-  [[42.3523, -71.0632], [42.352, -71.0687], [42.35, -71.077], [42.3474, -71.0868], [42.3463, -71.092], [42.3445, -71.098]],
-  // Huntington Avenue, from Copley past the Prudential, Symphony and Northeastern.
-  [[42.3487, -71.0775], [42.3455, -71.082], [42.3427, -71.0856], [42.3392, -71.0905], [42.3378, -71.095], [42.334, -71.103], [42.33, -71.11]],
-  // Columbus Avenue.
-  [[42.3505, -71.069], [42.345, -71.076], [42.3395, -71.083], [42.335, -71.089], [42.324, -71.099]],
-  // Tremont and Washington Streets.
-  [[42.357, -71.062], [42.351, -71.065], [42.344, -71.072], [42.337, -71.079], [42.33, -71.087]],
-  [[42.356, -71.059], [42.348, -71.065], [42.338, -71.076], [42.33, -71.084]],
-  // Main Street, Central to Kendall to the Longfellow.
-  [[42.3652, -71.1035], [42.3625, -71.086], [42.3624, -71.0776]],
-  // Cambridge Street, the Longfellow to Government Center.
-  [[42.3608, -71.0705], [42.3605, -71.062], [42.3593, -71.0585]],
-  // Broadway and Hampshire, Cambridge.
-  [[42.3628, -71.0845], [42.3685, -71.095], [42.3735, -71.107]],
-  // Harvard Street and River Street.
-  [[42.3733, -71.119], [42.37, -71.11], [42.3655, -71.1035]],
-  [[42.3652, -71.1035], [42.3615, -71.11], [42.3602, -71.116]],
-  // Vassar Street, behind MIT.
-  [[42.3555, -71.1035], [42.3592, -71.096], [42.3622, -71.0895]],
-  // JFK Street, the Square to the river.
-  [[42.3733, -71.119], [42.3692, -71.1213]],
-  // Brookline Avenue, from Kenmore to the Longwood medical area.
-  [[42.3489, -71.0953], [42.344, -71.101], [42.338, -71.107]],
-  // Cambridge Street, Allston, and Harvard Avenue.
-  [[42.358, -71.13], [42.3535, -71.132], [42.349, -71.133]],
-]
+/** How wide each class of street is drawn on the ground, km, from the side streets up to the bridges. */
+const STREET_WIDTH = { street: 0.014, avenue: 0.022, road: 0.03, bridge: 0.026 } as const
 
-/** The highways: Storrow Drive, Memorial Drive, the Pike and the Expressway. */
-const ROADS: readonly (readonly LL[])[] = [
-  [[42.364, -71.068], [42.3605, -71.0728], [42.3566, -71.0792], [42.3538, -71.0852], [42.3516, -71.0905], [42.351, -71.096], [42.3513, -71.1035], [42.3518, -71.1095], [42.3545, -71.1175], [42.3605, -71.1215], [42.3655, -71.125], [42.3685, -71.1345]],
-  [[42.3628, -71.0778], [42.3605, -71.081], [42.3586, -71.0855], [42.3572, -71.0935], [42.3562, -71.1005], [42.3555, -71.1085], [42.3578, -71.1188], [42.362, -71.1192], [42.366, -71.1188], [42.37, -71.1232], [42.3728, -71.1335]],
-  [[42.348, -71.058], [42.3466, -71.0745], [42.347, -71.083], [42.348, -71.092], [42.3505, -71.1], [42.3527, -71.115], [42.3568, -71.13], [42.357, -71.15]],
-  [[42.375, -71.068], [42.372, -71.0645], [42.3665, -71.0605], [42.3625, -71.059]],
-  [[42.346, -71.059], [42.338, -71.06], [42.326, -71.063]],
-]
-
-/** The bridges over the Charles: their two ends. The Harvard Bridge carries Mass Ave; the Zakim the Expressway. */
-const BRIDGES: readonly (readonly [LL, LL, number])[] = [
-  [[42.3511, -71.0897], [42.3576, -71.0933], 0.03],
-  [[42.3608, -71.0705], [42.3625, -71.0778], 0.035],
-  [[42.3505, -71.11], [42.3548, -71.1128], 0.025],
-  [[42.3613, -71.1176], [42.365, -71.114], 0.02],
-  [[42.3672, -71.1223], [42.3702, -71.1198], 0.02],
-  [[42.3648, -71.0605], [42.3727, -71.0648], 0.045],
-  [[42.368, -71.0702], [42.3672, -71.0672], 0.025],
-]
+/**
+ * The box the map's streets cover, the plane's km, west, south, east, north. Past it the ground's
+ * streets are worked out instead, a grid turning slowly from place to place as the outskirts' do,
+ * coming in over `blend` km so there is no edge.
+ */
+const STREETS_BOX = { west: -3.7, south: -3.6, east: 4.1, north: 3.7, blend: 0.6 } as const
 
 /** Fenway Park: home plate's corner of the field, and the field, about it, a quarter turn wide, facing out to centre. */
 const FENWAY = { at: [42.3462, -71.0975] as LL, reach: 0.12, facing: 52 }
 
 /**
- * The districts, each over its own street grid: its outline, which way its streets run (degrees
- * from east, anticlockwise), a point a street runs through, the blocks' length along the streets
- * and across them, the streets' width, its lots' length, how many rows of lots back to back a
- * block holds, how tall its buildings are (km, as built) and what share of its lots are built on.
+ * What stands on the campuses' roofs, where it stands, and how big it is, km (a dome's radius, a
+ * spire's height over the roof): the Great Dome over Killian Court, Memorial Church's steeple over
+ * Harvard Yard and Marsh Chapel's over Marsh Plaza; and a red light on the tallest towers, Mather
+ * House's, the Center for Computing and Data Sciences' and the Student Village's. Each is set on the
+ * building whose footprint it is in.
  */
-type District = {
-  outline: readonly LL[]
-  angle: number
-  through: LL
-  block: readonly [along: number, across: number]
-  street: number
-  lot: number
-  rows: 1 | 2
-  tall: readonly [number, number]
-  fill: number
-  tone: readonly [number, number]
-}
-
-const DISTRICTS: readonly District[] = [
-  // Downtown and the Financial District.
-  { outline: [[42.3625, -71.0615], [42.3612, -71.0505], [42.3532, -71.0505], [42.3505, -71.058], [42.354, -71.0625]], angle: 32, through: [42.3557, -71.0597], block: [0.075, 0.07], street: 0.016, lot: 0.035, rows: 2, tall: [0.04, 0.15], fill: 0.95, tone: [0.45, 0.85] },
-  // Beacon Hill.
-  { outline: [[42.3612, -71.0712], [42.3607, -71.0625], [42.358, -71.0628], [42.356, -71.07]], angle: 18, through: [42.3587, -71.0675], block: [0.08, 0.05], street: 0.01, lot: 0.025, rows: 2, tall: [0.012, 0.02], fill: 0.95, tone: [0.2, 0.45] },
-  // The West End and North Station.
-  { outline: [[42.3672, -71.0705], [42.3668, -71.0595], [42.3612, -71.0612], [42.3612, -71.0705]], angle: 28, through: [42.364, -71.065], block: [0.09, 0.07], street: 0.014, lot: 0.04, rows: 2, tall: [0.02, 0.07], fill: 0.85, tone: [0.35, 0.7] },
-  // The North End.
-  { outline: [[42.3695, -71.0585], [42.3682, -71.0505], [42.3622, -71.0515], [42.3625, -71.0578]], angle: 40, through: [42.365, -71.054], block: [0.05, 0.04], street: 0.009, lot: 0.02, rows: 2, tall: [0.012, 0.02], fill: 0.95, tone: [0.2, 0.45] },
-  // Back Bay: rows down Beacon, Marlborough, Comm Ave, Newbury and Boylston.
-  { outline: [[42.3575, -71.0722], [42.3532, -71.0895], [42.3517, -71.0905], [42.3478, -71.0892], [42.3462, -71.0868], [42.3497, -71.0712]], angle: 16.3, through: [42.3513, -71.0783], block: [0.155, 0.088], street: 0.014, lot: 0.04, rows: 2, tall: [0.015, 0.024], fill: 0.98, tone: [0.15, 0.4] },
-  // The South End.
-  { outline: [[42.3468, -71.0712], [42.3442, -71.0825], [42.3392, -71.0812], [42.3355, -71.0765], [42.3402, -71.0662], [42.3445, -71.0648]], angle: 45, through: [42.343, -71.072], block: [0.13, 0.06], street: 0.012, lot: 0.03, rows: 2, tall: [0.013, 0.022], fill: 0.95, tone: [0.15, 0.4] },
-  // Kenmore and the Fenway.
-  { outline: [[42.3515, -71.0905], [42.3492, -71.0985], [42.3452, -71.1015], [42.344, -71.0975], [42.3462, -71.0918], [42.3482, -71.0905]], angle: 12, through: [42.348, -71.095], block: [0.1, 0.07], street: 0.014, lot: 0.04, rows: 2, tall: [0.02, 0.045], fill: 0.85, tone: [0.3, 0.6] },
-  // Boston University, between Commonwealth Avenue and the river.
-  { outline: [[42.3517, -71.0965], [42.3533, -71.106], [42.3538, -71.1185], [42.3508, -71.119], [42.3496, -71.106], [42.3483, -71.0965]], angle: 171, through: [42.3502, -71.106], block: [0.11, 0.075], street: 0.014, lot: 0.05, rows: 2, tall: [0.025, 0.06], fill: 0.85, tone: [0.4, 0.75] },
-  // Northeastern and Symphony, along Huntington Avenue.
-  { outline: [[42.3445, -71.0855], [42.3415, -71.0935], [42.3365, -71.0945], [42.3355, -71.089], [42.3385, -71.0835], [42.3428, -71.0832]], angle: 45, through: [42.3398, -71.0892], block: [0.12, 0.09], street: 0.016, lot: 0.06, rows: 2, tall: [0.02, 0.05], fill: 0.8, tone: [0.4, 0.75] },
-  // The Longwood medical area and Mission Hill.
-  { outline: [[42.344, -71.1015], [42.3385, -71.111], [42.331, -71.1045], [42.335, -71.095], [42.3385, -71.0985]], angle: 40, through: [42.337, -71.105], block: [0.1, 0.08], street: 0.014, lot: 0.05, rows: 2, tall: [0.025, 0.07], fill: 0.8, tone: [0.35, 0.7] },
-  // Kendall Square.
-  { outline: [[42.3665, -71.0885], [42.3652, -71.0782], [42.3628, -71.0782], [42.3605, -71.0865]], angle: 30, through: [42.3625, -71.086], block: [0.1, 0.08], street: 0.016, lot: 0.05, rows: 2, tall: [0.035, 0.085], fill: 0.9, tone: [0.45, 0.85] },
-  // MIT, round the main group.
-  { outline: [[42.3622, -71.0985], [42.3628, -71.0882], [42.3598, -71.0868], [42.3574, -71.0945], [42.3572, -71.099]], angle: 20, through: [42.3597, -71.0921], block: [0.12, 0.08], street: 0.016, lot: 0.06, rows: 2, tall: [0.02, 0.035], fill: 0.85, tone: [0.35, 0.65] },
-  // East Cambridge.
-  { outline: [[42.3725, -71.0835], [42.3718, -71.071], [42.3655, -71.0745], [42.366, -71.0835]], angle: 35, through: [42.369, -71.078], block: [0.09, 0.07], street: 0.014, lot: 0.04, rows: 2, tall: [0.015, 0.05], fill: 0.85, tone: [0.25, 0.55] },
-  // Harvard Square and the river houses.
-  { outline: [[42.3795, -71.1255], [42.3795, -71.1095], [42.3705, -71.1105], [42.3688, -71.1155], [42.3695, -71.125]], angle: 4, through: [42.3734, -71.1189], block: [0.1, 0.08], street: 0.012, lot: 0.04, rows: 2, tall: [0.014, 0.028], fill: 0.85, tone: [0.3, 0.6] },
-  // The Seaport.
-  { outline: [[42.3528, -71.0485], [42.35, -71.0345], [42.3445, -71.0395], [42.3468, -71.0505]], angle: 30, through: [42.35, -71.045], block: [0.11, 0.09], street: 0.016, lot: 0.05, rows: 2, tall: [0.03, 0.09], fill: 0.85, tone: [0.45, 0.85] },
-  // Charlestown.
-  { outline: [[42.3815, -71.071], [42.3805, -71.0565], [42.3745, -71.0585], [42.3742, -71.0678]], angle: 25, through: [42.378, -71.063], block: [0.07, 0.05], street: 0.01, lot: 0.025, rows: 2, tall: [0.01, 0.018], fill: 0.9, tone: [0.15, 0.4] },
+const CROWNS: readonly { at: LL; kind: number; size: number }[] = [
+  { at: [42.35966, -71.09199], kind: KIND.dome, size: 0.02 },
+  { at: [42.37491, -71.11628], kind: KIND.spire, size: 0.034 },
+  { at: [42.35066, -71.10643], kind: KIND.spire, size: 0.016 },
+  { at: [42.36797, -71.11518], kind: KIND.tower, size: 0 },
+  { at: [42.34997, -71.10290], kind: KIND.tower, size: 0 },
+  { at: [42.35325, -71.11780], kind: KIND.tower, size: 0 },
 ]
 
+/** The campuses' buildings, in CITY_PLACES' order: their keys in lib/bostonCampuses. */
+const CAMPUS_KEYS = ['northeastern', 'bu', 'mit', 'harvard'] as const
+
 /**
- * The buildings that make the city Boston, placed one by one: where, how wide and deep (km),
- * which way the width runs (degrees from east), how tall (km), and what kind.
+ * The towers that make the skyline Boston's, placed one by one, the only buildings off the
+ * campuses that stand up: where, how wide and deep (km), which way the width runs (degrees from
+ * east), how tall (km), and what kind.
  */
 type Landmark = { at: LL; size: readonly [number, number]; angle: number; tall: number; kind?: number; tone?: number }
 const LANDMARKS: readonly Landmark[] = [
@@ -304,8 +178,6 @@ const LANDMARKS: readonly Landmark[] = [
   { at: [42.3466, -71.0803], size: [0.038, 0.038], angle: 16, tall: 0.169, kind: KIND.tower, tone: 0.7 },
   { at: [42.3472, -71.0849], size: [0.035, 0.035], angle: 30, tall: 0.226, kind: KIND.tower, tone: 0.8 },
   { at: [42.3476, -71.0772], size: [0.06, 0.04], angle: 16, tall: 0.1, tone: 0.6 },
-  { at: [42.3497, -71.0768], size: [0.05, 0.04], angle: 16, tall: 0.03, tone: 0.45 },
-  { at: [42.3492, -71.0782], size: [0.065, 0.06], angle: 16, tall: 0.022, tone: 0.4 },
   // Downtown's tallest.
   { at: [42.3557, -71.0597], size: [0.04, 0.035], angle: 32, tall: 0.193, kind: KIND.tower, tone: 0.85 },
   { at: [42.3557, -71.0563], size: [0.045, 0.04], angle: 32, tall: 0.211, kind: KIND.tower, tone: 0.8 },
@@ -317,59 +189,48 @@ const LANDMARKS: readonly Landmark[] = [
   { at: [42.3545, -71.0575], size: [0.045, 0.035], angle: 32, tall: 0.18, kind: KIND.tower, tone: 0.8 },
   { at: [42.3526, -71.0547], size: [0.04, 0.04], angle: 32, tall: 0.187, kind: KIND.tower, tone: 0.7 },
   { at: [42.3567, -71.0558], size: [0.04, 0.035], angle: 32, tall: 0.155, kind: KIND.tower, tone: 0.8 },
-  { at: [42.3575, -71.0605], size: [0.04, 0.035], angle: 32, tall: 0.12, tone: 0.7 },
   // The State House, its gold dome over the Common.
   { at: [42.3587, -71.0638], size: [0.07, 0.04], angle: 18, tall: 0.03, kind: KIND.gold, tone: 0.55 },
-  // The Garden and the Museum of Science on the dam.
-  { at: [42.3662, -71.0621], size: [0.11, 0.08], angle: 28, tall: 0.04, tone: 0.55 },
-  { at: [42.3677, -71.071], size: [0.1, 0.04], angle: 70, tall: 0.025, tone: 0.5 },
-  // MIT: the Great Dome over Killian Court, the main group round it, the Green Building, Stata.
-  { at: [42.3598, -71.0922], size: [0.045, 0.06], angle: 20, tall: 0.036, kind: KIND.dome, tone: 0.75 },
-  { at: [42.3604, -71.0945], size: [0.1, 0.028], angle: 20, tall: 0.028, tone: 0.55 },
-  { at: [42.361, -71.0898], size: [0.1, 0.028], angle: 20, tall: 0.028, tone: 0.55 },
-  { at: [42.3588, -71.0935], size: [0.025, 0.07], angle: 20, tall: 0.026, tone: 0.55 },
-  { at: [42.3582, -71.0911], size: [0.025, 0.07], angle: 20, tall: 0.026, tone: 0.55 },
-  { at: [42.3604, -71.0895], size: [0.03, 0.022], angle: 20, tall: 0.09, kind: KIND.tower, tone: 0.65 },
-  { at: [42.3617, -71.0906], size: [0.07, 0.05], angle: 20, tall: 0.03, tone: 0.6 },
-  { at: [42.3592, -71.0955], size: [0.05, 0.035], angle: 20, tall: 0.022, tone: 0.5 },
   // Kendall's tallest.
   { at: [42.3628, -71.084], size: [0.04, 0.04], angle: 30, tall: 0.09, kind: KIND.tower, tone: 0.8 },
   { at: [42.364, -71.081], size: [0.045, 0.035], angle: 30, tall: 0.08, tone: 0.75 },
-  // Harvard: Memorial Church's spire and Widener in the Yard, the Yard's halls, the river houses' towers.
-  { at: [42.3743, -71.1162], size: [0.03, 0.045], angle: 4, tall: 0.022, kind: KIND.spire, tone: 0.6 },
-  { at: [42.3733, -71.1166], size: [0.06, 0.045], angle: 4, tall: 0.025, tone: 0.6 },
-  { at: [42.3755, -71.1178], size: [0.06, 0.016], angle: 4, tall: 0.018, tone: 0.45 },
-  { at: [42.3745, -71.1182], size: [0.016, 0.06], angle: 4, tall: 0.018, tone: 0.45 },
-  { at: [42.3757, -71.1158], size: [0.05, 0.016], angle: 4, tall: 0.018, tone: 0.45 },
-  { at: [42.3731, -71.1181], size: [0.016, 0.04], angle: 4, tall: 0.018, tone: 0.45 },
-  { at: [42.3709, -71.1182], size: [0.08, 0.06], angle: 4, tall: 0.02, kind: KIND.spire, tone: 0.55 },
-  { at: [42.3702, -71.1215], size: [0.07, 0.06], angle: 4, tall: 0.02, kind: KIND.spire, tone: 0.5 },
-  { at: [42.3686, -71.1163], size: [0.07, 0.06], angle: 4, tall: 0.02, kind: KIND.spire, tone: 0.5 },
-  { at: [42.3772, -71.1162], size: [0.08, 0.05], angle: 4, tall: 0.026, tone: 0.55 },
-  // Boston University: Marsh Chapel and the law tower, the Center for Computing and Data
-  // Sciences, Warren Towers, Myles Standish, and StuVi by the river.
-  { at: [42.3505, -71.1068], size: [0.03, 0.04], angle: 171, tall: 0.03, kind: KIND.spire, tone: 0.55 },
-  { at: [42.3509, -71.1079], size: [0.03, 0.03], angle: 171, tall: 0.08, kind: KIND.tower, tone: 0.7 },
-  { at: [42.3497, -71.103], size: [0.034, 0.034], angle: 171, tall: 0.093, kind: KIND.tower, tone: 0.85 },
-  { at: [42.3489, -71.1046], size: [0.025, 0.035], angle: 171, tall: 0.06, tone: 0.7 },
-  { at: [42.3486, -71.1036], size: [0.025, 0.035], angle: 171, tall: 0.06, tone: 0.7 },
-  { at: [42.3488, -71.0985], size: [0.04, 0.03], angle: 171, tall: 0.04, tone: 0.6 },
-  { at: [42.3527, -71.1177], size: [0.035, 0.035], angle: 171, tall: 0.085, kind: KIND.tower, tone: 0.8 },
-  { at: [42.3521, -71.1158], size: [0.03, 0.03], angle: 171, tall: 0.07, tone: 0.75 },
-  { at: [42.3512, -71.1118], size: [0.06, 0.03], angle: 171, tall: 0.03, tone: 0.55 },
-  // Kenmore: the Citgo sign over the square.
-  { at: [42.3488, -71.0955], size: [0.04, 0.03], angle: 12, tall: 0.03, kind: KIND.sign, tone: 0.45 },
-  // Northeastern: Snell Library, the Curry Student Center, ISEC and West Village; Symphony Hall; the MFA.
-  { at: [42.3384, -71.0882], size: [0.06, 0.04], angle: 45, tall: 0.025, tone: 0.6 },
-  { at: [42.3392, -71.0872], size: [0.05, 0.03], angle: 45, tall: 0.02, tone: 0.55 },
-  { at: [42.3378, -71.0865], size: [0.06, 0.035], angle: 45, tall: 0.03, tone: 0.7 },
-  { at: [42.3375, -71.0915], size: [0.035, 0.035], angle: 45, tall: 0.06, kind: KIND.tower, tone: 0.7 },
-  { at: [42.3412, -71.0912], size: [0.035, 0.03], angle: 45, tall: 0.05, tone: 0.65 },
-  { at: [42.3426, -71.0858], size: [0.06, 0.03], angle: 45, tall: 0.025, tone: 0.5 },
-  { at: [42.3394, -71.094], size: [0.15, 0.07], angle: 45, tall: 0.025, tone: 0.5 },
   // The Seaport's towers.
   { at: [42.3505, -71.0445], size: [0.05, 0.04], angle: 30, tall: 0.1, kind: KIND.tower, tone: 0.8 },
 ]
+
+/** Lines and outlines in lib/bostonStreets' and lib/bostonCampuses' code, to whole numbers. */
+function decode(code: string): number[] {
+  const out: number[] = []
+  let value = 0
+  let shift = 0
+  for (let i = 0; i < code.length; i++) {
+    const c = code.charCodeAt(i) - 63
+    value |= (c & 31) << shift
+    if (c & 32) shift += 5
+    else {
+      out.push(value & 1 ? ~(value >>> 1) : value >>> 1)
+      value = 0
+      shift = 0
+    }
+  }
+  return out
+}
+
+/** Each line of a string of them in lib/bostonStreets' code, as points on the plane, km. */
+function linesOf(code: string): [number, number][][] {
+  return code.split(' ').map((one) => {
+    const steps = decode(one)
+    const points: [number, number][] = []
+    let x = 0
+    let y = 0
+    for (let k = 0; k + 1 < steps.length; k += 2) {
+      x += steps[k]!
+      y += steps[k + 1]!
+      points.push([(x * STREET_UNIT) / 1000, (y * STREET_UNIT) / 1000])
+    }
+    return points
+  })
+}
 
 // Hashes and noise.
 
@@ -396,7 +257,7 @@ function noise2(x: number, y: number, s: number) {
 
 // The ground, as it is built.
 
-type Grid = { cls: Uint8Array; district: Uint8Array; tone: Uint8Array }
+type Grid = { cls: Uint8Array; tone: Uint8Array }
 
 const texelOf = (e: number, n: number) => {
   const i = Math.floor((e + MAP.half) / MAP.texel)
@@ -465,6 +326,41 @@ function shoreEdges(): Float64Array {
   }
   return coastEdges
 }
+
+/**
+ * Sets every texel inside an outline that `may` allows, a row at a time: where the row crosses
+ * the outline's sides, and the texels between each pair of crossings. As fillPolygon, without
+ * asking every texel of the outline's box whether it is in, so the map's long outlines are quick.
+ */
+function fillOutline(grid: Uint8Array, points: readonly (readonly [number, number])[], value: number, may: (was: number) => boolean) {
+  let south = Infinity
+  let north = -Infinity
+  for (const [, n] of points) {
+    south = Math.min(south, n)
+    north = Math.max(north, n)
+  }
+  const { j0, j1 } = texelBox(0, south, 0, north)
+  const crossings: number[] = []
+  for (let j = j0; j <= j1; j++) {
+    const n = centreN(j)
+    crossings.length = 0
+    for (let a = 0, b = points.length - 1; a < points.length; b = a++) {
+      const [ea, na] = points[a]!
+      const [eb, nb] = points[b]!
+      if (na > n !== nb > n) crossings.push(((eb - ea) * (n - na)) / (nb - na) + ea)
+    }
+    crossings.sort((x, y) => x - y)
+    for (let c = 0; c + 1 < crossings.length; c += 2) {
+      const i0 = Math.max(0, Math.ceil((crossings[c]! + MAP.half) / MAP.texel - 0.5))
+      const i1 = Math.min(SIZE - 1, Math.floor((crossings[c + 1]! + MAP.half) / MAP.texel - 0.5))
+      for (let i = i0; i <= i1; i++) {
+        const k = j * SIZE + i
+        if (may(grid[k]!)) grid[k] = value
+      }
+    }
+  }
+}
+
 
 /** Whether a point of the plane is in the sea: west of it, the shore's edges are crossed an even number of times. */
 export function seaAt(e: number, n: number): boolean {
@@ -549,8 +445,10 @@ function fillDisc(grid: Uint8Array, e: number, n: number, r: number, value: numb
 const always = () => true
 const onLand = (was: number) => was !== GROUND.water
 
-/** A box's footprint on the plane: its four corners, anticlockwise from the back left. */
-function corners(e: number, n: number, ax: number, ay: number, hw: number, hd: number): [number, number][] {
+/** A box's footprint on the plane: its four corners, anticlockwise. */
+function corners(e: number, n: number, angle: number, hw: number, hd: number): [number, number][] {
+  const ax = Math.cos((angle * Math.PI) / 180)
+  const ay = Math.sin((angle * Math.PI) / 180)
   // Across the width, the depth runs a quarter turn anticlockwise.
   const bx = -ay
   const by = ax
@@ -562,62 +460,94 @@ function corners(e: number, n: number, ax: number, ay: number, hw: number, hd: n
   ]
 }
 
-/** Whether a box's footprint falls only on open ground: its middle, its corners and the middles of its sides. */
-function free(grid: Grid, e: number, n: number, ax: number, ay: number, hw: number, hd: number) {
-  const bx = -ay
-  const by = ax
-  for (let u = -1; u <= 1; u++)
-    for (let v = -1; v <= 1; v++) {
-      const k = texelOf(e + ax * hw * u + bx * hd * v, n + ay * hw * u + by * hd * v)
-      if (k < 0) return false
-      const c = grid.cls[k]!
-      if (c !== GROUND.land && c !== GROUND.block) return false
-    }
-  return true
-}
-
-/** The buildings as they are made, grown as needed. */
+/** The buildings as they are made, grown as needed: their numbers (BUILDING_FLOATS), their rings and their points. */
 class Builder {
-  data = new Float32Array(BUILDING_FLOATS * 4096)
+  data = new Float32Array(BUILDING_FLOATS * 1024)
+  points = new Float32Array(2 * 16384)
+  rings: number[] = []
   count = 0
-  add(e: number, n: number, angle: number, hw: number, hd: number, tall: number, tone: number, kind: number, seed: number) {
+  pointCount = 0
+  /** A building of outline `rings` (outer ones anticlockwise, courtyards clockwise), `tall` km high, of `campus` (0 for none). */
+  add(rings: readonly (readonly (readonly [number, number])[])[], tall: number, tone: number, kind: number, seed: number, campus: number) {
     if ((this.count + 1) * BUILDING_FLOATS > this.data.length) {
       const grown = new Float32Array(this.data.length * 2)
       grown.set(this.data)
       this.data = grown
     }
     const o = this.count++ * BUILDING_FLOATS
-    const a = (angle * Math.PI) / 180
+    // Its middle: the mean of its outer ring's corners, weighted by the walls either side, so a
+    // side drawn with many points doesn't pull it over.
+    let e = 0
+    let n = 0
+    let weight = 0
+    const outer = rings[0]!
+    for (let k = 0; k < outer.length; k++) {
+      const [pe, pn] = outer[k]!
+      const [qe, qn] = outer[(k + 1) % outer.length]!
+      const w = Math.hypot(qe - pe, qn - pn)
+      e += ((pe + qe) / 2) * w
+      n += ((pn + qn) / 2) * w
+      weight += w
+    }
+    e /= weight || 1
+    n /= weight || 1
     this.data[o] = e
     this.data[o + 1] = n
-    this.data[o + 2] = Math.cos(a)
-    this.data[o + 3] = Math.sin(a)
-    this.data[o + 4] = hw
-    this.data[o + 5] = hd
-    this.data[o + 6] = tall
-    this.data[o + 7] = tone
-    this.data[o + 8] = kind
-    this.data[o + 9] = seed
+    this.data[o + 2] = tall
+    this.data[o + 3] = tone
+    this.data[o + 4] = kind
+    this.data[o + 5] = seed
+    this.data[o + 6] = this.rings.length
+    for (const ring of rings) {
+      this.rings.push(this.pointCount)
+      for (const [pe, pn] of ring) {
+        if ((this.pointCount + 1) * 2 > this.points.length) {
+          const grown = new Float32Array(this.points.length * 2)
+          grown.set(this.points)
+          this.points = grown
+        }
+        this.points[this.pointCount * 2] = pe
+        this.points[this.pointCount * 2 + 1] = pn
+        this.pointCount++
+      }
+    }
+    this.data[o + 7] = this.rings.length
+    this.data[o + 8] = e
+    this.data[o + 9] = n
+    this.data[o + 10] = 0
+    this.data[o + 11] = campus
   }
 }
 
-/** Stamps a building's footprint into the grid as roof, its tone with it. */
-function stamp(grid: Grid, e: number, n: number, angle: number, hw: number, hd: number, tone: number) {
-  const a = (angle * Math.PI) / 180
-  const points = corners(e, n, Math.cos(a), Math.sin(a), hw, hd)
-  const reach = Math.hypot(hw, hd)
-  const { i0, i1, j0, j1 } = texelBox(e - reach, n - reach, e + reach, n + reach)
+/** Stamps a footprint into the grid as `roof` (GROUND), its tone with it: inside its outer rings and out of its courtyards. */
+function stamp(grid: Grid, rings: readonly (readonly (readonly [number, number])[])[], tone: number, roof: number) {
+  let west = Infinity
+  let east = -Infinity
+  let south = Infinity
+  let north = -Infinity
+  for (const [e, n] of rings[0]!) {
+    west = Math.min(west, e)
+    east = Math.max(east, e)
+    south = Math.min(south, n)
+    north = Math.max(north, n)
+  }
+  const { i0, i1, j0, j1 } = texelBox(west, south, east, north)
   const t = Math.round(tone * 255)
   for (let j = j0; j <= j1; j++)
     for (let i = i0; i <= i1; i++) {
-      if (!inside(points, centreE(i), centreN(j))) continue
+      const e = centreE(i)
+      const n = centreN(j)
+      let within = false
+      for (const ring of rings) if (inside(ring, e, n)) within = !within
+      if (!within) continue
       const k = j * SIZE + i
-      grid.cls[k] = GROUND.roof
+      if (grid.cls[k] === GROUND.water) continue
+      grid.cls[k] = roof
       grid.tone[k] = t
     }
 }
 
-/** How tall a generic building is, km, where it stands: lower the further out from the middle. */
+/** How built up the city is where it stands, 0.4 to 1: less the further out from the middle. */
 const outskirts = (e: number, n: number) => Math.max(0.4, 1 - Math.hypot(e - 0.5, n) / 9)
 
 /**
@@ -629,6 +559,15 @@ const reachOf = (e: number, n: number) => {
   const t = Math.max(0, Math.min(1, (9.4 - Math.hypot(e - 0.5, n)) / 5))
   return t * t * (3 - 2 * t)
 }
+
+/**
+ * How light the ground is, on the cool ramp: the blocks between the streets, and what share of
+ * their texels in the core hold a lit window; the side streets, the avenues and the highways and
+ * bridges, each a step brighter than the last and kept low, so the campuses stand out of them;
+ * the parks' green, the least of it, so their trees are dark; and the campuses' roofs, green and
+ * blue as the print's own inks (lib/cityLight lights them the same once they stand).
+ */
+const CITY_GROUND = { blocks: 0.05, lit: 0.008, street: 0.15, avenue: 0.27, road: 0.34, park: 0.05, campus: [0.12, 1] } as const
 
 /** The light of a texel by what it is, into `out` (three amounts, 0 to 1). */
 function groundLight(cls: number, tone: number, e: number, n: number, k: number, out: Float64Array) {
@@ -652,8 +591,8 @@ function groundLightNear(cls: number, tone: number, e: number, n: number, k: num
     case GROUND.park:
       // Dark green: trees, and a little of the street's light among them.
       out[0] = 0
-      out[1] = 0.1 + 0.08 * grain
-      out[2] = 0.2 + 0.08 * noise2(e * 30, n * 30, 9)
+      out[1] = CITY_GROUND.park + 0.05 * grain
+      out[2] = 0.22 + 0.08 * noise2(e * 30, n * 30, 9)
       return
     case GROUND.field:
       // The ballpark's field under its lights.
@@ -665,34 +604,37 @@ function groundLightNear(cls: number, tone: number, e: number, n: number, k: num
       c = cool(0.34)
       break
     case GROUND.street:
-      c = cool(0.13 + 0.03 * noise2(e * 20, n * 20, 13))
+      c = cool(CITY_GROUND.street + 0.03 * noise2(e * 20, n * 20, 13))
       break
     case GROUND.avenue:
-      c = cool(0.4)
+      c = cool(CITY_GROUND.avenue)
       out[0] = c[0]!
-      out[1] = c[1]! + 0.12
+      out[1] = c[1]! + 0.02
       out[2] = c[2]!
       return
     case GROUND.road:
     case GROUND.bridge:
-      c = cool(0.48)
+      c = cool(CITY_GROUND.road)
       out[0] = c[0]!
-      out[1] = c[1]! + 0.16
+      out[1] = c[1]! + 0.05
       out[2] = c[2]!
+      return
+    case GROUND.campus:
+      out[0] = 0
+      out[1] = CITY_GROUND.campus[0]
+      out[2] = CITY_GROUND.campus[1]
       return
     case GROUND.roof: {
       // A roof from above, and what light its windows give the street round it.
       c = cool(0.24 + 0.2 * (tone / 255))
       break
     }
-    case GROUND.block:
-      c = cool(0.04)
-      break
     default: {
-      // Beyond the buildings: low roofs and streets, a scatter of lit windows among them.
+      // The blocks between the streets: low roofs in the dark, a scatter of lit windows among
+      // them, more of them out past the core where the streets are too fine to show.
       const core = e > CORE.west && e < CORE.east && n > CORE.south && n < CORE.north
-      const lit = !core && grain < 0.05 * outskirts(e, n) ? 0.32 : 0
-      c = cool(0.05 + 0.04 * noise2(e * 6, n * 6, 11) + lit)
+      const lit = grain < (core ? CITY_GROUND.lit : 0.05) * outskirts(e, n) ? 0.32 : 0
+      c = cool(CITY_GROUND.blocks + 0.04 * noise2(e * 6, n * 6, 11) + lit)
     }
   }
   out[0] = c[0]!
@@ -882,22 +824,26 @@ export function adoptCity(made: CityModel): void {
 export const cityReady = () => model !== null
 
 function buildCity(): CityModel {
-  const grid: Grid = { cls: new Uint8Array(SIZE * SIZE), district: new Uint8Array(SIZE * SIZE), tone: new Uint8Array(SIZE * SIZE) }
+  const grid: Grid = { cls: new Uint8Array(SIZE * SIZE), tone: new Uint8Array(SIZE * SIZE) }
   const { cls } = grid
 
-  // Water first: the harbor and the bay, the river, the channel and the ponds.
+  // Water first: the harbor and the bay from the coast (as the metro's own ground has it, so the two
+  // agree where one gives way to the other), then the river and the city's other water with its
+  // islands, the channel and the ponds.
   const sea = seaOf(MAP.half, MAP.texel)
   for (let k = 0; k < sea.length; k++) if (sea[k]) cls[k] = GROUND.water
-  fillLine(cls, CHARLES.map(([lat, lon]) => P([lat, lon])), CHARLES.map(([, , wide]) => wide), GROUND.water, always)
+  for (const ring of linesOf(WATER)) fillOutline(cls, ring, GROUND.water, always)
+  for (const ring of linesOf(ISLANDS)) fillOutline(cls, ring, GROUND.land, (was) => was === GROUND.water)
+  fillLine(cls, CHARLES_MOUTH.map(([lat, lon]) => P([lat, lon])), CHARLES_MOUTH.map(([, , wide]) => wide), GROUND.water, always)
   fillLine(cls, path(CHANNEL), 0.06, GROUND.water, always)
-
-  // The parks, the Esplanade along the river, and the ponds in them.
-  for (const park of PARKS) fillPolygon(cls, path(park), GROUND.park, onLand)
-  fillLine(cls, path(ESPLANADE), 0.075, GROUND.park, onLand)
   for (const [lat, lon, r] of PONDS) {
     const [e, n] = P([lat, lon])
     fillDisc(cls, e, n, r, GROUND.water, always)
   }
+
+  // The parks, the ponds in them kept.
+  for (const ring of linesOf(PARKS)) fillOutline(cls, ring, GROUND.park, onLand)
+  for (const park of FAR_PARKS) fillPolygon(cls, path(park), GROUND.park, onLand)
 
   // Fenway Park: the field, a quarter turn wide from home plate, its stands round it.
   {
@@ -917,135 +863,100 @@ function buildCity(): CityModel {
       }
   }
 
-  // The districts, each over its own grid.
-  const outlines = DISTRICTS.map((district) => path(district.outline))
-  outlines.forEach((outline, d) => fillPolygon(grid.district, outline, d + 1, (was) => was === 0))
-
-  // The streets: each district's grid, and past them a grid of their own that turns slowly from
-  // place to place, so the outskirts' streets curve.
-  const grids = DISTRICTS.map((district) => {
-    const a = (district.angle * Math.PI) / 180
-    const [e, n] = P(district.through)
-    return { c: Math.cos(a), s: Math.sin(a), e, n, along: district.block[0], across: district.block[1], street: district.street }
-  })
+  // Past the map's streets, a grid of the ground's own that turns slowly from place to place, so
+  // the outskirts' streets curve; it comes in over the box's edge, a street at a time.
+  const box = STREETS_BOX
   for (let j = 0; j < SIZE; j++)
     for (let i = 0; i < SIZE; i++) {
       const k = j * SIZE + i
       if (cls[k] !== GROUND.land) continue
       const e = centreE(i)
       const n = centreN(j)
-      const d = grid.district[k]!
-      let u: number
-      let v: number
-      let along: number
-      let across: number
-      let street: number
-      if (d > 0) {
-        const g = grids[d - 1]!
-        u = (e - g.e) * g.c + (n - g.n) * g.s
-        v = -(e - g.e) * g.s + (n - g.n) * g.c
-        along = g.along
-        across = g.across
-        street = g.street
-      } else {
-        const a = 0.9 * (noise2(e / 2.2, n / 2.2, 21) - 0.5) + 0.35
-        u = e * Math.cos(a) + n * Math.sin(a)
-        v = -e * Math.sin(a) + n * Math.cos(a)
-        along = 0.12
-        across = 0.1
-        street = 0.0125
-      }
-      const pu = ((u % along) + along) % along
-      const pv = ((v % across) + across) % across
-      if (pu < street || pv < street) cls[k] = GROUND.street
-      else if (d > 0) cls[k] = GROUND.block
+      const past = Math.max(box.west - e, e - box.east, box.south - n, n - box.north)
+      if (past < 0 || hash3(i >> 3, j >> 3, 23) > past / box.blend) continue
+      const a = 0.9 * (noise2(e / 2.2, n / 2.2, 21) - 0.5) + 0.35
+      const u = e * Math.cos(a) + n * Math.sin(a)
+      const v = -e * Math.sin(a) + n * Math.cos(a)
+      const pu = ((u % 0.12) + 0.12) % 0.12
+      const pv = ((v % 0.1) + 0.1) % 0.1
+      if (pu < 0.0125 || pv < 0.0125) cls[k] = GROUND.street
     }
 
-  // The avenues and highways over the grids, and the bridges over the river.
-  for (const avenue of AVENUES) fillLine(cls, path(avenue), 0.022, GROUND.avenue, onLand)
-  // Commonwealth Avenue's mall down its middle through Back Bay.
-  fillLine(cls, path([[42.3523, -71.0712], [42.3487, -71.0878], [42.3485, -71.0905]]), 0.05, GROUND.avenue, onLand)
-  fillLine(cls, path([[42.3523, -71.0712], [42.3487, -71.0878], [42.3485, -71.0905]]), 0.022, GROUND.park, onLand)
-  for (const road of ROADS) fillLine(cls, path(road), 0.03, GROUND.road, onLand)
-  for (const [from, to, wide] of BRIDGES) fillLine(cls, [P(from), P(to)], wide, GROUND.bridge, always)
+  // The map's streets, the avenues over them, the highways over those, and the bridges over the river.
+  const streets = {
+    street: linesOf(STREETS.street),
+    avenue: linesOf(STREETS.avenue),
+    road: linesOf(STREETS.road),
+    bridge: linesOf(STREETS.bridge),
+  }
+  for (const line of streets.street) fillLine(cls, line, STREET_WIDTH.street, GROUND.street, onLand)
+  for (const line of streets.avenue) fillLine(cls, line, STREET_WIDTH.avenue, GROUND.avenue, onLand)
+  for (const line of streets.road) fillLine(cls, line, STREET_WIDTH.road, GROUND.road, onLand)
+  for (const line of streets.bridge) fillLine(cls, line, STREET_WIDTH.bridge, GROUND.bridge, always)
 
-  // The buildings: the landmarks first, then each district's lots, then the core's outskirts.
+  // The buildings: the campuses' from the map, then the skyline's towers.
   const builder = new Builder()
+  CAMPUS_KEYS.forEach((key, c) => {
+    for (const one of CAMPUS_BUILDINGS[key].split(' ')) {
+      const ints = decode(one)
+      const tall = ints[0]! / 1000
+      const ringCount = ints[1]!
+      const rings: [number, number][][] = []
+      let at = 2
+      let x = 0
+      let y = 0
+      for (let r = 0; r < ringCount; r++) {
+        const length = ints[at++]!
+        const ring: [number, number][] = []
+        for (let p = 0; p < length; p++) {
+          x += ints[at++]!
+          y += ints[at++]!
+          ring.push([x / 1000, y / 1000])
+        }
+        rings.push(ring)
+      }
+      const seed = hash3(builder.count, 1, 77)
+      // Their tone from their height, a little each way: the taller lighter, as they catch more of the city's light.
+      const tone = Math.min(1, 0.45 + tall * 4 + 0.2 * (hash3(builder.count, 2, 77) - 0.5))
+      builder.add(rings, tall, tone, KIND.plain, seed, c + 1)
+      stamp(grid, rings, tone, GROUND.campus)
+    }
+  })
+  // What stands on their roofs, on the building it stands in.
+  for (const crown of CROWNS) {
+    const [e, n] = P(crown.at)
+    for (let b = 0; b < builder.count; b++) {
+      const o = b * BUILDING_FLOATS
+      let within = false
+      for (let r = builder.data[o + 6]!; r < builder.data[o + 7]!; r++) {
+        const from = builder.rings[r]!
+        const to = r + 1 < builder.rings.length ? builder.rings[r + 1]! : builder.pointCount
+        const ring: [number, number][] = []
+        for (let p = from; p < to; p++) ring.push([builder.points[p * 2]!, builder.points[p * 2 + 1]!])
+        if (inside(ring, e, n)) within = !within
+      }
+      if (!within) continue
+      builder.data[o + 4] = crown.kind
+      builder.data[o + 8] = e
+      builder.data[o + 9] = n
+      builder.data[o + 10] = crown.size
+      break
+    }
+  }
   LANDMARKS.forEach((landmark, index) => {
     const [e, n] = P(landmark.at)
     const tone = landmark.tone ?? 0.5
-    builder.add(e, n, landmark.angle, landmark.size[0] / 2, landmark.size[1] / 2, landmark.tall, tone, landmark.kind ?? KIND.plain, hash3(index, 1, 77))
-    stamp(grid, e, n, landmark.angle, landmark.size[0] / 2, landmark.size[1] / 2, tone)
+    const kind = landmark.kind ?? KIND.plain
+    const footprint = corners(e, n, landmark.angle, landmark.size[0] / 2, landmark.size[1] / 2)
+    builder.add([footprint], landmark.tall, tone, kind, hash3(index, 1, 78), 0)
+    // A dome as wide as most of the roof's narrower side.
+    if (kind === KIND.dome || kind === KIND.gold) builder.data[(builder.count - 1) * BUILDING_FLOATS + 10] = Math.min(...landmark.size) * 0.4
+    if (kind === KIND.spire) builder.data[(builder.count - 1) * BUILDING_FLOATS + 10] = 0.03
+    stamp(grid, [footprint], tone, GROUND.roof)
   })
-  DISTRICTS.forEach((district, d) => {
-    const g = grids[d]!
-    const outline = outlines[d]!
-    // The district's box in its own grid's terms.
-    let u0 = Infinity
-    let u1 = -Infinity
-    let v0 = Infinity
-    let v1 = -Infinity
-    for (const [e, n] of outline) {
-      const u = (e - g.e) * g.c + (n - g.n) * g.s
-      const v = -(e - g.e) * g.s + (n - g.n) * g.c
-      u0 = Math.min(u0, u)
-      u1 = Math.max(u1, u)
-      v0 = Math.min(v0, v)
-      v1 = Math.max(v1, v)
-    }
-    const [along, across] = district.block
-    const lots = Math.max(1, Math.round((along - district.street) / district.lot))
-    const lotLength = (along - district.street) / lots
-    const rowDepth = (across - district.street) / district.rows
-    for (let bi = Math.floor(u0 / along); bi <= Math.ceil(u1 / along); bi++)
-      for (let bj = Math.floor(v0 / across); bj <= Math.ceil(v1 / across); bj++)
-        for (let l = 0; l < lots; l++)
-          for (let row = 0; row < district.rows; row++) {
-            const seed = hash3(bi * 31 + l, bj * 7 + row, d + 101)
-            if (seed > district.fill) continue
-            const u = bi * along + district.street + (l + 0.5) * lotLength
-            const v = bj * across + district.street + (row + 0.5) * rowDepth
-            const e = g.e + u * g.c - v * g.s
-            const n = g.n + u * g.s + v * g.c
-            if (!inside(outline, e, n)) continue
-            const shrink = 0.86 + 0.1 * hash3(bi, bj, l + 7)
-            const hw = (lotLength / 2) * shrink
-            const hd = (rowDepth / 2) * (0.82 + 0.12 * hash3(bj, bi, row + 9))
-            if (!free(grid, e, n, g.c, g.s, hw, hd)) continue
-            const [lo, hi] = district.tall
-            const tallness = hash3(bi + l, bj + row, d + 303)
-            const tall = lo + (hi - lo) * tallness * tallness
-            const [tl, th] = district.tone
-            const tone = tl + (th - tl) * hash3(l, row, bi * 13 + bj)
-            builder.add(e, n, district.angle, hw, hd, tall, tone, tall > 0.1 ? KIND.tower : KIND.plain, seed)
-            stamp(grid, e, n, district.angle, hw, hd, tone)
-          }
-  })
-  // The outskirts within the core: houses and low blocks along the curving streets.
-  const step = 0.032
-  for (let n = CORE.south; n < CORE.north; n += step)
-    for (let e = CORE.west; e < CORE.east; e += step) {
-      const ix = Math.round(e / step)
-      const iy = Math.round(n / step)
-      const h = hash3(ix, iy, 404)
-      const ce = e + (hash3(ix, iy, 405) - 0.5) * step * 0.4
-      const cn = n + (hash3(ix, iy, 406) - 0.5) * step * 0.4
-      const k = texelOf(ce, cn)
-      if (k < 0 || cls[k] !== GROUND.land || grid.district[k] !== 0) continue
-      if (h > 0.9 * outskirts(ce, cn)) continue
-      const a = 0.9 * (noise2(ce / 2.2, cn / 2.2, 21) - 0.5) + 0.35
-      const angle = (a * 180) / Math.PI
-      const hw = 0.009 + 0.01 * hash3(ix, iy, 407)
-      const hd = 0.008 + 0.006 * hash3(ix, iy, 408)
-      if (!free(grid, ce, cn, Math.cos(a), Math.sin(a), hw, hd)) continue
-      const tall = (0.008 + 0.012 * hash3(ix, iy, 409) ** 2) * (0.6 + 0.4 * outskirts(ce, cn))
-      const tone = 0.1 + 0.3 * hash3(ix, iy, 410)
-      builder.add(ce, cn, angle, hw, hd, tall, tone, KIND.plain, h)
-      stamp(grid, ce, cn, angle, hw, hd, tone)
-    }
 
-  // The marks: streetlights down the avenues and the bridges, glints on the river and the harbor,
-  // and the ballpark's lights.
+  // The marks: streetlights down the highways, the avenues and the bridges, glints on the river and
+  // the harbor, and the ballpark's lights.
   const marks = new Marks()
   const lampAlong = (points: readonly (readonly [number, number])[], every: number, salt: number) => {
     let carried = 0
@@ -1061,10 +972,10 @@ function buildCity(): CityModel {
       carried = (((carried - length) % every) + every) % every
     }
   }
-  AVENUES.forEach((avenue, a) => lampAlong(path(avenue), 0.045, a + 1))
+  streets.avenue.forEach((line, a) => lampAlong(line, LAMPS.avenue, a + 1))
   // Storrow Drive and Memorial Drive trace the river's banks in lights.
-  ROADS.forEach((road, r) => lampAlong(path(road), 0.035, r + 30))
-  BRIDGES.forEach(([from, to], b) => lampAlong([P(from), P(to)], 0.03, b + 50))
+  streets.road.forEach((line, r) => lampAlong(line, LAMPS.road, r + 3000))
+  streets.bridge.forEach((line, b) => lampAlong(line, LAMPS.bridge, b + 5000))
   for (let g = 0; g < 2600; g++) {
     const e = CORE.west + (CORE.east - CORE.west) * hash3(g, 1, 611)
     const n = CORE.south + (CORE.north - CORE.south) * hash3(g, 2, 611)
@@ -1088,6 +999,8 @@ function buildCity(): CityModel {
     ground: grid.cls,
     buildings: builder.data.subarray(0, builder.count * BUILDING_FLOATS),
     count: builder.count,
+    points: builder.points.subarray(0, builder.pointCount * 2),
+    rings: Uint32Array.from([...builder.rings, builder.pointCount]),
     marks: marks.data.subarray(0, marks.count * MARK_FLOATS),
     markCount: marks.count,
     zakim: {

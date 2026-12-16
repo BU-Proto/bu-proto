@@ -94,11 +94,6 @@ const STORY_SHARE = STORY_SCREENS / WHOLE
 const CITY_SHARE = CITY_SCREENS / WHOLE
 /** Home on the city's plane, km: where Boston's pin is as the camera comes down on it. */
 const HOME_ON_PLANE = toPlane(HOME_PLACE.at)
-/** The campuses on the city's plane, km, and how far each has come in (set each frame). */
-const CAMPUSES_ON_PLANE = CITY_PLACES.map((place) => {
-  const [e, n] = toPlane(place.at)
-  return { e, n, shown: 0 }
-})
 /** How many times a second the city's lights move on once it has settled: slowly, so it is calm and its frames cheap. */
 const CITY_FPS = 8
 /** The route's most samples: a sample a cell over as much of the globe as it crosses. */
@@ -243,9 +238,9 @@ function whenIdle(step: (budget: number) => boolean) {
  * back west to Boston and comes down on it (lib/pixelCity), evenly in scale, as the light swings
  * round behind it and its night side comes up. Out of that night Boston's own light comes up in
  * place, mixed into the globe's sample by sample (lib/cityLight): first a web of streets, then the
- * river, the bridges and the blocks, until the blocks stand up as buildings and the ground bends
- * into a little planet of its own, the horizon curving round under the copy, the near buildings
- * large and leaning out, the far skyline small along the horizon. Its windows come on, and the
+ * river, the bridges and the campuses' footprints, until the campuses' buildings rise out of them
+ * and the ground bends into a little planet of its own, the horizon curving round under the copy,
+ * the near buildings large and leaning out, the far skyline small along the horizon. Its windows come on, and the
  * four campuses' pins and chips come in one after another, nearest first: Northeastern, Boston
  * University, MIT across the river and Harvard up it. The copy comes up in the sky over it a line
  * at a time. Then the city lives, slowly, a few windows going off and on, the towers' lights
@@ -1271,8 +1266,6 @@ export function PixelHero() {
         cityLight.camera = pose.camera
         cityLight.mix = pose.mix
         cityLight.grain = grain
-        for (let i = 0; i < CAMPUSES_ON_PLANE.length; i++) CAMPUSES_ON_PLANE[i]!.shown = pose.shown[i] ?? 0
-        cityLight.campuses = CAMPUSES_ON_PLANE
       } else cityBare()
 
       if (away) {
@@ -1349,8 +1342,6 @@ export function PixelHero() {
       light.camera = pose.camera
       light.mix = 1
       light.grain = run.grain
-      for (const campus of CAMPUSES_ON_PLANE) campus.shown = 1
-      light.campuses = CAMPUSES_ON_PLANE
       if (painter.offThread && painter.ready) {
         if (!painter.idle) {
           run.cityKey.reset()

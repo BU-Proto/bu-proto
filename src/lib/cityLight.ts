@@ -2,12 +2,14 @@
 //
 // Like the globe (lib/globeLight), this paints light, not colour: three amounts and a cover for
 // each sample of a picture laid over the screen, which the print turns into the field's cells.
-// The buildings are dark shapes in the cool ramp's lower steps, night, dusk and royal, their top
-// edges catching a line of cyan; the streets are faint lines of royal with the avenues a step
-// brighter; the parks are a dark green, the river and the harbor darker than anything, and
-// Fenway's field glows under its lights. Over that the print sets single cells (cityCellsOn): the
-// windows in rows of white, cyan and a little yellow, the streetlights' gold along the avenues, the
-// glints on the river, and red lights on the towers' roofs and the corners of the taller blocks.
+// The campuses' buildings stand up from their real footprints in the print's royal, their walls
+// going down to dusk at the street and their roofs' near edges a line of cyan, so each campus reads
+// by its own buildings' shapes; the skyline's few towers stand darker behind them, and the rest of
+// the city lies flat: the streets faint lines of royal with the avenues a step brighter, the blocks
+// dark between them, the parks a dark green, the river and the harbor darker than anything, and
+// Fenway's field under its lights. Over that the print sets single cells (cityCellsOn): the windows
+// in rows of white, cyan and a little yellow, the streetlights' gold along the avenues, the glints
+// on the river, and red lights on the towers' roofs.
 //
 // The camera is lib/pixelCity's: the plane wrapped round a sphere and seen as the globe is seen,
 // at first the Earth itself, so while the globe comes down on Boston the city's light can take
@@ -16,10 +18,11 @@
 // seen from a camera hanging over it, near things bigger than far ones. The ground is read from
 // the city's picture of its ground (lib/bostonMap) for each sample, as finely as the sample is
 // wide on the ground and no finer, between levels as it zooms, so nothing shimmers; the buildings
-// are stood up, the far ones first, as boxes whose faces are lit by which way they face and how far
-// off they are: far ones dark against the horizon's glow, the middle distance brightest, the
-// nearest dark and large. Their windows are worked out in metres on their faces, a cell or two
-// apart at the settled scale, and only those not hidden behind a nearer building are kept.
+// rise out of their footprints on it as the camera comes down, the far ones drawn first, each a
+// prism whose walls are lit by which way they face and how far off they are: far ones dark against
+// the horizon's glow, the middle distance brightest, the nearest dark and large. Their windows are
+// worked out in metres on their walls, a cell or two apart at the settled scale, and only those not
+// hidden behind a nearer building are kept.
 //
 // The picture is painted once for each pose of the camera; once the camera is still, only the
 // cells move (cityCellsOn), so the city lives for the cost of a few thousand cells a frame. No DOM
@@ -33,18 +36,40 @@ import type { CityCamera } from './pixelCity.ts'
 
 export type { LightImage }
 
-/** How much taller the buildings stand than they are built: the print's skyline, not the survey's. */
-export const HEIGHT = 3.2
+/** How much taller the buildings stand than they are built: enough that their walls show from the camera's height, and no more, so the campuses keep their shapes. */
+export const HEIGHT = 1
 
 /** The most samples the city's picture takes: a sample a cell on a big laptop's screen. */
 export const CITY_SAMPLES = 640_000
 
-/** The scale the buildings stand up from, CSS px a km: below it their roofs are the ground's. */
-export const STAND_FROM = 30
+/**
+ * The scale the buildings rise between, CSS px a km: below `from` their roofs are the ground's
+ * footprints; past it they grow up out of them, and stand at their full height from `full`, with
+ * their windows from `windows`.
+ */
+export const STAND = { from: 30, full: 120, windows: 70 } as const
+
+/**
+ * How the buildings are lit, as the print's own blue and green (dither's inks). A campus's walls
+ * are royal at the top going down to dusk at the street, so each building is a whole shape and the
+ * dark at its foot parts it from the next, and its roof is royal with cyan among it, lit from
+ * above, its near edges a line of cyan; the skyline's towers are a step darker, so the campuses
+ * lead. For each, the blue at a wall's foot and top, the roof's blue and green, the green of its
+ * roof's lit edge (none, none drawn), what share of a wall's floors have their windows
+ * lit, and the least its light falls off toward the horizon, so the far campuses hold. Then how
+ * much green a wall facing east has, the light being from the right as the globe's was, and how
+ * much more green a building's tone gives its roof.
+ */
+const SHADE = {
+  campus: { foot: 0.42, top: 0.84, roof: { blue: 1, green: 0.12 }, edge: 0.85, lit: 0.22, fade: 0.85 },
+  skyline: { foot: 0.25, top: 0.55, roof: { blue: 0.6, green: 0 }, edge: 0, lit: 0.18, fade: 0 },
+  facing: 0.1,
+  tone: 0.12,
+} as const
 
 /** The single cells the city holds, CITY_MARK_FLOATS each: where on the screen (x, y, CSS px), what (CITY_MARK), and a hash. */
 export const CITY_MARK_FLOATS = 4
-export const CITY_MARK = { window: 0, beacon: 1, glint: 2, lamp: 3, field: 4, corner: 5, cyan: 6, yellow: 7, beam: 8 } as const
+export const CITY_MARK = { window: 0, beacon: 1, glint: 2, lamp: 3, field: 4, cyan: 5, yellow: 6 } as const
 /** The most cells the city's marks take. */
 export const CITY_MARKS = 90_000
 
@@ -67,22 +92,7 @@ export type CityLight = {
   fade: number
   /** The most samples the picture may take. */
   most?: number
-  /**
-   * The campuses, on the plane (km), and how far each has come in, 0 to 1: their buildings lit
-   * warm and their ground glowing, so they stand out of the blue city, and a beam of light standing
-   * up out of each as its marker.
-   */
-  campuses?: readonly { e: number; n: number; shown: number }[] | null
 }
-
-/**
- * How a campus stands out: how far round its middle its buildings and ground are lit, km; how
- * much lighter its buildings' faces are; its beam, how tall at the most, CSS px, and how many
- * cells wide; and how much fewer of the rest of the city's floors are lit once they are in.
- */
-export const CAMPUS = { radius: 0.38, faces: 0.16, beam: 72, beamCells: 2, dim: 0.14 } as const
-/** How flat a campus's pool of light is seen, up and down against across: the view leans out over the ground. */
-const POOL_FLAT = 0.55
 
 /** A picture of light with room for a screen `width` × `height` CSS px at a sample a cell. */
 export function cityImage(width: number, height: number, grain = 1.5): LightImage {
@@ -233,13 +243,25 @@ function globeAt(image: LightImage, x: number, y: number) {
   }
 }
 
-/** Which face of which building each sample shows, 0 for the ground: windows hidden behind a nearer building are left out by it. */
+/**
+ * Which wall or roof each sample shows, 0 for the ground: a wall by its first point's number and
+ * one, a roof by its building's, negative. Windows hidden behind a nearer building are left out by it.
+ */
 let ids = new Int32Array(0)
 /** The buildings in sight this frame, and how near each is, to stand them up far ones first. */
 let order = new Uint32Array(0)
 let nearness = new Float64Array(0)
-/** Each building's corners as seen this frame: eight points, the ground's four then the roof's, x and y each. */
-let cornersSeen = new Float64Array(0)
+/** Every point of the buildings' outlines as seen this frame: on the ground (x, y), on the roof (x, y), and how near. */
+let pointsSeen = new Float64Array(0)
+/** A building's walls that face the camera this frame: their first and last points, how near each is, and their order, far ones first. */
+let wallFrom = new Uint32Array(0)
+let wallTo = new Uint32Array(0)
+let wallNearness = new Float64Array(0)
+let wallOrder = new Uint32Array(0)
+/** The light of a roof's lit edge, this building. */
+const EDGE = [0, 0, 0]
+/** Where a row of the screen crosses a roof's outline, CSS px. */
+let crossings = new Float64Array(64)
 
 /**
  * How bright a building is for how far off it is: the far skyline dark against the horizon's glow,
@@ -264,56 +286,6 @@ function put(data: Float32Array, o: number, r: number, g: number, b: number) {
 function coolOn(data: Float32Array, o: number, amount: number) {
   const k = at(amount)
   put(data, o, COOL[k]!, COOL[k + 1]!, COOL[k + 2]!)
-}
-
-/**
- * A campus's ground glowing: a pool of the cool ramp's cyan round (x, y), `radius` CSS px across
- * and `flat` of that up and down (the ground seen at a slant), brightest in the middle, laid over
- * what is there wherever it is the brighter, `strength` 0 to 1.
- */
-function poolOn(image: LightImage, x: number, y: number, radius: number, flat: number, strength: number) {
-  const { width: W, height: H, data, scale } = image
-  const ry = Math.max(1, radius * flat)
-  const i0 = Math.max(0, Math.floor((x - radius) / scale))
-  const i1 = Math.min(W - 1, Math.ceil((x + radius) / scale))
-  const j0 = Math.max(0, Math.floor((y - ry) / scale))
-  const j1 = Math.min(H - 1, Math.ceil((y + ry) / scale))
-  for (let j = j0; j <= j1; j++)
-    for (let i = i0; i <= i1; i++) {
-      const dx = ((i + 0.5) * scale - x) / radius
-      const dy = ((j + 0.5) * scale - y) / ry
-      const d = dx * dx + dy * dy
-      if (d >= 1) continue
-      const amount = strength * (0.46 + 0.3 * (1 - d)) * (1 - d * d)
-      if (amount < 0.05) continue
-      const o = (j * W + i) * 4
-      const k = at(amount)
-      const lit = data[o + 3]! > 0
-      data[o] = lit ? Math.max(data[o]!, COOL[k]!) : COOL[k]!
-      data[o + 1] = lit ? Math.max(data[o + 1]!, COOL[k + 1]!) : COOL[k + 1]!
-      data[o + 2] = lit ? Math.max(data[o + 2]!, COOL[k + 2]!) : COOL[k + 2]!
-      data[o + 3] = 1
-    }
-}
-
-/**
- * A campus's beam: single cells (CITY_MARK.beam) in a column `cells` wide standing `tall` CSS px up
- * from (x, y), thinning out toward its top. Each holds how far up it is, so it is lit white at the
- * foot, cyan above, and scattered toward the top.
- */
-function beamMarks(marks: CityMarks, image: LightImage, x: number, y: number, tall: number, grain: number, which: number) {
-  const steps = Math.floor(tall / grain)
-  for (let s = 0; s < steps; s++) {
-    const up = s / Math.max(1, steps - 1)
-    for (let c = 0; c < CAMPUS.beamCells; c++) {
-      const h = hash(which * 97 + c, s, 211)
-      if (h > 1 - up * 0.75) continue
-      const px = x + (c - (CAMPUS.beamCells - 1) / 2) * grain
-      const py = y - s * grain
-      if (sampleAt(image, px, py) < 0) continue
-      addMark(marks, px, py, CITY_MARK.beam, Math.min(0.999, up))
-    }
-  }
 }
 
 /**
@@ -349,7 +321,7 @@ function fill(image: LightImage, ox: number, oy: number, ax: number, ay: number,
 }
 
 /** A line laid on the picture, a sample wide, in `light`. */
-function line(image: LightImage, ax: number, ay: number, bx: number, by: number, light: readonly number[]) {
+function line(image: LightImage, ax: number, ay: number, bx: number, by: number, light: ArrayLike<number>) {
   const { width: W, height: H, data, scale } = image
   const steps = Math.ceil(Math.hypot(bx - ax, by - ay) / (scale * 0.5)) + 1
   for (let k = 0; k <= steps; k++) {
@@ -532,30 +504,9 @@ export function paintCity(image: LightImage, marks: CityMarks, light: CityLight,
     }
   }
 
-  // The campuses' ground glowing under them, before their buildings stand up over it.
-  const campuses = light.mix >= 1 ? light.campuses : null
-  if (campuses)
-    for (const campus of campuses) {
-      if (!(campus.shown > 0)) continue
-      see(campus.e, campus.n, 0)
-      if (SEEN[2]! <= near) continue
-      const radius = (CAMPUS.radius * SEEN[3]!) / camera.R
-      poolOn(image, SEEN[0]!, SEEN[1]!, radius, POOL_FLAT, campus.shown)
-    }
-
-  // The buildings, stood up once they are big enough to.
-  const standing = camera.k >= STAND_FROM && light.mix >= 1
+  // The buildings, rising out of their footprints once they are big enough to.
+  const standing = camera.k > STAND.from && light.mix >= 1
   if (standing) standUp(image, marks, light, city)
-
-  // Each campus's beam, standing up out of it: its marker.
-  if (campuses)
-    for (let i = 0; i < campuses.length; i++) {
-      const campus = campuses[i]!
-      if (!(campus.shown > 0)) continue
-      see(campus.e, campus.n, 0)
-      if (SEEN[2]! <= near) continue
-      beamMarks(marks, image, SEEN[0]!, SEEN[1]!, CAMPUS.beam * campus.shown, grain, i)
-    }
 
   // The ground's marks: the streetlights, the glints on the water, the ballpark's lights.
   if (standing)
@@ -581,7 +532,7 @@ export function paintCity(image: LightImage, marks: CityMarks, light: CityLight,
       const o = (j * W + i) * 4
       if (!(data[o + 3]! > 0)) continue
       const X = ((i + 0.5) * scale - camera.cx) / r
-      const below = ((horizon - Math.sqrt(X * X + Y * Y)) * r) / (glow * 1.6)
+      const below = ((horizon - Math.sqrt(X * X + Y * Y)) * r) / glow
       if (below < 1 && below > 0 && near > 0) {
         // The far edge of the city settles into the dark, all but its top line.
         const dim = below < 0.08 ? 0 : (1 - below) * 0.5
@@ -599,50 +550,95 @@ export function paintCity(image: LightImage, marks: CityMarks, light: CityLight,
   return true
 }
 
-/** The buildings in sight, stood up far ones first, with their windows and their roofs' lights. */
+/**
+ * A roof filled sample by sample: the outline of a building's rings, `ringFrom` up to `ringTo` of
+ * the city's, as seen on the roof (pointsSeen), even-odd so its courtyards stay open, each sample
+ * handed to `shade`.
+ */
+function fillRoof(image: LightImage, city: CityModel, ringFrom: number, ringTo: number, id: number, shade: (o: number) => void) {
+  const { width: W, height: H, scale } = image
+  const { rings } = city
+  const first = rings[ringFrom]!
+  const last = rings[ringTo]!
+  let minY = Infinity
+  let maxY = -Infinity
+  for (let p = first; p < last; p++) {
+    const y = pointsSeen[p * 5 + 3]!
+    minY = Math.min(minY, y)
+    maxY = Math.max(maxY, y)
+  }
+  const j0 = Math.max(0, Math.floor((minY - image.y) / scale))
+  const j1 = Math.min(H - 1, Math.ceil((maxY - image.y) / scale))
+  if (crossings.length < last - first) crossings = new Float64Array((last - first) * 2)
+  for (let j = j0; j <= j1; j++) {
+    const y = image.y + (j + 0.5) * scale
+    let count = 0
+    for (let r = ringFrom; r < ringTo; r++) {
+      const start = rings[r]!
+      const end = rings[r + 1]!
+      for (let p = start, q = end - 1; p < end; q = p++) {
+        const ya = pointsSeen[q * 5 + 3]!
+        const yb = pointsSeen[p * 5 + 3]!
+        if (ya > y === yb > y) continue
+        const xa = pointsSeen[q * 5 + 2]!
+        const xb = pointsSeen[p * 5 + 2]!
+        crossings[count++] = xa + ((y - ya) * (xb - xa)) / (yb - ya)
+      }
+    }
+    const row = crossings.subarray(0, count).sort()
+    for (let c = 0; c + 1 < count; c += 2) {
+      const i0 = Math.max(0, Math.ceil((row[c]! - image.x) / scale - 0.5))
+      const i1 = Math.min(W - 1, Math.floor((row[c + 1]! - image.x) / scale - 0.5))
+      for (let i = i0; i <= i1; i++) {
+        const k = j * W + i
+        ids[k] = id
+        shade(k * 4)
+      }
+    }
+  }
+}
+
+/** The buildings in sight, risen as far as the scale has them, far ones first, with their windows and what stands on their roofs. */
 function standUp(image: LightImage, marks: CityMarks, light: CityLight, city: CityModel) {
   const { width, height, grain, camera } = light
-  const { buildings, count } = city
+  const { buildings, count, points, rings } = city
   const near = camera.near
   const data = image.data
   const fadeFrom = height - light.fade
+  const rise = smooth(STAND.from, STAND.full, camera.k)
+  const pointCount = points.length / 2
   if (order.length < count) {
     order = new Uint32Array(count)
     nearness = new Float64Array(count)
-    cornersSeen = new Float64Array(count * 16)
   }
-  // Which are in sight, and how near.
+  if (pointsSeen.length < pointCount * 5) pointsSeen = new Float64Array(pointCount * 5)
+  // Which are in sight, and how near; and every point of theirs as seen, on the ground and on the roof.
   let seen = 0
   const margin = 80
   for (let b = 0; b < count; b++) {
     const o = b * BUILDING_FLOATS
-    const e = buildings[o]!
-    const n = buildings[o + 1]!
-    const ax = buildings[o + 2]!
-    const ay = buildings[o + 3]!
-    const hw = buildings[o + 4]!
-    const hd = buildings[o + 5]!
-    const tall = buildings[o + 6]! * HEIGHT
-    see(e, n, 0)
+    see(buildings[o]!, buildings[o + 1]!, 0)
     if (SEEN[2]! <= near + 0.01) continue
-    const reach = (Math.hypot(hw, hd) + tall) * (SEEN[3]! / camera.R)
-    if (SEEN[0]! < -margin - reach || SEEN[0]! > width + margin + reach || SEEN[1]! < -margin - reach || SEEN[1]! > height + margin + reach) continue
+    const x = SEEN[0]!
+    const y = SEEN[1]!
+    const tall = buildings[o + 2]! * HEIGHT * rise
+    const first = rings[buildings[o + 6]!]!
+    const last = rings[buildings[o + 7]!]!
+    let reach = 0
+    for (let p = first; p < last; p++) reach = Math.max(reach, Math.abs(points[p * 2]! - buildings[o]!) + Math.abs(points[p * 2 + 1]! - buildings[o + 1]!))
+    reach = (reach + tall) * (SEEN[3]! / camera.R)
+    if (x < -margin - reach || x > width + margin + reach || y < -margin - reach || y > height + margin + reach) continue
     nearness[b] = SEEN[2]!
-    const c = b * 16
-    // Across the width, the depth runs a quarter turn anticlockwise: the corners go round anticlockwise from the back left.
-    const bx = -ay
-    const by = ax
-    for (let k = 0; k < 4; k++) {
-      const su = k === 1 || k === 2 ? 1 : -1
-      const sv = k >= 2 ? 1 : -1
-      const ce = e + ax * hw * su + bx * hd * sv
-      const cn = n + ay * hw * su + by * hd * sv
-      see(ce, cn, 0)
-      cornersSeen[c + k * 2] = SEEN[0]!
-      cornersSeen[c + k * 2 + 1] = SEEN[1]!
-      see(ce, cn, tall)
-      cornersSeen[c + 8 + k * 2] = SEEN[0]!
-      cornersSeen[c + 8 + k * 2 + 1] = SEEN[1]!
+    for (let p = first; p < last; p++) {
+      const e = points[p * 2]!
+      const n = points[p * 2 + 1]!
+      see(e, n, 0)
+      pointsSeen[p * 5] = SEEN[0]!
+      pointsSeen[p * 5 + 1] = SEEN[1]!
+      pointsSeen[p * 5 + 4] = SEEN[2]!
+      see(e, n, tall)
+      pointsSeen[p * 5 + 2] = SEEN[0]!
+      pointsSeen[p * 5 + 3] = SEEN[1]!
     }
     order[seen++] = b
   }
@@ -650,96 +646,99 @@ function standUp(image: LightImage, marks: CityMarks, light: CityLight, city: Ci
   list.sort((a, b) => nearness[a]! - nearness[b]!)
 
   const [colKm, floorKm] = light.windows
-  let campus = 0
-  let rim = 0
+  const windowsOn = light.mix >= 1 && camera.k > STAND.windows
+  let shade: { foot: number; top: number; roof: { blue: number; green: number }; edge: number; lit: number; fade: number } = SHADE.campus
   let tone = 0
   let fade = 1
-  let faceKind = 0
-  let faceLength = 0
-  let faceTall = 0
   let facing = 0
-  const shadeFace = (o: number, s: number, t: number) => {
-    // Darker toward the street, its top edge catching the light.
-    const fromTop = (1 - t) * faceTall
-    if (fromTop < rim && faceTall > rim * 3) {
-      coolOn(data, o, 0.74 * fade + 0.1)
-      return
-    }
-    let amount = (0.3 + 0.18 * tone + 0.07 * facing + CAMPUS.faces * campus) * fade * (0.68 + 0.32 * t)
-    if (faceKind === KIND.glass) amount = (0.3 + 0.16 * (((t * faceTall) / (grain * 2)) % 1 < 0.5 ? 1 : 0)) * fade
-    coolOn(data, o, amount)
-    void s
-    void faceLength
+  let glassy = false
+  let wallTall = 0
+  const shadeWall = (o: number, _s: number, t: number) => {
+    // Darker toward the street, a few cyan cells on the walls facing east.
+    if (glassy) coolOn(data, o, (0.3 + 0.16 * (((t * wallTall) / (grain * 2)) % 1 < 0.5 ? 1 : 0)) * fade)
+    else put(data, o, 0, Math.max(0, SHADE.facing * facing) * fade, (shade.foot + (shade.top - shade.foot) * t) * fade)
   }
-  const shadeRoof = (o: number, s: number, t: number) => {
-    const edgeS = Math.min(s, 1 - s) * faceLength
-    const edgeT = Math.min(t, 1 - t) * faceTall
-    if (Math.min(edgeS, edgeT) < rim && Math.min(faceLength, faceTall) > rim * 4) {
-      coolOn(data, o, 0.62 * fade + 0.06)
-      return
-    }
-    coolOn(data, o, (0.36 + 0.16 * tone + CAMPUS.faces * campus) * fade)
-  }
+  const shadeRoof = (o: number) => put(data, o, 0, (shade.roof.green + SHADE.tone * (tone - 0.5)) * fade, shade.roof.blue * fade)
 
-  const campuses = light.campuses ?? null
-  let campusesIn = 0
-  if (campuses) for (const place of campuses) campusesIn = Math.max(campusesIn, place.shown)
   for (let q = 0; q < seen; q++) {
     const b = list[q]!
     const o = b * BUILDING_FLOATS
-    const c = b * 16
-    const kind = buildings[o + 8]!
-    // How much it is a campus's: in full near its middle, falling off to its edge.
-    campus = 0
-    if (campuses)
-      for (const place of campuses) {
-        if (!(place.shown > 0)) continue
-        const d = Math.hypot(buildings[o]! - place.e, buildings[o + 1]! - place.n) / CAMPUS.radius
-        if (d < 1) campus = Math.max(campus, place.shown * (1 - smooth(0.6, 1, d)))
+    const tall = buildings[o + 2]! * HEIGHT * rise
+    const kind = buildings[o + 4]!
+    const seed = buildings[o + 5]!
+    const ringFrom = buildings[o + 6]!
+    const ringTo = buildings[o + 7]!
+    shade = buildings[o + 11]! > 0 ? SHADE.campus : SHADE.skyline
+    tone = buildings[o + 3]!
+    glassy = kind === KIND.glass
+    fade = Math.max(shade.fade, layer(nearness[b]!, near))
+
+    // The walls that face the camera, the far ones first, then the roof over them.
+    let wallCount = 0
+    const most = rings[ringTo]! - rings[ringFrom]!
+    if (wallFrom.length < most) {
+      wallFrom = new Uint32Array(most * 2)
+      wallTo = new Uint32Array(most * 2)
+      wallNearness = new Float64Array(most * 2)
+      wallOrder = new Uint32Array(most * 2)
+    }
+    for (let r = ringFrom; r < ringTo; r++) {
+      const start = rings[r]!
+      const end = rings[r + 1]!
+      for (let p = start; p < end; p++) {
+        const g = p + 1 < end ? p + 1 : start
+        const sx = pointsSeen[g * 5]! - pointsSeen[p * 5]!
+        const sy = pointsSeen[g * 5 + 1]! - pointsSeen[p * 5 + 1]!
+        const tx = pointsSeen[p * 5 + 2]! - pointsSeen[p * 5]!
+        const ty = pointsSeen[p * 5 + 3]! - pointsSeen[p * 5 + 1]!
+        if (sx * ty - sy * tx >= -1e-3) continue
+        wallFrom[wallCount] = p
+        wallTo[wallCount] = g
+        wallNearness[wallCount] = pointsSeen[p * 5 + 4]! + pointsSeen[g * 5 + 4]!
+        wallOrder[wallCount] = wallCount
+        wallCount++
       }
-    const tall = buildings[o + 6]! * HEIGHT
-    const seed = buildings[o + 9]!
-    tone = buildings[o + 7]!
-    faceKind = kind
-    fade = layer(nearness[b]!, near)
-    rim = grain * 1.05
-    const ax = buildings[o + 2]!
-    const ay = buildings[o + 3]!
-    // The faces that face the camera, then the roof over them.
-    for (let f = 0; f < 4; f++) {
-      const g = (f + 1) % 4
-      const x0 = cornersSeen[c + f * 2]!
-      const y0 = cornersSeen[c + f * 2 + 1]!
-      const sx = cornersSeen[c + g * 2]! - x0
-      const sy = cornersSeen[c + g * 2 + 1]! - y0
-      const tx = cornersSeen[c + 8 + f * 2]! - x0
-      const ty = cornersSeen[c + 8 + f * 2 + 1]! - y0
-      if (sx * ty - sy * tx >= -1e-3) continue
-      // East-facing faces a little lighter: the light is from the right, as the globe's was.
-      const outE = f === 0 ? ay : f === 1 ? ax : f === 2 ? -ay : -ax
-      facing = outE
-      faceLength = Math.hypot(sx, sy)
-      faceTall = Math.hypot(tx, ty)
-      fill(image, x0, y0, sx, sy, tx, ty, b * 5 + f + 1, shadeFace)
     }
-    {
-      const x0 = cornersSeen[c + 8]!
-      const y0 = cornersSeen[c + 9]!
-      const sx = cornersSeen[c + 10]! - x0
-      const sy = cornersSeen[c + 11]! - y0
-      const tx = cornersSeen[c + 14]! - x0
-      const ty = cornersSeen[c + 15]! - y0
-      faceLength = Math.hypot(sx, sy)
-      faceTall = Math.hypot(tx, ty)
-      fill(image, x0, y0, sx, sy, tx, ty, b * 5 + 5, shadeRoof)
+    const facingWalls = wallOrder.subarray(0, wallCount).sort((a, c) => wallNearness[a]! - wallNearness[c]!)
+    for (const w of facingWalls) {
+      const p = wallFrom[w]!
+      const g = wallTo[w]!
+      const x0 = pointsSeen[p * 5]!
+      const y0 = pointsSeen[p * 5 + 1]!
+      const tx = pointsSeen[p * 5 + 2]! - x0
+      const ty = pointsSeen[p * 5 + 3]! - y0
+      // How far the wall faces east, for its few cyan cells.
+      const de = points[g * 2]! - points[p * 2]!
+      const dn = points[g * 2 + 1]! - points[p * 2 + 1]!
+      facing = dn / (Math.hypot(de, dn) || 1)
+      wallTall = Math.hypot(tx, ty)
+      fill(image, x0, y0, pointsSeen[g * 5]! - x0, pointsSeen[g * 5 + 1]! - y0, tx, ty, p + 1, shadeWall)
     }
-    // What stands on the roof.
-    const e = buildings[o]!
-    const n = buildings[o + 1]!
-    if (kind === KIND.dome || kind === KIND.gold) {
-      const size = Math.min(buildings[o + 4]!, buildings[o + 5]!) * 0.8
-      see(e, n, tall + size * 0.5)
-      const radius = (size * SEEN[3]!) / camera.R
+    fillRoof(image, city, ringFrom, ringTo, -(b + 1), shadeRoof)
+    // The roof's near edges catching the light: a line of cyan over each wall that is long and tall
+    // enough on the screen to carry one, so the roofs read apart from the walls under them.
+    if (shade.edge > 0) {
+      EDGE[1] = shade.edge * fade
+      EDGE[2] = fade
+      for (const w of facingWalls) {
+        const p = wallFrom[w]!
+        const g = wallTo[w]!
+        const x0 = pointsSeen[p * 5 + 2]!
+        const y0 = pointsSeen[p * 5 + 3]!
+        const x1 = pointsSeen[g * 5 + 2]!
+        const y1 = pointsSeen[g * 5 + 3]!
+        if (Math.hypot(x1 - x0, y1 - y0) < grain * 3 || pointsSeen[p * 5 + 1]! - y0 < grain * 1.5) continue
+        line(image, x0, y0, x1, y1, EDGE)
+      }
+    }
+
+    // What stands on the roof: a dome, or a spire.
+    const crownE = buildings[o + 8]!
+    const crownN = buildings[o + 9]!
+    const crown = buildings[o + 10]! * rise
+    if ((kind === KIND.dome || kind === KIND.gold) && crown > 0) {
+      see(crownE, crownN, tall + crown * 0.3)
+      const radius = (crown * SEEN[3]!) / camera.R
       const cx = SEEN[0]!
       const cy = SEEN[1]!
       const { width: W, height: H, scale } = image
@@ -754,91 +753,68 @@ function standUp(image: LightImage, marks: CityMarks, light: CityLight, city: Ci
           if (dx * dx + dy * dy > 1 || dy > 0.6) continue
           const lit = clamp01(0.55 + 0.45 * (dx * 0.6 - dy * 0.8))
           const k = j * W + i
-          ids[k] = b * 5 + 5
+          ids[k] = -(b + 1)
           if (kind === KIND.gold) {
             const w = at(0.45 + 0.3 * lit)
             put(data, k * 4, WARM[w]!, WARM[w + 1]!, WARM[w + 2]! * 0.3)
           } else coolOn(data, k * 4, 0.62 + 0.36 * lit)
         }
-    } else if (kind === KIND.spire) {
-      see(e, n, tall)
+    } else if (kind === KIND.spire && crown > 0) {
+      see(crownE, crownN, tall)
       const bx = SEEN[0]!
       const by = SEEN[1]!
-      see(e, n, tall + 0.03 * HEIGHT)
+      see(crownE, crownN, tall + crown * HEIGHT)
       line(image, bx, by, SEEN[0]!, SEEN[1]!, WHITE)
-    } else if (kind === KIND.sign) {
-      // The Citgo sign: a square of red standing on the roof, facing the square.
-      see(e - ax * 0.009, n - ay * 0.009, tall)
-      const x0 = SEEN[0]!
-      const y0 = SEEN[1]!
-      see(e + ax * 0.009, n + ay * 0.009, tall)
-      const sx = SEEN[0]! - x0
-      const sy = SEEN[1]! - y0
-      see(e - ax * 0.009, n - ay * 0.009, tall + 0.016 * HEIGHT)
-      fill(image, x0, y0, sx, sy, SEEN[0]! - x0, SEEN[1]! - y0, b * 5 + 5, (k) => put(data, k, 1, 0.06, 0.12))
     }
 
-    // The windows, on the faces that face the camera, where nothing nearer hides them.
-    if (light.mix >= 1 && camera.k > STAND_FROM * 2 && (buildings[o + 6]! >= 0.016 || kind !== KIND.plain))
-      for (let f = 0; f < 4; f++) {
-        const g = (f + 1) % 4
-        const x0 = cornersSeen[c + f * 2]!
-        const y0 = cornersSeen[c + f * 2 + 1]!
-        const sx = cornersSeen[c + g * 2]! - x0
-        const sy = cornersSeen[c + g * 2 + 1]! - y0
-        const tx = cornersSeen[c + 8 + f * 2]! - x0
-        const ty = cornersSeen[c + 8 + f * 2 + 1]! - y0
+    // The windows, on the walls that face the camera, where nothing nearer hides them: lit a floor
+    // at a time, a floor's windows in a strip of one colour, a few dark among them, and some floors dark.
+    if (windowsOn && (buildings[o + 2]! >= 0.008 || kind !== KIND.plain))
+      for (const w of facingWalls) {
+        const p = wallFrom[w]!
+        const g = wallTo[w]!
+        const x0 = pointsSeen[p * 5]!
+        const y0 = pointsSeen[p * 5 + 1]!
+        const sx = pointsSeen[g * 5]! - x0
+        const sy = pointsSeen[g * 5 + 1]! - y0
+        const tx = pointsSeen[p * 5 + 2]! - x0
+        const ty = pointsSeen[p * 5 + 3]! - y0
         if (sx * ty - sy * tx >= -grain * grain * 2) continue
-        const lengthKm = (f % 2 === 0 ? buildings[o + 4]! : buildings[o + 5]!) * 2
+        const lengthKm = Math.hypot(points[g * 2]! - points[p * 2]!, points[g * 2 + 1]! - points[p * 2 + 1]!)
         const cols = Math.floor(lengthKm / colKm)
-        const rows = Math.floor(tall / floorKm - 0.4)
+        const rows = Math.floor(tall / floorKm + 0.3)
         if (cols < 1 || rows < 1) continue
-        const glassy = kind === KIND.glass
-        // Lit a floor at a time: a floor's windows in a strip of one colour, a few dark among them,
-        // and some floors dark.
         for (let row = 0; row < rows; row++) {
-          const floor = hash(b, f * 64 + row, seed * 1e6)
-          // A campus's are nearly all lit, and warm: they stand out of the blue city.
-          // The rest of the city a little darker once the campuses are in, so they stand out of it.
-          if (floor > (glassy ? 0.3 : 0.62) - CAMPUS.dim * campusesIn + (0.33 + CAMPUS.dim * campusesIn) * campus) continue
+          const floor = hash(b, p * 64 + row, seed * 1e6)
+          if (floor > (glassy ? 0.3 : shade.lit)) continue
           const t = (row + 0.8) / (rows + 0.6)
-          const colour = hash(b, f * 64 + row, 91)
-          const warm = hash(b, f * 64 + row, 93) < campus * 0.85
-          const ink = warm ? (colour < 0.3 ? CITY_MARK.window : CITY_MARK.yellow) : colour < 0.5 ? CITY_MARK.window : colour < 0.86 ? CITY_MARK.cyan : CITY_MARK.yellow
+          const colour = hash(b, p * 64 + row, 91)
+          const ink = colour < 0.5 ? CITY_MARK.window : colour < 0.86 ? CITY_MARK.cyan : CITY_MARK.yellow
           for (let col = 0; col < cols; col++) {
-            const gap = hash(b, f * 4096 + row * 64 + col, seed * 1e6 + 1)
+            const gap = hash(b, p * 4096 + row * 64 + col, seed * 1e6 + 1)
             if (gap > 0.86) continue
             const s = (col + 0.5) / cols
             const x = x0 + sx * s + tx * t
             const y = y0 + sy * s + ty * t
             if (y > fadeFrom) continue
             const sample = sampleAt(image, x, y)
-            if (sample < 0 || ids[sample] !== b * 5 + f + 1) continue
+            if (sample < 0 || ids[sample] !== p + 1) continue
             // A floor comes on together, its windows a moment apart.
-            addMark(marks, x, y, ink, Math.min(0.999, (floor / 0.62) * 0.85 + gap * 0.15))
+            addMark(marks, x, y, ink, Math.min(0.999, (floor / shade.lit) * 0.85 + gap * 0.15))
           }
         }
       }
-    // A tower's red light, and red on the front corners of the taller roofs.
-    if (light.mix >= 1) {
-      if (kind === KIND.tower || tall > 0.16) {
-        see(e, n, tall)
-        const sample = sampleAt(image, SEEN[0]!, SEEN[1]!)
-        if (sample >= 0 && SEEN[1]! < fadeFrom) addMark(marks, SEEN[0]!, SEEN[1]!, CITY_MARK.beacon, seed)
-      }
-      if (tall > 0.07 * HEIGHT && seed < 0.6)
-        for (const corner of [8, 10]) {
-          const x = cornersSeen[c + corner]!
-          const y = cornersSeen[c + corner + 1]!
-          const sample = sampleAt(image, x, y)
-          if (sample >= 0 && y < fadeFrom && ids[sample] === b * 5 + 5) addMark(marks, x, y, CITY_MARK.corner, (seed * 7.31 + corner) % 1)
-        }
+    // A tower's red light on its roof.
+    if (light.mix >= 1 && rise > 0.9 && (kind === KIND.tower || buildings[o + 2]! > 0.16)) {
+      see(crownE, crownN, tall)
+      const sample = sampleAt(image, SEEN[0]!, SEEN[1]!)
+      if (sample >= 0 && SEEN[1]! < fadeFrom) addMark(marks, SEEN[0]!, SEEN[1]!, CITY_MARK.beacon, seed)
     }
   }
 
   // The Zakim's towers and their cables, over the river's mouth.
   const z = city.zakim
-  const zh = z.height * HEIGHT
+  const zh = z.height * HEIGHT * rise
   for (const [te, tn] of z.towers) {
     see(te, tn, 0)
     const bx = SEEN[0]!
@@ -949,9 +925,6 @@ export function cityCellsOn(marks: CityMarks, life: CityLife, originX: number, o
       case CITY_MARK.beacon:
         if (lights > h * 0.6 && fract(seconds / 2.6 + h) < 0.5) ink = RED_INK
         break
-      case CITY_MARK.corner:
-        if (lights > 0.3 + 0.6 * h) ink = RED_INK
-        break
       case CITY_MARK.glint:
         if (fract(seconds * 0.17 + h * 17) < 0.12) ink = fract(h * 5.3) < 0.5 ? PALE_INK : CYAN_INK
         break
@@ -961,13 +934,6 @@ export function cityCellsOn(marks: CityMarks, life: CityLife, originX: number, o
       case CITY_MARK.field:
         ink = lights > 0.1 ? WHITE_INK : SHOAL_INK
         break
-      case CITY_MARK.beam: {
-        // White at its foot, cyan up it, a slow shimmer running up it.
-        const run = fract(h * 3 - seconds * 0.35)
-        if (h > 0.55 && run < 0.25) break
-        ink = h < 0.3 ? WHITE_INK : h < 0.7 ? CYAN_INK : SHOAL_INK
-        break
-      }
     }
     if (ink < 0) continue
     const x = data[o]! + originX

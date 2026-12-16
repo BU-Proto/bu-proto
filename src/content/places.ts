@@ -32,12 +32,14 @@ export type CityPlace = { name: string; at: LonLat }
 /**
  * The four campuses the landing ends on, once the globe has come down on Boston, in the order they
  * come in: the nearest first, then across the river and up to the farthest. Each is where its pin
- * goes: Northeastern's Centennial Common, Marsh Plaza on Boston University's stretch of
- * Commonwealth Avenue, MIT's Great Dome over Killian Court, and Harvard Yard.
+ * goes, on the open ground at its heart, as OpenStreetMap has it: Northeastern's Centennial Common,
+ * Marsh Plaza before Marsh Chapel on Boston University's stretch of Commonwealth Avenue, MIT's
+ * Killian Court under the Great Dome, and Harvard Yard's Tercentenary Theatre between Widener
+ * Library and Memorial Church.
  */
 export const CITY_PLACES: readonly CityPlace[] = [
-  { name: 'Northeastern University', at: [-71.0892, 42.3398] },
-  { name: 'Boston University', at: [-71.1066, 42.3503] },
-  { name: 'Massachusetts Institute of Technology', at: [-71.0921, 42.3597] },
-  { name: 'Harvard University', at: [-71.1167, 42.3744] },
+  { name: 'Northeastern University', at: [-71.09035, 42.33708] },
+  { name: 'Boston University', at: [-71.1064, 42.3502] },
+  { name: 'Massachusetts Institute of Technology', at: [-71.09165, 42.35907] },
+  { name: 'Harvard University', at: [-71.1164, 42.3743] },
 ]
