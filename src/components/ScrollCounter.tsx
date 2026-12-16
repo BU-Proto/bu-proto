@@ -18,7 +18,14 @@ export function ScrollCounter() {
 
   useEffect(() => {
     if (!shown) return
-    const loop = { frame: 0, y: -1, share: -1 }
+    const loop = { frame: 0, y: -1, share: -1, room: 0 }
+    // The page's height read only when it changes size, not every frame: read just after the
+    // counter's own text has changed, it had the browser lay the page out again every frame.
+    const sized = new ResizeObserver(() => {
+      loop.room = document.documentElement.scrollHeight - window.innerHeight
+    })
+    sized.observe(document.documentElement)
+    loop.room = document.documentElement.scrollHeight - window.innerHeight
     // Read every frame: the page glides (Lenis) and pinned scenes move without a scroll event. Only
     // written when it has changed, so a still page isn't laid out again every frame for it.
     const tick = () => {
@@ -26,7 +33,7 @@ export function ScrollCounter() {
       if (y !== loop.y) {
         loop.y = y
         top.current = y
-        const room = document.documentElement.scrollHeight - window.innerHeight
+        const room = loop.room
         const share = room > 0 ? Math.round((y / room) * 100) : 0
         if (pxRef.current) pxRef.current.textContent = `${y.toLocaleString('en-US')} px`
         if (share !== loop.share && shareRef.current) shareRef.current.textContent = `${share}%`
@@ -35,7 +42,10 @@ export function ScrollCounter() {
       loop.frame = requestAnimationFrame(tick)
     }
     loop.frame = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(loop.frame)
+    return () => {
+      cancelAnimationFrame(loop.frame)
+      sized.disconnect()
+    }
   }, [shown])
 
   if (!shown) return null

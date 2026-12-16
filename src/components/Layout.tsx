@@ -83,6 +83,7 @@ export function Layout() {
       setFieldReveal: (reveal) => fieldRef.current?.setReveal(reveal),
       setFieldPicture: (picture) => fieldRef.current?.setPicture(picture) ?? false,
       watchFieldGeometry: (listener) => fieldRef.current?.watchGeometry(listener) ?? (() => {}),
+      readFieldPixels: (done) => fieldRef.current?.readPixels(done) ?? false,
     }),
     [],
   )
@@ -236,6 +237,8 @@ export interface LayoutOutlet {
    * field's on any screen. Returns a function to stop.
    */
   watchFieldGeometry: (listener: (geometry: FieldGeometry) => void) => () => void
+  /** The field's pixels as last drawn, where it draws on the CPU (DitherFieldHandle's readPixels); whether it can. */
+  readFieldPixels: (done: (pixels: Uint8Array, geometry: FieldGeometry) => void) => boolean
 }
 
 /** In development, `?shape=ripple` (any name in SHAPES) shows that shape on every page. */

@@ -13,6 +13,7 @@ import { GLOBE_SAMPLES, globeReady, paintGlobe, paintMarks, paintSky, prepareGlo
 import { cityModel } from './bostonMap.ts'
 import { CellPicture, ORDERED_CLEAR, PRINT_SEED, printedCells, type PrintedCells, type PrintGeometry } from '../dither-field/printLayer.ts'
 import { frontCover, type Disc } from './pixelGlobe.ts'
+import { assemblyFront } from './reassemble.ts'
 import { cityImage, cityMarks, paintCity, type CityLight, type CityMarks } from './cityLight.ts'
 import { lightImage, paintTile, tilePicture, type TileState } from './travellerLight.ts'
 
@@ -40,6 +41,12 @@ export type StoryJob = {
    * prints on the GPU, which is quick enough on its own.
    */
   cityPrint?: PrintGeometry | null
+  /**
+   * The same for the globe's canvas: where the page prints the story's night, planet, route and
+   * traveller on the CPU, its geometry and the stars' time, so they are printed into cells here and
+   * the page only lays them on; null where it prints on the GPU.
+   */
+  storyPrint?: { geometry: PrintGeometry; time: number } | null
 }
 
 /**
@@ -48,7 +55,19 @@ export type StoryJob = {
  * the canvas's geometry, how far the planet's front has come down (pixelGlobe's frontCover, with its
  * disc and the screen's height) and the stars' time.
  */
-export type MorphJob = { kind: 'morph'; globe: GlobeLight; print?: { geometry: PrintGeometry; mix: number; disc: Disc; height: number; time: number } | null }
+export type MorphJob = {
+  kind: 'morph'
+  globe: GlobeLight
+  print?: {
+    geometry: PrintGeometry
+    mix: number
+    disc: Disc
+    height: number
+    time: number
+    /** Reassembling (lib/reassemble): the planet comes in as its cells arrive (assemblyFront), not down from its edge: its middle and outer circle on the canvas, and the morph. */
+    assemble?: { cx: number; cy: number; outer: number; t: number } | null
+  } | null
+}
 
 export type HeroJob = StoryJob | MorphJob
 
@@ -65,6 +84,8 @@ export type HeroPainted = {
   cityMarks: CityMarks | null
   /** The city's light printed into cells for the geometry the job gave (StoryJob's cityPrint), or null. */
   cityCells?: PrintedCells | null
+  /** The story's night, planet, route and traveller printed into cells (StoryJob's storyPrint), or null. */
+  storyCells?: PrintedCells | null
   /** The morph's planet and its front printed into cells (MorphJob's print), or null. */
   planetCells?: PrintedCells | null
   /** What painting took, ms. */
@@ -134,12 +155,13 @@ export class HeroPainter {
     if (planet) out.planet = this.keep(this.planet)
     out.ready = globeReady()
     if (job.kind === 'morph' && job.print && planet) {
-      const { geometry, mix, disc, height, time } = job.print
+      const { geometry, mix, disc, height, time, assemble } = job.print
       const front = this.front
       if (front.data.length < this.planet.data.length) front.data = new Float32Array(this.planet.data.length)
-      frontCover(this.planet, mix, disc, height, front)
+      if (assemble) assemblyFront(this.planet, assemble.t, assemble.cx, assemble.cy, assemble.outer, height, front)
+      else frontCover(this.planet, mix, disc, height, front)
       const images: [LightImage, number][] = [[this.planet, PRINT_SEED]]
-      if (mix < 1) images.push([front, ORDERED_CLEAR])
+      if (assemble ? assemble.t < 1 : mix < 1) images.push([front, ORDERED_CLEAR])
       out.planetCells = printedCells(images, geometry, (this.cellPicture ??= new CellPicture()), time)
     }
     if (job.kind === 'story') {
@@ -151,6 +173,14 @@ export class HeroPainter {
         paintTile(traveller, tilePicture(), flying.state, flying.grain)
         for (let k = 3, n = traveller.width * traveller.height * 4; k < n; k += 4) traveller.data[k] = traveller.data[k]! * flying.shown
         out.traveller = this.keep(traveller)
+      }
+      if (job.storyPrint) {
+        const images: [LightImage, number][] = []
+        if (out.sky && this.sky) images.push([this.sky, PRINT_SEED])
+        if (planet) images.push([this.planet, PRINT_SEED])
+        if (out.route) images.push([this.route, PRINT_SEED])
+        if (out.traveller) images.push([this.traveller, PRINT_SEED])
+        out.storyCells = images.length ? printedCells(images, job.storyPrint.geometry, (this.cellPicture ??= new CellPicture()), job.storyPrint.time) : null
       }
       const lights = job.city
       if (lights) {

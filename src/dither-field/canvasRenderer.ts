@@ -654,7 +654,23 @@ export class CanvasFieldRenderer implements FieldRenderer {
     }
   }
 
+  /** The canvas's pixels as last drawn, rows from the bottom up (FieldRenderer's read). */
+  read(done: (pixels: Uint8Array, geometry: FieldGeometry) => void): void {
+    const { geometry } = this
+    if (!geometry) return
+    done(bottomUp(this.ctx.getImageData(0, 0, geometry.pixelWidth, geometry.pixelHeight)), geometry)
+  }
+
   destroy(): void {
     this.onDestroy?.()
   }
+}
+
+/** An ImageData's pixels with its rows turned bottom up, as WebGL reads them. */
+export function bottomUp(image: ImageData): Uint8Array {
+  const { width, height, data } = image
+  const out = new Uint8Array(width * height * 4)
+  const row = width * 4
+  for (let y = 0; y < height; y++) out.set(data.subarray(y * row, y * row + row), (height - 1 - y) * row)
+  return out
 }

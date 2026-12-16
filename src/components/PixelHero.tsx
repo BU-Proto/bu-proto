@@ -43,7 +43,7 @@ import { HeroPaintClient } from '../lib/heroPaintClient'
 import { HOME_TALL } from '../lib/pageGround'
 import { scrollPageTo } from '../lib/smoothScroll'
 import { lightImage, paintTile, tilePicture, type TileState } from '../lib/travellerLight'
-import { assemblyCells, type Assembly } from '../lib/reassemble'
+import { assemblyCells, assemblyFront, type Assembly } from '../lib/reassemble'
 import { Assembler } from '../lib/reassembleClient'
 import { reducedMotion } from '../lib/useInView'
 import {
@@ -273,6 +273,7 @@ export function PixelHero() {
   const outlet = useOutletContext<LayoutOutlet | undefined>()
   const setFieldReveal = outlet?.setFieldReveal
   const setFieldPicture = outlet?.setFieldPicture
+  const readFieldPixels = outlet?.readFieldPixels
   const watchFieldGeometry = outlet?.watchFieldGeometry
 
   useEffect(() => {
@@ -391,6 +392,10 @@ export function PixelHero() {
        */
       assembly: null as Assembly | null,
       asked: false,
+      /** Whether the swell's cells are being reassembled here, on the CPU, where the field can't take the planet. */
+      cpuAssembling: false,
+      /** Whether the field's pixels have been asked for to reassemble its cells on the CPU (readFieldPixels). */
+      cpuRead: false,
       /** The picture as the field was last asked to show it: none, or this one. */
       pictureOn: false,
       fieldTakes: true,
@@ -522,6 +527,7 @@ export function PixelHero() {
       ) {
         run.assembly = null
         run.asked = false
+        run.cpuRead = false
       }
     }
 
@@ -594,7 +600,7 @@ export function PixelHero() {
       seamPrint.resize(width, run.seamDepth, run.dpr, under.left, under.top)
       run.globeKey.reset()
       run.seamKey.reset()
-      run.globeBare = false
+      globeBare(false)
       // The pictures of light, made again only when the screen or its cells have changed size.
       const made = run.made
       if (made.width !== width || made.height !== height || made.grain !== grain) {
@@ -713,7 +719,7 @@ export function PixelHero() {
       if (run.globeBare) return
       ink.clearRect(0, 0, globe.width, globe.height)
       showChips(null)
-      run.globeBare = true
+      globeBare(true)
       run.globeKey.reset()
     }
 
@@ -732,7 +738,9 @@ export function PixelHero() {
      */
     const applyReveal = () => {
       if (still || !setFieldReveal || !run.globe) return
-      const level = !run.visible ? 1 : run.showing === 'story' ? 0 : run.opening.field
+      // While the swell's cells are reassembled on the CPU, the field is only the night: they are
+      // printed here, every one of them, and the planet as they land.
+      const level = !run.visible ? 1 : run.showing === 'story' || run.cpuAssembling ? 0 : run.opening.field
       const x = level > 0 && level < 1 ? Math.round(run.globeAt.x + run.globe.width / 2) : 0
       const y = level > 0 && level < 1 ? Math.round(run.globeAt.y + run.globe.height / 2) : 0
       if (run.reveal.begin().add(level).add(x).add(y).changed()) setFieldReveal(level >= 1 ? null : { level, x, y })
@@ -746,6 +754,22 @@ export function PixelHero() {
       barBox.right = run.barAt.right - run.globeAt.x
       barBox.bottom = run.barAt.bottom - run.globeAt.y
       return barBox
+    }
+
+    /**
+     * Whether the globe's canvas, and the city's, hold nothing: an empty canvas is hidden as well,
+     * so the browser doesn't lay a whole screen of nothing over the page every frame (where it
+     * composites on the CPU, that held up the scroll).
+     */
+    const globeBare = (bare: boolean) => {
+      if (run.globeBare === bare && globe.style.visibility === (bare ? 'hidden' : '')) return
+      run.globeBare = bare
+      globe.style.visibility = bare ? 'hidden' : ''
+    }
+    const cityBareAs = (bare: boolean) => {
+      if (run.city.bare === bare && cityCanvas.style.visibility === (bare ? 'hidden' : '')) return
+      run.city.bare = bare
+      cityCanvas.style.visibility = bare ? 'hidden' : ''
     }
 
     /** Hands the field its picture, or takes it back; asks only when that changes. */
@@ -904,17 +928,51 @@ export function PixelHero() {
         if (run.fieldTakes && kind === 'f' && run.assembly && painted) {
           // The swell's cells on their way, each a whole cell in its own ink.
           const count = assemblyCells(run.assembly, t)
-          run.globeBare = false
+          globeBare(false)
           run.globeKey.reset()
           globePrint.begin({ time: seconds })
           if (count > 0) globePrint.cells(run.assembly.list, count)
           globePrint.end(ink)
+        } else if (!run.fieldTakes && kind === 'f') {
+          // No field to take it, reassembling: the field read as it is (readFieldPixels) and its
+          // cells, every one, printed here on their way, over the planet's cells as each arrives
+          // (assemblyFront), while the field is only the night under them. Until the cells have
+          // been read, the swell stands as it is.
+          const assembly = run.assembly
+          if (!assembly && !run.cpuRead && assembler && readFieldPixels) {
+            run.cpuRead = readFieldPixels((pixels, geometry) => {
+              if (!life.alive || !run.cpuRead) return
+              assembler.match(pixels, geometry.pixelWidth, geometry.pixelHeight, (made) => {
+                if (!life.alive || !run.cpuRead) return
+                if (made) run.assembly = made
+                else run.cpuRead = false
+                run.morphKey.reset()
+                kick()
+              })
+            })
+          }
+          run.cpuAssembling = assembly !== null && painted !== null
+          if (!assembly || !painted) bare()
+          else {
+            const count = assemblyCells(assembly, t)
+            globeBare(false)
+            run.globeKey.reset()
+            globePrint.begin({ time: seconds })
+            if (!(printed && printedFor && globePrint.stamp(printed, printedFor))) {
+              if (run.front.data.length < painted.data.length) run.front.data = new Float32Array(painted.data.length)
+              assemblyFront(painted, t, assembly.cx - atX, assembly.cy - atY, assembly.outer, fieldHeight - atY, run.front)
+              globePrint.print(painted)
+              if (t < 1) globePrint.print(run.front, { seed: ORDERED_CLEAR })
+            }
+            if (count > 0) globePrint.cells(assembly.list, count)
+            globePrint.end(ink)
+          }
         } else if (!run.fieldTakes && painted) {
           // No field to take it: the planet printed over the swell as far down as its front has
           // come, and the front itself an even dither of its cells.
           if (run.front.data.length < painted.data.length) run.front.data = new Float32Array(painted.data.length)
           frontCover(painted, mix, disc, height, run.front)
-          run.globeBare = false
+          globeBare(false)
           run.globeKey.reset()
           globePrint.begin({ time: seconds })
           // Laid on as the painter printed it, where it did for this canvas as it is; else printed here.
@@ -933,13 +991,15 @@ export function PixelHero() {
         // Printed over the swell on the CPU (no field to take it), the planet is printed into cells
         // on the painter's thread too, and only laid on here.
         const printFor = !run.fieldTakes && globePrint.kind === 'canvas2d' ? globePrint.geometry : null
-        painter.paint({ kind: 'morph', globe: light, print: printFor ? { geometry: printFor, mix, disc, height, time: seconds } : null }, (painted) => {
+        const assembling = kind === 'f' && run.assembly ? { cx: run.assembly.cx - atX, cy: run.assembly.cy - atY, outer: run.assembly.outer, t } : null
+        const printing = printFor && (kind !== 'f' || assembling) ? { geometry: printFor, mix, disc, height: assembling ? fieldHeight - atY : height, time: seconds % 3600, assemble: assembling } : null
+        painter.paint({ kind: 'morph', globe: light, print: printing }, (painted) => {
           if (gen !== run.gen || !life.alive) {
             painter.recycle(painted)
             return
           }
           const shown = performance.now()
-          finish(painted.planet, painted.ms, painted.planetCells ?? null, printFor)
+          finish(painted.planet, painted.ms, painted.planetCells ?? null, printing ? printFor : null)
           // The planet the field read before this one is no longer read: it can be painted into again.
           painter.recycle(run.morphShown)
           run.morphShown = painted
@@ -963,13 +1023,17 @@ export function PixelHero() {
     }
 
     /** A frame of the story painted off the page's thread, printed as drawGlobe prints its own, bottom up. */
-    const printStory = (painted: HeroPainted, seconds: number, places: readonly ChipPlace[]) => {
-      run.globeBare = false
+    const printStory = (painted: HeroPainted, seconds: number, places: readonly ChipPlace[], printedFor: PrintGeometry | null = null) => {
+      globeBare(false)
       globePrint.begin({ time: seconds })
-      if (painted.sky) globePrint.print(painted.sky)
-      if (painted.planet) globePrint.print(painted.planet)
-      if (painted.route) globePrint.print(painted.route)
-      if (painted.traveller) globePrint.print(painted.traveller)
+      // Laid on as the painter printed it, where it did for this canvas as it is; else printed here.
+      const printed = painted.storyCells
+      if (!(printed && printedFor && globePrint.stamp(printed, printedFor))) {
+        if (painted.sky) globePrint.print(painted.sky)
+        if (painted.planet) globePrint.print(painted.planet)
+        if (painted.route) globePrint.print(painted.route)
+        if (painted.traveller) globePrint.print(painted.traveller)
+      }
       globePrint.end(ink)
       showChips(places)
       showStory()
@@ -1000,7 +1064,7 @@ export function PixelHero() {
     /** The city's canvas emptied and its chips put away. */
     const cityBare = () => {
       if (run.city.bare) return
-      run.city.bare = true
+      cityBareAs(true)
       cityInk.clearRect(0, 0, cityCanvas.width, cityCanvas.height)
       showCityChips(null)
       if (run.cityShown?.painted) painter.recycle(run.cityShown.painted)
@@ -1087,7 +1151,7 @@ export function PixelHero() {
       if (cells > 0) cityPrint.cells(run.cityCells, cells)
       if (run.cityPins.width > 0) cityPrint.print(run.cityPins)
       cityPrint.end(cityInk)
-      run.city.bare = false
+      cityBareAs(false)
       showCityChips(places)
     }
 
@@ -1162,7 +1226,7 @@ export function PixelHero() {
         return kept
       }
       run.owed = false
-      run.globeBare = false
+      globeBare(false)
       const geometry = globePrint.geometry
       if (!geometry) return kept
       const began = performance.now()
@@ -1297,6 +1361,9 @@ export function PixelHero() {
         // only laid on here: a whole screen of it took tens of milliseconds of this thread a frame.
         job.cityPrint = cityOn && cityPrint.kind === 'canvas2d' ? cityPrint.geometry : null
         run.cityPrintedFor = job.cityPrint
+        // And so is the story on the globe's canvas: on the way down to the city the planet fills it.
+        const storyFor = globePrint.kind === 'canvas2d' ? globePrint.geometry : null
+        job.storyPrint = storyFor ? { geometry: storyFor, time: seconds % 3600 } : null
         const gen = run.gen
         painter.paint(job, (back) => {
           if (gen !== run.gen || !life.alive || !globePrint.geometry) {
@@ -1304,7 +1371,7 @@ export function PixelHero() {
             return
           }
           const shown = performance.now()
-          printStory(back, seconds, places)
+          printStory(back, seconds, places, storyFor)
           if (pose && back.city && back.cityMarks) keepCity(back.city, back.cityMarks, pose, back)
           else {
             painter.recycle(back)
@@ -1496,6 +1563,7 @@ export function PixelHero() {
         run.globeLight.orbit = undefined
         run.globeLight.towns = undefined
       }
+      if (!morphing) run.cpuAssembling = false
       if (morphing) drawMorph(t)
       else {
         if (!run.visible || still || t <= 0) showPicture(false)
@@ -1503,6 +1571,7 @@ export function PixelHero() {
           // Back at the first screen: its cells are read afresh next time, as they are then.
           run.assembly = null
           run.asked = false
+          run.cpuRead = false
           run.picture.read = null
           if (run.showing !== 'bare') drop()
           run.showing = 'bare'
@@ -1615,7 +1684,7 @@ export function PixelHero() {
       setFieldPicture?.(null)
       setFieldReveal?.(null)
     }
-  }, [still, stops, setFieldReveal, setFieldPicture, watchFieldGeometry])
+  }, [still, stops, setFieldReveal, setFieldPicture, watchFieldGeometry, readFieldPixels])
 
   return (
     <section

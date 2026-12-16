@@ -27,6 +27,12 @@ export interface DitherFieldHandle {
    * resize, another screen, a zoom); returns a function to stop.
    */
   watchGeometry(listener: (geometry: FieldGeometry) => void): () => void
+  /**
+   * Where the field draws on the CPU, hand `done` its pixels as last drawn (rows bottom up) and its
+   * geometry; whether it can. Where it draws on the GPU, a page reads them through its picture
+   * (FieldPicture's read) instead.
+   */
+  readPixels(done: (pixels: Uint8Array, geometry: FieldGeometry) => void): boolean
 }
 
 interface DitherFieldProps {
@@ -91,6 +97,7 @@ export function DitherField({ settings, className, scrollTop, ref }: DitherField
       },
       setPicture: (next) => engineRef.current?.setPicture(next) ?? false,
       geometry: () => engineRef.current?.fieldGeometry ?? null,
+      readPixels: (done) => engineRef.current?.readPixels(done) ?? false,
       watchGeometry: (listener) => {
         const set = watchers.current
         // Each its own entry, so the same function watching twice stops once at a time.

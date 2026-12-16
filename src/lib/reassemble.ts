@@ -113,6 +113,47 @@ export function landingAt(x: number, y: number, cx: number, cy: number, outer: n
 }
 
 /**
+ * The planet's picture of light split as the field takes it over in the reassembly, for where the
+ * page prints it instead (no WebGL2, so the field can't take a picture): what has arrived (every
+ * cell, as arrivalAt has it) stays in `image`, what hasn't yet is left out of both, and what is
+ * arriving goes to `front`, its cover the share of its cells arrived, for the print to pick them
+ * by the matrix (printLayer's ORDERED_CLEAR) in the very order the field takes them. `cx`, `cy`,
+ * `outer` and `height` are as arrivalAt has them, on the samples' screen; `t` is the morph, 0 to 1.
+ * The air's faint haze, whose own cover is a share, comes in with the share arrived. As pixelGlobe's
+ * frontCover, which `front` must have room for as many samples as `image` for.
+ */
+export function assemblyFront(image: LightImage, t: number, cx: number, cy: number, outer: number, height: number, front: LightImage): LightImage {
+  const { width: across, height: down, data, x, y, scale } = image
+  front.width = across
+  front.height = down
+  front.x = x
+  front.y = y
+  front.scale = scale
+  const into = front.data
+  into.fill(0, 0, across * down * 4)
+  for (let j = 0; j < down; j++) {
+    const at = y + (j + 0.5) * scale
+    for (let i = 0; i < across; i++) {
+      const o = (j * across + i) * 4
+      const cover = data[o + 3]!
+      if (!(cover > 0)) continue
+      const share = Math.min(1, Math.max(0, (t - landingAt(x + (i + 0.5) * scale, at, cx, cy, outer, height)) / ASSEMBLE.jitter))
+      if (share >= 1) continue
+      if (cover < 1 || share <= 0) {
+        data[o + 3] = cover * share
+        continue
+      }
+      into[o] = data[o]!
+      into[o + 1] = data[o + 1]!
+      into[o + 2] = data[o + 2]!
+      into[o + 3] = share
+      data[o + 3] = 0
+    }
+  }
+  return front
+}
+
+/**
  * When a particle that starts `y` CSS px down a screen `height` tall sets off, its first cell's
  * rank in the matrix `rank` (0 to 1) taking it a little earlier or later.
  */

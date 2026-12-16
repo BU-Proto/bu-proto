@@ -20,6 +20,7 @@ self.onmessage = (event: MessageEvent<HeroMessage>) => {
   const painted = painter.paint(message.job)
   const transfer = arraysOf(painted).map((data) => data.buffer as ArrayBuffer)
   if (painted.cityCells) transfer.push(painted.cityCells.data.buffer as ArrayBuffer)
+  if (painted.storyCells) transfer.push(painted.storyCells.data.buffer as ArrayBuffer)
   if (painted.planetCells) transfer.push(painted.planetCells.data.buffer as ArrayBuffer)
   self.postMessage({ id: message.id, painted }, { transfer })
 }

@@ -14,8 +14,9 @@ export type CanvasFieldMessage =
   | { kind: 'start'; canvas: OffscreenCanvas }
   | { kind: 'geometry'; geometry: FieldGeometry }
   | { kind: 'draw'; frame: CanvasFieldFrame }
+  | { kind: 'read'; id: number }
 
-export type CanvasFieldReply = { kind: 'drawn' } | { kind: 'failed' }
+export type CanvasFieldReply = { kind: 'drawn' } | { kind: 'failed' } | { kind: 'read'; id: number; pixels: Uint8Array; geometry: FieldGeometry }
 
 let renderer: CanvasFieldRenderer | null = null
 /** The cells as last sent: a frame that didn't send them uses these. */
@@ -35,6 +36,11 @@ self.onmessage = (event: MessageEvent<CanvasFieldMessage>) => {
   if (!renderer) return
   if (message.kind === 'geometry') {
     renderer.setGeometry(message.geometry)
+    return
+  }
+  if (message.kind === 'read') {
+    const id = message.id
+    renderer.read((pixels, geometry) => self.postMessage({ kind: 'read', id, pixels, geometry } satisfies CanvasFieldReply, { transfer: [pixels.buffer as ArrayBuffer] }))
     return
   }
   const { frame } = message

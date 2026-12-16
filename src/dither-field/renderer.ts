@@ -156,6 +156,13 @@ export interface FieldRenderer {
   readonly canPicture: boolean
   setGeometry(geometry: FieldGeometry): void
   draw(frame: FieldFrame): void
+  /**
+   * Where the field is drawn on the CPU: its pixels as last drawn (RGBA, rows from the bottom up,
+   * device px, as FieldPicture's read hands them) and its geometry, handed to `done` a moment
+   * later; for a page that moves the field's own cells (the reassembly) where the field can't take
+   * its picture. Where it can, FieldPicture's read does this.
+   */
+  read?(done: (pixels: Uint8Array, geometry: FieldGeometry) => void): void
   destroy(): void
 }
 

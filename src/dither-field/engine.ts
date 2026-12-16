@@ -236,6 +236,13 @@ export class DitherFieldEngine {
   }
 
   /** Call `listener` with the field's geometry each time it changes; returns a function to stop. */
+  /** The field's pixels as last drawn, where it draws on the CPU (FieldRenderer's read); whether it can. */
+  readPixels(done: (pixels: Uint8Array, geometry: FieldGeometry) => void): boolean {
+    if (!this.renderer.read || this.destroyed) return false
+    this.renderer.read(done)
+    return true
+  }
+
   watchGeometry(listener: (geometry: FieldGeometry) => void): () => void {
     this.geometryListeners.add(listener)
     return () => this.geometryListeners.delete(listener)
@@ -351,7 +358,10 @@ export class DitherFieldEngine {
   private build(): void {
     const width = Math.max(1, window.innerWidth)
     const height = Math.max(1, window.innerHeight)
-    const dpr = Math.min(2, window.devicePixelRatio || 1)
+    // Drawn on the CPU, the field and everything printed on it go at one device px a CSS px: a
+    // quarter of the pixels to work out, lay on and composite, which the CPU (and, without the GPU,
+    // the browser's compositing) has to do every frame. The cells are a little larger for it.
+    const dpr = this.renderer.kind === 'canvas2d' ? 1 : Math.min(2, window.devicePixelRatio || 1)
     const cellPx = Math.max(1, Math.round(FOG.CELL * dpr))
     const pixelWidth = Math.max(1, Math.round(width * dpr))
     const pixelHeight = Math.max(1, Math.round(height * dpr))

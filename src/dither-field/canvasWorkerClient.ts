@@ -24,14 +24,24 @@ export class CanvasWorkerFieldRenderer implements FieldRenderer {
   private next: FieldFrame | null = null
   /** Whether the cells have changed since they were last sent. */
   private cellsOwed = true
+  /** Reads asked for and not back yet (read). */
+  private readonly reading = new Map<number, (pixels: Uint8Array, geometry: FieldGeometry) => void>()
+  private asked = 0
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
     const offscreen = canvas.transferControlToOffscreen()
     this.worker = new Worker(new URL('./canvasField.worker.ts', import.meta.url), { type: 'module' })
     this.worker.onmessage = (event: MessageEvent<CanvasFieldReply>) => {
-      if (event.data.kind === 'failed') {
+      const reply = event.data
+      if (reply.kind === 'failed') {
         console.warn('[dither-field] The worker could not draw the field.')
+        return
+      }
+      if (reply.kind === 'read') {
+        const done = this.reading.get(reply.id)
+        this.reading.delete(reply.id)
+        done?.(reply.pixels, reply.geometry)
         return
       }
       this.busy = false
@@ -64,8 +74,15 @@ export class CanvasWorkerFieldRenderer implements FieldRenderer {
     this.send(frame)
   }
 
+  read(done: (pixels: Uint8Array, geometry: FieldGeometry) => void): void {
+    const id = ++this.asked
+    this.reading.set(id, done)
+    this.post({ kind: 'read', id })
+  }
+
   destroy(): void {
     this.worker.terminate()
+    this.reading.clear()
   }
 
   private send(frame: FieldFrame): void {
