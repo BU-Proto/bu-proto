@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from '
 import { Link } from 'react-router'
 import type { Win } from '../../shared/api'
 import { WIN_SHEET, WIN_SHOWCASE } from '../content/wins'
-import { createCoverDecode } from '../lib/coverDecode'
 import { asciiWord } from '../lib/glyphArt'
 import { reducedMotion, useInView } from '../lib/useInView'
 import { accoladeOf, hackathonName, teamParts } from './accolade'
@@ -173,34 +172,13 @@ function Team({ win }: { win: Win }) {
   )
 }
 
-/** How long each tile in a row waits after the one before it, so a row arrives in turn. */
-const STAGGER_MS = 140
-
 /**
  * The cover, leaning toward the cursor: --mx and --my run -1 to 1 across it. Listened for on the
- * window's capture, because Layout holds pointermove back from anything inside a link. Over it,
- * the cover decodes out of the field each time it comes on screen (lib/coverDecode).
+ * window's capture, because Layout holds pointermove back from anything inside a link. It slides
+ * in as it comes on screen (WinSheet.module.css), the picture itself as it is.
  */
-function Media({ side, play, order, children }: { side: WinTileProps['side']; play: boolean; order: number; children: ReactNode }) {
+function Media({ side, children }: { side: WinTileProps['side']; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
-  const decodeRef = useRef<HTMLCanvasElement>(null)
-  const decode = useRef<ReturnType<typeof createCoverDecode>>(null)
-
-  useEffect(() => {
-    const canvas = decodeRef.current
-    if (!canvas || reducedMotion()) return
-    decode.current = createCoverDecode(canvas, side)
-    return () => {
-      decode.current?.stop()
-      decode.current = null
-    }
-  }, [side])
-
-  // Covered while it's away, decoded as it arrives, a little after the tile before it in the row.
-  useEffect(() => {
-    if (play) decode.current?.play(order * STAGGER_MS)
-    else decode.current?.cover()
-  }, [play, order])
 
   useEffect(() => {
     const media = ref.current
@@ -226,7 +204,6 @@ function Media({ side, play, order, children }: { side: WinTileProps['side']; pl
           <div className={styles.art}>{children}</div>
         </div>
       </div>
-      <canvas ref={decodeRef} className={styles.decode} aria-hidden="true" />
     </div>
   )
 }
@@ -251,7 +228,7 @@ export function WinTile({ win, side, details = false, eager = false, order = 0 }
   const { hackathon } = accoladeOf(win)
   const content = (
     <>
-      <Media side={side} play={inView} order={order}>
+      <Media side={side}>
         <Art win={win} alt={`${win.project} at ${hackathon}`} eager={eager} />
       </Media>
       <div ref={wordsRef} data-in={wordsIn || undefined} className={styles.words}>
