@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { reviewToolsShown } from '../lib/reviewTools'
 import { pageScrollTop } from '../lib/smoothScroll'
 import styles from './ScrollCounter.module.css'
 
-/** Whether the counter shows: on the dev server, or where the address asks for it (`?scroll`). */
-const counterShown = () =>
-  typeof window !== 'undefined' && (Boolean(import.meta.env.DEV) || new URLSearchParams(window.location.search).has('scroll'))
 
 /**
  * A review tool: the page's scroll position at the screen's lower right, in CSS px and as a share
@@ -12,7 +10,7 @@ const counterShown = () =>
  * It shows on the dev server and where the address has `?scroll`, never otherwise.
  */
 export function ScrollCounter() {
-  const [shown] = useState(counterShown)
+  const [shown] = useState(reviewToolsShown)
   const [copied, setCopied] = useState(false)
   const pxRef = useRef<HTMLSpanElement>(null)
   const shareRef = useRef<HTMLSpanElement>(null)

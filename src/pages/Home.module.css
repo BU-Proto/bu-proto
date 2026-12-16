@@ -340,9 +340,10 @@
 }
 
 .joinTitle {
-  max-width: 14ch;
+  max-width: none;
   margin: 0;
-  font-size: clamp(56px, 11vw, 168px);
+  /* --join-scale is the review slider's (JoinSizeSlider): a share of the size the title had. */
+  font-size: calc(clamp(56px, 11vw, 168px) * var(--join-scale, 0.77));
   font-weight: 300;
   letter-spacing: -0.05em;
   line-height: 0.9;
@@ -354,6 +355,13 @@
   margin-top: 10px;
   padding: 15px 26px;
   font-size: 15px;
+}
+
+/* Two lines at every size: "Come build" over "with us". The break follows the second word
+   (ScrubWords' spans, one a word), so the words still light one by one. */
+.joinTitle > span[aria-hidden] > span:nth-child(2)::after {
+  content: '\A';
+  white-space: pre;
 }
 
 /* With photos from past nights to show, the ask stands in the middle of their ring (see PhotoRing),
