@@ -339,13 +339,17 @@
   pointer-events: none;
 }
 
+/* In the hero tagline's face ("Anyone can build anything", PixelHero's .caption): the print's
+   Helvetica at its regular weight, set as tight as the tagline is, so the page opens and closes in
+   the same voice. */
 .joinTitle {
   max-width: none;
   margin: 0;
+  font-family: var(--font-print);
   font-size: clamp(43px, 8.47vw, 129px);
-  font-weight: 300;
-  letter-spacing: -0.05em;
-  line-height: 0.9;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 0.99;
   text-wrap: balance;
   text-shadow: 0 2px 30px rgb(var(--harbor-rgb) / 0.35);
 }
