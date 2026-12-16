@@ -145,6 +145,32 @@ test('a globe filling the screen stays within its samples', () => {
   assert.equal(image.width * image.height, 0)
 })
 
+test('where the edge turns from the light over the night side, its air is red, never a turned-down white', () => {
+  // The light swung halfway round behind the planet, as on the way down to the city. A turned-down
+  // white lights red and green without blue, and the print draws it as a strip of yellow.
+  const image = lightImage(W, H, 1.5)
+  const disc = { cx: 720, cy: 450, r: 300 }
+  const air = 20
+  paintGlobe(image, restLight({ disc, air, orbit: 0.5, towns: 0 }))
+  const { data } = image
+  let checked = 0
+  for (let degree = 0; degree < 360; degree += 0.5) {
+    const ux = Math.cos((degree * Math.PI) / 180)
+    const uy = -Math.sin((degree * Math.PI) / 180)
+    // Only where the face under the edge is night: six airs in, it is dark.
+    const inside = sampleAt(image, disc.cx + ux * (disc.r - air * 6), disc.cy + uy * (disc.r - air * 6))
+    if (data[inside]! + data[inside + 1]! + data[inside + 2]! >= 0.45) continue
+    for (let depth = 0.5; depth < air * 2; depth += 1) {
+      const o = sampleAt(image, disc.cx + ux * (disc.r - depth), disc.cy + uy * (disc.r - depth))
+      const red = data[o]!
+      if (red <= 0.05) continue
+      checked++
+      assert.ok(data[o + 1]! <= red * 0.5 + 0.02, `yellow in the air at ${degree}°, ${depth} px in: red ${red.toFixed(2)}, green ${data[o + 1]!.toFixed(2)}`)
+    }
+  }
+  assert.ok(checked > 20, `only ${checked} samples of air over the night`)
+})
+
 test('a spark shows only on the face of the globe, and only where it is getting dark', () => {
   const plain = lightImage(W, H, 1.5)
   const lit = lightImage(W, H, 1.5)

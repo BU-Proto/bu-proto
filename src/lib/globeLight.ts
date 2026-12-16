@@ -17,10 +17,11 @@
 // The light comes from the upper right and in front while the globe is small, and from behind the
 // planet while it fills the screen, so at the cover the face is brightest under the lit edge and
 // falls away toward the foot of the screen, as on the poster. Across the
-// line between day and night the light falls through the ramps to the night ground; a thin thread
-// of red lies along that line where it catches the cloud tops; the night side is the print's own
-// dark, a little earthshine near the line, a faint rim at the edge, and its towns a scatter of warm
-// sparks.
+// line between day and night the light eases down through the ramps to the night ground, a soft
+// twilight with a faint warm glow in it where it catches the cloud tops; the night side is the
+// print's own dark, a little earthshine near the line, a faint rim at the edge, and its towns a
+// scatter of warm sparks. Round the edge the air dims, reddens and draws in as the edge turns
+// from the light, until it is a thin red line that goes out into the night's rim.
 //
 // The surface is worked out once, as maps of the world: the land a quarter of a degree to a texel,
 // its tone and the cloud half a degree, with a coarser copy of each for every halving, so a small
@@ -740,9 +741,18 @@ export const GLOBE = {
   cloud: [0.66, 0.97] as const,
   /** The cloud's drift on its own, in degrees of longitude a second. */
   drift: 0.4,
-  /** The dusk's thread of red: where it lies across the line between day and night and its half-width, in the sun's height; its light on clear ground and over thick cloud. */
-  dusk: [0.0, 0.055] as const,
-  duskLight: [0.04, 0.24] as const,
+  /**
+   * How the day comes up out of the night: the share of its way over which it eases in rather than
+   * starting at once, so the line between day and night is a soft twilight and not an edge.
+   */
+  dayToe: 0.3,
+  /**
+   * The dusk's warm glow: where it lies across the line between day and night and its half-width,
+   * in the sun's height; its light on clear ground and over thick cloud. It is wide and faint, a
+   * tint the twilight passes through, not a line drawn along it.
+   */
+  dusk: [-0.015, 0.12] as const,
+  duskLight: [0.01, 0.06] as const,
   /** The earthshine on the night side, and how far past the line it reaches, in the sun's height. */
   earth: [0.2, 0.22] as const,
   /**
@@ -758,10 +768,18 @@ export const GLOBE = {
   /** The air's depth at the lit edge, as a share of the radius, small and filling the screen, and the least, in CSS px. */
   air: [0.03, 0.13] as const,
   airLeast: 3,
+  /**
+   * How the air draws in where the edge has turned from the light: the share of its depth left at
+   * the last of the light, and how far toward the light (in how much it faces it, 0 to 1) it has
+   * its whole depth again.
+   */
+  airTaper: [0.35, 0.4] as const,
   /** The white running on inside the air into the day, in airs. */
   glow: 1.1,
   /** The red haze outside the edge: its light at the edge, and how far it falls off, in airs. */
   haze: [0.3, 0.42] as const,
+  /** How far out the haze reaches where the edge has turned from the light, as a share of how far it reaches where the edge faces it. */
+  hazeDraw: 0.35,
   /** The sea's glint: how bright, near and far. */
   glint: 0.12,
 } as const
@@ -859,6 +877,19 @@ function sunAcross(orbit: number): [number, number] {
 }
 
 /**
+ * How deep the air runs at a point of the edge, CSS px, for air `air` deep where it faces the light
+ * and `facing`, how much it faces it (0 to 1). It runs deeper where the edge is turned from the
+ * light, as on the poster, where the red is wide on the dark side and the lit side is white almost
+ * at once. Past the line between day and night, where the edge has all but left the light, it draws
+ * in again as it dims (GLOBE.airTaper), so it ends in a thin red line along the edge and not in a
+ * wide spray of loose cells.
+ */
+function airDepth(air: number, facing: number) {
+  const [taperTo, taperFrom] = GLOBE.airTaper
+  return air * (1.55 - 0.85 * facing) * (taperTo + (1 - taperTo) * smooth(0, taperFrom, facing))
+}
+
+/**
  * Where the white of the air begins under the lit edge, in airs of depth at the top of the disc:
  * the air's light is past the warm ramp's white there. The landing's swell's white-hot current
  * meets the planet here (limbLines).
@@ -882,7 +913,7 @@ export function limbLines(disc: GlobeDisc, x: number, width: number, height: num
   const v = Math.sqrt(1 - u * u)
   const [lx, ly] = sunAcross(orbit)
   const facing = smooth(-0.25, 0.85, u * lx + v * ly)
-  const depth = Math.min(r * 0.5, CREST_DEPTH * deepest * (1.55 - 0.85 * facing))
+  const depth = Math.min(r * 0.5, CREST_DEPTH * airDepth(deepest, facing))
   const dx = u * r
   return { red: cy - r * v, crest: cy - Math.sqrt(Math.max(0, (r - depth) ** 2 - dx * dx)) }
 }
@@ -1166,8 +1197,11 @@ function paintGlobeRow(data: Float32Array, j: number) {
         data[o] = data[o + 1] = data[o + 2] = data[o + 3] = 0
         continue
       }
+      // Where the edge turns from the light the haze draws in toward it as well as dimming
+      // (GLOBE.hazeDraw), so it thins out along the edge into the night rather than leaving its
+      // last faint cells strewn out in the sky past the disc.
       const facing = smooth(-0.25, 0.85, (u * lx + rowFacing) / rho)
-      const amount = GLOBE.haze[0] * Math.exp(-out / haze) * facing * shade
+      const amount = GLOBE.haze[0] * Math.exp(-out / (haze * (GLOBE.hazeDraw + (1 - GLOBE.hazeDraw) * facing))) * facing * shade
       if (amount < 0.006) {
         data[o] = data[o + 1] = data[o + 2] = data[o + 3] = 0
         continue
@@ -1248,7 +1282,9 @@ function paintGlobeRow(data: Float32Array, j: number) {
     // The sun's height over the ground here, and the day it makes.
     const sun = u * sx + rowSun + w * sz
     let day = (sun - day0) * dayRate
-    day = day <= 0 ? 0 : day >= 1 ? 1 : day * (2 - day)
+    // Quick to come up, as the day is on the poster, but from a soft start (GLOBE.dayToe), so the
+    // face doesn't break out of the night at full slope along a line.
+    day = day <= 0 ? 0 : day >= 1 ? 1 : day * (2 - day) * (day < GLOBE.dayToe ? smooth(0, GLOBE.dayToe, day) : 1)
     let land = (landValue - coastLow) * coastRate
     land = land <= 0 ? 0 : land >= 1 ? 1 : land * land * (3 - 2 * land)
 
@@ -1290,9 +1326,7 @@ function paintGlobeRow(data: Float32Array, j: number) {
       const depth = (1 - rho) * r
       const facing = smooth(-0.25, 0.85, (u * lx + rowFacing) / rho)
       if (facing > 0) {
-        // The air runs deeper where the edge is turned from the light, as on the poster, where the
-        // red is wide on the dark side and the lit side is white almost at once.
-        const deep = air * (1.55 - 0.85 * facing)
+        const deep = airDepth(air, facing)
         if (depth < deep) {
           // Slow through the red where the edge is turned from the light, quick to white where it
           // faces it. The face under it is lost in it toward the edge.
@@ -1302,10 +1336,16 @@ function paintGlobeRow(data: Float32Array, j: number) {
           amount *= keep
           green *= keep
         } else if (depth < deep * 1.8) {
-          // Its white goes on a little way inside, thinning evenly, so the face's own white and
-          // cyan take over from it without a line between them.
-          airLight = 1
-          airBy = facing * (1 - smooth(deep, deep * 1.8, depth))
+          // Its light goes on a little way inside, thinning evenly, so the face's own white and
+          // cyan take over from it without a line between them. It goes on in the air's own colour
+          // where the air leaves off, white where the edge faces the light and down the warm ramp
+          // as the edge turns from it. Were it white turned down instead, the white's red and green
+          // would light without its blue and print a strip of yellow along the edge, cut off
+          // where the air above it is red. Where the edge is turned from the light there is no
+          // white under it to hand over to, so it goes on less far, and the red stays a band at
+          // the edge rather than spreading over the night as loose cells.
+          airLight = facing
+          airBy = 1 - smooth(deep, deep * (1 + 0.8 * facing), depth)
         }
         // The white running on inside the air into the day: slowly down through white and cyan,
         // then away into the face's own light.
@@ -1325,20 +1365,25 @@ function paintGlobeRow(data: Float32Array, j: number) {
     if (airLight > 0) lay(WARM, airLight * shade, airBy)
     if (nightRim > 0) lay(COOL, nightRim * shade, 1)
 
-    // The dusk: a thread of red along the line between day and night, brightest over cloud.
+    // The dusk: a faint warm glow across the line between day and night, brightest over cloud.
     const dusk = (sun - GLOBE.dusk[0]) * (1 / GLOBE.dusk[1])
     if (dusk > -1 && dusk < 1) {
       const band = (1 - dusk * dusk) * (1 - dusk * dusk)
       lay(WARM, band * (GLOBE.duskLight[0] + (GLOBE.duskLight[1] - GLOBE.duskLight[0]) * cloud) * shade, 1)
     }
-    // Night: earthshine fading away from the line, then the night face, the land, sea and cloud
-    // still there in the dark, and the towns through what cloud there is.
-    if (sun < day0 + 0.02) {
+    // Earthshine, fading away from the line into the night. It reaches back over the line as far as
+    // the day's soft start (GLOBE.dayToe), and the day takes over from it where the day's own light
+    // is the stronger, so between the two there is neither a dark gap nor a step.
+    if (sun < day0 + GLOBE.dayToe / dayRate) {
       const earth = GLOBE.earth[0] * smooth(-GLOBE.earth[1], day0 + 0.02, sun)
       if (earth > 0.01) {
         k = at(earth * shade)
         if (COOL[k + 2]! > LIGHT[2]!) LIGHT[2] = COOL[k + 2]!
       }
+    }
+    // Night: the night face, the land, sea and cloud still there in the dark, and the towns through
+    // what cloud there is.
+    if (sun < day0 + 0.02) {
       const { night } = GLOBE
       const dark = smooth(day0 + 0.02, day0 - night.from, sun)
       if (dark > 0) lay(COOL, (night.sea + (night.land - night.sea) * land + night.cloud * cloud) * dark * shade, 1)
