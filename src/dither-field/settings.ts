@@ -84,12 +84,12 @@ export const ZONE = {
 export const BEND_KNOTS = 17
 
 /**
- * How a page's picture takes the field's cells over as its mix comes in (FieldPicture.mix): each
- * cell once, at its turn. A cell's turn is `sweep` its depth under the bend's upper line (down to
- * the screen's foot) and the rest its place in an even, dispersed order, so the picture comes in
- * from that line down, sweeping with the bend, without reading as noise. Measured against the
- * matrix's own order and against a hash, this order changes the fewest cells on the way and shows
- * no grid of its own.
+ * How a page's picture's light takes the field's over as its mix comes in (FieldPicture.mix): a
+ * cell's share of the picture is the mix held back by `sweep` times its depth under the bend's upper
+ * line (down to the screen's foot), so the picture comes in from that line down, each cell over
+ * the last 1 − `sweep` of the mix, and neighbouring cells together. Between, a cell's light is the
+ * two mixed as shares of cells (dither.ts inkBetween): the change is the print's own ordered fade,
+ * never a scatter of the two pictures' cells, which read as static.
  */
 export const PICTURE_TAKE = { sweep: 0.5 } as const
 
@@ -128,6 +128,30 @@ export function cutPace(speed: number): number {
   const t = Math.min(1, Math.max(0, (speed - CUT.SPEED_SLOW) / (CUT.SPEED_FAST - CUT.SPEED_SLOW)))
   return t * t * (3 - 2 * t)
 }
+
+/**
+ * The ways a page's picture can take the field's cells (renderer.ts's FieldPicture.take), each a
+ * hard edge, or (`assemble`) each cell at its own moment:
+ * - `front`: a line under the bend's upper line, `[above, fringe]` CSS px, moving down the screen
+ *   with the mix; the picture above it.
+ * - `iris`: a circle round `[x, y]` of radius `r`, `fringe` CSS px; the picture inside it.
+ * - `curtain`: the bend's lower line, `[fringe]` CSS px; the picture under it.
+ * - `tile`: a square round `[x, y]`, `half` its half side, giving way from its corners in to its
+ *   middle as the mix comes, `fringe` CSS px; the picture where it has given way.
+ * - `assemble`: each cell at its arrival (ASSEMBLE), down from a circle round `[x, y]` of radius
+ *   `[outer]` CSS px to the screen's foot, at the moment `[t]`; the picture where it has arrived and
+ *   only the ground elsewhere, for the page draws what is still on its way itself.
+ */
+export const TAKE = { mix: 0, front: 1, iris: 2, curtain: 3, tile: 4, assemble: 5 } as const
+
+/**
+ * When each cell of a page's picture arrives as the field's cells are reassembled into it (TAKE's
+ * assemble), as a share of the way: those on its outer circle (the planet's air) first, those at
+ * the screen's foot last, each a little earlier or later by its rank in the matrix, `jitter` of the
+ * way in all, so the front the picture comes in at is a dithered band, never a line. What the page
+ * moves into each cell lands at the same moment (lib/reassemble's arrivalAt).
+ */
+export const ASSEMBLE = { arrive: [0.5, 0.96], jitter: 0.06 } as const
 
 /** The picture under the cells: how it sways and drifts on its own. */
 export const FIELD = {

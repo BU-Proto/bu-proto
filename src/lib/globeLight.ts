@@ -29,14 +29,14 @@
 // not in steps. Each frame only looks up what lies under each point of the disc and lights it.
 //
 // The landing's first screen turns into this planet in place (lib/pixelGlobe's morph): the field's
-// swell is pulled onto the planet's air and its cells handed over to the planet's. For that the
+// swell is pulled onto the planet's air and its light passes over to the planet's. For that the
 // planet keeps the cover's air while its disc settles from a far bigger one (GlobeLight.air), and
 // limbLines says where its two lines are, the red edge of the air and the white crest under it, so
 // the swell's red edge and crest can be laid on them.
 //
 // Behind the globe is the night (paintSky): the print's empty sky and its stars, with one
 // faint current drifting across the middle, an echo of the first screen's swell, which drains away
-// far samples first as the hand comes. Under the held screen the seam (paintSeam) lets that night
+// far samples first as the globe comes down on the city. Under the held screen the seam (paintSeam) lets that night
 // thin out, cell by cell, into the page's own ground. Over the globe the route and the pins
 // (paintMarks) are drawn in whole cells too.
 //
@@ -784,7 +784,7 @@ export type GlobeLight = {
   route?: readonly MarkPoint[] | null
   /**
    * How much of the route is left, 0 to 1, as the marks' `trail` is: the corridor lets the light
-   * down only as far as the line still shows, so when the route goes (into the hand) no dark track
+   * down only as far as the line still shows, so when the route goes (into the city) no dark track
    * of it is left on the planet.
    */
   trail?: number
@@ -794,6 +794,17 @@ export type GlobeLight = {
    * their width as the edge rounds.
    */
   air?: number
+  /**
+   * How far round behind the planet the light has swung, 0 to 1, if not as far as the disc's size
+   * has it (orbitOf): the landing's city lets night fall on Boston as the globe turns back to it.
+   */
+  orbit?: number
+  /**
+   * How much of the towns' light at night shows, 0 to 1 (all of it if left out): the landing's city
+   * lets it go as the globe comes down on Boston, where a town's few warm texels would otherwise
+   * grow into blots, and its own lights come up instead.
+   */
+  towns?: number
   /**
    * If given, the most ms paintGlobe may spend finishing the surface. If that isn't enough it paints
    * nothing, leaves the picture empty and returns false; call again next frame. Without it the
@@ -920,7 +931,7 @@ const FRAME = {
   skinData: new Uint16Array(1) as Uint16Array, skinAcross: 1, skinDown: 1, cloudData: new Uint8Array(1) as Uint8Array,
   drift: 0, step: 1, coastLow: 0, coastRate: 1,
   sx: 0, sy: 0, sz: 0, gx: 0, gy: 0, gz: 0, lx: 0, ly: 0,
-  day0: 0, dayRate: 1, air: 1, glow: 1, haze: 1, reach: 1, rimFrom: 1, glint: 0,
+  day0: 0, dayRate: 1, air: 1, glow: 1, haze: 1, reach: 1, rimFrom: 1, glint: 0, towns: 1,
   barOn: false, barLeft: 0, barTop: 0, barRight: 0, barBottom: 0,
   corridor: false,
 }
@@ -1000,7 +1011,7 @@ export function paintGlobe(image: LightImage, light: GlobeLight): boolean {
   F.drift = ((((light.seconds * GLOBE.drift) / 360) % 1) + 1) % 1
 
   // The light: how far round behind the planet it has swung, and so where it comes from.
-  const orbit = orbitOf(r, light.width, light.height)
+  const orbit = light.orbit ?? orbitOf(r, light.width, light.height)
   let sx = SUN_NEAR[0] + (SUN_FAR[0] - SUN_NEAR[0]) * orbit
   let sy = SUN_NEAR[1] + (SUN_FAR[1] - SUN_NEAR[1]) * orbit
   let sz = SUN_NEAR[2] + (SUN_FAR[2] - SUN_NEAR[2]) * orbit
@@ -1024,6 +1035,7 @@ export function paintGlobe(image: LightImage, light: GlobeLight): boolean {
   F.day0 = day0
   F.dayRate = 1 / (day1 - day0)
   F.glint = GLOBE.glint * (1 - orbit)
+  F.towns = (GLOBE.towns / 255) * clamp01(light.towns ?? 1)
 
   const air = light.air ?? airOf(r, orbit)
   F.air = air
@@ -1317,7 +1329,7 @@ function paintGlobeRow(data: Float32Array, j: number) {
         k = at(earth * shade)
         if (COOL[k + 2]! > LIGHT[2]!) LIGHT[2] = COOL[k + 2]!
       }
-      if (townLight > 0 && land > 0.5) lay(WARM, townLight * (GLOBE.towns / 255) * (1 - 0.85 * cloud) * shade, smooth(day0 + 0.02, day0 - 0.1, sun))
+      if (townLight > 0 && land > 0.5 && FRAME.towns > 0) lay(WARM, townLight * FRAME.towns * (1 - 0.85 * cloud) * shade, smooth(day0 + 0.02, day0 - 0.1, sun))
     }
     done(data, o, 1)
   }
@@ -1436,7 +1448,7 @@ export type SkyLight = {
   through: { x: number; y: number }
   /** How much of the weather is on, 0 to 1: it comes up with the story. */
   shown?: number
-  /** The drain at the hand's start, 0 to 1: the weather goes out far samples first, toward `through`. */
+  /** The drain as the city comes, 0 to 1: the weather goes out far samples first, toward `through`. */
   drain?: number
   /**
    * Whether the sky prints its empty ground too, cover 1 everywhere (the default); or only the

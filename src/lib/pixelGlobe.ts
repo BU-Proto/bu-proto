@@ -32,16 +32,17 @@ export const STORY_SCREENS = 2.8
  * The morph's beats, as shares of its scroll. The caption at the foot goes first, a letter at a
  * time, as the swell's two lines (its red edge and its white crest) are pulled onto the planet's;
  * the planet's disc settles from the one the swell's crest already traces to the cover's, eased at
- * both ends, mostly before many cells have gone over to it, so few go over and then change again
- * as it moves; and the cells pass from the swell to the planet evenly through the middle, each
- * once, the last of them onto a planet already still. Nothing travels: the cells stay where they
- * are on the lattice and change ink.
+ * both ends, through most of the scroll, so the edge keeps moving as long as the light is still
+ * changing and nothing stops while something else is still going; and the light passes from the
+ * swell to the planet through all but the ends, the last of it onto a planet already still and a
+ * little before the cover, so the field shows the cover itself for a moment before it hands over.
+ * Nothing travels: the cells stay where they are on the lattice and change ink.
  */
 export const MORPH = {
   caption: [0, 0.14],
-  bend: [0, 0.3],
-  settle: [0, 0.6],
-  mix: [0.15, 0.95],
+  bend: [0, 0.35],
+  settle: [0, 0.75],
+  mix: [0.1, 0.95],
 } as const satisfies Record<string, readonly [number, number]>
 
 /** The story's beats, as shares of its scroll, from the cover. */
@@ -408,15 +409,96 @@ export function discThrough(width: number, height: number, line: (x: number) => 
   return { cx, cy, r }
 }
 
+/**
+ * The ways the first screen can turn into the cover, each a screen of scroll, for the reader to
+ * compare (the landing's picker, or `?transition=` on the address). Every one starts from the hero
+ * exactly as it stands and ends on the cover exactly as the story starts from it, so the hand-off
+ * is never a step.
+ * - `a` Gather: the swell is drawn in, every point straight toward the middle, into a square of its
+ *   own light; the square rounds off from its corners in, the planet's cells taking it from its rim
+ *   to its heart, and the small planet it leaves swells, hung from its top, into the cover.
+ * - `b` Pull back: the camera draws back from the swell, its lines bent onto the planet's edge as
+ *   the disc settles, and the planet comes in behind a clean line that runs down from its edge.
+ * - `c` Iris: the cover opens out of Boston in a hard circle over the swell.
+ * - `d` Roll up: the swell rolls up into the planet's sky like a blind, its bands squeezed up onto
+ *   the planet's air, and the planet's face is under it.
+ * - `e` Blend: each cell's light passes from the swell's to the planet's as shares of cells.
+ * - `f` Reassemble: the swell's own cells, each in its ink, travel and settle into the planet, its
+ *   red air into the planet's air and its sea into the face (lib/reassemble).
+ */
+export const TRANSITIONS = { a: 'Gather', b: 'Pull back', c: 'Iris', d: 'Roll up', e: 'Blend', f: 'Reassemble' } as const
+export type Transition = keyof typeof TRANSITIONS
+/** The one the landing shows unless the reader picks another. */
+export const DEFAULT_TRANSITION: Transition = 'f'
+
+/** A transition's key from what the address or the picker says, or null if it names none. */
+export const transitionOf = (value: string | null | undefined): Transition | null => {
+  const key = value?.trim().toLowerCase()
+  return key && key in TRANSITIONS ? (key as Transition) : null
+}
+
+/**
+ * The gather's beats (transition `a`), as shares of the morph's scroll: the swell drawn in to the
+ * square; the square giving way to the planet from its corners in; and the small planet swelling
+ * into the cover. Each starts before the last has quite finished, so nothing stops while something
+ * else is still going. The square is `size` of the screen's shorter side, its middle `y` of the
+ * screen's height down; the swell is gathered from the band between `top` and `bottom` of the
+ * screen's height, its whole width, so the square holds its red air, its crest and its sea.
+ */
+export const GATHER = {
+  gather: [0, 0.4],
+  round: [0.3, 0.56],
+  swell: [0.48, 0.97],
+  size: 0.34,
+  y: 0.5,
+  top: 0.26,
+  bottom: 0.96,
+} as const
+
+/** The pull-back's beats (`b`): the lines bent, the disc settling, and the line the planet comes in behind. */
+export const PULL = { bend: [0, 0.4], settle: [0, 0.82], front: [0.22, 0.96] } as const
+
+/** The iris's beat (`c`): how far through the morph it opens, from nothing to past the far corner. */
+export const IRIS = { open: [0.04, 0.95] } as const
+
+/**
+ * The roll-up's beats (`d`): the swell's red edge bent onto the planet's, and the blind's foot
+ * rising from under the screen to its top. The blind is the swell down to `foot` of the screen's
+ * height, where its sea has gone dark. Its foot rises straight across at first and curves as it
+ * comes up, to lie along the planet's white crest `limb` of the way up, then goes on up through
+ * the air and the night over it.
+ */
+export const ROLL = { bend: [0, 0.45], rise: [0.03, 0.96], foot: 0.94, limb: 0.8 } as const
+
+/** How wide the hard edges are, CSS px: a few cells, laid by the matrix. */
+export const EDGE_FRINGE = 4.5
+
 /** The morph at a point of its scroll: where the planet's disc is, and how far each part has gone, 0 to 1. */
 export type MorphPose = {
   disc: Disc
   /** How far the swell's lines are pulled onto the planet's. */
   bend: number
-  /** How many of the cells the planet has taken. */
+  /**
+   * How far the planet has come, 0 to 1. In the blend, how much of the light is the planet's; in
+   * the others, how far its hard edge has gone (at 1, all of the screen is the planet).
+   */
   mix: number
   /** How much of the caption has gone. */
   caption: number
+  /** The way it goes. */
+  kind?: Transition
+  /** The gather: how far the swell is drawn in to the square, 0 to 1, and the square, CSS px (its middle and half its side). */
+  gather?: number
+  tile?: { cx: number; cy: number; half: number }
+}
+
+/** smooth01 with its speed eased in and out as well: a gesture that starts and lands without a jolt. */
+const smoother = (t: number) => t * t * t * (t * (t * 6 - 15) + 10)
+
+/** The square the gather draws the swell into, on a `width` × `height` screen. */
+export function tileOf(width: number, height: number) {
+  const half = (Math.min(width, height) * GATHER.size) / 2
+  return { cx: width / 2, cy: height * GATHER.y, half }
 }
 
 /**
@@ -425,14 +507,104 @@ export type MorphPose = {
  * cover's (limbOf), eased at both ends; the lines are pulled onto it and the cells pass to it, each
  * in its beat (MORPH). Written into `into` if given.
  */
-export function morphPose(layout: GlobeLayout, t: number, start: Disc, into?: MorphPose): MorphPose {
+export function morphPose(layout: GlobeLayout, t: number, start: Disc, into?: MorphPose, kind: Transition = 'e'): MorphPose {
+  const cover = limbOf(layout.width, layout.height)
+  const out = into ?? { disc: cover, bend: 0, mix: 0, caption: 0 }
+  out.kind = kind
+  out.caption = span(t, MORPH.caption)
+  out.gather = 0
+  if (kind === 'a') {
+    // Drawn in, rounded off into a planet the square's size, and swelling into the cover.
+    const tile = tileOf(layout.width, layout.height)
+    out.tile = tile
+    out.gather = smoother(span(t, GATHER.gather))
+    out.mix = smooth01(span(t, GATHER.round))
+    out.bend = 0
+    out.disc = hang({ cx: tile.cx, cy: tile.cy, r: tile.half }, cover, smoother(span(t, GATHER.swell)))
+    return out
+  }
+  if (kind === 'b') {
+    out.disc = hang(start, cover, smooth01(span(t, PULL.settle)))
+    out.bend = smooth01(span(t, PULL.bend))
+    out.mix = smooth01(span(t, PULL.front))
+    return out
+  }
+  if (kind === 'f') {
+    // The cover from the first frame, the swell's cells travelling into it as the scroll goes
+    // (lib/reassemble): the mix is how far through it is.
+    out.disc = cover
+    out.bend = 0
+    out.mix = clamp01(t)
+    return out
+  }
+  if (kind === 'c' || kind === 'd') {
+    // The planet is the cover from the first frame: only the edge over it moves.
+    out.disc = cover
+    out.bend = kind === 'd' ? smooth01(span(t, ROLL.bend)) : 0
+    out.mix = kind === 'd' ? smoother(span(t, ROLL.rise)) : smoother(span(t, IRIS.open))
+    return out
+  }
   const settle = smooth01(span(t, MORPH.settle))
-  const disc = hang(start, limbOf(layout.width, layout.height), settle)
-  const out = into ?? { disc, bend: 0, mix: 0, caption: 0 }
-  out.disc = disc
+  out.disc = hang(start, cover, settle)
   out.bend = smooth01(span(t, MORPH.bend))
   out.mix = smooth01(span(t, MORPH.mix))
-  out.caption = span(t, MORPH.caption)
+  return out
+}
+
+/**
+ * The roll-up's bend (transition `d`), into `out` as bendInto writes it: at each column the
+ * swell's red edge pulled `bend` of the way onto the planet's, and the swell's foot (ROLL.foot of
+ * `height`) drawn up to the blind's edge, `rise` of the way (0 to 1) from a little under the
+ * screen, `fringe` CSS px, to its top: across the screen at first, along the planet's crest at
+ * ROLL.limb, then on up through its air. All of the swell over the edge is squeezed up between its
+ * red edge and the edge; under it the planet shows (the field's curtain take). Once the edge has
+ * passed the red edge, the swell's sky over it stays as it is.
+ */
+export function curtainInto(out: Float32Array, swell: readonly Lines[], planet: readonly Lines[], bend: number, rise: number, height: number, fringe: number) {
+  const foot = height * ROLL.foot
+  const under = height + fringe
+  const first = clamp01(rise / ROLL.limb)
+  const then = clamp01((rise - ROLL.limb) / (1 - ROLL.limb))
+  for (let k = 0; k < swell.length; k++) {
+    const s = swell[k]!
+    const p = planet[k]!
+    const crest = p.crest + fringe
+    const edge = then > 0 ? crest + (-fringe - crest) * then : under + (crest - under) * first
+    out[k * 4] = s.red
+    out[k * 4 + 1] = s.red + (p.red - s.red) * bend
+    // Through the air, only the swell's own air is left over the edge: its sea goes first, so what
+    // is squeezed up last is red over white, as the planet's air is under it.
+    out[k * 4 + 2] = Math.max(s.red + 2, foot + (s.crest - foot) * then)
+    out[k * 4 + 3] = edge
+  }
+  return out
+}
+
+/**
+ * The gather (transition `a`) as the field reads it (FieldPicture.gather), into `out`: the band of
+ * the swell between GATHER.top and GATHER.bottom of the screen, all its width, drawn `g` of the way
+ * (0 to 1) into the square `tile` (viewport CSS px), every point on a straight line toward it, and
+ * the part of the screen kept, from all of it to the square. `width` × `height` is the viewport.
+ */
+export function gatherInto(out: Float32Array, g: number, tile: { cx: number; cy: number; half: number }, width: number, height: number) {
+  const top = height * GATHER.top
+  const tall = height * (GATHER.bottom - GATHER.top)
+  // The band's box now, from where it is to the square.
+  const left = (tile.cx - tile.half) * g
+  const up = top + (tile.cy - tile.half - top) * g
+  const wide = width + (tile.half * 2 - width) * g
+  const high = tall + (tile.half * 2 - tall) * g
+  const sx = width / wide
+  const sy = tall / high
+  out[0] = sx
+  out[1] = sy
+  out[2] = -left * sx
+  out[3] = top - up * sy
+  // What is kept: the screen at first, the square at the end.
+  out[4] = (tile.cx - tile.half) * g
+  out[5] = (tile.cy - tile.half) * g
+  out[6] = width + (tile.cx + tile.half - width) * g
+  out[7] = height + (tile.cy + tile.half - height) * g
   return out
 }
 
@@ -455,6 +627,63 @@ export function bendInto(out: Float32Array, swell: readonly Lines[], planet: rea
     out[k * 4 + 3] = crest
   }
   return out
+}
+
+/**
+ * Where the field can't take the planet's light (without WebGL2) the page prints the planet over
+ * the swell itself, and the planet comes in as a front from its red edge down: this is the share of
+ * the screen's depth under the edge the front is soft over.
+ */
+export const MORPH_FRONT = 0.3
+
+/** A picture of light as a print layer reads it (printLayer's LightImage). */
+type Samples = { width: number; height: number; data: Float32Array; x: number; y: number; scale: number }
+
+/**
+ * The planet's picture of light (its samples at `x`, `y`, `scale` CSS px a side, red, green, blue
+ * and cover each) split at a front `mix` of the way down from its red edge (MORPH_FRONT), into
+ * `front`, which must have room for as many samples and is laid where `image` is. What the front
+ * has passed stays in `image` as it is; what it hasn't reached is left out of both; what it is
+ * passing goes to `front`, its cover the share of it passed, for the print to pick its cells by
+ * the matrix (printLayer's ORDERED_CLEAR), so the front is an even dither of the planet's own
+ * cells over the swell and never a scatter. The air's faint haze, whose own cover is a share, keeps
+ * its picking by the hash and comes in with that share. `disc` is the planet's, on the samples'
+ * screen, and `height` the screen's height: at a mix of 1 all of the planet stays in `image`, at 0
+ * none of it.
+ */
+export function frontCover(image: Samples, mix: number, disc: Disc, height: number, front: Samples) {
+  const { width: across, height: down, data, x, y, scale } = image
+  front.width = across
+  front.height = down
+  front.x = x
+  front.y = y
+  front.scale = scale
+  const into = front.data
+  into.fill(0, 0, across * down * 4)
+  const sweep = 1 - MORPH_FRONT
+  for (let j = 0; j < down; j++) {
+    const at = y + (j + 0.5) * scale
+    for (let i = 0; i < across; i++) {
+      const o = (j * across + i) * 4
+      const cover = data[o + 3]!
+      if (!(cover > 0)) continue
+      const u = Math.max(-0.98, Math.min(0.98, (x + (i + 0.5) * scale - disc.cx) / disc.r))
+      const edge = disc.cy - disc.r * Math.sqrt(1 - u * u)
+      const depth = clamp01((at - edge) / Math.max(1, height - edge))
+      const share = clamp01((mix - depth * sweep) / (1 - sweep))
+      if (share >= 1) continue
+      if (cover < 1 || share <= 0) {
+        data[o + 3] = cover * share
+        continue
+      }
+      into[o] = data[o]!
+      into[o + 1] = data[o + 1]!
+      into[o + 2] = data[o + 2]!
+      into[o + 3] = share
+      data[o + 3] = 0
+    }
+  }
+  return front
 }
 
 /** The idle sway of the view, in degrees, `seconds` after the page opened. */

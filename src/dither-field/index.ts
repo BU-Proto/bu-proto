@@ -1,7 +1,7 @@
 export { DitherField, type DitherFieldHandle } from './DitherField'
 export { INK_HEX, INKS, TILT_DEG, type InkName } from './dither'
 export { BEND_KNOTS, type FieldGeometry, type FieldPicture, type Reveal } from './renderer'
-export { DEFAULT_FIELD_SETTINGS, type FieldSettings } from './settings'
+export { DEFAULT_FIELD_SETTINGS, TAKE, type FieldSettings } from './settings'
 export { SHAPES, type ShapeName } from './shapes'
 export {
   CellPicture,

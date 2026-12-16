@@ -1,12 +1,13 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link, useOutletContext } from 'react-router'
-import handArt from '../assets/hand/hand.png'
-import { GLOBE_COPY, HERO_COPY } from '../content/home'
-import { BEND_KNOTS, type FieldGeometry, type FieldPicture } from '../dither-field'
+import { CITY_COPY, GLOBE_COPY, HERO_COPY } from '../content/home'
+import { CITY_PLACES } from '../content/places'
+import { BEND_KNOTS, TAKE, type FieldGeometry, type FieldPicture } from '../dither-field'
 import { swellLines } from '../dither-field/shapes'
 import {
   createPrintLayer,
   FIELD_MAX_DPR,
+  ORDERED_CLEAR,
   type FieldDensity,
   type LightImage,
   type PrintGeometry,
@@ -16,6 +17,7 @@ import {
   airAt,
   GLOBE_SAMPLES,
   globeReady,
+  orbitOf,
   limbLines,
   paintGlobe,
   paintMarks as paintRoute,
@@ -33,28 +35,27 @@ import {
   type SkyLight,
   type Spark,
 } from '../lib/globeLight'
-import {
-  handCellsOn,
-  handLightLayers,
-  litRows,
-  paintHandLight,
-  prepareHandLight,
-  type HandLayers,
-  type HandLight,
-  type HandLightScene,
-} from '../lib/handLight'
+import { cityModel } from '../lib/bostonMap'
+import { cityCellsOn, cityCovers, cityImage, cityMarks, HEIGHT, paintCity, windowsFor, type CityLight, type CityMarks } from '../lib/cityLight'
 import type { HeroPainted, StoryJob } from '../lib/heroPaint'
 import { HeroPaintClient } from '../lib/heroPaintClient'
 import { HOME_TALL } from '../lib/pageGround'
 import { scrollPageTo } from '../lib/smoothScroll'
 import { lightImage, paintTile, tilePicture, type TileState } from '../lib/travellerLight'
+import { assemblyCells, type Assembly } from '../lib/reassemble'
+import { Assembler } from '../lib/reassembleClient'
+import { onTransition, transitionNow } from '../lib/transitionChoice'
 import { reducedMotion } from '../lib/useInView'
 import {
   BEATS,
   bendInto,
   chipPlaces,
+  curtainInto,
+  EDGE_FRINGE,
+  gatherInto,
   chipsFor,
   discThrough,
+  frontCover,
   GLOBE_CELL,
   LIMB,
   limbOf,
@@ -62,10 +63,12 @@ import {
   MORPH,
   MORPH_SCREENS,
   morphPose,
+  project,
   STORY_SCREENS,
   storyLook,
   storyPose,
   sway,
+  toVec,
   viewOf,
   worldStops,
   type ChipPlace,
@@ -76,21 +79,24 @@ import {
   type Lines,
   type MorphPose,
 } from '../lib/pixelGlobe'
-import { HAND_SCREENS, handLayout, handPose, type Art, type HandLayout } from '../lib/pixelHand'
+import { CITY_SCREENS, cityFrame, cityPose, placesSeen, type CityFrame, type CityPose, type Seen } from '../lib/pixelCity'
 import { ARRIVED_MS, clamp01, DRIFT_FPS, driftAt, emptyOpening, opening } from '../lib/pixelHero'
 import type { LayoutOutlet } from './Layout'
 import styles from './PixelHero.module.css'
+import { TransitionPicker } from './TransitionPicker'
 
 /** What the heading says, for those who hear it: the tagline along the first screen's foot. */
 const LABEL = HERO_COPY.caption
 
-/** The shares of the whole hold that are the morph's (the first screen into the cover), the globe's story's and the hand's. */
-const WHOLE = MORPH_SCREENS + STORY_SCREENS + HAND_SCREENS
+/** The shares of the whole hold that are the morph's (the first screen into the cover), the globe's story's and the city's. */
+const WHOLE = MORPH_SCREENS + STORY_SCREENS + CITY_SCREENS
 const MORPH_SHARE = MORPH_SCREENS / WHOLE
 const STORY_SHARE = STORY_SCREENS / WHOLE
-const HAND_SHARE = HAND_SCREENS / WHOLE
-/** How far into the story the hand's picture starts to load, so it's in before the hand comes up. */
-const ART_LOAD = 0.3
+const CITY_SHARE = CITY_SCREENS / WHOLE
+/** How many times a second the city's lights move on once it has settled: slowly, so it is calm and its frames cheap. */
+const CITY_FPS = 8
+/** The city's copy comes up a line at a time: its title, then its line. */
+const CITY_LINES = 2
 /** The route's most samples: a sample a cell over as much of the globe as it crosses. */
 const ROUTE_SAMPLES = 160_000
 /** The traveller: a square of the first screen's light, this many pins across (its ring of the ground is globeLight's paintMarks'). */
@@ -128,29 +134,6 @@ const grainOf = (geometry: PrintGeometry | null) => (geometry ? geometry.grainPx
 
 /** An empty picture of light with room for `samples` samples, for a painter to place and size each frame. */
 const roomFor = (samples: number, scale: number): LightImage => ({ width: 0, height: 0, data: new Float32Array(samples * 4), x: 0, y: 0, scale })
-
-/** An empty view of a picture's rows, for rowsInto. */
-const rowsView = (): LightImage => ({ width: 0, height: 0, data: new Float32Array(0), x: 0, y: 0, scale: 1 })
-
-/**
- * The rows `rows` of a picture of light as a picture of its own, over the same samples, written
- * into `view`: what the print reads. Its samples are looked at afresh only when the rows move.
- */
-function rowsInto(view: LightImage, image: LightImage, rows: Int32Array): LightImage {
-  const from = rows[0]!
-  const to = Math.max(from, rows[1]!)
-  const width = image.width
-  const start = from * width * 4
-  const length = (to - from) * width * 4
-  if (view.data.buffer !== image.data.buffer || view.data.byteOffset !== image.data.byteOffset + start * 4 || view.data.length !== length)
-    view.data = image.data.subarray(start, start + length)
-  view.width = width
-  view.height = to - from
-  view.x = image.x
-  view.y = image.y + from * image.scale
-  view.scale = image.scale
-  return view
-}
 
 /**
  * What a canvas was last printed for, as numbers: begin() a frame, add() each number it hangs on,
@@ -196,22 +179,6 @@ function setVar(el: HTMLElement, name: string, value: number, kept: Map<string, 
   el.style.setProperty(name, String(value))
 }
 
-/** A picture (the hand's reference), read into pixels. */
-function readArt(src: string) {
-  const image = new Image()
-  image.decoding = 'async'
-  image.src = src
-  return image.decode().then((): Art => {
-    const reader = document.createElement('canvas')
-    reader.width = image.naturalWidth
-    reader.height = image.naturalHeight
-    const pixels = reader.getContext('2d', { willReadFrequently: true })
-    if (!pixels) throw new Error('no canvas')
-    pixels.drawImage(image, 0, 0)
-    return { width: reader.width, height: reader.height, data: pixels.getImageData(0, 0, reader.width, reader.height).data }
-  })
-}
-
 /** Work done a slice at a time when the page is idle, until `step` says it's finished; returns a way to stop. */
 function whenIdle(step: (budget: number) => boolean) {
   let stopped = false
@@ -235,7 +202,7 @@ function whenIdle(step: (budget: number) => boolean) {
 /**
  * The landing's first screen, and everything after it, drawn in the print: every mark a cell of
  * the site's field's own lattice, turned 14.9 degrees, one flat ink each, toned only by the ordered
- * dither (dither-field). The painters (lib/globeLight, lib/handLight, lib/travellerLight) paint
+ * dither (dither-field). The painters (lib/globeLight, lib/travellerLight, lib/cityLight) paint
  * light, three amounts and a cover for each point; a print layer for each canvas
  * (dither-field/printLayer) turns it into cells that fall exactly on the field's behind it. The
  * type over it comes and goes a whole letter or line at a time, never in a fade.
@@ -253,12 +220,13 @@ function whenIdle(step: (budget: number) => boolean) {
  * coming up out of it in soft swirls. The planet's disc settles under it from the one the swell's
  * edge already traces to the cover's, its edge across the top third of the screen and home up its
  * face under it. All of it happens in the field's own cells: the page paints the planet's light and
- * hands it to the field, which bends its swell to meet it and hands its cells over to the planet one
- * at a time, each once, in an even order sweeping down from the planet's edge, so every cell shows
- * either the swell's ink or the planet's, never an ink of neither. At the cover every cell is the
- * planet's, and this screen's canvas takes it over with the same cells while the field goes to its
- * night. (Where the field can't take a picture, without WebGL2, the planet is printed here over the
- * swell a share of its cells at a time instead.)
+ * hands it to the field, which bends its swell to meet it and lets each cell's light pass from the
+ * swell's to the planet's, from the planet's edge down, mixed as shares of the cells, so the screen
+ * is one print the whole way, changing tone in the matrix's own order as the print always does,
+ * with no scatter of the two pictures' cells. At the cover every cell is the planet's, and this
+ * screen's canvas takes it over with the same cells while the field goes to its night. (Where the
+ * field can't take a picture, without WebGL2, the planet is printed here over the swell instead,
+ * coming in from its edge down behind a dithered front.)
  *
  * From the cover the globe settles on home, Boston, then draws back to a small one hanging in the
  * night and turns east, the light swinging round in front of it, a faint current of weather coming
@@ -271,22 +239,25 @@ function whenIdle(step: (budget: number) => boolean) {
  * and the last few cities' (on a phone, the last one's). The light is let down under the top bar,
  * so its name reads.
  *
- * Held on again, the copy, the pins and the arcs go, the weather drains away, and the globe comes
- * down into a hand that rises out of the dark to meet it (lib/handLight): the team's reference, a
- * hand in white dots, its tone read off its dots two dots across and printed as the globe's face
- * is, along the cool ramp, white with cyan where it is lit, royal and cyan through its middle and
- * dusk and night in its shadows. It is a dark shape at first, and climbs the ramp as the globe
- * comes down and its light comes up. The fingers close round the globe as it lands, the one the
- * reference shows in front of it over its face, and then the hand lives: its fingers stroke the
- * globe one after another, the light streams out of it in single cells, embers leave its sunlit
- * edge, specks orbit it. Then the page lets go, and under the screen the night thins out cell by
- * cell into the page's own ground.
+ * Held on again, the copy, the pins and the arcs go, the weather drains away, and the globe turns
+ * back west to Boston and comes down on it (lib/pixelCity), evenly in scale, as the light swings
+ * round behind it and its night side comes up. Out of that night Boston's own light comes up in
+ * place, mixed into the globe's sample by sample (lib/cityLight): first a web of streets, then the
+ * river, the bridges and the blocks, until the blocks stand up as buildings and the ground bends
+ * into a little planet of its own, the horizon curving round under the copy, the near buildings
+ * large and leaning out, the far skyline small along the horizon. Its windows come on, and the
+ * four campuses' pins and chips come in one after another, nearest first: Northeastern, Boston
+ * University, MIT across the river and Harvard up it. The copy comes up in the sky over it a line
+ * at a time. Then the city lives, slowly, a few windows going off and on, the towers' lights
+ * blinking, the river glinting, and the page lets go, and under the screen the night thins out
+ * cell by cell into the page's own ground.
  *
- * The geometry and timing are all in lib/pixelHero, lib/pixelGlobe and lib/pixelHand; this
+ * The geometry and timing are all in lib/pixelHero, lib/pixelGlobe and lib/pixelCity; this
  * measures, reads the scroll, paints and prints, and tells the field how much of itself to draw and
  * what to hand its cells over to. Its loop makes nothing new a frame that it can keep from the last. Under
  * reduced motion nothing is held: the first screen as it stands, the swell and its line, then the
- * finished globe with its copy, a screen each, and the night thinning out below.
+ * finished globe with its copy, then the finished city with its campuses and copy, a screen each,
+ * and the night thinning out below.
  */
 export function PixelHero() {
   const stickyRef = useRef<HTMLDivElement>(null)
@@ -297,6 +268,10 @@ export function PixelHero() {
   const storyRef = useRef<HTMLDivElement>(null)
   const orbitRef = useRef<HTMLSpanElement>(null)
   const seamRef = useRef<HTMLCanvasElement>(null)
+  const cityRef = useRef<HTMLDivElement>(null)
+  const cityCanvasRef = useRef<HTMLCanvasElement>(null)
+  const cityChipsRef = useRef<HTMLUListElement>(null)
+  const cityCopyRef = useRef<HTMLDivElement>(null)
   // Read once, on the first render, so the markup and the drawing agree for the page's life.
   const [still] = useState(() => typeof window !== 'undefined' && reducedMotion())
   const stops = useMemo(() => worldStops(), [])
@@ -317,20 +292,28 @@ export function PixelHero() {
     const seam = seamRef.current
     const ink = globe?.getContext('2d')
     const seamInk = seam?.getContext('2d')
+    const cityBox = cityRef.current
+    const cityCanvas = cityCanvasRef.current
+    const cityChipList = cityChipsRef.current
+    const cityCopy = cityCopyRef.current
+    const cityInk = cityCanvas?.getContext('2d')
     if (!sticky || !track || !caption || !ball || !globe || !chipList || !story || !orbit || !seam || !ink || !seamInk) return
+    if (!cityBox || !cityCanvas || !cityChipList || !cityCopy || !cityInk) return
     const chips = [...chipList.children] as HTMLElement[]
+    const cityChips = [...cityChipList.children] as HTMLElement[]
     const captionLetters = lettersIn(HERO_COPY.caption)
     // The top bar, which the globe's light is let down under so its name reads on the night.
     const bar = document.querySelector('header')
     // The landing's picture on a tall screen is a part of its width, as the field shows it.
     const tall = window.matchMedia(HOME_TALL.query)
     // Cleared once the effect is cleaned up: whatever comes back after that does nothing.
-    const life = { alive: true, worker: null as Worker | null }
+    const life = { alive: true }
 
     // One print layer for each canvas, its cells on the field's lattice wherever the canvas is.
     const globePrint = createPrintLayer()
     const seamPrint = createPrintLayer()
-    const layers = [globePrint, seamPrint]
+    const cityPrint = createPrintLayer()
+    const layers = [globePrint, seamPrint, cityPrint]
 
     const mounted = performance.now()
     // Everything the loop keeps between frames, in one place, made once.
@@ -355,7 +338,7 @@ export function PixelHero() {
       frame: 0,
       visible: true,
       seamVisible: false,
-      /** Something on screen moves with time: the morph's planet, the globe's sway, the hand, the seam. */
+      /** Something on screen moves with time: the morph's planet, the globe's sway, the city's lights, the seam. */
       idle: false,
       /** The drift's tick, counted at DRIFT_FPS since the page opened. */
       beat: 0,
@@ -392,14 +375,33 @@ export function PixelHero() {
        */
       morph: { disc: { cx: 0, cy: 0, r: 0 }, bend: 0, mix: 0, caption: 0 } as MorphPose,
       start: { cx: 0, cy: 0, r: 1 } as Disc,
+      /** Where the globe's canvas was when the start was worked out (placeStart). */
+      startAt: { x: Number.NaN, y: Number.NaN },
       cover: { cx: 0, cy: 0, r: 1 } as Disc,
       coverAir: 0,
       swellAt: Array.from({ length: BEND_KNOTS }, (): Lines => ({ red: 0, crest: 0 })),
       planetAt: Array.from({ length: BEND_KNOTS }, (): Lines => ({ red: 0, crest: 0 })),
-      picture: { image: { width: 0, height: 0, data: new Float32Array(0), x: 0, y: 0, scale: 1 }, version: 0, mix: 0, bend: new Float32Array(BEND_KNOTS * 4) } as FieldPicture,
+      picture: {
+        image: { width: 0, height: 0, data: new Float32Array(0), x: 0, y: 0, scale: 1 },
+        version: 0,
+        mix: 0,
+        bend: new Float32Array(BEND_KNOTS * 4),
+        take: new Float32Array(5),
+        gather: null,
+      } as FieldPicture,
+      /** The swell gathered (transition a), kept here and handed to the field while it is. */
+      gathered: new Float32Array(8),
+      /**
+       * The swell's cells on their way into the planet (transition f, lib/reassemble), made from the
+       * field's cells as they were when the scroll began; and whether the field has been asked for them.
+       */
+      assembly: null as Assembly | null,
+      asked: false,
       /** The picture as the field was last asked to show it: none, or this one. */
       pictureOn: false,
       fieldTakes: true,
+      /** Where the field can't take the planet: the part its front is passing, printed by the matrix (frontCover). */
+      front: { width: 0, height: 0, data: new Float32Array(0), x: 0, y: 0, scale: 1 } as LightImage,
       /** How far the idle warm-up has got: the planet painted once, then printed once. */
       warmed: 0,
       morphKey: new FrameKey(8),
@@ -419,25 +421,39 @@ export function PixelHero() {
       skyLight: { width: 0, height: 0, seconds: 0, grain: 1.5, top: 0, bottom: 0, through: { x: 0, y: 0 }, shown: 0, drain: 0, ground: still, bar: null, disc: null } as SkyLight & { through: { x: number; y: number } },
       globeLight: { disc: { cx: 0, cy: 0, r: 0 }, view: null as unknown as GlobeLight['view'], seconds: 0, width: 0, height: 0, grain: 1.5, sparks: stops.map((stop): Spark => ({ at: stop.at, shown: 0 })), bar: null, route: null, budget: PREPARE_MS } as GlobeLight & { sparks: Spark[] },
       marks: { width: 0, height: 0, grain: 1.5, originX: 0, originY: 0, cell: GLOBE_CELL, pins: stops.map((): Pin => ({ x: 0, y: 0, seen: false, shown: 0 })), route: [], trail: 1, traveller: { x: 0, y: 0, size: 0, shown: 0 }, leaders: null } as GlobeMarks & { pins: Pin[]; traveller: { x: number; y: number; size: number; shown: number } },
-      handScene: { layout: null as unknown as HandLayout, grain: 1.5, globe: null } as HandLightScene,
       /** How far the copy has come up, 0 to 1 a line at a time, to know whether focus inside it needs the page moved. */
       copy: 0,
-      /** The hand: its light once read, where it goes, its pictures of light and its marks' cells, and its last painting. */
-      hand: null as HandLight | null,
-      handAsked: false,
-      handLayout: null as HandLayout | null,
-      handLayers: null as HandLayers | null,
-      handCells: new Int32Array(0),
-      handKey: new FrameKey(6),
-      /** What painting the living hand costs here, in ms, smoothed, and how many beats it moves on at a time. */
-      handCost: 0,
-      handStep: 1,
-      rows: new Int32Array(2),
       seamShape: { width: 0, height: 0, grain: 1.5, shift: 0 },
       seamPrinting: { time: 0 },
-      /** The hand's pictures' lit rows, as views the print reads. */
-      airRows: rowsView(),
-      handRows: rowsView(),
+      /**
+       * The city: its screen (the globe's while held, a screen of its own held still) and where it
+       * settles there; where its canvas is; its light and cells as last painted, kept to print again
+       * while only its life moves; its cells on the lattice; the campuses' pins and chips; and what
+       * its canvas was last printed for.
+       */
+      city: { width: 0, height: 0, frame: null as CityFrame | null, at: { x: 0, y: 0 }, bare: true, copy: 0 },
+      cityLight: { camera: null as unknown as CityLight['camera'], width: 0, height: 0, grain: 1.5, mix: 0, globe: null, windows: [0.02, 0.02], fade: 0 } as CityLight,
+      cityImage: null as LightImage | null,
+      cityMarks: cityMarks(),
+      /** The city as last painted: its light and cells, from the painter's thread or this one. */
+      cityShown: null as { light: LightImage; marks: CityMarks; lights: number; painted: HeroPainted | null } | null,
+      cityCells: new Int32Array(0),
+      cityPose: null as CityPose | null,
+      cityKey: new FrameKey(6),
+      cityLife: new FrameKey(4),
+      citySeen: [] as Seen[],
+      cityPins: null as LightImage | null,
+      cityMarksLight: { width: 0, height: 0, grain: 1.5, originX: 0, originY: 0, cell: GLOBE_CELL, pins: CITY_PLACES.map((): Pin => ({ x: 0, y: 0, seen: false, shown: 0 })), route: [], trail: 0, traveller: null, leaders: null } as GlobeMarks & { pins: Pin[] },
+      cityChipSizes: [] as { w: number; h: number }[],
+      cityChipIn: CITY_PLACES.map(() => 0),
+      cityChipPlaces: [] as ChipPlace[],
+      cityChipsAt: { width: 0, height: 0, disc: { cx: 0, cy: 0, r: 0 }, cell: GLOBE_CELL, grain: 1.5, pins: [], shown: [], sizes: [], traveller: null, only: null } as ChipsAt,
+      cityLeaders: [] as Leader[],
+      cityChipShown: cityChips.map(() => -1),
+      cityChipAt: cityChips.map(() => ({ x: Number.NaN, y: Number.NaN })),
+      cityVars: new Map<string, number>(),
+      /** Whether the city's ground filled the screen last frame, so the globe wasn't painted under it. */
+      cityCovered: false,
       /**
        * Painting off the page's thread (lib/heroPaintClient): a job owed because the last one was
        * still out when the frame changed; which of the jobs out may still be printed (a print made
@@ -452,7 +468,13 @@ export function PixelHero() {
       morphShown: null as HeroPainted | null,
       storyJob: { kind: 'story', sky: null, globe: null, marks: null, traveller: null } as unknown as StoryJob,
       nextBend: new Float32Array(BEND_KNOTS * 4),
+      /** How the planet takes the field's cells, and where the swell is gathered, for the planet painted next (FieldPicture's take and gather). */
+      nextTake: new Float32Array(5),
+      nextGather: new Float32Array(8),
     }
+
+    // The reassembly's particles, worked out off the page's thread where they can be.
+    const assembler = still ? null : new Assembler()
 
     // The painter, on its own thread where it can be: each job it paints back draws the next frame.
     const painter = new HeroPaintClient(() => {
@@ -472,13 +494,12 @@ export function PixelHero() {
 
     /**
      * The morph's geometry for this screen: the swell's two lines at each column of the bend, as the
-     * field draws them over the viewport; the disc its red edge traces, on the globe's canvas; and
-     * the cover with its air.
+     * field draws them over the viewport; and the cover with its air. The disc the swell's red edge
+     * traces is placeStart's.
      */
     const measureMorph = () => {
       const layout = run.globe
       if (!layout) return
-      const width = run.fieldWidth || window.innerWidth
       const height = run.fieldHeight || window.innerHeight
       const span = tall.matches ? HOME_TALL.span : undefined
       for (let k = 0; k < BEND_KNOTS; k++) {
@@ -486,11 +507,44 @@ export function PixelHero() {
         run.swellAt[k]!.red = lines.red * height
         run.swellAt[k]!.crest = lines.crest * height
       }
-      const at = run.globeAt
-      run.start = discThrough(layout.width, layout.height, (x) => swellLines((x + at.x) / width, span).red * height - at.y)
       run.cover = limbOf(layout.width, layout.height)
       run.coverAir = airAt(run.cover.r, layout.width, layout.height)
+      run.startAt.x = Number.NaN
       run.morphKey.reset()
+      run.assembly = null
+      run.asked = false
+    }
+
+    /**
+     * The planet's cells for the reassembly (transition f), worked out ahead from a painting of the
+     * cover, `painted`, on the globe's canvas at (`atX`, `atY`) on the viewport. Nothing is done if
+     * they have been for this screen and cover.
+     */
+    const prepareAssembly = (painted: LightImage, atX: number, atY: number) => {
+      const field = run.field
+      if (!assembler || !field || !(painted.width > 0)) return
+      const screen = { width: run.fieldWidth || window.innerWidth, height: run.fieldHeight || window.innerHeight, dpr: field.dpr, grainPx: field.grainPx }
+      const cover = { cx: run.cover.cx + atX, cy: run.cover.cy + atY, r: run.cover.r, reach: run.coverAir * 4 }
+      if (assembler.has(screen, cover)) return
+      assembler.prepare(screen, { ...cover, picture: { ...painted, x: painted.x + atX, y: painted.y + atY } })
+    }
+
+    /**
+     * The disc the swell's red edge traces, on the globe's canvas where it is now. Worked out again
+     * whenever the canvas has moved since: the page can be measured while the held screen is
+     * scrolled away (a resize, the fonts, the copy's height), and a disc kept from there would start
+     * the morph from a planet far off the screen, its edge and its picture's bounds cutting across it.
+     */
+    const placeStart = () => {
+      const layout = run.globe
+      const at = run.globeAt
+      if (!layout || (run.startAt.x === at.x && run.startAt.y === at.y)) return
+      run.startAt.x = at.x
+      run.startAt.y = at.y
+      const width = run.fieldWidth || window.innerWidth
+      const height = run.fieldHeight || window.innerHeight
+      const span = tall.matches ? HOME_TALL.span : undefined
+      run.start = discThrough(layout.width, layout.height, (x) => swellLines((x + at.x) / width, span).red * height - at.y)
     }
 
     /** The globe's screen: where it rests, its pictures of light, the chips' sizes, the seam. */
@@ -530,7 +584,6 @@ export function PixelHero() {
       seamPrint.resize(width, run.seamDepth, run.dpr, under.left, under.top)
       run.globeKey.reset()
       run.seamKey.reset()
-      run.handKey.reset()
       run.globeBare = false
       // The pictures of light, made again only when the screen or its cells have changed size.
       const made = run.made
@@ -540,51 +593,47 @@ export function PixelHero() {
         made.grain = grain
         run.sky = skyImage(width, height, grain)
         run.seamLight = seamImage(width, height, grain)
-        run.handLayers = still ? null : handLightLayers(width, height, grain)
-        run.handCells = new Int32Array(run.handLayers?.cells.data.length ?? 0)
+        run.cityImage = null
         painter.setSize({ width, height, grain })
       }
       run.planet ??= roomFor(GLOBE_SAMPLES, grain)
       run.route ??= roomFor(ROUTE_SAMPLES, grain)
-      if (!still) run.handLayout = handLayout(width, height, top, run.dpr)
       measureMorph()
+      measureCity()
     }
 
     /**
-     * The hand's picture read into light once, a while before it's needed, off the page's own
-     * thread where it can be. Never under reduced motion.
+     * The city's screen: the globe's while the screen is held, and a screen of its own after the
+     * globe's held still. Where it settles (pixelCity's cityFrame) is worked out here, between the
+     * copy over it and the foot of the screen, with room under the nearest campus for its chip.
      */
-    const loadArt = () => {
-      if (still || run.handAsked || !life.alive) return
-      run.handAsked = true
-      const ready = (light: HandLight) => {
-        if (!life.alive) return
-        run.hand = light
-        run.handKey.reset()
-        run.globeKey.reset()
-        kick()
-      }
-      // Without the hand the globe still comes down into the night, its light round it.
-      readArt(handArt)
-        .then((art) =>
-          new Promise<HandLight>((resolve, reject) => {
-            if (!life.alive) return reject(new Error('gone'))
-            try {
-              life.worker = new Worker(new URL('../lib/handLight.worker.ts', import.meta.url), { type: 'module' })
-              life.worker.onmessage = (event: MessageEvent<HandLight>) => resolve(event.data)
-              life.worker.onerror = () => reject(new Error('worker'))
-              life.worker.postMessage({ art, moves: true })
-            } catch (error) {
-              reject(error)
-            }
-          }).catch(() => (life.alive ? prepareHandLight(art, true) : Promise.reject(new Error('gone')))),
-        )
-        .then(ready)
-        .catch(() => undefined)
-        .finally(() => {
-          life.worker?.terminate()
-          life.worker = null
-        })
+    const measureCity = () => {
+      const width = cityBox.clientWidth
+      const height = cityBox.clientHeight
+      if (!width || !height) return
+      const box = cityBox.getBoundingClientRect()
+      const scale = box.width / width || 1
+      cityCanvas.width = Math.round(width * run.dpr)
+      cityCanvas.height = Math.round(height * run.dpr)
+      cityPrint.resize(width, height, run.dpr, box.left, box.top)
+      run.city.at.x = box.left
+      run.city.at.y = box.top
+      run.city.width = width
+      run.city.height = height
+      // Under the copy, with room for the horizon's glow; over the foot, with room for a chip.
+      const copyFoot = (cityCopy.getBoundingClientRect().bottom - box.top) / scale
+      const foot = Math.max(56, height * 0.1)
+      run.city.frame = cityFrame(width, Math.min(height * 0.45, copyFoot + 28), height - foot)
+      const frame = run.city.frame
+      const light = run.cityLight
+      light.width = width
+      light.height = height
+      light.grain = run.grain
+      light.windows = windowsFor(frame.k / (1 - frame.near * Math.cos(frame.lean)), frame.lean, run.grain)
+      light.fade = Math.max(24, height * 0.07)
+      run.cityChipSizes = cityChips.map((chip) => ({ w: chip.offsetWidth, h: chip.offsetHeight }))
+      run.cityKey.reset()
+      run.cityLife.reset()
     }
 
     const measure = () => {
@@ -595,7 +644,7 @@ export function PixelHero() {
       measureGlobe()
     }
 
-    /** How far down the hold the page is, 0 to 1, the morph, the story and the hand together. */
+    /** How far down the hold the page is, 0 to 1, the morph, the story and the city together. */
     const progressNow = () => {
       if (still) return 1
       const outer = track.getBoundingClientRect()
@@ -703,8 +752,10 @@ export function PixelHero() {
       const away = painter.offThread
       const ready = away ? painter.ready : globeReady()
       const beat = Math.floor(run.beat / run.globeStep) * run.globeStep
+      // Which way it goes (lib/transitionChoice), read every frame so a change shows at once.
+      const kind = transitionNow()
       const key = run.morphKey.begin().add(t).add(beat).add(layout.width).add(layout.height).add(run.fieldWidth).add(run.fieldHeight).add(ready ? 1 : 0)
-      if (!key.changed() && !run.owed && (run.pictureOn || !run.fieldTakes)) return
+      if (!key.add(kind.charCodeAt(0)).changed() && !run.owed && (run.pictureOn || !run.fieldTakes)) return
       // One job out at a time: a frame that changes while it is out is painted when it comes back.
       if (away && !painter.idle) {
         run.owed = true
@@ -713,7 +764,8 @@ export function PixelHero() {
       run.owed = false
       const began = performance.now()
       const { width, height } = layout
-      const pose = morphPose(layout, t, run.start, run.morph)
+      placeStart()
+      const pose = morphPose(layout, t, run.start, run.morph, kind)
       const seconds = beat / DRIFT_FPS
       // The cover's view the whole way, its idle sway kept to the size it is on the cover's disc, so
       // the face drifts no faster on screen on the bigger one it settles from.
@@ -729,7 +781,10 @@ export function PixelHero() {
       light.grain = run.grain
       light.bar = barOnGlobe()
       light.route = null
-      light.air = run.coverAir
+      // The gather's planet is the square's size first, with its own air and light, which swell
+      // into the cover's as the story's draw back the other way. The others keep the cover's air
+      // the whole way.
+      light.air = kind === 'a' ? undefined : run.coverAir
       for (const spark of light.sparks) spark.shown = 0
 
       // The bend: at each column across the viewport, the swell's lines and the planet's, which the
@@ -744,15 +799,80 @@ export function PixelHero() {
         run.planetAt[k]!.red = lines.red + atY
         run.planetAt[k]!.crest = lines.crest + atY
       }
-      bendInto(run.nextBend, run.swellAt, run.planetAt, pose.bend, fieldHeight)
       const mix = pose.mix
+      // How the planet takes the cells: by the mix (the blend), or at a hard edge of one of the
+      // field's TAKE ways, laid on the viewport.
+      const take = run.nextTake
+      take.fill(0)
+      if (kind === 'd') {
+        // The blind's foot, from under the screen up along the planet's crest and over its top.
+        curtainInto(run.nextBend, run.swellAt, run.planetAt, pose.bend, mix, fieldHeight, EDGE_FRINGE)
+        take[0] = TAKE.curtain
+        take[1] = EDGE_FRINGE
+      } else bendInto(run.nextBend, run.swellAt, run.planetAt, pose.bend, fieldHeight)
+      if (kind === 'b') {
+        // The line starts over the planet's haze, so its air comes in whole with its edge.
+        take[0] = TAKE.front
+        take[1] = run.coverAir * 2
+        take[2] = EDGE_FRINGE
+      } else if (kind === 'c') {
+        // Out of Boston where the cover has it, to past the screen's farthest corner.
+        const p = project(toVec(stops[0]!.at), viewOf([lon + dl * keep, lat + dp * keep]))
+        const x = pose.disc.cx + p.x * pose.disc.r + atX
+        const y = pose.disc.cy - p.y * pose.disc.r + atY
+        const far = Math.max(Math.hypot(x, y), Math.hypot(fieldWidth - x, y), Math.hypot(x, fieldHeight - y), Math.hypot(fieldWidth - x, fieldHeight - y))
+        take[0] = TAKE.iris
+        take[1] = x
+        take[2] = y
+        take[3] = mix * (far + EDGE_FRINGE)
+        take[4] = EDGE_FRINGE
+      } else if (kind === 'a' && pose.tile) {
+        const tile = pose.tile
+        // The square gives way round the planet's middle as it starts to swell, so the two stay one.
+        take[0] = TAKE.tile
+        take[1] = pose.disc.cx + atX
+        take[2] = pose.disc.cy + atY
+        take[3] = Math.max(tile.half, pose.disc.r)
+        take[4] = EDGE_FRINGE
+        gatherInto(run.nextGather, pose.gather ?? 0, { cx: tile.cx + atX, cy: tile.cy + atY, half: tile.half }, fieldWidth, fieldHeight)
+      } else if (kind === 'f' && run.assembly) {
+        // The planet's own cells come on as what travels into each lands; the rest is the ground.
+        take[0] = TAKE.assemble
+        take[1] = run.assembly.cx
+        take[2] = run.assembly.cy
+        take[3] = mix
+        take[4] = run.assembly.outer
+      }
+      // Reassembling, the field's cells are read as they are on the screen at the first frame, and
+      // the swell stands as it is until they have been.
+      const reading = kind === 'f' && !run.assembly
+      if (reading && !run.asked && assembler) {
+        run.asked = true
+        run.picture.read = (pixels, geometry) => {
+          if (!life.alive || !run.asked) return
+          assembler.match(pixels, geometry.pixelWidth, geometry.pixelHeight, (assembly) => {
+            if (!life.alive || !run.asked) return
+            // None (the planet's cells weren't ready): asked again with the next frame.
+            if (assembly) run.assembly = assembly
+            else run.asked = false
+            run.morphKey.reset()
+            kick()
+          })
+        }
+      }
+      const disc = pose.disc
       const gen = run.gen
 
       /** The planet as painted (null before the maps are made) handed to the field with its bend, or printed here. */
       const finish = (painted: LightImage | null, ms: number) => {
         const picture = run.picture
+        // The planet's cells worked out for the particles, if they haven't been for this screen.
+        if (kind === 'f' && painted) prepareAssembly(painted, atX, atY)
         picture.bend!.set(run.nextBend)
-        picture.mix = painted ? mix : 0
+        picture.take!.set(run.nextTake)
+        if (kind === 'a') run.gathered.set(run.nextGather)
+        picture.gather = kind === 'a' ? run.gathered : null
+        picture.mix = painted && !reading ? mix : 0
         // The planet's light, laid on the viewport where the globe's canvas is.
         const image = picture.image
         if (painted) image.data = painted.data
@@ -765,13 +885,24 @@ export function PixelHero() {
         showPicture(true)
         run.showing = 'morph'
         if (run.fieldTakes) bare()
-        else if (painted) {
-          // No field to take it: the planet printed over the swell, a share of its cells.
-          for (let k = 3, n = painted.width * painted.height * 4; k < n; k += 4) painted.data[k] = painted.data[k]! * mix
+        if (run.fieldTakes && kind === 'f' && run.assembly && painted) {
+          // The swell's cells on their way, each a whole cell in its own ink.
+          const count = assemblyCells(run.assembly, t)
+          run.globeBare = false
+          run.globeKey.reset()
+          globePrint.begin({ time: seconds })
+          if (count > 0) globePrint.cells(run.assembly.list, count)
+          globePrint.end(ink)
+        } else if (!run.fieldTakes && painted) {
+          // No field to take it: the planet printed over the swell as far down as its front has
+          // come, and the front itself an even dither of its cells.
+          if (run.front.data.length < painted.data.length) run.front.data = new Float32Array(painted.data.length)
+          frontCover(painted, mix, disc, height, run.front)
           run.globeBare = false
           run.globeKey.reset()
           globePrint.begin({ time: seconds })
           globePrint.print(painted)
+          if (mix < 1) globePrint.print(run.front, { seed: ORDERED_CLEAR })
           globePrint.end(ink)
         }
         applyReveal()
@@ -822,26 +953,161 @@ export function PixelHero() {
       showStory()
     }
 
+    /** Puts each campus's chip where chipPlaces has it, or hides it; only what has changed is written. */
+    const showCityChips = (places: readonly ChipPlace[] | null) => {
+      for (let i = 0; i < cityChips.length; i++) {
+        const chip = cityChips[i]!
+        const place = places?.[i]
+        const on = place?.on ? 1 : 0
+        if (run.cityChipShown[i] !== on) {
+          run.cityChipShown[i] = on
+          chip.style.opacity = String(on)
+        }
+        if (!on || !place) continue
+        const x = Math.round(place.x)
+        const y = Math.round(place.y)
+        const was = run.cityChipAt[i]!
+        if (was.x !== x || was.y !== y) {
+          was.x = x
+          was.y = y
+          chip.style.transform = `translate3d(${x}px, ${y}px, 0)`
+        }
+      }
+    }
+
+    /** The city's copy, a line at a time. */
+    const setCityCopy = (copy: number) => {
+      const lines = still ? CITY_LINES : Math.round(copy * CITY_LINES)
+      setVar(cityBox, '--city-copy', lines, run.cityVars)
+      run.city.copy = lines / CITY_LINES
+    }
+
+    /** The city's canvas emptied and its chips put away. */
+    const cityBare = () => {
+      if (run.city.bare) return
+      run.city.bare = true
+      cityInk.clearRect(0, 0, cityCanvas.width, cityCanvas.height)
+      showCityChips(null)
+      if (run.cityShown?.painted) painter.recycle(run.cityShown.painted)
+      run.cityShown = null
+      run.cityKey.reset()
+      run.cityLife.reset()
+    }
+
     /**
-     * The story at `progress`, and the hand `hand` through its own scroll after it, printed if
+     * The city printed on its canvas: its light as painted for `pose`, its cells as they are this
+     * beat, and the campuses' pins over them with their chips beside them. Done again each time
+     * its lights move on, from what was painted, without painting it again.
+     */
+    const printCity = (pose: CityPose, force = false) => {
+      const shown = run.cityShown
+      const geometry = cityPrint.geometry
+      if (!shown || !geometry || !run.city.frame) return
+      const beat = still ? 0 : Math.floor((run.beat * CITY_FPS) / DRIFT_FPS)
+      if (!run.cityLife.begin().add(beat).add(shown.lights).add(geometry.originX).add(geometry.originY).changed() && !force) return
+      const { width, height } = run.city
+      const grain = run.grain
+      const seconds = beat / CITY_FPS
+      // The cells: the windows, the lamps, the towers' lights.
+      if (run.cityCells.length < shown.marks.count * 3) run.cityCells = new Int32Array(Math.ceil((shown.marks.count * 3) / 3072) * 3072)
+      const cells = cityCellsOn(shown.marks, { lights: shown.lights, seconds }, geometry.originX, geometry.originY, grain, run.cityCells)
+      // The campuses' pins, each on its landmark, and each one's chip beside it once its pin is half in.
+      const seen = placesSeen(pose.camera, CITY_PLACES, run.citySeen, HEIGHT)
+      const marks = run.cityMarksLight
+      marks.width = width
+      marks.height = height
+      marks.grain = grain
+      marks.originX = -geometry.originX
+      marks.originY = -geometry.originY
+      marks.cell = run.globe?.cell ?? GLOBE_CELL
+      for (let i = 0; i < marks.pins.length; i++) {
+        const pin = marks.pins[i]!
+        pin.x = seen[i]!.x
+        pin.y = seen[i]!.y
+        pin.seen = seen[i]!.seen
+        pin.shown = pose.shown[i] ?? 0
+        run.cityChipIn[i] = pin.shown >= 0.5 ? 1 : 0
+      }
+      const chipsAt = run.cityChipsAt
+      chipsAt.width = width
+      chipsAt.height = height
+      chipsAt.disc = pose.camera
+      chipsAt.cell = marks.cell
+      chipsAt.grain = grain
+      chipsAt.pins = seen
+      chipsAt.shown = run.cityChipIn
+      chipsAt.sizes = run.cityChipSizes
+      chipsAt.traveller = null
+      chipsAt.only = null
+      chipsAt.top = (cityCopy.getBoundingClientRect().bottom - run.city.at.y) + 8
+      chipsAt.bottom = height - 8
+      const places = chipPlaces(chipsAt, run.cityChipPlaces)
+      const leaders = run.cityLeaders
+      leaders.length = 0
+      for (let i = 0; i < places.length; i++) if (places[i]!.on && places[i]!.leader) leaders.push(places[i]!)
+      marks.leaders = leaders
+      run.cityPins ??= roomFor(ROUTE_SAMPLES / 4, grain)
+      paintRoute(run.cityPins, marks)
+      cityPrint.begin({ time: seconds })
+      cityPrint.print(shown.light)
+      if (cells > 0) cityPrint.cells(run.cityCells, cells)
+      if (run.cityPins.width > 0) cityPrint.print(run.cityPins)
+      cityPrint.end(cityInk)
+      run.city.bare = false
+      showCityChips(places)
+    }
+
+    /** Keeps what was painted for the city, letting go of what was kept before it. */
+    const keepCity = (light: LightImage | null, marks: CityMarks | null, pose: CityPose, painted: HeroPainted | null) => {
+      const was = run.cityShown?.painted ?? null
+      if (was && was !== painted) painter.recycle(was)
+      if (!light || !marks || light.width <= 0) {
+        if (painted) painter.recycle(painted)
+        run.cityShown = null
+        cityBare()
+        return
+      }
+      run.cityShown = { light, marks, lights: pose.lights, painted }
+      run.cityPose = pose
+      printCity(pose, true)
+    }
+
+    /**
+     * The story at `progress`, and the city `city` through its own scroll after it, printed if
      * anything in them moved since the last frame.
      */
-    const drawGlobe = (progress: number, hand: number) => {
+    const drawGlobe = (progress: number, city: number) => {
       const layout = run.globe
       const { sky, planet, route } = run
       if (!layout || !sky || !planet || !route) return null
       const told = storyPose(layout, progress, stops)
-      // Into the hand: the copy, the pins and the arcs go, and the globe comes down into the palm.
-      const h = hand > 0 && run.handLayout ? handPose(layout.height, layout.rest, run.handLayout.palm, hand) : null
-      // Before the hand comes up, painted off the page's thread where it can be; the hand's stretch
-      // is painted here.
-      const away = h === null && !still && painter.offThread
+      const frame = run.city.frame
+      // What moves with time moves on a beat at a time where drawing all this is cheap, every
+      // second or third where it isn't, so the page keeps up.
+      let beat = Math.floor(run.beat / run.globeStep) * run.globeStep
+      // Into the city: the copy, the pins and the arcs go, the globe turns back to Boston, with
+      // what is left of its sway, and comes down on it.
+      let pose: CityPose | null = null
+      if (city > 0 && frame) {
+        const [lon, lat] = storyLook(stops, progress, 0, told.lean)
+        const [dl, dp] = still ? [0, 0] : sway(beat / DRIFT_FPS)
+        pose = cityPose(layout.rest, [lon + dl, lat + dp], frame, city)
+      }
+      const width = layout.width
+      const height = layout.height
+      // Once the city's ground fills the screen the globe under it isn't painted, and nothing of
+      // it moves with time: the city's own life is printed on its own beat (printCity).
+      // Once the ground has begun to bend into its dome the Earth is behind it for good.
+      const covered = pose !== null && pose.mix >= 1 && (pose.camera.near > 0 || cityCovers(pose.camera, width, height))
+      if (covered) beat = 0
+      run.cityCovered = covered
+      const away = !still && painter.offThread
       const ready = away ? painter.ready : globeReady()
       const kept = run.story
       kept.told = told
-      kept.keep = h ? h.keep : 1
+      kept.keep = pose ? pose.keep : 1
       kept.copy = told.copy * kept.keep
-      const disc = h ? h.disc : told.disc
+      const disc = pose ? pose.camera.earth : told.disc
       kept.disc.cx = disc.cx
       kept.disc.cy = disc.cy
       kept.disc.r = disc.r
@@ -850,12 +1116,13 @@ export function PixelHero() {
       setVar(sticky, '--copy', lines, run.vars)
       run.copy = lines / COPY_LINES
       story.toggleAttribute('data-up', lines >= COPY_LINES)
+      setCityCopy(pose?.copy ?? 0)
       if (!run.visible) return kept
-      // What moves with time moves on a beat at a time where drawing all this is cheap, every
-      // second or third where it isn't, so the page keeps up.
-      const beat = Math.floor(run.beat / run.globeStep) * run.globeStep
-      const key = run.globeKey.begin().add(progress).add(hand).add(beat).add(layout.width).add(layout.height)
-      if (!key.add(run.hand ? 1 : 0).add(ready ? 1 : 0).changed() && !run.owed) return kept
+      const key = run.globeKey.begin().add(progress).add(city).add(beat).add(width).add(height)
+      if (!key.add(ready ? 1 : 0).changed() && !run.owed) {
+        if (run.cityShown && run.cityPose) printCity(run.cityPose)
+        return kept
+      }
       // One job out at a time: a frame that changes while it is out is painted when it comes back.
       if (away && !painter.idle) {
         run.owed = true
@@ -866,20 +1133,19 @@ export function PixelHero() {
       const geometry = globePrint.geometry
       if (!geometry) return kept
       const began = performance.now()
-      const { width, height } = layout
       const grain = run.grain
       const seconds = still ? 0 : beat / DRIFT_FPS
-      const [lon, lat] = storyLook(stops, progress, h?.turn ?? 0, told.lean)
+      const [lon, lat] = storyLook(stops, progress, 0, told.lean)
       const [dl, dp] = still ? [0, 0] : sway(seconds)
-      const view = viewOf([lon + dl, lat + dp])
+      const view = pose ? pose.camera.view : viewOf([lon + dl, lat + dp])
       const marked = marksOf(told, stops, view)
       const barBox = barOnGlobe()
 
       // The night the globe hangs in: its band of weather, over the field's own drained ground,
-      // coming up as the globe draws back and draining away as the hand comes. Held still there is
-      // no field, and it prints the ground too.
+      // coming up as the globe draws back and draining away as it comes down on the city. Held
+      // still there is no field, and it prints the ground too.
       const shown = still ? 1 : clamp01((progress - BEATS.zoom[0]) / (BEATS.zoom[1] - BEATS.zoom[0]))
-      const drain = h?.drain ?? 0
+      const drain = pose?.drain ?? 0
       let skyOn = still || (shown > 0 && drain < 1)
       if (skyOn) {
         const light = run.skyLight
@@ -898,8 +1164,7 @@ export function PixelHero() {
         skyOn = away || paintSky(sky, light)
       }
 
-      // The planet, painted before the hand, whose light round it is read from it. Until its maps
-      // are made it paints nothing.
+      // The planet. Until its maps are made it paints nothing; under the city it isn't painted.
       const light = run.globeLight
       light.disc = kept.disc
       light.view = view
@@ -911,30 +1176,12 @@ export function PixelHero() {
       light.route = marked.flown
       light.trail = kept.keep
       for (let i = 0; i < light.sparks.length; i++) light.sparks[i]!.shown = (told.shown[i] ?? 0) * kept.keep
-      const painted = !away && paintGlobe(planet, light)
+      light.towns = pose?.towns ?? 1
+      light.orbit = pose ? Math.max(orbitOf(kept.disc.r, width, height), pose.dusk) : undefined
+      const painted = !away && !covered && paintGlobe(planet, light)
 
-      // The hand's air goes under the globe; the hand and its marks over it.
-      const layers = run.handLayers
-      const handOn = h !== null && layers !== null && run.handLayout !== null
-      if (handOn) {
-        // Alive, it moves with time as well as with the scroll: every beat where painting it is
-        // cheap, every second or third where it isn't. Its marks are kept on the canvas, so a
-        // canvas that moves (the page letting go) only prints them again.
-        const moving = h.live > 0 ? (Math.floor(beat / run.handStep) * run.handStep) / DRIFT_FPS : 0
-        if (run.handKey.begin().add(hand).add(moving).add(width).add(height).add(painted ? 1 : 0).changed()) {
-          const started = performance.now()
-          const scene = run.handScene
-          scene.layout = run.handLayout!
-          scene.grain = grain
-          scene.globe = painted ? planet : null
-          paintHandLight(layers, run.hand, scene, h, moving)
-          run.handCost = run.handCost * 0.9 + (performance.now() - started) * 0.1
-          run.handStep = run.handCost < 8 ? 1 : run.handCost < 16 ? 2 : 3
-        }
-      }
-
-      // The arcs and the pins over them, the traveller's ring, and the chips' leaders; under the
-      // hand they go out a cell at a time. The traveller, a square of the first screen's light,
+      // The arcs and the pins over them, the traveller's ring, and the chips' leaders; as the city
+      // comes they go out a cell at a time. The traveller, a square of the first screen's light,
       // flies each arc in turn over its point, inside its ring.
       const at = marked.traveller
       const travelled = told.traveller.shown * kept.keep
@@ -988,13 +1235,24 @@ export function PixelHero() {
       leaders.length = 0
       for (let i = 0; i < places.length; i++) if (places[i]!.on && places[i]!.leader) leaders.push(places[i]!)
       marks.leaders = leaders
+
+      // The city, over the globe and mixed into its light.
+      const cityLight = run.cityLight
+      const cityOn = pose !== null && pose.mix > 0
+      if (pose && cityOn) {
+        cityLight.camera = pose.camera
+        cityLight.mix = pose.mix
+        cityLight.grain = grain
+      } else cityBare()
+
       if (away) {
         // Painted on the painter's thread, and printed when it comes back.
         const job = run.storyJob
         job.sky = skyOn ? run.skyLight : null
-        job.globe = light
+        job.globe = covered ? null : light
         job.marks = marks
         job.traveller = travelling ? { state, grain, shown: travelled } : null
+        job.city = cityOn ? cityLight : null
         const gen = run.gen
         painter.paint(job, (back) => {
           if (gen !== run.gen || !life.alive || !globePrint.geometry) {
@@ -1003,7 +1261,11 @@ export function PixelHero() {
           }
           const shown = performance.now()
           printStory(back, seconds, places)
-          painter.recycle(back)
+          if (pose && back.city && back.cityMarks) keepCity(back.city, back.cityMarks, pose, back)
+          else {
+            painter.recycle(back)
+            if (pose) keepCity(null, null, pose, null)
+          }
           run.globeCost = run.globeCost * 0.9 + (back.ms + performance.now() - shown) * 0.1
           run.globeStep = run.globeCost < GLOBE_BUDGET[0] ? 1 : run.globeCost < GLOBE_BUDGET[1] ? 2 : 3
         })
@@ -1021,23 +1283,57 @@ export function PixelHero() {
       // All of it printed as one frame, bottom up.
       globePrint.begin({ time: seconds })
       if (skyOn) globePrint.print(sky)
-      if (handOn) globePrint.print(rowsInto(run.airRows, layers.air, litRows(layers, 'air', run.rows)))
       if (painted) globePrint.print(planet)
       if (route.width > 0) globePrint.print(route)
       if (travelling) globePrint.print(traveller)
-      if (handOn) {
-        // The hand, its tone along the cool ramp as the globe's face is, every cell of it inked.
-        globePrint.print(rowsInto(run.handRows, layers.hand, litRows(layers, 'hand', run.rows)))
-        const count = handCellsOn(layers, geometry.originX, geometry.originY, grain, run.handCells)
-        if (count > 0) globePrint.cells(run.handCells, count)
-      }
       globePrint.end(ink)
       showChips(places)
       showStory()
+      if (pose && cityOn) {
+        run.cityImage ??= cityImage(width, height, grain)
+        cityLight.globe = painted ? planet : null
+        const drawn = paintCity(run.cityImage, run.cityMarks, cityLight, cityModel())
+        cityLight.globe = null
+        keepCity(drawn ? run.cityImage : null, drawn ? run.cityMarks : null, pose, null)
+      }
       // The whole of it, painted and printed, sets how often what moves with time moves on.
       run.globeCost = run.globeCost * 0.9 + (performance.now() - began) * 0.1
       run.globeStep = run.globeCost < GLOBE_BUDGET[0] ? 1 : run.globeCost < GLOBE_BUDGET[1] ? 2 : 3
       return kept
+    }
+
+    /**
+     * Held still, the city has a screen of its own after the globe's: painted once, settled, its
+     * windows on and its campuses in, and printed again only when it moves on the screen.
+     */
+    const drawCityStill = () => {
+      const frame = run.city.frame
+      const layout = run.globe
+      if (!frame || !layout || !cityPrint.geometry) return
+      const pose = cityPose(layout.rest, [0, 0], frame, 1)
+      if (!run.cityKey.begin().add(run.city.width).add(run.city.height).add(run.grain).changed()) {
+        if (run.cityShown) printCity(pose)
+        return
+      }
+      const light = run.cityLight
+      light.camera = pose.camera
+      light.mix = 1
+      light.grain = run.grain
+      if (painter.offThread && painter.ready) {
+        if (!painter.idle) {
+          run.cityKey.reset()
+          return
+        }
+        const job = { kind: 'story', sky: null, globe: null, marks: { width: 0, height: 0, cell: GLOBE_CELL }, traveller: null, city: light } as StoryJob
+        painter.paint(job, (back) => {
+          if (!life.alive) return painter.recycle(back)
+          keepCity(back.city, back.cityMarks, pose, back)
+        })
+        return
+      }
+      run.cityImage ??= cityImage(run.city.width, run.city.height, run.grain)
+      const drawn = paintCity(run.cityImage, run.cityMarks, light, cityModel())
+      keepCity(drawn ? run.cityImage : null, drawn ? run.cityMarks : null, pose, null)
     }
 
     /** The seam under the screen, printed again when it has moved or its edge has drifted. */
@@ -1093,6 +1389,7 @@ export function PixelHero() {
         if (away) {
           painter.paint({ kind: 'morph', globe: light }, (painted) => {
             run.warmed = 2
+            if (life.alive && painted.planet) prepareAssembly(painted.planet, run.globeAt.x, run.globeAt.y)
             if (life.alive && painted.planet && run.globeBare && globePrint.geometry && progressNow() <= 0) {
               globePrint.begin({ time: 0 })
               globePrint.print(painted.planet)
@@ -1107,6 +1404,7 @@ export function PixelHero() {
         }
         paintGlobe(planet, light)
         light.air = undefined
+        prepareAssembly(planet, run.globeAt.x, run.globeAt.y)
       } else {
         globePrint.begin({ time: 0 })
         globePrint.print(planet)
@@ -1128,15 +1426,17 @@ export function PixelHero() {
       // Read the page first: where the hold is, and where each canvas is on the screen.
       const whole = progressNow()
       if (follow(globePrint, globe, run.globe.width, run.globe.height, run.globeAt)) {
-        run.globeKey.reset()
+        // Under the city the globe's canvas holds nothing that needs painting again for a move.
+        if (!run.cityCovered) run.globeKey.reset()
         run.morphKey.reset()
       }
+      // The city's canvas moving (the page letting go) prints its cells again on the lattice.
+      const cityMoved = follow(cityPrint, cityCanvas, run.city.width, run.city.height, run.city.at)
       const seamMoved = run.seamVisible && follow(seamPrint, seam, run.globe.width, run.seamDepth)
-      // The morph, the story after it, and the hand after that, each 0 to 1 through its own scroll.
+      // The morph, the story after it, and the city after that, each 0 to 1 through its own scroll.
       const t = still ? 1 : clamp01(whole / MORPH_SHARE)
       const later = still ? 1 : clamp01((whole - MORPH_SHARE) / STORY_SHARE)
-      const hand = still ? 0 : clamp01((whole - MORPH_SHARE - STORY_SHARE) / HAND_SHARE)
-      if (later >= ART_LOAD) loadArt()
+      const city = still ? 0 : clamp01((whole - MORPH_SHARE - STORY_SHARE) / CITY_SHARE)
       // The globe wanted before the page was idle long enough to make its maps: a few ms a frame
       // toward them.
       if (t > 0 && !globeReady() && !painter.offThread) prepareGlobe(PREPARE_MS)
@@ -1147,15 +1447,26 @@ export function PixelHero() {
       const morphing = !still && run.visible && t > 0 && t < 1
       // The field lets the morph's picture go once the story is printed over it (drawGlobe), so the
       // two hand over in one frame however long the printing takes to come back.
+      // The city's night and its towns' fading are its own: the morph's planet has neither.
+      if (city <= 0) {
+        run.globeLight.orbit = undefined
+        run.globeLight.towns = undefined
+      }
       if (morphing) drawMorph(t)
       else {
         if (!run.visible || still || t <= 0) showPicture(false)
         if (t <= 0 && !still) {
+          // Back at the first screen: its cells are read afresh next time, as they are then.
+          run.assembly = null
+          run.asked = false
+          run.picture.read = null
           if (run.showing !== 'bare') drop()
           run.showing = 'bare'
           bare()
-        } else drawGlobe(later, hand)
+        } else drawGlobe(later, city)
       }
+      if (still && run.visible) drawCityStill()
+      if (cityMoved && run.cityShown && run.cityPose) printCity(run.cityPose, true)
       applyReveal()
       // The line at the foot types in with the field and goes a letter at a time as the morph begins.
       setVar(caption, '--in', Math.round(open.typed * captionLetters), run.captionVars)
@@ -1228,6 +1539,11 @@ export function PixelHero() {
       if (run.visible || run.seamVisible) kick()
     }
     document.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    // Another transition picked: the morph is drawn again its way at once.
+    const stopTransition = onTransition(() => {
+      run.morphKey.reset()
+      kick()
+    })
     // Tabbing into the copy before it has come up: take the page to where it's whole.
     const onFocus = () => {
       if (still || run.copy >= 1) return
@@ -1246,17 +1562,18 @@ export function PixelHero() {
       stopGlobe()
       stopWarm()
       stopField?.()
-      life.worker?.terminate()
-      life.worker = null
       sizes.disconnect()
       sight.disconnect()
       tall.removeEventListener('change', onTall)
       root.removeAttribute('data-bar-printed')
       document.removeEventListener('scroll', onScroll, { capture: true })
+      stopTransition()
       story.removeEventListener('focusin', onFocus)
       painter.destroy()
+      assembler?.destroy()
       globePrint.destroy()
       seamPrint.destroy()
+      cityPrint.destroy()
       setFieldPicture?.(null)
       setFieldReveal?.(null)
     }
@@ -1266,7 +1583,7 @@ export function PixelHero() {
     <section
       className={styles.stage}
       data-still={still || undefined}
-      style={{ '--hold': MORPH_SCREENS, '--story': STORY_SCREENS, '--hand': HAND_SCREENS } as CSSProperties}
+      style={{ '--hold': MORPH_SCREENS, '--story': STORY_SCREENS, '--city': CITY_SCREENS } as CSSProperties}
     >
       <div className={styles.track}>
         <div ref={stickyRef} className={styles.sticky}>
@@ -1298,9 +1615,25 @@ export function PixelHero() {
               </Link>
             </div>
           </div>
+          {/* The city at the end: its canvas over the globe's, the campuses' chips, and its copy in the sky over it. */}
+          <div ref={cityRef} className={styles.city}>
+            <canvas ref={cityCanvasRef} className={styles.globe} aria-hidden="true" />
+            <ul ref={cityChipsRef} className={styles.chips} aria-hidden="true">
+              {CITY_PLACES.map((place) => (
+                <li key={place.name} className={`${styles.chip} ${styles.cityChip}`}>
+                  {place.name}
+                </li>
+              ))}
+            </ul>
+            <div ref={cityCopyRef} className={styles.cityCopy}>
+              <h2 className={styles.cityTitle}>{CITY_COPY.title}</h2>
+              <p className={styles.cityBody}>{CITY_COPY.body}</p>
+            </div>
+          </div>
         </div>
       </div>
       <canvas ref={seamRef} className={styles.seam} aria-hidden="true" />
+      {!still && <TransitionPicker />}
     </section>
   )
 }

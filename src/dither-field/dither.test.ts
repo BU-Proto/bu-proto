@@ -6,11 +6,13 @@ import {
   BAYER8,
   BLUE_STEPS,
   blueShare,
+  BLUE_SPREAD,
   blueStep,
   cellInk,
   DITHER_GLSL,
   INK_HEX,
   INK_NAMES,
+  inkBetween,
   inkFor,
   inkIndex,
   inkOf,
@@ -26,6 +28,7 @@ import {
   TILT_DEG,
   type InkName,
 } from './dither.ts'
+import { cool, lit, warm } from './shapes.ts'
 
 const named = (ink: number) => INK_NAMES[ink]!
 /** The inks an 8 × 8 block of cells takes for one flat light, each with the ranks it took. */
@@ -210,4 +213,77 @@ test('the shader is handed the same table: every ink, and the ink of every state
   assert.ok(DITHER_GLSL.includes(`const vec3 INKS[${INKS.length}]`))
   assert.ok(DITHER_GLSL.includes(`int[16](${STATE_INK.join(', ')})`))
   assert.ok(DITHER_GLSL.includes('int ditherInk(vec3 light, float lift, ivec2 cell)'))
+})
+
+// Between two lights: the landing's morph, where the planet's light takes the swell's over.
+
+/** Lights the print paints with: along its two ramps, and the two laid on one spot. */
+const PRINT_LIGHTS: readonly (readonly [number, number, number])[] = [
+  ...[0, 0.1, 0.25, 0.4, 0.55, 0.7, 0.85, 1].map((a) => warm(a)),
+  ...[0.1, 0.3, 0.5, 0.65, 0.8, 0.9, 1].map((a) => cool(a)),
+  lit(warm(0.45), cool(0.6)),
+  lit(warm(0.2), cool(0.85)),
+]
+/** Every cell of a 32 × 32 patch: its threshold. */
+const PATCH = Array.from({ length: 32 * 32 }, (_, k) => thresholdAt(k % 32, Math.floor(k / 32)))
+
+test('between two lights, a cell is the first light\'s ink at 0 and the second\'s at 1', () => {
+  for (const a of PRINT_LIGHTS)
+    for (const b of PRINT_LIGHTS)
+      for (const t of PATCH) {
+        assert.equal(inkBetween(a, b, 0, t), inkFor(a[0], a[1], a[2], t))
+        assert.equal(inkBetween(a, b, 1, t), inkFor(b[0], b[1], b[2], t))
+      }
+})
+
+test('between, each light is a share of the cells running straight from the one to the other', () => {
+  // Red is on in a cell in the second half of the states.
+  const redOn = (ink: number) => STATE_INK.indexOf(ink) >= 8
+  for (const [a, b] of [
+    [warm(0.3), cool(0.8)],
+    [cool(0.5), cool(0.95)],
+    [warm(1), [0, 0, 0]],
+  ] as const)
+    for (const w of [0.25, 0.5, 0.75]) {
+      const inks = PATCH.map((t) => inkBetween(a, b, w, t))
+      const red = inks.filter(redOn).length / PATCH.length
+      assert.ok(Math.abs(red - (a[0] + (b[0] - a[0]) * w)) < 0.03, `red ${red} at ${w}`)
+    }
+})
+
+test('as the mix comes in, a cell changes ink in one direction and never goes back to an ink it has left', () => {
+  for (const a of PRINT_LIGHTS)
+    for (const b of PRINT_LIGHTS)
+      for (const t of PATCH.slice(0, 128)) {
+        const seen: number[] = []
+        for (let k = 0; k <= 40; k++) {
+          const ink = inkBetween(a, b, k / 40, t)
+          if (ink === seen.at(-1)) continue
+          assert.ok(!seen.includes(ink), `${named(ink)} again from ${a} to ${b} at ${t}`)
+          seen.push(ink)
+        }
+      }
+})
+
+test('a white fading out goes through fewer white cells, not through yellow, as its light mixed would', () => {
+  const white = warm(1)
+  const yellow = new Set([inkIndex('yellow'), inkIndex('gold')])
+  const yellowShare = (inks: number[]) => inks.filter((ink) => yellow.has(ink)).length / inks.length
+  const own = yellowShare(PATCH.map((t) => inkFor(white[0], white[1], white[2], t)))
+  for (const w of [0.2, 0.4, 0.6, 0.8]) {
+    assert.ok(yellowShare(PATCH.map((t) => inkBetween(white, [0, 0, 0], w, t))) <= own + 1e-9, `at ${w}`)
+    // The two lights mixed as light would have turned a third of the cells yellow.
+    const m = white.map((v) => v * (1 - w))
+    if (w <= 0.6) assert.ok(yellowShare(PATCH.map((t) => inkFor(m[0]!, m[1]!, m[2]!, t))) > own + 0.1, `mixed at ${w}`)
+  }
+  // And two lights of the print never make magenta between them: red meeting royal makes white.
+  const magenta = inkIndex('magenta')
+  for (const a of PRINT_LIGHTS)
+    for (const b of PRINT_LIGHTS)
+      for (const w of [0.25, 0.5, 0.75]) for (const t of PATCH.slice(0, 256)) assert.notEqual(inkBetween(a, b, w, t), magenta)
+})
+
+test('the shader mixes two lights by the same rule', () => {
+  assert.ok(DITHER_GLSL.includes('int ditherBetween(vec3 a, vec3 b, float w, ivec2 cell)'))
+  assert.ok(DITHER_GLSL.includes(`- vec3(0.5, 1.5, 2.5)) / ${BLUE_SPREAD}`))
 })

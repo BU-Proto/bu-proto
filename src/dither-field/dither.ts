@@ -158,6 +158,30 @@ export function inkFor(red: number, green: number, blue: number, threshold: numb
 }
 
 /**
+ * The ink for a cell `w` of the way from one light to another (0–1), each 0–1 as inkFor reads it.
+ * The two are mixed as shares of cells, not as light: red's share, green's, and the share at or
+ * over each of blue's steps, each that far from the first's to the second's. So a tone changes as
+ * the print changes any tone, cell by cell in the matrix's own order, and blue's steps keep pace
+ * with red and green: a white fading out goes through fewer white cells and never through yellow,
+ * as the lights mixed would. Where red meets blue at its full step green comes on with them, as the
+ * print lays two lights on one spot (shapes.ts lit), so the two never make magenta. At 0 it is the
+ * first light's ink and at 1 the second's, wherever each keeps that rule, as the print's lights do.
+ */
+export function inkBetween(a: RGB, b: RGB, w: number, threshold: number) {
+  const red = a[0] + (b[0] - a[0]) * w
+  let blue = 0
+  let full = 0
+  for (let step = 1; step <= BLUE_STEPS; step++) {
+    const from = blueShare(a[2], step)
+    const share = from + (blueShare(b[2], step) - from) * w
+    if (threshold <= share) blue++
+    full = share
+  }
+  const green = Math.max(a[1] + (b[1] - a[1]) * w, Math.min(red, full))
+  return inkOf(red > threshold, green > threshold, blue)
+}
+
+/**
  * Light added on top of the picture (the cursor's wake) is cool: all of it goes to blue and some
  * to green, so a wake over empty sky climbs night, dusk, royal and turns cyan at its heart, and
  * over red it turns the red pink and then white.
@@ -235,7 +259,8 @@ const vec3 = (rgb: RGB, scale = 255) => `vec3(${rgb.map((v) => f(Math.round((v /
 
 /**
  * The same rules as GLSL ES 3.00, for a fragment shader: `ditherInk(light, lift, cell)` gives the
- * cell's ink, sky rules included, for the picture's light (each 0–1) and the light added on top.
+ * cell's ink, sky rules included, for the picture's light (each 0–1) and the light added on top,
+ * and `ditherBetween(a, b, w, cell)` its ink w of the way from one light to another (inkBetween).
  */
 export const DITHER_GLSL = `
 const vec3 INKS[${INKS.length}] = vec3[${INKS.length}](${INKS.map((ink) => vec3(ink)).join(', ')});
@@ -282,6 +307,23 @@ int ditherInk(vec3 light, float lift, ivec2 cell) {
   light += lift * ${vec3(LIFT_LIGHT, 1)};
   int blue = clamp(int(floor(light.b * ${f(BLUE_GAIN)} - ${f(BLUE_BIAS)} + ${f(BLUE_SPREAD)} * (0.5 - threshold) + 0.5)), 0, ${BLUE_STEPS});
   int ink = STATE_INK[(light.r > threshold ? 8 : 0) + (light.g > threshold ? 4 : 0) + blue];
+  return ink == ${inkIndex('void')} ? skyInk(cell) : ink;
+}
+
+// The share of cells at or over each of blue's steps, for an amount of blue (blueShare).
+vec3 blueShares(float blue) {
+  return clamp((blue * ${f(BLUE_GAIN)} - ${f(BLUE_BIAS)} - vec3(0.5, 1.5, 2.5)) / ${f(BLUE_SPREAD)} + 0.5, 0.0, 1.0);
+}
+
+// A cell's ink w of the way from light a to light b, mixed as shares of cells (inkBetween), sky
+// rules included.
+int ditherBetween(vec3 a, vec3 b, float w, ivec2 cell) {
+  float threshold = cellThreshold(cell);
+  vec3 shares = mix(blueShares(a.b), blueShares(b.b), w);
+  float red = mix(a.r, b.r, w);
+  float green = max(mix(a.g, b.g, w), min(red, shares.z));
+  int blue = int(threshold <= shares.x) + int(threshold <= shares.y) + int(threshold <= shares.z);
+  int ink = STATE_INK[(red > threshold ? 8 : 0) + (green > threshold ? 4 : 0) + blue];
   return ink == ${inkIndex('void')} ? skyInk(cell) : ink;
 }
 `

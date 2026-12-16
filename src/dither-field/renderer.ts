@@ -49,11 +49,11 @@ export interface Reveal {
 }
 
 /**
- * A picture of light a page hands the field to print in the field's own cells, taking them over
- * from the field's own: how the landing turns its first screen into the next one in place. Each
- * cell is the field's ink or the picture's, dithered by the same rule, and goes over once. At a mix
- * of 1 the cells are exactly the ones a print layer (printLayer.ts) would print from the same
- * picture, so the page can take the picture over at once.
+ * A picture of light a page hands the field to print in the field's own cells, its light taking
+ * over from the field's own: how the landing turns its first screen into the next one in place.
+ * Between, each cell's light is the two mixed as shares of cells and dithered by the same rule, so
+ * the screen is one print changing tone. At a mix of 1 the cells are exactly the ones a print layer
+ * (printLayer.ts) would print from the same picture, so the page can take the picture over at once.
  */
 export interface FieldPicture {
   /**
@@ -64,11 +64,11 @@ export interface FieldPicture {
   /** Changed whenever the samples or the size change, so they are sent again. */
   version: number
   /**
-   * How many of the field's cells the picture has taken, 0 to 1. A cell taken shows the picture's
-   * ink, one not yet taken its own; they go over a cell at a time, each once (settings'
-   * PICTURE_TAKE), so no cell ever shows an ink that neither picture has there. The field's sway
-   * and the wind's push go as the picture comes, so at 1 nothing is left of the field but its
-   * lattice.
+   * How far the picture's light has taken the field's over, 0 to 1: a cell's share of it comes in
+   * from the bend's upper line down (settings' PICTURE_TAKE), smoothly across the screen, and its
+   * ink is the two lights mixed by that share (dither.ts inkBetween), so neighbouring cells change
+   * together in the matrix's order and nothing scatters. The field's sway and the wind's push go as
+   * the picture comes, so at 1 nothing is left of the field but its lattice.
    */
   mix: number
   /**
@@ -79,6 +79,29 @@ export interface FieldPicture {
    * lines run straight.
    */
   bend: Float32Array | null
+  /**
+   * How the picture takes the cells, if not by the mix (null or left out): settings' TAKE way first, then
+   * its four numbers. Each of these ways takes a cell whole or not at all, at a hard edge that is
+   * only a few cells of the matrix wide, so the two pictures meet at a line and never show through
+   * each other. The mix still says how far the picture has come, for the field's sway and wind.
+   */
+  take?: Float32Array | null
+  /**
+   * The field's own picture gathered into a part of the screen, or null to leave it where it is:
+   * where a point on the screen (CSS px) reads it, `[sx, sy, ox, oy]` (it reads x·sx + ox, y·sy +
+   * oy), then the box it is kept to, `[left, top, right, bottom]`. Outside the box, and wherever it
+   * reads past the screen, there is only the ground. The lattice never moves: only where its cells
+   * read the light.
+   */
+  gather?: Float32Array | null
+  /**
+   * Called once with the next frame's pixels as drawn (RGBA, rows from the bottom up, the field's
+   * device px) and its geometry, then cleared: how a page picks up the field's cells exactly as
+   * they are on the screen, to move them itself. The GPU copies them while it goes on drawing, and
+   * they are handed over a frame or two later, so nothing waits on them. Only where the field can
+   * take a picture.
+   */
+  read?: ((pixels: Uint8Array, geometry: FieldGeometry) => void) | null
 }
 
 /** The zone of coarse black and white round the cursor this frame: its middle and radius, in CSS px. */

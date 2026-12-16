@@ -1,7 +1,7 @@
 /*
  * The landing's first screen and its story: a stage some screens tall, and inside it one screen
  * that holds still while the stage scrolls past it. The scroll across the stage turns the first
- * screen's swell into the planet, flies the route, draws the globe back and brings up the hand,
+ * screen's swell into the planet, flies the route, draws the globe back and comes down on the city,
  * every mark of it printed in the field's own cells, in the field itself or on the canvases here
  * (see PixelHero); the heading's comings and goings and the copy's are here. Type over the print
  * comes and goes a whole letter or line at a time, never in a fade: each is either there or not,
@@ -12,10 +12,10 @@
   /* CSS px a side of a pin on the globe, read by PixelHero: it sizes the pins, the traveller (two
      pins across) and the gap between a pin and its chip. */
   --globe-cell: 12;
-  /* Screens of scroll held for the morph, the globe's story and the hand; PixelHero sets all three. */
+  /* Screens of scroll held for the morph, the globe's story and the city; PixelHero sets all three. */
   --hold: 1;
   --story: 2.8;
-  --hand: 1.6;
+  --city: 2;
   --screen: max(640px, 100vh);
   --screen: max(640px, 100svh);
   position: relative;
@@ -31,9 +31,9 @@
    through the morph the planet the swell turns into. Held still, the field stands still behind the
    first screen, and the globe's screen under it prints its own night. */
 
-/* The screen held while the page scrolls past it: one screen, then the morph's hold, the story's and the hand's. */
+/* The screen held while the page scrolls past it: one screen, then the morph's hold, the story's and the city's. */
 .track {
-  height: calc((1 + var(--hold) + var(--story) + var(--hand)) * var(--screen));
+  height: calc((1 + var(--hold) + var(--story) + var(--city)) * var(--screen));
 }
 
 /* svh, not dvh: a phone's toolbar coming and going would resize the screen, and rebuild it. */
@@ -46,18 +46,19 @@
   overflow: hidden;
 }
 
-/* Nothing held under reduced motion: the first screen, then the finished globe, a screen each. */
+/* Nothing held under reduced motion: the first screen, then the finished globe, then the finished
+   city, a screen each. */
 .stage[data-still] .track {
   height: auto;
 }
 
 .stage[data-still] .sticky {
   position: relative;
-  height: calc(2 * var(--screen));
+  height: calc(3 * var(--screen));
 }
 
-/* The globe's screen: its night, the globe, the route, the traveller and the hand, printed, and the
-   chips beside the pins, all under the heading. Empty through the morph, which the field prints. */
+/* The globe's screen: its night, the globe, the route and the traveller, printed, and the chips
+   beside the pins, all under the heading. Empty through the morph, which the field prints. */
 .ball {
   position: absolute;
   inset: 0;
@@ -67,6 +68,24 @@
 
 .stage[data-still] .ball {
   top: var(--screen);
+  bottom: var(--screen);
+  background: var(--harbor);
+}
+
+/* The city at the end, over the globe's screen: its canvas, the campuses' chips, and its copy in
+   the sky over the horizon. Held still, it is a screen of its own after the globe's. */
+.city {
+  --city-copy: 0;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.stage[data-still] .city {
+  --city-copy: 2;
+  top: calc(2 * var(--screen));
   background: var(--harbor);
 }
 
@@ -111,6 +130,13 @@
   white-space: nowrap;
   opacity: 0;
   will-change: transform, opacity;
+}
+
+/* A campus's full name: on a phone it may take two lines, so it fits beside its pin. */
+.cityChip {
+  max-width: min(17em, calc(100vw - 48px));
+  white-space: normal;
+  text-wrap: balance;
 }
 
 /* Home's two names in one cell, so the chip is as wide as the longer and never changes size. */
@@ -167,6 +193,8 @@
 
 .stage[data-still] .story {
   --copy: 3;
+  /* On the globe's screen, the second of the three. */
+  bottom: calc(var(--screen) + clamp(28px, 8vh, 72px));
 }
 
 .storyTitle {
@@ -230,6 +258,43 @@
   outline-offset: 3px;
 }
 
+/*
+ * Over the city, in the sky above its horizon, under the top bar: the title, then the line, a line
+ * at a time (PixelHero sets --city-copy, 0 to 2).
+ */
+.cityCopy {
+  position: absolute;
+  top: calc(var(--bar-clear) + 4px);
+  left: 0;
+  right: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px clamp(32px, 6vw, 120px);
+  align-items: end;
+  padding: 0 var(--edge);
+  color: var(--frost);
+}
+
+.cityTitle {
+  max-width: 14em;
+  margin: 0;
+  font-size: clamp(30px, 3vw, 56px);
+  font-weight: 300;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  text-wrap: balance;
+  opacity: clamp(0, var(--city-copy), 1);
+}
+
+.cityBody {
+  max-width: 28em;
+  margin: 0;
+  font-size: clamp(16px, 1.15vw, 20px);
+  line-height: 1.4;
+  text-wrap: pretty;
+  opacity: clamp(0, calc(var(--city-copy) - 1), 1);
+}
+
 /* Under the held screen, its night thins out cell by cell into the page's own harbor as the page
    lets go: the cells are printed over the harbor itself. */
 .seam {
@@ -246,13 +311,14 @@
 .caption {
   position: absolute;
   right: var(--edge);
-  bottom: calc(clamp(24px, 4vw, 64px) + env(safe-area-inset-bottom, 0px));
+  /* A little up from the foot: 8% of the screen's height over the margin. */
+  bottom: calc(clamp(24px, 4vw, 64px) + env(safe-area-inset-bottom, 0px) + 8svh);
   left: var(--edge);
   z-index: 2;
   margin: 0;
   font-family: var(--font-print);
   /* One line a little under half the screen's width; on a phone, two balanced lines. */
-  font-size: clamp(30px, min(4vw, 7.5svh), 76px);
+  font-size: calc(clamp(30px, min(4vw, 7.5svh), 76px) * 1.15);
   font-weight: 400;
   line-height: 0.99;
   letter-spacing: -0.015em;
@@ -264,9 +330,9 @@
   --out: 0;
 }
 
-/* Held still, the first screen and the globe's are a screen each: the line stays at the foot of the first. */
+/* Held still, the first screen, the globe's and the city's are a screen each: the line stays at the foot of the first. */
 .stage[data-still] .caption {
-  bottom: calc(var(--screen) + clamp(24px, 4vw, 64px));
+  bottom: calc(2 * var(--screen) + clamp(24px, 4vw, 64px) + 8svh);
 }
 
 .letter {
@@ -279,10 +345,22 @@
     --globe-cell: 10;
   }
 
-  .story {
+  .story,
+  .cityCopy {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
+  }
+
+  .story {
     bottom: 24px;
+  }
+
+  .cityCopy {
+    gap: 10px;
+  }
+
+  .cityTitle {
+    font-size: clamp(28px, 8vw, 40px);
   }
 
   .storyTitle {

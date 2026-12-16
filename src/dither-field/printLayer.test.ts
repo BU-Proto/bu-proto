@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { bayerRank, cellHash, cellInk, INK_NAMES, INKS, latticeOf, SKY, type InkName } from './dither.ts'
-import { CellPicture, CLEAR, createLightImage, createPrintLayer, imageCells, ORDERED_COVER, PRINT_SEED, printCellAt, printCells, printCellUnder, printGeometry, printPixels, printTransform, type LightImage, type PrintGeometry } from './printLayer.ts'
+import { CellPicture, CLEAR, createLightImage, createPrintLayer, imageCells, ORDERED_CLEAR, ORDERED_COVER, PRINT_SEED, printCellAt, printCells, printCellUnder, printGeometry, printPixels, printTransform, type LightImage, type PrintGeometry } from './printLayer.ts'
 
 /** A light image over the whole canvas, every sample the same light and cover. */
 function flat(geometry: PrintGeometry, light: readonly [number, number, number], cover: number, scale = 3): LightImage {
@@ -149,6 +149,25 @@ test('printed as an ordered dither, a cover inks the cells of the matrix under i
   // No cover at all is still clear: the ground is only under the picture.
   printCells(flat(geometry, [1, 1, 1], 0), geometry, cells, { seed: ORDERED_COVER })
   assert.ok(cells.every((ink) => ink === CLEAR))
+})
+
+test('picked by the matrix, a cover inks the cells of the matrix under it and leaves the rest clear', () => {
+  const geometry = printGeometry(400, 300, 2, 50, 70)
+  const cells = new Uint8Array(geometry.across * geometry.down)
+  const white = INK_NAMES.indexOf('white')
+  let before = new Set<string>()
+  for (const cover of [0, 0.1, 0.5, 0.9, 1]) {
+    printCells(flat(geometry, [1, 1, 1], cover), geometry, cells, { seed: ORDERED_CLEAR })
+    const inked = new Set<string>()
+    for (const { col, row, ink } of reaching(geometry, cells)) {
+      const on = bayerRank(col & 7, row & 7) + 0.5 < cover * 64
+      assert.equal(ink, on ? white : CLEAR, `cover ${cover} at ${col}, ${row}`)
+      if (on) inked.add(`${col},${row}`)
+    }
+    // A cover that rises keeps the cells it had and takes more: an even dither coming in.
+    for (const cell of before) assert.ok(inked.has(cell), `cover ${cover} keeps ${cell}`)
+    before = inked
+  }
 })
 
 test("an image inks only inside its part of the window, which holds every cell it covers", () => {

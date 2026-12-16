@@ -25,3 +25,19 @@ export const WORLD_PLACES: readonly WorldPlace[] = [
   { name: 'Mumbai', country: 'India', at: [72.8777, 19.076] },
   { name: 'Seoul', country: 'South Korea', at: [126.978, 37.5665] },
 ]
+
+/** A campus in the city at the landing's end, and what its chip says: the school's full name. */
+export type CityPlace = { name: string; at: LonLat }
+
+/**
+ * The four campuses the landing ends on, once the globe has come down on Boston, in the order they
+ * come in: the nearest first, then across the river and up to the farthest. Each is where its pin
+ * goes: Northeastern's Centennial Common, Marsh Plaza on Boston University's stretch of
+ * Commonwealth Avenue, MIT's Great Dome over Killian Court, and Harvard Yard.
+ */
+export const CITY_PLACES: readonly CityPlace[] = [
+  { name: 'Northeastern University', at: [-71.0892, 42.3398] },
+  { name: 'Boston University', at: [-71.1066, 42.3503] },
+  { name: 'Massachusetts Institute of Technology', at: [-71.0921, 42.3597] },
+  { name: 'Harvard University', at: [-71.1167, 42.3744] },
+]

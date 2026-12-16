@@ -20,6 +20,7 @@ import {
   type Disc,
   flightWindows,
   FLIGHTS,
+  frontCover,
   type GlobeLayout,
   inViewFrom,
   kmBetween,
@@ -28,6 +29,7 @@ import {
   type Lines,
   marksOf,
   MORPH,
+  MORPH_FRONT,
   MORPH_SCREENS,
   morphPose,
   project,
@@ -459,11 +461,11 @@ test('the morph is a screen of scroll, and its parts come in order', () => {
   assert.ok(MORPH_SCREENS >= 0.8 && MORPH_SCREENS <= 1.2, `the morph takes ${MORPH_SCREENS} screens`)
   assert.ok(STORY_SCREENS > 0)
   for (const [name, [from, to]] of Object.entries(MORPH)) assert.ok(from >= 0 && from < to && to <= 1, `${name} is in the morph`)
-  // The line along the foot is gone before many cells have gone over, and the swell's lines are on
-  // the planet's before half of them have.
+  // The line along the foot is gone before much of the light has gone over, and the swell's lines
+  // are on the planet's before half of it has.
   assert.ok(MORPH.caption[1] <= MORPH.bend[1])
   assert.ok(MORPH.bend[1] < (MORPH.mix[0] + MORPH.mix[1]) / 2)
-  // The planet has settled before the last cells go over to it, so they go over onto it still.
+  // The planet has settled before the last of the light goes over to it, so it goes over onto it still.
   assert.ok(MORPH.settle[1] < MORPH.mix[1])
   // Every cell is the planet's by the end, so the hand-off to the story changes nothing.
   assert.ok(MORPH.mix[1] <= 1)
@@ -537,4 +539,58 @@ test("the bend pulls the swell's lines onto the planet's, keeping the crest unde
   const half = bendInto(new Float32Array(12), swell, planet, 0.5, height)
   assert.equal(half[5], 300)
   assert.equal(half[7], 400)
+})
+
+test("without the field, the planet comes in from its red edge down behind a front, each sample once and in the matrix's order", () => {
+  const disc = { cx: 400, cy: 1400, r: 1000 }
+  const height = 800
+  const scale = 4
+  const across = 200
+  const down = 200
+  const planet = () => {
+    const data = new Float32Array(across * down * 4)
+    for (let k = 0; k < across * down; k++) {
+      const y = (Math.floor(k / across) + 0.5) * scale
+      const x = ((k % across) + 0.5) * scale
+      const top = edgeAt(disc, x) ?? Infinity
+      // Light everywhere; the face whole, the air's haze over it a part cover.
+      data.set([0.9, 0.5, 0.8, y >= top ? 1 : y >= top - 40 ? 0.4 : 0], k * 4)
+    }
+    return { width: across, height: down, data, x: 0, y: 0, scale }
+  }
+  const front = { width: 0, height: 0, data: new Float32Array(across * down * 4), x: 0, y: 0, scale: 1 }
+  const whole = planet()
+  let passed = new Set<number>()
+  for (const mix of [0, 0.2, 0.4, 0.6, 0.8, 1]) {
+    const image = planet()
+    frontCover(image, mix, disc, height, front)
+    assert.deepEqual([front.width, front.height, front.x, front.y, front.scale], [across, down, 0, 0, scale])
+    const now = new Set<number>()
+    for (let k = 0; k < across * down; k++) {
+      const own = whole.data[k * 4 + 3]!
+      const kept = image.data[k * 4 + 3]!
+      const share = front.data[k * 4 + 3]!
+      // A sample is passed (its own cover), passing (in the front, its light whole), or not yet reached.
+      assert.ok(kept === 0 || share === 0, `${mix}: a sample in both`)
+      if (own < 1) assert.ok(share === 0 && kept <= own, `${mix}: the haze keeps its own picking`)
+      if (share > 0) {
+        assert.ok(share < 1 && own === 1)
+        assert.deepEqual([...front.data.subarray(k * 4, k * 4 + 3)], [...whole.data.subarray(k * 4, k * 4 + 3)])
+      }
+      if (own === 1 && kept === 1) now.add(k)
+    }
+    if (mix === 0) assert.equal(now.size + front.data.filter((v, i) => i % 4 === 3 && v > 0).length, 0, 'nothing at 0')
+    if (mix === 1) assert.deepEqual([...image.data], [...whole.data], 'all of it at 1')
+    // What the front has passed it never gives back, and it passes the top of the face first.
+    for (const k of passed) assert.ok(now.has(k), `${mix}: a sample goes back`)
+    passed = now
+  }
+  // Halfway, the top of the face has come in and its foot hasn't been reached.
+  const half = planet()
+  frontCover(half, 0.5, disc, height, front)
+  const at = (x: number, y: number) => (Math.floor(y / scale) * across + Math.floor(x / scale)) * 4 + 3
+  assert.equal(half.data[at(400, 404)], 1)
+  assert.equal(half.data[at(400, 796)]! + front.data[at(400, 796)]!, 0)
+  // The front is soft over its share of the screen and no more.
+  assert.ok(MORPH_FRONT > 0 && MORPH_FRONT < 0.5)
 })

@@ -1,6 +1,6 @@
-// Paints the landing's held screen off the page's own thread (heroPaint.ts): the globe's maps made
-// as soon as it starts and a copy sent to the page (which paints the hand's stretch itself), then a
-// frame's job at a time as the page sends them. The pictures go back moved, not copied, and the
+// Paints the landing's held screen off the page's own thread (heroPaint.ts): the globe's maps and
+// the city made as soon as it starts and a copy of the maps sent to the page, then a frame's job at
+// a time as the page sends them. The pictures go back moved, not copied, and the
 // page sends them back with its next job to be painted into again.
 
 import { globeMade } from './globeLight.ts'

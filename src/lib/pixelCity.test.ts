@@ -1,0 +1,245 @@
+// npm test: the city at the landing's end: Boston's geography as the ground lays it down, where the
+// campuses are against each other and the river, how the camera comes down on them from the globe,
+// and where their chips go.
+
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { CITY_PLACES } from '../content/places.ts'
+import { BUILDING_FLOATS, cityModel, GROUND, groundAt } from './bostonMap.ts'
+import { CITY_MARK, CITY_MARK_FLOATS, cityCellsOn, cityImage, cityMarks, HEIGHT, paintCity, windowsFor } from './cityLight.ts'
+import { chipPlaces, project, toVec, viewOf, type ChipsAt } from './pixelGlobe.ts'
+import { CITY_BEATS, CITY_MIX, cityCamera, cityFrame, cityPose, EARTH_KM, fromPlane, horizonOf, placesSeen, seeGround, toPlane, type Seen } from './pixelCity.ts'
+
+const place = (name: string) => {
+  const found = CITY_PLACES.find((p) => p.name.startsWith(name))
+  assert.ok(found, name)
+  return toPlane(found.at)
+}
+const MIT = () => place('Massachusetts')
+const HARVARD = () => place('Harvard')
+const BU = () => place('Boston University')
+const NORTHEASTERN = () => place('Northeastern')
+
+/** The screens the city is checked on: a laptop, a big one, a phone. */
+const SCREENS = [
+  { width: 1288, height: 803, top: 240, bottom: 720 },
+  { width: 1440, height: 900, top: 250, bottom: 810 },
+  { width: 390, height: 844, top: 290, bottom: 760 },
+] as const
+
+/** The globe resting over the copy, as PixelHero measures it on a screen. */
+const restOf = (width: number, height: number) => {
+  const r = Math.max(48, Math.min(height * 0.27, width * 0.34))
+  return { cx: width / 2, cy: height * 0.12 + r, r }
+}
+
+test('the plane goes from a place and back to it', () => {
+  for (const { at } of CITY_PLACES) {
+    const [e, n] = toPlane(at)
+    const [lon, lat] = fromPlane(e, n)
+    assert.ok(Math.abs(lon - at[0]) < 1e-9 && Math.abs(lat - at[1]) < 1e-9)
+  }
+})
+
+test('the campuses lie as they do in Boston', () => {
+  const [me, mn] = MIT()
+  const [he, hn] = HARVARD()
+  const [be, bn] = BU()
+  const [ne, nn] = NORTHEASTERN()
+  // Harvard is up the river to the north-west of MIT, both in Cambridge north of Boston's bank.
+  assert.ok(he < me - 1 && hn > mn + 1, 'Harvard north-west of MIT')
+  // BU is west of MIT across the river, on the Boston side, south of it.
+  assert.ok(be < me && bn < mn, 'BU south-west of MIT')
+  // Northeastern is south of everything else, east of BU.
+  assert.ok(nn < bn && nn < mn && nn < hn && ne > be, 'Northeastern south, east of BU')
+  // The campuses are a few kilometres apart, Harvard to Northeastern the furthest.
+  assert.ok(Math.hypot(he - ne, hn - nn) > 4 && Math.hypot(he - ne, hn - nn) < 5)
+})
+
+test('the Charles runs between MIT and the Boston bank, and the campuses stand on land', () => {
+  const city = cityModel()
+  for (const name of ['Massachusetts', 'Harvard', 'Boston University', 'Northeastern']) {
+    const [e, n] = place(name)
+    assert.notEqual(groundAt(city, e, n), GROUND.water, `${name} on land`)
+  }
+  // Due south of the Great Dome, the river before the Boston bank, MIT's own bank before it.
+  const [me, mn] = MIT()
+  const southward = Array.from({ length: 100 }, (_, k) => groundAt(city, me, mn - k * 0.01))
+  const wet = southward.indexOf(GROUND.water)
+  assert.ok(wet > 10 && wet < 60, `the river ${wet * 10} m south of the dome`)
+  assert.ok(southward.slice(wet).some((g) => g !== GROUND.water), 'the Boston bank past it')
+  // From BU straight to MIT the line crosses the river.
+  const [be, bn] = BU()
+  const crossing = Array.from({ length: 50 }, (_, k) => groundAt(city, be + ((me - be) * k) / 49, bn + ((mn - bn) * k) / 49))
+  assert.ok(crossing.includes(GROUND.water), 'BU and MIT are either side of the river')
+  // The Harvard Bridge carries Mass Ave over it.
+  const [ae, an] = toPlane([-71.0915, 42.3543])
+  assert.equal(groundAt(city, ae, an), GROUND.bridge)
+  // The harbor is east of downtown, the Common is a park, Fenway's field glows.
+  assert.equal(groundAt(city, ...toPlane([-71.035, 42.356])), GROUND.water)
+  assert.equal(groundAt(city, ...toPlane([-71.066, 42.355])), GROUND.park)
+  assert.equal(groundAt(city, ...toPlane([-71.097, 42.3465])), GROUND.field)
+})
+
+test('no building stands in the water, and the landmarks are the tallest', () => {
+  const city = cityModel()
+  assert.ok(city.count > 3000, `${city.count} buildings`)
+  let tallest = 0
+  for (let b = 0; b < city.count; b++) {
+    const o = b * BUILDING_FLOATS
+    assert.notEqual(groundAt(city, city.buildings[o]!, city.buildings[o + 1]!), GROUND.water)
+    tallest = Math.max(tallest, city.buildings[o + 6]!)
+  }
+  // 200 Clarendon, at 241 m.
+  assert.ok(Math.abs(tallest - 0.241) < 1e-6)
+})
+
+test('settled, all four campuses are on the screen, under the horizon and clear of its edges', () => {
+  for (const { width, height, top, bottom } of SCREENS) {
+    const frame = cityFrame(width, top, bottom)
+    const camera = cityCamera(restOf(width, height), [40, 58], frame, 1)
+    const horizon = camera.cy - camera.r * horizonOf(camera.near)
+    assert.ok(horizon >= top - 1, `${width}: the horizon under the copy (${horizon.toFixed(0)} ≥ ${top})`)
+    const seen = placesSeen(camera, CITY_PLACES, [], HEIGHT)
+    for (let i = 0; i < seen.length; i++) {
+      const pin = seen[i]!
+      assert.ok(pin.seen, `${width}: ${CITY_PLACES[i]!.name} in sight`)
+      assert.ok(pin.x > 8 && pin.x < width - 8, `${width}: ${CITY_PLACES[i]!.name} across (${pin.x.toFixed(0)})`)
+      assert.ok(pin.y > horizon + 8 && pin.y < bottom + 4, `${width}: ${CITY_PLACES[i]!.name} down (${pin.y.toFixed(0)})`)
+    }
+    // Nearest at the foot, furthest up toward the horizon: Northeastern, then BU and MIT, then Harvard.
+    const [ne, bu, mit, harvard] = seen as [Seen, Seen, Seen, Seen]
+    assert.ok(ne.y > bu.y && ne.y > mit.y && harvard.y < bu.y && harvard.y < mit.y, `${width}: in depth`)
+    // MIT across the river from BU: further up the screen; Harvard left of MIT.
+    assert.ok(mit.y < bu.y && harvard.x < mit.x, `${width}: across the river`)
+  }
+})
+
+test("while the city's sphere is the Earth, it lands where the globe has the same place", () => {
+  const { width, height, top, bottom } = SCREENS[0]
+  const frame = cityFrame(width, top, bottom)
+  for (const progress of [0.2, 0.3, 0.4, 0.45]) {
+    const camera = cityCamera(restOf(width, height), [40, 58], frame, progress)
+    assert.ok(Math.abs(camera.R - EARTH_KM) < 1, 'still the Earth')
+    for (const { at } of CITY_PLACES) {
+      const [e, n] = toPlane(at)
+      const city = seeGround(camera, e, n, 0, { x: 0, y: 0, depth: 0, seen: false })
+      const q = project(toVec(at), camera.view)
+      const x = camera.earth.cx + q.x * camera.earth.r
+      const y = camera.earth.cy - q.y * camera.earth.r
+      // Within a cell, even as the globe grows to hundreds of thousands of px across.
+      assert.ok(Math.hypot(city.x - x, city.y - y) < 1.5, `${progress}: ${(Math.hypot(city.x - x, city.y - y)).toFixed(2)} px`)
+    }
+  }
+})
+
+test('the camera comes down evenly, with no jump', () => {
+  for (const { width, height, top, bottom } of SCREENS) {
+    const frame = cityFrame(width, top, bottom)
+    const rest = restOf(width, height)
+    // It starts on the resting globe.
+    const first = cityCamera(rest, [40, 58], frame, 0)
+    assert.ok(Math.abs(first.earth.cx - rest.cx) < 1e-6 && Math.abs(first.earth.cy - rest.cy) < 1e-6 && Math.abs(first.earth.r - rest.r) < 1e-6)
+    // The scale grows by equal ratios a step at most so much, never back; the pole never leaps.
+    const steps = 2000
+    let last = first
+    let lastPole = seeGround(first, ...frame.pole, 0, { x: 0, y: 0, depth: 0, seen: false })
+    let biggest = 0
+    for (let k = 1; k <= steps; k++) {
+      const camera = cityCamera(rest, [40, 58], frame, k / steps)
+      const ratio = Math.log(camera.k / last.k)
+      assert.ok(ratio >= -1e-12, 'the scale never shrinks')
+      biggest = Math.max(biggest, ratio)
+      const pole = seeGround(camera, ...frame.pole, 0, { x: 0, y: 0, depth: 0, seen: false })
+      if (k / steps > CITY_BEATS.turn[1]) assert.ok(Math.hypot(pole.x - lastPole.x, pole.y - lastPole.y) < 4, `${width}: the pole moves ${Math.hypot(pole.x - lastPole.x, pole.y - lastPole.y).toFixed(1)} px at ${k / steps}`)
+      last = camera
+      lastPole = pole
+    }
+    assert.ok(biggest < 0.05, `${width}: the most the scale grows in a 2000th of the scroll is ${(Math.exp(biggest) * 100 - 100).toFixed(1)}%`)
+    // It ends where the frame has it.
+    const end = cityCamera(rest, [40, 58], frame, 1)
+    assert.ok(Math.abs(end.k - frame.k) < 1e-9 && Math.abs(end.R - frame.R) < 1e-9)
+    assert.ok(Math.hypot(lastPole.x - frame.at.x, lastPole.y - frame.at.y) < 0.5)
+  }
+})
+
+test('the city takes over from the globe on its night side, in the stretch\'s middle', () => {
+  const { width, height, top, bottom } = SCREENS[0]
+  const frame = cityFrame(width, top, bottom)
+  const rest = restOf(width, height)
+  let from = -1
+  let to = -1
+  for (let k = 0; k <= 1000; k++) {
+    const pose = cityPose(rest, [40, 58], frame, k / 1000)
+    if (from < 0 && pose.mix > 0) from = k / 1000
+    if (to < 0 && pose.mix >= 1) to = k / 1000
+    // It comes in once the globe has turned to Boston and night has fallen on it.
+    if (pose.mix > 0) assert.ok(pose.dusk > 0.9, `the city comes at ${k / 1000} on a dark globe`)
+  }
+  assert.ok(from > CITY_BEATS.zoom[0] && to < CITY_BEATS.dome[0], `${from} to ${to}`)
+  assert.ok(CITY_MIX[0] < CITY_MIX[1])
+})
+
+test("the campuses' chips keep clear of each other and of the copy, on a laptop and a phone", () => {
+  for (const { width, height, top, bottom } of SCREENS) {
+    const frame = cityFrame(width, top, bottom)
+    const camera = cityCamera(restOf(width, height), [40, 58], frame, 1)
+    const pins = placesSeen(camera, CITY_PLACES, [], HEIGHT)
+    // About as wide as each name is at 13 px, two lines on a phone for the longest.
+    const narrow = width < 600
+    const sizes = CITY_PLACES.map((p) => {
+      const w = p.name.length * 7 + 24
+      return narrow && w > 250 ? { w: 250, h: 46 } : { w, h: 28 }
+    })
+    const copyFoot = top - 28
+    const at: ChipsAt = { width, height, disc: camera, cell: 12, grain: 1.5, pins, shown: [1, 1, 1, 1], sizes, top: copyFoot + 8, bottom: height - 8 }
+    const places = chipPlaces(at)
+    for (let i = 0; i < places.length; i++) {
+      const a = places[i]!
+      assert.ok(a.on, `${width}: ${CITY_PLACES[i]!.name}'s chip has room`)
+      assert.ok(a.x >= 0 && a.x + a.w <= width && a.y >= copyFoot && a.y + a.h <= height, `${width}: ${CITY_PLACES[i]!.name} on the screen, under the copy`)
+      for (let j = i + 1; j < places.length; j++) {
+        const b = places[j]!
+        const apart = a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y
+        assert.ok(apart, `${width}: ${CITY_PLACES[i]!.name} and ${CITY_PLACES[j]!.name} apart`)
+      }
+      for (const pin of pins) {
+        const over = pin.x > a.x && pin.x < a.x + a.w && pin.y > a.y && pin.y < a.y + a.h
+        assert.ok(!over, `${width}: ${CITY_PLACES[i]!.name}'s chip off the pins`)
+      }
+    }
+  }
+})
+
+test('the settled city paints its windows, and they come on as its lights do', () => {
+  const { width, height, top, bottom } = SCREENS[0]
+  const frame = cityFrame(width, top, bottom)
+  const camera = cityCamera(restOf(width, height), [40, 58], frame, 1)
+  const image = cityImage(width, height)
+  const marks = cityMarks()
+  const painted = paintCity(image, marks, { camera, width, height, grain: 1.5, mix: 1, windows: windowsFor(frame.k, frame.lean, 1.5), fade: 40 })
+  assert.ok(painted && image.width > 0)
+  let windows = 0
+  for (let k = 0; k < marks.count; k++) if ([CITY_MARK.window, CITY_MARK.cyan, CITY_MARK.yellow].includes(marks.data[k * CITY_MARK_FLOATS + 2] as 0)) windows++
+  assert.ok(windows > 100, `${windows} windows`)
+  const out = new Int32Array(marks.count * 3)
+  let last = 0
+  for (const lights of [0, 0.25, 0.5, 0.75, 1]) {
+    const n = cityCellsOn(marks, { lights, seconds: 0 }, 0, 0, 1.5, out)
+    assert.ok(n >= last, 'more come on as the lights do')
+    last = n
+  }
+  // Over the horizon there is only the night and the city's glow: nothing is inked far above it.
+  const horizon = camera.cy - camera.r * horizonOf(camera.near)
+  const j = Math.floor((horizon - 80) / image.scale)
+  if (j > 0) for (let i = 0; i < image.width; i++) assert.equal(image.data[(j * image.width + i) * 4 + 3], 0)
+})
+
+test('the view the city settles on leans out toward the horizon, north up on a wide screen', () => {
+  const wide = cityFrame(1440, 250, 810)
+  const phone = cityFrame(390, 290, 760)
+  assert.equal(wide.heading, 0)
+  assert.ok(phone.heading > 0 && phone.lean < wide.lean)
+  const look = viewOf(fromPlane(...wide.pole))
+  assert.ok(Math.abs(Math.hypot(...look.east) - 1) < 1e-9)
+})

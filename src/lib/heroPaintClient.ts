@@ -1,7 +1,7 @@
 // The page's side of painting the landing's held screen (heroPaint.ts): a job sent to the worker,
 // one at a time, and what it painted handed back to be printed, so the page's own thread never
 // waits on the painting. The worker makes the globe's maps and sends the page a copy, so the page
-// can paint the hand's stretch itself without making its own. Where a worker can't be had, or
+// can paint a frame itself, should it need to, without making its own. Where a worker can't be had, or
 // fails, `offThread` is false and the page paints everything itself, as it did before there was one.
 
 import { adoptGlobe, type GlobeMade } from './globeLight.ts'

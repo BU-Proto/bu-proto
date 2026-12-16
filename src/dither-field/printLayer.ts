@@ -48,9 +48,16 @@ export const PRINT_SEED = 17
  * The seed that prints a picture as an ordered dither of its cover instead: a cell is inked in its
  * light where the cover is over the cell's place in the 8 × 8 matrix, and anywhere else the picture
  * covers at all it is the bare ground, void, so what is under the picture doesn't show through it.
- * This is how a picture drawn in dots, as the hand is, keeps its own dots and its dark between them.
+ * This is how a picture drawn in dots keeps its own dots and its dark between them.
  */
 export const ORDERED_COVER = -1
+/**
+ * The seed that picks a part cover's cells by the 8 × 8 matrix instead of a hash, leaving the rest
+ * clear: a cell is inked where the cover is over its place in the matrix. A picture coming in over
+ * what is behind it this way comes in as an even dither, never a scatter (the landing's planet,
+ * where the field can't take it: lib/pixelGlobe's frontCover).
+ */
+export const ORDERED_CLEAR = -2
 /** What a cell holds in printCells' output when it is left clear; as an ink for single cells, it clears the cell. */
 export const CLEAR = 255
 /** The stars' beat runs on time wrapped to this many seconds, as in the field, so it stays precise for hours. */
@@ -478,7 +485,7 @@ function printWindow(
         continue
       }
       // Under a part cover, whether this cell is one of its share; printed as an ordered dither,
-      // a cell short of it is the ground.
+      // a cell short of it is the ground (or, picked by the matrix, left clear).
       if (seed === ORDERED_COVER) {
         if (RANK[matrixRow | (col & 7)]! + 0.5 >= cover * 64) {
           out[base + i] = table[VOID]!
@@ -486,6 +493,8 @@ function printWindow(
           hi = i
           continue
         }
+      } else if (seed === ORDERED_CLEAR) {
+        if (RANK[matrixRow | (col & 7)]! + 0.5 >= cover * 64) continue
       } else if (cover < 1 && cellHash(col, row, seed) >= cover) continue
 
       // The four samples round the middle, the light is read between, held at the image's edge.
@@ -804,6 +813,9 @@ void main() {
       fragColor = vec4(INKS[${VOID}], 1.0);
       return;
     }
+  } else if (uSeed == ${ORDERED_CLEAR}) {
+    // An ordered dither of the cover: short of it, clear.
+    if (float(bayerRank(cell)) + 0.5 >= cover * 64.0) discard;
   } else if (cover < 1.0 && cellHash(cell, uSeed) >= cover) discard;
 
   // Each sample counts by how near it is and by its cover, so a clear sample's light never bleeds in.

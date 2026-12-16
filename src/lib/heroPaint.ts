@@ -1,8 +1,8 @@
-// The landing's held screen, painted: the night, the globe, the route and pins and the traveller,
-// each frame's light as lib/globeLight and lib/travellerLight paint it. Painting is most of what the
-// held screen costs a frame, so it runs off the page's own thread (heroPaint.worker.ts), a frame's
-// job at a time, and PixelHero prints what comes back (heroPaintClient.ts). The hand is not painted
-// here: once it comes up, PixelHero paints that stretch itself, as it always has.
+// The landing's held screen, painted: the night, the globe, the route and pins, the traveller and
+// the city at the end, each frame's light as lib/globeLight, lib/travellerLight and lib/cityLight
+// paint it. Painting is most of what the held screen costs a frame, so it runs off the page's own
+// thread (heroPaint.worker.ts), a frame's job at a time, and PixelHero prints what comes back
+// (heroPaintClient.ts).
 //
 // A job is everything a frame is painted from, as plain numbers: PixelHero works out the story's
 // poses and where everything goes, and hands this the painters' settings. What comes back is each
@@ -10,6 +10,8 @@
 // painted into again. No DOM here.
 
 import { GLOBE_SAMPLES, globeReady, paintGlobe, paintMarks, paintSky, prepareGlobe, skyImage, type GlobeLight, type GlobeMarks, type LightImage, type SkyLight } from './globeLight.ts'
+import { cityModel } from './bostonMap.ts'
+import { cityImage, cityMarks, paintCity, type CityLight, type CityMarks } from './cityLight.ts'
 import { lightImage, paintTile, tilePicture, type TileState } from './travellerLight.ts'
 
 /** The route's most samples: a sample a cell over as much of the globe as it crosses. */
@@ -18,15 +20,18 @@ export const ROUTE_SAMPLES = 160_000
 /** The screen the pictures are made for: CSS px, and a cell's side. */
 export type HeroSize = { width: number; height: number; grain: number }
 
-/** A frame of the story, from the cover on, before the hand. */
+/** A frame of the story, from the cover on, and of the city after it. */
 export type StoryJob = {
   kind: 'story'
   /** The night's settings, or null for no night. */
   sky: SkyLight | null
-  globe: GlobeLight
+  /** The globe's, or null once the city covers the screen. */
+  globe: GlobeLight | null
   marks: GlobeMarks
   /** The traveller's square and time, its cell, and how far it is in, or null while it isn't flying. */
   traveller: { state: TileState; grain: number; shown: number } | null
+  /** The city's, painted over the globe and mixed into its light, or null before it comes. */
+  city: CityLight | null
 }
 
 /** A frame of the morph: the planet alone. */
@@ -42,6 +47,9 @@ export type HeroPainted = {
   planet: LightImage | null
   route: LightImage | null
   traveller: LightImage | null
+  /** The city's light, and its single cells (lib/cityLight). */
+  city: LightImage | null
+  cityMarks: CityMarks | null
   /** What painting took, ms. */
   ms: number
 }
@@ -79,6 +87,8 @@ export class HeroPainter {
   private readonly planet: LightImage = { width: 0, height: 0, data: new Float32Array(GLOBE_SAMPLES * 4), x: 0, y: 0, scale: 1.5 }
   private readonly route: LightImage = { width: 0, height: 0, data: new Float32Array(ROUTE_SAMPLES * 4), x: 0, y: 0, scale: 1.5 }
   private readonly traveller = lightImage(64 * 64)
+  private city: LightImage | null = null
+  private readonly cityMarks = cityMarks()
 
   /** The pictures made for a screen, again only when it or its cells have changed size. */
   setSize(size: HeroSize): void {
@@ -86,19 +96,22 @@ export class HeroPainter {
     if (was && was.width === size.width && was.height === size.height && was.grain === size.grain) return
     this.size = size
     this.sky = skyImage(size.width, size.height, size.grain)
+    this.city = null
   }
 
-  /** The slow work done ahead, so the first frames are quick: the globe's maps and the traveller's picture. */
+  /** The slow work done ahead, so the first frames are quick: the globe's maps, the traveller's picture and the city. */
   prepare(): void {
     prepareGlobe()
     tilePicture()
+    cityModel()
   }
 
   paint(job: HeroJob): HeroPainted {
     const began = performance.now()
-    const out: HeroPainted = { ready: false, sky: null, planet: null, route: null, traveller: null, ms: 0 }
+    const out: HeroPainted = { ready: false, sky: null, planet: null, route: null, traveller: null, city: null, cityMarks: null, ms: 0 }
     if (job.kind === 'story' && job.sky && this.sky && paintSky(this.sky, job.sky)) out.sky = this.keep(this.sky)
-    if (paintGlobe(this.planet, job.globe)) out.planet = this.keep(this.planet)
+    const planet = job.globe && paintGlobe(this.planet, job.globe)
+    if (planet) out.planet = this.keep(this.planet)
     out.ready = globeReady()
     if (job.kind === 'story') {
       paintMarks(this.route, job.marks)
@@ -109,6 +122,20 @@ export class HeroPainter {
         paintTile(traveller, tilePicture(), flying.state, flying.grain)
         for (let k = 3, n = traveller.width * traveller.height * 4; k < n; k += 4) traveller.data[k] = traveller.data[k]! * flying.shown
         out.traveller = this.keep(traveller)
+      }
+      const lights = job.city
+      if (lights) {
+        const size = this.size
+        this.city ??= cityImage(size?.width ?? lights.width, size?.height ?? lights.height, size?.grain ?? lights.grain)
+        lights.globe = planet ? this.planet : null
+        if (paintCity(this.city, this.cityMarks, lights)) {
+          out.city = this.keep(this.city)
+          const count = this.cityMarks.count
+          const data = this.spares.take(count * 4)
+          data.set(this.cityMarks.data.subarray(0, count * 4))
+          out.cityMarks = { data, count }
+        }
+        lights.globe = null
       }
     }
     out.ms = performance.now() - began
@@ -127,6 +154,7 @@ export class HeroPainter {
 /** Every array a painted job holds, to move to another thread or give back as spares. */
 export function arraysOf(painted: HeroPainted): Float32Array[] {
   const arrays: Float32Array[] = []
-  for (const image of [painted.sky, painted.planet, painted.route, painted.traveller]) if (image) arrays.push(image.data)
+  for (const image of [painted.sky, painted.planet, painted.route, painted.traveller, painted.city]) if (image) arrays.push(image.data)
+  if (painted.cityMarks) arrays.push(painted.cityMarks.data)
   return arrays
 }
