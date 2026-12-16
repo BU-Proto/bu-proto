@@ -785,11 +785,7 @@ export const GLOBE = {
 } as const
 
 /** A place glowing on the globe as a warm spark, and how far it has come in, 0 to 1. */
-/**
- * A place's warm spark: where, how far it has come in (0 to 1), its glow's radius in CSS px (SPARK's
- * if left out), and how much of its light is the cool ramp's rather than the warm's, 0 to 1.
- */
-export type Spark = { at: LonLat; shown: number; size?: number; cool?: number }
+export type Spark = { at: LonLat; shown: number }
 
 export type GlobeLight = {
   disc: GlobeDisc
@@ -1415,7 +1411,6 @@ function paintSparks(image: LightImage, light: GlobeLight) {
   for (let n = 0; n < sparks.length; n++) {
     const { at: place, shown } = sparks[n]!
     if (!(shown > 0)) continue
-    const big = sparks[n]!.size ?? size
     const lat = (place[1] * Math.PI) / 180
     const lon = (place[0] * Math.PI) / 180
     const vx = Math.cos(lat) * Math.cos(lon)
@@ -1430,15 +1425,12 @@ function paintSparks(image: LightImage, light: GlobeLight) {
     const dark = smooth(0.12, -0.02, sun)
     if (!(dark > 0)) continue
     const flicker = 0.92 + 0.08 * Math.sin(light.seconds * 4.7 + n * 2.1)
-    glow(image, x, y, big, shown * flicker * dark * smooth(0.05, 0.35, depth), sparks[n]!.cool ?? 0)
+    glow(image, x, y, size, shown * flicker * dark * smooth(0.05, 0.35, depth))
   }
 }
 
-/**
- * A warm glow round a point: white-hot within `size` CSS px of it, falling through red to nothing;
- * or, as much as `cool` (0 to 1), through the cool ramp's cyan and royal instead.
- */
-function glow(image: LightImage, x: number, y: number, size: number, strength: number, cool = 0) {
+/** A warm glow round a point: white-hot within `size` CSS px of it, falling through red to nothing. */
+function glow(image: LightImage, x: number, y: number, size: number, strength: number) {
   const { width: W, height: H, data, scale } = image
   const reach = size * 2.2
   const i0 = Math.max(0, Math.floor((x - reach - image.x) / scale))
@@ -1455,8 +1447,7 @@ function glow(image: LightImage, x: number, y: number, size: number, strength: n
       LIGHT[0] = data[o]!
       LIGHT[1] = data[o + 1]!
       LIGHT[2] = data[o + 2]!
-      if (cool < 1) lay(WARM, amount * (1 - cool), 1)
-      if (cool > 0) lay(COOL, amount * cool, 1)
+      lay(WARM, amount, 1)
       done(data, o, 1)
     }
 }
@@ -1716,8 +1707,11 @@ export function paintSeam(image: LightImage, seam: { width: number; height: numb
 
 // The marks over the globe: the route and the pins, in whole cells.
 
-/** A place's pin as seen (pixelGlobe's frame.pins), and how far it has come in, 0 to 1. */
-export type Pin = MarkPoint & { shown: number }
+/**
+ * A place's pin as seen (pixelGlobe's frame.pins), how far it has come in, 0 to 1, and how far it
+ * has turned blue, 0 to 1 (none if left out): home's, as night falls on it on the way down to the city.
+ */
+export type Pin = MarkPoint & { shown: number; blue?: number }
 
 /** A leader from a pin out to its chip (pixelGlobe's chipPlaces), CSS px. */
 export type Leader = { fromX: number; fromY: number; toX: number; toY: number }
@@ -1913,7 +1907,11 @@ export function paintMarks(image: LightImage, marks: GlobeMarks) {
       const pv = -(pin.x - ox) * s + (pin.y - oy) * c
       const mu = (Math.floor(pu / grain) + 0.5) * grain
       const mv = (Math.floor(pv / grain) + 0.5) * grain
-      const out = side / 2 + grain * 1.5
+      // Turning blue, its cyan heart fills out to a cell inside its white edge and its casing goes:
+      // a blue marker, with nothing round it.
+      const blue = clamp01(pin.blue ?? 0)
+      const heart = side / 4 + (side / 2 - grain - side / 4) * blue
+      const out = side / 2 + grain * 1.5 * (1 - blue)
       const i0 = Math.max(0, Math.floor((pin.x - out * 1.3 - image.x) / scale))
       const i1 = Math.min(W - 1, Math.ceil((pin.x + out * 1.3 - image.x) / scale))
       const j0 = Math.max(0, Math.floor((pin.y - out * 1.3 - image.y) / scale))
@@ -1926,7 +1924,7 @@ export function paintMarks(image: LightImage, marks: GlobeMarks) {
           if (d >= out) continue
           const o = (j * W + i) * 4
           // A pin sits over the route: its light replaces the line's.
-          const light = d <= side / 4 ? MARK_CYAN : d <= side / 2 ? MARK_WHITE : MARK_NIGHT
+          const light = d <= heart ? MARK_CYAN : d <= side / 2 ? MARK_WHITE : MARK_NIGHT
           data[o] = light[0]
           data[o + 1] = light[1]
           data[o + 2] = light[2]

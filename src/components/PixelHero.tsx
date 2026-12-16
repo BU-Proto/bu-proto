@@ -79,7 +79,7 @@ import {
   type Lines,
   type MorphPose,
 } from '../lib/pixelGlobe'
-import { CITY_SCREENS, cityFrame, cityPose, placesSeen, toPlane, type CityFrame, type CityPose, type Seen } from '../lib/pixelCity'
+import { CITY_SCREENS, cityFrame, cityPose, placesSeen, seeGround, toPlane, type CityFrame, type CityPose, type Seen } from '../lib/pixelCity'
 import { ARRIVED_MS, clamp01, DRIFT_FPS, driftAt, emptyOpening, opening } from '../lib/pixelHero'
 import type { LayoutOutlet } from './Layout'
 import styles from './PixelHero.module.css'
@@ -92,7 +92,7 @@ const WHOLE = MORPH_SCREENS + STORY_SCREENS + CITY_SCREENS
 const MORPH_SHARE = MORPH_SCREENS / WHOLE
 const STORY_SHARE = STORY_SCREENS / WHOLE
 const CITY_SHARE = CITY_SCREENS / WHOLE
-/** Home on the city's plane, km: where Boston's glow is as the camera comes down on it. */
+/** Home on the city's plane, km: where Boston's pin is as the camera comes down on it. */
 const HOME_ON_PLANE = toPlane(HOME_PLACE.at)
 /** The campuses on the city's plane, km, and how far each has come in (set each frame). */
 const CAMPUSES_ON_PLANE = CITY_PLACES.map((place) => {
@@ -440,8 +440,9 @@ export function PixelHero() {
       cityKey: new FrameKey(6),
       cityLife: new FrameKey(4),
       citySeen: [] as Seen[],
+      homeSeen: { x: 0, y: 0, depth: 0, seen: false } as Seen,
       cityPins: null as LightImage | null,
-      cityMarksLight: { width: 0, height: 0, grain: 1.5, originX: 0, originY: 0, cell: GLOBE_CELL, pins: CITY_PLACES.map((): Pin => ({ x: 0, y: 0, seen: false, shown: 0 })), route: [], trail: 0, traveller: null, leaders: null } as GlobeMarks & { pins: Pin[] },
+      cityMarksLight: { width: 0, height: 0, grain: 1.5, originX: 0, originY: 0, cell: GLOBE_CELL, pins: [...CITY_PLACES, HOME_PLACE].map((): Pin => ({ x: 0, y: 0, seen: false, shown: 0 })), route: [], trail: 0, traveller: null, leaders: null } as GlobeMarks & { pins: Pin[] },
       cityChipSizes: [] as { w: number; h: number }[],
       cityChipIn: CITY_PLACES.map(() => 0),
       cityChipPlaces: [] as ChipPlace[],
@@ -999,6 +1000,20 @@ export function PixelHero() {
     }
 
     /**
+     * Boston's pin on the way down to the city (CityPose's home), `shown` in, where the city's
+     * camera sees it: so it is on the same cells whether the globe's marks print it or the city's.
+     * It turns blue as night falls on it.
+     */
+    const seeHome = (pose: CityPose, pin: Pin, shown: number) => {
+      const seen = seeGround(pose.camera, HOME_ON_PLANE[0], HOME_ON_PLANE[1], 0, run.homeSeen)
+      pin.x = seen.x
+      pin.y = seen.y
+      pin.seen = seen.seen
+      pin.shown = shown
+      pin.blue = pose.dusk
+    }
+
+    /**
      * The city printed on its canvas: its light as painted for `pose`, its cells as they are this
      * beat, and the campuses' pins over them with their chips beside them. Done again each time
      * its lights move on, from what was painted, without painting it again.
@@ -1024,7 +1039,7 @@ export function PixelHero() {
       marks.originX = -geometry.originX
       marks.originY = -geometry.originY
       marks.cell = run.globe?.cell ?? GLOBE_CELL
-      for (let i = 0; i < marks.pins.length; i++) {
+      for (let i = 0; i < seen.length; i++) {
         const pin = marks.pins[i]!
         pin.x = seen[i]!.x
         pin.y = seen[i]!.y
@@ -1032,6 +1047,8 @@ export function PixelHero() {
         pin.shown = pose.shown[i] ?? 0
         run.cityChipIn[i] = pin.shown >= 0.5 ? 1 : 0
       }
+      // After them, Boston's, carried on from the globe's (drawGlobe) until the streets are up.
+      seeHome(pose, marks.pins[seen.length]!, pose.home)
       const chipsAt = run.cityChipsAt
       chipsAt.width = width
       chipsAt.height = height
@@ -1182,14 +1199,6 @@ export function PixelHero() {
       light.route = marked.flown
       light.trail = kept.keep
       for (let i = 0; i < light.sparks.length; i++) light.sparks[i]!.shown = (told.shown[i] ?? 0) * kept.keep
-      // Home stays lit as the night falls on it, and grows, until the city's own light is there.
-      const home = light.sparks[0]
-      if (home) {
-        home.shown = Math.max(home.shown, pose?.home ?? 0)
-        home.size = pose && pose.home > 0 ? pose.homeSize : undefined
-        // As the night comes, its light turns from the story's warm spark to the city's own.
-        home.cool = pose?.home ?? 0
-      }
       light.towns = pose?.towns ?? 1
       light.orbit = pose ? Math.max(orbitOf(kept.disc.r, width, height), pose.dusk) : undefined
       const painted = !away && !covered && paintGlobe(planet, light)
@@ -1220,9 +1229,15 @@ export function PixelHero() {
         pin.y = to?.y ?? 0
         pin.seen = to?.seen ?? false
         pin.shown = (told.shown[i] ?? 0) * kept.keep
+        pin.blue = 0
         // A chip comes in whole once its pin is half in.
         run.chipIn[i] = pin.shown >= 0.5 ? 1 : 0
       }
+      // On the way down, home's pin stays as the others and its chip go: one mark held on Boston
+      // through the dark as the camera comes down on it, until the city's light comes over the
+      // globe's and the city's own pins carry it on (printCity).
+      const cityOn = pose !== null && pose.mix > 0
+      if (pose && marks.pins[0]) seeHome(pose, marks.pins[0], cityOn ? 0 : pose.home)
       marks.route = marked.flown
       marks.trail = kept.keep
       marks.traveller.x = state.box.x
@@ -1252,12 +1267,10 @@ export function PixelHero() {
 
       // The city, over the globe and mixed into its light.
       const cityLight = run.cityLight
-      const cityOn = pose !== null && pose.mix > 0
       if (pose && cityOn) {
         cityLight.camera = pose.camera
         cityLight.mix = pose.mix
         cityLight.grain = grain
-        cityLight.halo = pose.halo > 0 ? { e: HOME_ON_PLANE[0], n: HOME_ON_PLANE[1], shown: pose.halo, size: pose.homeSize } : null
         for (let i = 0; i < CAMPUSES_ON_PLANE.length; i++) CAMPUSES_ON_PLANE[i]!.shown = pose.shown[i] ?? 0
         cityLight.campuses = CAMPUSES_ON_PLANE
       } else cityBare()

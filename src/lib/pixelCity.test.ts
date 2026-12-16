@@ -4,11 +4,11 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CITY_PLACES } from '../content/places.ts'
+import { CITY_PLACES, HOME_PLACE } from '../content/places.ts'
 import { BUILDING_FLOATS, cityModel, GROUND, groundAt } from './bostonMap.ts'
 import { CITY_MARK, CITY_MARK_FLOATS, cityCellsOn, cityImage, cityMarks, HEIGHT, paintCity, windowsFor } from './cityLight.ts'
 import { chipPlaces, project, toVec, viewOf, type ChipsAt } from './pixelGlobe.ts'
-import { CITY_BEATS, CITY_MIX, cityCamera, cityFrame, cityPose, EARTH_KM, fromPlane, HOME_GLOW, horizonOf, placesSeen, seeGround, toPlane, type Seen } from './pixelCity.ts'
+import { CITY_BEATS, CITY_MIX, cityCamera, cityFrame, cityPose, EARTH_KM, fromPlane, HOME_PIN, horizonOf, placesSeen, seeGround, toPlane, type Seen } from './pixelCity.ts'
 
 const place = (name: string) => {
   const found = CITY_PLACES.find((p) => p.name.startsWith(name))
@@ -180,21 +180,30 @@ test('the city takes over from the globe on its night side, in the stretch\'s mi
   assert.ok(CITY_MIX[0] < CITY_MIX[1])
 })
 
-test("Boston's glow holds the eye through the dark, growing, from night falling until its streets are up", () => {
-  const { width, height, top, bottom } = SCREENS[0]
-  const frame = cityFrame(width, top, bottom)
-  const rest = restOf(width, height)
-  let size = 0
-  for (let k = 0; k <= 1000; k++) {
-    const pose = cityPose(rest, [40, 58], frame, k / 1000)
-    // Something of it shows from when night has mostly fallen until the city's light is past the glow's own.
-    const lit = pose.mix < 1 ? pose.home * (1 - pose.mix) + pose.halo * (pose.mix > 0 ? 1 : 0) : pose.halo
-    if (pose.dusk > 0.5 && pose.camera.k < HOME_GLOW.out[0]) assert.ok(lit > 0.45, `the glow at ${k / 1000} is ${lit}`)
-    assert.ok(pose.homeSize >= size - 1e-9, `the glow shrinks at ${k / 1000}`)
-    size = pose.homeSize
+test("Boston's pin holds on Boston through the dark, the same pin all the way, until its streets are up", () => {
+  const [e, n] = toPlane(HOME_PLACE.at)
+  const seen: Seen = { x: 0, y: 0, depth: 0, seen: false }
+  for (const { width, height, top, bottom } of SCREENS) {
+    const frame = cityFrame(width, top, bottom)
+    const rest = restOf(width, height)
+    let was = 1
+    for (let k = 0; k <= 1000; k++) {
+      const pose = cityPose(rest, [40, 58], frame, k / 1000)
+      // Whole from the story's end until the streets are a web of light bigger than it is, then
+      // going, and never back.
+      if (pose.camera.k < HOME_PIN.out[0]) assert.equal(pose.home, 1, `the pin at ${k / 1000}`)
+      assert.ok(pose.home <= was, `the pin comes back at ${k / 1000}`)
+      was = pose.home
+      // Gone before the campuses' own pins come in.
+      if (pose.shown.some((shown) => shown > 0)) assert.equal(pose.home, 0, `the pin at ${k / 1000} is still in with the campuses'`)
+      // While it is in, it is on the screen, as the city's camera sees Boston.
+      if (pose.home > 0) {
+        seeGround(pose.camera, e, n, 0, seen)
+        assert.ok(seen.seen && seen.x > 0 && seen.x < width && seen.y > 0 && seen.y < height, `the pin at ${k / 1000} is at ${seen.x}, ${seen.y}`)
+      }
+    }
+    assert.equal(cityPose(rest, [40, 58], frame, 1).home, 0)
   }
-  // And it is gone once the city has settled.
-  assert.equal(cityPose(rest, [40, 58], frame, 1).halo, 0)
 })
 
 test("the campuses' chips keep clear of each other and of the copy, on a laptop and a phone", () => {

@@ -219,16 +219,12 @@ export type CityPose = {
   /** How far round behind the globe its light has swung, at the least (globeLight's orbit). */
   dusk: number
   /**
-   * Boston's own glow while the globe goes dark: through the dark between the globe's light going
-   * and the city's streets coming there is always one light on the screen, the one the camera is
-   * coming down on. It comes up on the globe as night falls on the city, a warm spark (`home`, 0
-   * to 1), and grows as the camera comes in (`homeSize`, its radius in CSS px); as the city's own
-   * light takes over from the globe's, the spark goes with the globe and the city carries on the
-   * glow in its own cool light (`halo`, 0 to 1), until its streets are big enough to hold the eye.
+   * How much of Boston's pin is left, 0 to 1. As the story's other pins go, home's stays: through
+   * the dark between the globe's light going and the city's streets coming there is always one
+   * mark on the screen, on the place the camera is coming down on, the same size all the way. It
+   * goes once the streets are big enough to hold the eye, before the campuses' own pins come in.
    */
   home: number
-  homeSize: number
-  halo: number
   /** How far the windows have come on, 0 to 1. */
   lights: number
   /** How far each campus's pin and chip have come in, in CITY_PLACES' order. */
@@ -258,12 +254,10 @@ export const CITY_MIX = [0.045, 0.32] as const
 export const CITY_TOWNS = [0.05, 0.3] as const
 
 /**
- * Boston's glow through the dark (CityPose's home): its radius, CSS px, from a spark's to its
- * fullest, as the scale (CSS px a km) grows between `grow`, evenly in its log so it grows from the
- * first; and the scale it goes out between,
- * once the city's streets are a patch of light bigger than it is.
+ * Boston's pin through the dark (CityPose's home): the scale it goes out between, CSS px a km,
+ * evenly in its log, once the city's streets are a web of light bigger than the pin is.
  */
-export const HOME_GLOW = { size: [6, 44], grow: [0.031, 2.5], out: [1.6, 6] } as const
+export const HOME_PIN = { out: [4, 14] } as const
 /** How far `lk` (a log) is between two scales, 0 to 1. */
 const between = (lk: number, [a, b]: readonly [number, number]) => clamp01((lk - Math.log(a)) / (Math.log(b) - Math.log(a)))
 
@@ -381,9 +375,7 @@ export function cityPose(rest: Disc, from: LonLat, frame: CityFrame, progress: n
     mix: smooth01(clamp01((lk - Math.log(CITY_MIX[0])) / (Math.log(CITY_MIX[1]) - Math.log(CITY_MIX[0])))),
     towns: 1 - smooth01(clamp01((lk - Math.log(CITY_TOWNS[0])) / (Math.log(CITY_TOWNS[1]) - Math.log(CITY_TOWNS[0])))),
     dusk: smooth01(span(progress, CITY_BEATS.dusk)),
-    home: smooth01(span(progress, CITY_BEATS.dusk)),
-    homeSize: HOME_GLOW.size[0] + (HOME_GLOW.size[1] - HOME_GLOW.size[0]) * between(lk, HOME_GLOW.grow),
-    halo: 1 - smooth01(between(lk, HOME_GLOW.out)),
+    home: 1 - smooth01(between(lk, HOME_PIN.out)),
     lights: smooth01(span(progress, CITY_BEATS.lights)),
     shown: CITY_BEATS.places.map((beat) => smooth01(span(progress, beat))),
     camera,

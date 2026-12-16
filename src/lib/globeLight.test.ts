@@ -387,6 +387,22 @@ test('the marks: a white line two cells wide cased in a cell of night, and pins 
   assert.equal(image.width * image.height, 0)
 })
 
+test('a pin turned blue is a cyan square in a cell of white, with no night round it', () => {
+  const image = lightImage(W, H, 1.5)
+  paintMarks(image, { width: W, height: H, cell: 12, pins: [{ x: 400, y: 400, seen: true, shown: 1, blue: 1 }] })
+  let cyan = 0
+  let white = 0
+  for (let o = 0; o < image.data.length; o += 4) {
+    const [red, green, blue, cover] = image.data.subarray(o, o + 4)
+    if (!(cover! > 0)) continue
+    // Every sample it covers is its heart's cyan or its edge's white: none is the casing's night.
+    if (red === 0 && green === 1 && blue === 1) cyan++
+    else if (red! > 0.9 && green! > 0.9 && blue! > 0.9) white++
+    else assert.fail(`a sample of ${red}, ${green}, ${blue}`)
+  }
+  assert.ok(cyan > white && white > 0, `${cyan} cyan, ${white} white`)
+})
+
 test("the route holds as a line even where the marks' picture is coarse", () => {
   const image = lightImage(W, H, 1.5)
   // A route across the whole screen makes the picture's samples bigger than a cell.

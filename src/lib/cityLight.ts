@@ -68,11 +68,6 @@ export type CityLight = {
   /** The most samples the picture may take. */
   most?: number
   /**
-   * Boston's glow while the camera comes down on it (pixelCity's halo): where, on the plane (km),
-   * how strong, 0 to 1, and its radius, CSS px. Left out or at 0, there is none.
-   */
-  halo?: { e: number; n: number; shown: number; size: number } | null
-  /**
    * The campuses, on the plane (km), and how far each has come in, 0 to 1: their buildings lit
    * warm and their ground glowing, so they stand out of the blue city, and a beam of light standing
    * up out of each as its marker.
@@ -269,33 +264,6 @@ function put(data: Float32Array, o: number, r: number, g: number, b: number) {
 function coolOn(data: Float32Array, o: number, amount: number) {
   const k = at(amount)
   put(data, o, COOL[k]!, COOL[k + 1]!, COOL[k + 2]!)
-}
-
-/**
- * A cool glow round a point (x, y, CSS px): bright within `size` CSS px of it, thinning through
- * the cool ramp into the night, laid over what is there wherever it is the brighter.
- */
-function haloOn(image: LightImage, x: number, y: number, size: number, strength: number) {
-  const { width: W, height: H, data, scale } = image
-  const reach = size * 2.4
-  const i0 = Math.max(0, Math.floor((x - reach) / scale))
-  const i1 = Math.min(W - 1, Math.ceil((x + reach) / scale))
-  const j0 = Math.max(0, Math.floor((y - reach) / scale))
-  const j1 = Math.min(H - 1, Math.ceil((y + reach) / scale))
-  for (let j = j0; j <= j1; j++)
-    for (let i = i0; i <= i1; i++) {
-      const dx = ((i + 0.5) * scale - x) / size
-      const dy = ((j + 0.5) * scale - y) / size
-      const amount = 0.92 * strength * Math.exp(-(dx * dx + dy * dy) * 0.8)
-      if (amount < 0.02) continue
-      const o = (j * W + i) * 4
-      const k = at(amount)
-      const lit = data[o + 3]! > 0
-      data[o] = lit ? Math.max(data[o]!, COOL[k]!) : COOL[k]!
-      data[o + 1] = lit ? Math.max(data[o + 1]!, COOL[k + 1]!) : COOL[k + 1]!
-      data[o + 2] = lit ? Math.max(data[o + 2]!, COOL[k + 2]!) : COOL[k + 2]!
-      data[o + 3] = 1
-    }
 }
 
 /**
@@ -562,13 +530,6 @@ export function paintCity(image: LightImage, marks: CityMarks, light: CityLight,
       }
       put(data, o, lr, lg, lb)
     }
-  }
-
-  // Boston's glow, in the city's own light, until its streets are big enough to hold the eye.
-  const halo = light.halo
-  if (halo && halo.shown > 0.01 && halo.size > 0) {
-    see(halo.e, halo.n, 0)
-    if (SEEN[2]! > near) haloOn(image, SEEN[0]!, SEEN[1]!, halo.size, halo.shown)
   }
 
   // The campuses' ground glowing under them, before their buildings stand up over it.
