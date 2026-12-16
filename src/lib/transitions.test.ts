@@ -23,7 +23,7 @@ import {
   type Lines,
   type Transition,
 } from './pixelGlobe.ts'
-import { arrivalAt, assemble, assemblyCells, DEPART } from './reassemble.ts'
+import { arrivalAt, assemble, assemblyCells, DEPART, departureAt } from './reassemble.ts'
 
 const SCREENS = [
   [1288, 803],
@@ -164,11 +164,48 @@ test("down each lane the swell's bands keep their order: the red lands farther o
   assert.ok(red / redN > blue / blueN)
 })
 
-test('the air arrives first and the foot of the screen last', () => {
+test('the whole planet arrives at once, a cell early or late only by its rank', () => {
   const cx = 160
   const cy = 600
   const outer = 470
-  assert.ok(arrivalAt(160, 140, 0, 0, cx, cy, outer, 200) < arrivalAt(160, 199, 0, 0, cx, cy, outer, 200))
-  assert.ok(arrivalAt(160, 130, 0, 0, cx, cy, outer, 200) >= ASSEMBLE.arrive[0])
-  assert.ok(arrivalAt(160, 199, 7, 7, cx, cy, outer, 200) <= ASSEMBLE.arrive[1])
+  // The same cell of the matrix arrives at the same moment in the air and at the screen's foot.
+  assert.equal(arrivalAt(160, 140, 0, 0, cx, cy, outer, 200), arrivalAt(160, 199, 0, 0, cx, cy, outer, 200))
+  assert.equal(arrivalAt(10, 60, 3, 5, cx, cy, outer, 200), arrivalAt(300, 190, 3, 5, cx, cy, outer, 200))
+  // Cells of different ranks spread over the window, never out of it.
+  const all = new Set<number>()
+  for (let col = 0; col < 8; col++)
+    for (let row = 0; row < 8; row++) {
+      const at = arrivalAt(160, 150, col, row, cx, cy, outer, 200)
+      assert.ok(at >= ASSEMBLE.arrive[0] && at <= ASSEMBLE.arrive[1])
+      all.add(at)
+    }
+  assert.equal(all.size, 64)
+})
+
+test('the particles set off in a dithered band, the top of the screen first', () => {
+  const top = departureAt(0, 200, 0.5)
+  const foot = departureAt(200, 200, 0.5)
+  assert.ok(top < foot)
+  // At one height, cells of different ranks set off at different moments, within DEPART.
+  assert.ok(departureAt(100, 200, 0) < departureAt(100, 200, 1))
+  for (const rank of [0, 0.5, 1]) {
+    for (const y of [0, 100, 200]) {
+      const at = departureAt(y, 200, rank)
+      assert.ok(at >= DEPART[0] && at <= DEPART[1])
+    }
+  }
+})
+
+test("a particle's fill under it comes on as it goes, not the moment it sets off", () => {
+  const field = bandedField(320, 200, 2)
+  const cover = limbOf(320, 200)
+  const assembly = assemble(field, { ...cover, reach: 10, picture: null })
+  // Halfway through the setting off, those on their way have barely moved: few fills yet.
+  const t = 0.15
+  let moving = 0
+  for (let p = 0; p < assembly.count; p++) if (t > assembly.depart[p]! && t < assembly.arrive[p]!) moving++
+  const n = assemblyCells(assembly, t)
+  const fills = n - assembly.count
+  assert.ok(moving > 0)
+  assert.ok(fills < moving * 0.25, `fills ${fills} of ${moving} moving`)
 })

@@ -9,10 +9,11 @@
 // the swell's red air goes to the planet's air, its white crest to the white under it, and its sea
 // to the face: the bands sweep round into the planet's arc, and nothing crosses the screen.
 //
-// Each particle sets off at its own moment, the swell's top first and its sea after, and lands when
-// the field brings the planet's own cell on under it (dither-field's ASSEMBLE), the air first and
-// the face down to the screen's foot after it: the colour pours down into the shape. So what lands
-// is the planet as it is, and at the end the screen is the cover exactly. On the way each moves on
+// Each particle sets off at its own moment, the swell's top first and its sea after, a little early
+// or late by its rank in the matrix so the line they set off at is a dithered band. All of them come
+// to rest in the planet's shape together, and the field brings the planet's own cells on under them
+// (dither-field's ASSEMBLE) all at once, in a short dissolve in the matrix's order: no front crosses
+// the planet. So what lands is the planet as it is, and at the end the screen is the cover exactly. On the way each moves on
 // an eased line, a whole cell of the lattice at a time, in its own ink, and its neighbours with it.
 // Where a lane has more of the swell's cells than of the planet's, several land close together;
 // where fewer, a cell of the swell splits and goes to several, so the planet fills whole. Scrolled back,
@@ -23,10 +24,12 @@ import { PRINT_SEED, type LightImage } from '../dither-field/printLayer.ts'
 import { ASSEMBLE } from '../dither-field/settings.ts'
 
 /**
- * When the particles set off, as shares of the morph: those at the top of the screen at the first,
- * those at its foot at the second. Every one sets off before the first lands (ASSEMBLE.arrive).
+ * When the particles set off, as shares of the morph: those at the top of the screen from the
+ * first, those at its foot by the second, each a little earlier or later by its rank in the matrix,
+ * DEPART_JITTER of the way in all. Every one sets off before the first lands (ASSEMBLE.arrive).
  */
 export const DEPART = [0, 0.3] as const
+export const DEPART_JITTER = 0.05
 
 /**
  * The cover: its disc on the viewport, CSS px, how far its air and haze reach past its rim, and
@@ -95,19 +98,26 @@ const VOID = inkIndex('void')
  */
 export function arrivalAt(x: number, y: number, col: number, row: number, cx: number, cy: number, outer: number, height: number) {
   const rank = (bayerRank(col, row) + 0.5) / 64
-  return landingAt(x, y, cx, cy, outer, height) + ASSEMBLE.jitter * (rank - 0.5)
+  return landingAt(x, y, cx, cy, outer, height) + ASSEMBLE.jitter * rank
 }
 
-/** When a particle landing at (`x`, `y`) gets there, as its neighbours do: arrivalAt without the cell's own rank. */
+/**
+ * When a particle landing at (`x`, `y`) comes to rest there, as its neighbours do: the earliest its
+ * cell can arrive (arrivalAt without the cell's own rank), so every particle is in its place before
+ * the field takes its cell over.
+ */
 export function landingAt(x: number, y: number, cx: number, cy: number, outer: number, height: number) {
-  const [a0, a1] = ASSEMBLE.arrive
   const inner = cy - height
   const away = Math.min(1, Math.max(0, (outer - Math.hypot(x - cx, y - cy)) / Math.max(1, outer - inner)))
-  return a0 + ASSEMBLE.jitter / 2 + (a1 - a0 - ASSEMBLE.jitter) * away
+  return ASSEMBLE.arrive[0] + ASSEMBLE.sweep * away
 }
 
-/** When a particle that starts `y` CSS px down a screen `height` tall sets off. */
-export const departureAt = (y: number, height: number) => DEPART[0] + (DEPART[1] - DEPART[0]) * Math.min(1, Math.max(0, y / height))
+/**
+ * When a particle that starts `y` CSS px down a screen `height` tall sets off, its first cell's
+ * rank in the matrix `rank` (0 to 1) taking it a little earlier or later.
+ */
+export const departureAt = (y: number, height: number, rank = 0.5) =>
+  DEPART[0] + (DEPART[1] - DEPART[0] - DEPART_JITTER) * Math.min(1, Math.max(0, y / height)) + DEPART_JITTER * rank
 
 /**
  * The ink a picture of light gives a cell whose middle is at (`x`, `y`) CSS px, as the print gives
@@ -381,7 +391,7 @@ export function assembleFrom(targets: Targets, pixels: Uint8Array, pixelWidth: n
       out.ink[p] = inks[k]!
       out.toInk[p] = slot >= 0 ? toInk[slot]! : inks[k]!
       out.rank[p] = (bayerRank(cells.cols[k]!, cells.rows[k]!) + 0.5) / 64
-      out.depart[p] = departureAt(ys[k]!, height)
+      out.depart[p] = departureAt(ys[k]!, height, out.rank[p]!)
       out.land[p] = landingAt(tx, ty, cx, cy, outer, height)
       out.arrive[p] = arrivalAt(tx, ty, col, row, cx, cy, outer, height)
       p++
@@ -412,13 +422,19 @@ const smoother = (t: number) => t * t * t * (t * (t * 6 - 15) + 10)
  * are left out: the field shows the planet's own cell there. One on its way also inks the cell
  * under its own, laid first so any particle there covers it: where the sheet of them stretches on
  * the way, the gaps it opens are filled from above rather than left as holes, so it stays a sheet.
+ * The fills come on as the sheet stretches, each once its particle is as far along as its rank in
+ * the matrix, so the swell's tone holds as it sets off.
  */
 export function assemblyCells(assembly: Assembly, t: number): number {
   const { count, fromX, fromY, toX, toY, depart, land, arrive, ink, toInk, rank, list, dpr, grainPx } = assembly
   const scale = dpr / grainPx
   // The particles' own cells go after their fills, which are counted first.
   let fills = 0
-  for (let p = 0; p < count; p++) if (t < arrive[p]! && t > depart[p]!) fills++
+  for (let p = 0; p < count; p++) {
+    if (t >= arrive[p]! || t <= depart[p]!) continue
+    const d = depart[p]!
+    if (smoother(Math.min(1, (t - d) / (land[p]! - d))) > rank[p]!) fills++
+  }
   let f = 0
   let n = fills
   for (let p = 0; p < count; p++) {
@@ -437,7 +453,9 @@ export function assemblyCells(assembly: Assembly, t: number): number {
     list[n * 3 + 1] = row
     list[n * 3 + 2] = now
     n++
-    if (t > d) {
+    // Its fill comes on as it goes, in the matrix's order, so the swell's own gaps aren't all
+    // filled the moment it sets off.
+    if (t > d && e > rank[p]!) {
       list[f * 3] = col
       list[f * 3 + 1] = row + 1
       list[f * 3 + 2] = now

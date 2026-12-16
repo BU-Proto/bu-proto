@@ -139,20 +139,22 @@ export function cutPace(speed: number): number {
  * - `tile`: a square round `[x, y]`, `half` its half side, its corners giving way first until it
  *   is round and then the round of it from its top down as the mix comes, `fringe` CSS px; the
  *   picture where it has given way.
- * - `assemble`: each cell at its arrival (ASSEMBLE), down from a circle round `[x, y]` of radius
- *   `[outer]` CSS px to the screen's foot, at the moment `[t]`; the picture where it has arrived and
+ * - `assemble`: each cell at its arrival (ASSEMBLE), all of the planet together round `[x, y]`
+ *   (`[outer]` CSS px its outer circle) at the moment `[t]`; the picture where it has arrived and
  *   only the ground elsewhere, for the page draws what is still on its way itself.
  */
 export const TAKE = { mix: 0, front: 1, iris: 2, curtain: 3, tile: 4, assemble: 5 } as const
 
 /**
  * When each cell of a page's picture arrives as the field's cells are reassembled into it (TAKE's
- * assemble), as a share of the way: those on its outer circle (the planet's air) first, those at
- * the screen's foot last, each a little earlier or later by its rank in the matrix, `jitter` of the
- * way in all, so the front the picture comes in at is a dithered band, never a line. What the page
- * moves into each cell lands at the same moment (lib/reassemble's arrivalAt).
+ * assemble), as a share of the way. `sweep` of the way runs from the cells on its outer circle (the
+ * planet's air) to those at the screen's foot; it is 0, so the whole planet arrives at once and no
+ * front crosses it as a second ring. Each cell is a little earlier or later by its rank in the
+ * matrix, `jitter` of the way in all, so the planet comes on as a dithered dissolve over the shape
+ * the particles have made, and the rest of the way holds it whole before the story draws back.
+ * What the page moves into each cell lands with it (lib/reassemble's arrivalAt).
  */
-export const ASSEMBLE = { arrive: [0.45, 0.96], jitter: 0.06 } as const
+export const ASSEMBLE = { arrive: [0.78, 0.9], sweep: 0, jitter: 0.12 } as const
 
 /** The picture under the cells: how it sways and drifts on its own. */
 export const FIELD = {
