@@ -1,4 +1,5 @@
 import { CanvasFieldRenderer } from './canvasRenderer'
+import { canDrawOffThread, CanvasWorkerFieldRenderer } from './canvasWorkerClient'
 import type { FieldSettings } from './settings'
 export { BEND_KNOTS } from './settings'
 import { WebGLFieldRenderer } from './webglRenderer'
@@ -177,6 +178,15 @@ export function createFieldRenderer(canvas: HTMLCanvasElement, onRestored: () =>
       return new WebGLFieldRenderer(canvas, gl, onRestored)
     } catch (error) {
       console.warn('[dither-field] WebGL2 setup failed; drawing with Canvas 2D instead.', error)
+    }
+  }
+  // Without WebGL2 every cell is worked out on the CPU: on a worker where the canvas can be handed
+  // to one, so the page's own thread, and the scroll with it, is never held up by the field.
+  if (!gl && canDrawOffThread(canvas)) {
+    try {
+      return new CanvasWorkerFieldRenderer(canvas)
+    } catch (error) {
+      console.warn('[dither-field] The field could not be drawn on a worker; drawing it on the page instead.', error)
     }
   }
   const ctx = gl ? null : canvas.getContext('2d')

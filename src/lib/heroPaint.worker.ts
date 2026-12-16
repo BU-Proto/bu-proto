@@ -18,7 +18,10 @@ self.onmessage = (event: MessageEvent<HeroMessage>) => {
   }
   for (const spare of message.spares) painter.spares.give(spare)
   const painted = painter.paint(message.job)
-  self.postMessage({ id: message.id, painted }, { transfer: arraysOf(painted).map((data) => data.buffer as ArrayBuffer) })
+  const transfer = arraysOf(painted).map((data) => data.buffer as ArrayBuffer)
+  if (painted.cityCells) transfer.push(painted.cityCells.data.buffer as ArrayBuffer)
+  if (painted.planetCells) transfer.push(painted.planetCells.data.buffer as ArrayBuffer)
+  self.postMessage({ id: message.id, painted }, { transfer })
 }
 
 // The maps take a second or so: made now, while the reader is still on the first screen.

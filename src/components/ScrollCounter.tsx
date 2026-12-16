@@ -18,14 +18,20 @@ export function ScrollCounter() {
 
   useEffect(() => {
     if (!shown) return
-    const loop = { frame: 0 }
-    // Read every frame: the page glides (Lenis) and pinned scenes move without a scroll event.
+    const loop = { frame: 0, y: -1, share: -1 }
+    // Read every frame: the page glides (Lenis) and pinned scenes move without a scroll event. Only
+    // written when it has changed, so a still page isn't laid out again every frame for it.
     const tick = () => {
       const y = Math.max(0, Math.round(pageScrollTop()))
-      const room = document.documentElement.scrollHeight - window.innerHeight
-      top.current = y
-      if (pxRef.current) pxRef.current.textContent = `${y.toLocaleString('en-US')} px`
-      if (shareRef.current) shareRef.current.textContent = `${room > 0 ? Math.round((y / room) * 100) : 0}%`
+      if (y !== loop.y) {
+        loop.y = y
+        top.current = y
+        const room = document.documentElement.scrollHeight - window.innerHeight
+        const share = room > 0 ? Math.round((y / room) * 100) : 0
+        if (pxRef.current) pxRef.current.textContent = `${y.toLocaleString('en-US')} px`
+        if (share !== loop.share && shareRef.current) shareRef.current.textContent = `${share}%`
+        loop.share = share
+      }
       loop.frame = requestAnimationFrame(tick)
     }
     loop.frame = requestAnimationFrame(tick)

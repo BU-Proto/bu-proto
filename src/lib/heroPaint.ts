@@ -11,6 +11,8 @@
 
 import { GLOBE_SAMPLES, globeReady, paintGlobe, paintMarks, paintSky, prepareGlobe, skyImage, type GlobeLight, type GlobeMarks, type LightImage, type SkyLight } from './globeLight.ts'
 import { cityModel } from './bostonMap.ts'
+import { CellPicture, ORDERED_CLEAR, PRINT_SEED, printedCells, type PrintedCells, type PrintGeometry } from '../dither-field/printLayer.ts'
+import { frontCover, type Disc } from './pixelGlobe.ts'
 import { cityImage, cityMarks, paintCity, type CityLight, type CityMarks } from './cityLight.ts'
 import { lightImage, paintTile, tilePicture, type TileState } from './travellerLight.ts'
 
@@ -32,10 +34,21 @@ export type StoryJob = {
   traveller: { state: TileState; grain: number; shown: number } | null
   /** The city's, painted over the globe and mixed into its light, or null before it comes. */
   city: CityLight | null
+  /**
+   * Where the page prints the city on the CPU (its print layer's geometry), so the city is printed
+   * into cells here too and the page only lays them on (PrintLayer's stamp); null where the page
+   * prints on the GPU, which is quick enough on its own.
+   */
+  cityPrint?: PrintGeometry | null
 }
 
-/** A frame of the morph: the planet alone. */
-export type MorphJob = { kind: 'morph'; globe: GlobeLight }
+/**
+ * A frame of the morph: the planet alone. Where the page prints it over the swell on the CPU (no
+ * field to take it), `print` says how, and it is printed into cells here too (PrintLayer's stamp):
+ * the canvas's geometry, how far the planet's front has come down (pixelGlobe's frontCover, with its
+ * disc and the screen's height) and the stars' time.
+ */
+export type MorphJob = { kind: 'morph'; globe: GlobeLight; print?: { geometry: PrintGeometry; mix: number; disc: Disc; height: number; time: number } | null }
 
 export type HeroJob = StoryJob | MorphJob
 
@@ -50,6 +63,10 @@ export type HeroPainted = {
   /** The city's light, and its single cells (lib/cityLight). */
   city: LightImage | null
   cityMarks: CityMarks | null
+  /** The city's light printed into cells for the geometry the job gave (StoryJob's cityPrint), or null. */
+  cityCells?: PrintedCells | null
+  /** The morph's planet and its front printed into cells (MorphJob's print), or null. */
+  planetCells?: PrintedCells | null
   /** What painting took, ms. */
   ms: number
 }
@@ -89,6 +106,9 @@ export class HeroPainter {
   private readonly traveller = lightImage(64 * 64)
   private city: LightImage | null = null
   private readonly cityMarks = cityMarks()
+  /** Room to print the city or the morph's planet into cells, made when first wanted, and the planet's front. */
+  private cellPicture: CellPicture | null = null
+  private readonly front: LightImage = { width: 0, height: 0, data: new Float32Array(0), x: 0, y: 0, scale: 1 }
 
   /** The pictures made for a screen, again only when it or its cells have changed size. */
   setSize(size: HeroSize): void {
@@ -113,6 +133,15 @@ export class HeroPainter {
     const planet = job.globe && paintGlobe(this.planet, job.globe)
     if (planet) out.planet = this.keep(this.planet)
     out.ready = globeReady()
+    if (job.kind === 'morph' && job.print && planet) {
+      const { geometry, mix, disc, height, time } = job.print
+      const front = this.front
+      if (front.data.length < this.planet.data.length) front.data = new Float32Array(this.planet.data.length)
+      frontCover(this.planet, mix, disc, height, front)
+      const images: [LightImage, number][] = [[this.planet, PRINT_SEED]]
+      if (mix < 1) images.push([front, ORDERED_CLEAR])
+      out.planetCells = printedCells(images, geometry, (this.cellPicture ??= new CellPicture()), time)
+    }
     if (job.kind === 'story') {
       paintMarks(this.route, job.marks)
       if (this.route.width > 0) out.route = this.keep(this.route)
@@ -130,6 +159,7 @@ export class HeroPainter {
         lights.globe = planet ? this.planet : null
         if (paintCity(this.city, this.cityMarks, lights)) {
           out.city = this.keep(this.city)
+          if (job.cityPrint) out.cityCells = printedCells([[this.city, PRINT_SEED]], job.cityPrint, (this.cellPicture ??= new CellPicture()))
           const count = this.cityMarks.count
           const data = this.spares.take(count * 4)
           data.set(this.cityMarks.data.subarray(0, count * 4))

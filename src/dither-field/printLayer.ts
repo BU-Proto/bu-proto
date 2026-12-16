@@ -111,6 +111,30 @@ export interface PrintGeometry {
   readonly spans: Int32Array
 }
 
+/**
+ * A picture already printed into cells somewhere else (a worker): one RGBA word a cell, 0 where it
+ * is clear, `width` × `height` of them row by row, its first cell at column `col` and row `row` of
+ * the lattice. Where the CPU prints, a layer lays it into a frame as it is (stamp), which takes a
+ * copy of its words rather than working every cell out again on the page's thread.
+ */
+export type PrintedCells = { data: Uint32Array; width: number; height: number; col: number; row: number }
+
+/**
+ * Pictures of light printed into cells over a canvas's window, one over another from the first, each
+ * with its seed, for stamp: what a worker hands the page. Null if nothing is inked.
+ */
+export function printedCells(images: readonly (readonly [image: LightImage, seed: number])[], geometry: PrintGeometry, picture: CellPicture, time = 0): PrintedCells | null {
+  picture.begin(geometry)
+  for (const [image, seed] of images) picture.print(image, seed, time)
+  if (!picture.finish()) return null
+  const [left, top, right, bottom] = picture.box
+  const width = right! - left!
+  const height = bottom! - top!
+  const data = new Uint32Array(width * height)
+  for (let j = 0; j < height; j++) data.set(picture.words.subarray((top! + j) * picture.stride + left!, (top! + j) * picture.stride + right!), j * width)
+  return { data, width, height, col: geometry.col0 + left!, row: geometry.row0 + top! }
+}
+
 /** The same, as it is worked out: a layer keeps two and fills them in turn rather than make one each move. */
 type Placement = { -readonly [K in keyof PrintGeometry]: PrintGeometry[K] }
 
@@ -675,6 +699,30 @@ export class CellPicture {
     const { geometry } = this
     if (!geometry) return
     setCells(list, count, geometry, this.words, this.stride, this.inked)
+  }
+
+  /** Lays cells printed elsewhere (printedCells) over what is there, as they are: only their inked cells. */
+  stamp(printed: PrintedCells): void {
+    const { geometry, words, stride, inked } = this
+    if (!geometry) return
+    const i0 = Math.max(0, printed.col - geometry.col0)
+    const j0 = Math.max(0, printed.row - geometry.row0)
+    const i1 = Math.min(geometry.across, printed.col - geometry.col0 + printed.width)
+    const j1 = Math.min(geometry.down, printed.row - geometry.row0 + printed.height)
+    if (i1 <= i0 || j1 <= j0) return
+    const { data, width } = printed
+    for (let j = j0; j < j1; j++) {
+      const from = (j - (printed.row - geometry.row0)) * width - (printed.col - geometry.col0)
+      const at = j * stride
+      for (let i = i0; i < i1; i++) {
+        const word = data[from + i]!
+        if (word !== 0) words[at + i] = word
+      }
+    }
+    if (i0 < inked[0]!) inked[0] = i0
+    if (j0 < inked[1]!) inked[1] = j0
+    if (i1 > inked[2]!) inked[2] = i1
+    if (j1 > inked[3]!) inked[3] = j1
   }
 
   /** Ends the frame: works out `box`, the part to send, and keeps it to clear at the next begin. Whether anything is inked. */
@@ -1306,6 +1354,12 @@ export interface PrintLayer {
    */
   cells(list: Int32Array, count: number): void
   /**
+   * Lays cells printed elsewhere (printedCells, on a worker) over what this frame holds so far, as
+   * they are. Only where the frame is printed on the CPU, and only if they were printed for this
+   * layer's geometry as it is: whether it did. Where it didn't, print the light itself instead.
+   */
+  stamp(printed: PrintedCells, geometry: PrintGeometry): boolean
+  /**
    * Ends the frame: lays everything printed since begin onto `target`, the 2D context of the
    * canvas given to resize, in one go. Clears the canvas first unless `clear` is false. Leaves the
    * context's transform and state as it found them.
@@ -1460,6 +1514,25 @@ class Layer implements PrintLayer {
     if (none(part)) return
     if (this.printer!.cells(this.gpu, geometry, list, count)) takeIn(this.reach, part)
     else this.toCpu()
+  }
+
+  stamp(printed: PrintedCells, geometry: PrintGeometry): boolean {
+    const now = this.geometry
+    if (!this.open || this.onGpu || !now || !this.cpu) return false
+    // Printed for the canvas where it is now on the lattice, or it can't be laid on as it is.
+    if (
+      now.col0 !== geometry.col0 ||
+      now.row0 !== geometry.row0 ||
+      now.across !== geometry.across ||
+      now.down !== geometry.down ||
+      now.originX !== geometry.originX ||
+      now.originY !== geometry.originY ||
+      now.grainPx !== geometry.grainPx ||
+      now.fieldDpr !== geometry.fieldDpr
+    )
+      return false
+    this.cpu.stamp(printed)
+    return true
   }
 
   end(target: CanvasRenderingContext2D, options: { clear?: boolean } = {}): void {

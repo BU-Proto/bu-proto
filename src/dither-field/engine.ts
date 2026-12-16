@@ -198,6 +198,9 @@ export class DitherFieldEngine {
   constructor(canvas: HTMLCanvasElement, settings: FieldSettings) {
     this.settings = settings
     this.renderer = createFieldRenderer(canvas, this.onRendererRestored)
+    // Without the GPU the browser composites on the CPU too, and a frosted blur over the moving
+    // field is worked out afresh every frame: the page drops it (index.css) where the field is the CPU's.
+    if (this.renderer.kind === 'canvas2d') document.documentElement.setAttribute('data-field-cpu', '')
     this.motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
     this.reduceMotion = this.motionQuery.matches
     this.clearObserver =

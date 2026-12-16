@@ -73,12 +73,12 @@ export class CanvasFieldRenderer implements FieldRenderer {
   readonly canWarp = false
   /** A page's picture doesn't take the cells over here either: the page prints it on its own canvas instead. */
   readonly canPicture = false
-  private readonly canvas: HTMLCanvasElement
-  private readonly ctx: CanvasRenderingContext2D
+  private readonly canvas: HTMLCanvasElement | OffscreenCanvas
+  private readonly ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
   private readonly onDestroy: (() => void) | undefined
-  /** One pixel per dither cell. */
-  private readonly cellCanvas = document.createElement('canvas')
-  private readonly cellCtx: CanvasRenderingContext2D
+  /** One pixel per dither cell: off the page where it can be, so the same renderer runs on a worker (canvasWorker). */
+  private readonly cellCanvas: HTMLCanvasElement | OffscreenCanvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(1, 1) : document.createElement('canvas')
+  private readonly cellCtx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
   private readonly rgb = new Float32Array(3)
   private readonly tile = detailTile()
   private image: ImageData | null = null
@@ -130,11 +130,11 @@ export class CanvasFieldRenderer implements FieldRenderer {
   private stars: Int32Array | null = null
   private spanKey = ''
 
-  constructor(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, onDestroy?: () => void) {
+  constructor(canvas: HTMLCanvasElement | OffscreenCanvas, ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, onDestroy?: () => void) {
     this.canvas = canvas
     this.ctx = ctx
     this.onDestroy = onDestroy
-    const cellCtx = this.cellCanvas.getContext('2d')
+    const cellCtx = this.cellCanvas.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null
     if (!cellCtx) throw new Error('Canvas 2D is not supported in this browser')
     this.cellCtx = cellCtx
   }
@@ -145,8 +145,11 @@ export class CanvasFieldRenderer implements FieldRenderer {
     const { grainPx, pixelWidth, pixelHeight, dpr } = geometry
     canvas.width = pixelWidth
     canvas.height = pixelHeight
-    canvas.style.width = `${geometry.width}px`
-    canvas.style.height = `${geometry.height}px`
+    // On a worker the canvas is the page's, handed over: the page sets its size on the screen (canvasWorkerClient).
+    if ('style' in canvas) {
+      canvas.style.width = `${geometry.width}px`
+      canvas.style.height = `${geometry.height}px`
+    }
     // The lattice's cells under the screen's four corners bound every cell that reaches it.
     const lattice = latticeOf(grainPx)
     const corners = [lattice.cellAt(0, 0), lattice.cellAt(pixelWidth, 0), lattice.cellAt(0, pixelHeight), lattice.cellAt(pixelWidth, pixelHeight)]

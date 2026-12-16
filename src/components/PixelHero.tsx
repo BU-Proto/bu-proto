@@ -11,6 +11,7 @@ import {
   type FieldDensity,
   type LightImage,
   type PrintGeometry,
+  type PrintedCells,
   type PrintLayer,
 } from '../dither-field/printLayer'
 import {
@@ -429,7 +430,9 @@ export function PixelHero() {
       cityImage: null as LightImage | null,
       cityMarks: cityMarks(),
       /** The city as last painted: its light and cells, from the painter's thread or this one. */
-      cityShown: null as { light: LightImage; marks: CityMarks; lights: number; painted: HeroPainted | null } | null,
+      /** The city's print layer's geometry the painter was last asked to print it for (StoryJob's cityPrint). */
+      cityPrintedFor: null as PrintGeometry | null,
+      cityShown: null as { light: LightImage; marks: CityMarks; lights: number; painted: HeroPainted | null; printedFor: PrintGeometry | null } | null,
       cityCells: new Int32Array(0),
       cityPose: null as CityPose | null,
       cityKey: new FrameKey(6),
@@ -670,6 +673,12 @@ export function PixelHero() {
         at.x = box.left
         at.y = box.top
       }
+      // Printed on the CPU, a canvas that has only moved (the page letting go) keeps what it shows
+      // and goes with the page: printing a whole screen of cells again every frame of the move held
+      // the scroll up, and over the field's dark the lattice slipping by a fraction of a cell
+      // doesn't show.
+      const was = layer.geometry
+      if (layer.kind === 'canvas2d' && was && was.width === width && was.height === height && was.dpr === run.dpr) return false
       return layer.resize(width, height, run.dpr, box.left, box.top)
     }
 
@@ -871,7 +880,7 @@ export function PixelHero() {
       const gen = run.gen
 
       /** The planet as painted (null before the maps are made) handed to the field with its bend, or printed here. */
-      const finish = (painted: LightImage | null, ms: number) => {
+      const finish = (painted: LightImage | null, ms: number, printed: PrintedCells | null = null, printedFor: PrintGeometry | null = null) => {
         const picture = run.picture
         // The planet's cells worked out for the particles, if they haven't been for this screen.
         if (kind === 'f' && painted) prepareAssembly(painted, atX, atY)
@@ -908,8 +917,11 @@ export function PixelHero() {
           run.globeBare = false
           run.globeKey.reset()
           globePrint.begin({ time: seconds })
-          globePrint.print(painted)
-          if (mix < 1) globePrint.print(run.front, { seed: ORDERED_CLEAR })
+          // Laid on as the painter printed it, where it did for this canvas as it is; else printed here.
+          if (!(printed && printedFor && globePrint.stamp(printed, printedFor))) {
+            globePrint.print(painted)
+            if (mix < 1) globePrint.print(run.front, { seed: ORDERED_CLEAR })
+          }
           globePrint.end(ink)
         }
         applyReveal()
@@ -918,13 +930,16 @@ export function PixelHero() {
       }
 
       if (away) {
-        painter.paint({ kind: 'morph', globe: light }, (painted) => {
+        // Printed over the swell on the CPU (no field to take it), the planet is printed into cells
+        // on the painter's thread too, and only laid on here.
+        const printFor = !run.fieldTakes && globePrint.kind === 'canvas2d' ? globePrint.geometry : null
+        painter.paint({ kind: 'morph', globe: light, print: printFor ? { geometry: printFor, mix, disc, height, time: seconds } : null }, (painted) => {
           if (gen !== run.gen || !life.alive) {
             painter.recycle(painted)
             return
           }
           const shown = performance.now()
-          finish(painted.planet, painted.ms)
+          finish(painted.planet, painted.ms, painted.planetCells ?? null, printFor)
           // The planet the field read before this one is no longer read: it can be painted into again.
           painter.recycle(run.morphShown)
           run.morphShown = painted
@@ -1066,7 +1081,9 @@ export function PixelHero() {
       run.cityPins ??= roomFor(ROUTE_SAMPLES / 4, grain)
       paintRoute(run.cityPins, marks)
       cityPrint.begin({ time: seconds })
-      cityPrint.print(shown.light)
+      // Laid on as the painter printed it, where it did for this canvas as it is; else printed here.
+      const printed = shown.painted?.cityCells
+      if (!(printed && shown.printedFor && cityPrint.stamp(printed, shown.printedFor))) cityPrint.print(shown.light)
       if (cells > 0) cityPrint.cells(run.cityCells, cells)
       if (run.cityPins.width > 0) cityPrint.print(run.cityPins)
       cityPrint.end(cityInk)
@@ -1084,7 +1101,7 @@ export function PixelHero() {
         cityBare()
         return
       }
-      run.cityShown = { light, marks, lights: pose.lights, painted }
+      run.cityShown = { light, marks, lights: pose.lights, painted, printedFor: painted?.cityCells ? run.cityPrintedFor : null }
       run.cityPose = pose
       printCity(pose, true)
     }
@@ -1276,6 +1293,10 @@ export function PixelHero() {
         job.marks = marks
         job.traveller = travelling ? { state, grain, shown: travelled } : null
         job.city = cityOn ? cityLight : null
+        // Printed on the CPU here, the city is printed into cells on the painter's thread too, and
+        // only laid on here: a whole screen of it took tens of milliseconds of this thread a frame.
+        job.cityPrint = cityOn && cityPrint.kind === 'canvas2d' ? cityPrint.geometry : null
+        run.cityPrintedFor = job.cityPrint
         const gen = run.gen
         painter.paint(job, (back) => {
           if (gen !== run.gen || !life.alive || !globePrint.geometry) {

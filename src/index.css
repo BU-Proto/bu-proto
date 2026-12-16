@@ -221,3 +221,11 @@ textarea {
 [hidden] {
   display: none !important;
 }
+
+/* Where the field is drawn on the CPU (no WebGL2, so the browser is compositing on the CPU too), no
+   frosted blur: over the moving field it is worked out afresh every frame and holds up the scroll.
+   The materials keep their own fill, dark enough to carry their labels without it. */
+:root[data-field-cpu] * {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
