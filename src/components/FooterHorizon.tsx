@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { FieldGeometry } from '../dither-field'
-import { createLightImage, createPrintLayer, ORDERED_CLEAR, type LightImage } from '../dither-field/printLayer'
+import { createLightImage, createPrintLayer, type LightImage } from '../dither-field/printLayer'
 import { airAt, GLOBE_SAMPLES, globeReady, lightImage, paintGlobe, prepareGlobe } from '../lib/globeLight'
 import { storyLook, viewOf, worldStops } from '../lib/pixelGlobe'
 import styles from './Footer.module.css'
@@ -9,21 +9,30 @@ import styles from './Footer.module.css'
  * The horizon's numbers, CSS px: the air's depth over the lit edge at most, and how far under the
  * edge the face starts to go to night and is all night, so the words stand on the dark.
  */
-const HORIZON = { air: 64, fall: [24, 240] as const }
+const HORIZON = {
+  air: 64,
+  fall: [24, 240] as const,
+  /** How far round the words the night's stars thin out, CSS px. */
+  hush: 28,
+  /** At or under this width the rim sits at rimNarrow, as Footer.module.css has it. */
+  narrow: 560,
+  rimNarrow: 170,
+}
 
 /**
  * Lets the planet's face down into the night under its lit edge (HORIZON.fall), sample by sample:
  * its light falls through the ramps to nothing while its cover holds, so its cells go to the night
  * ground in the dither's own order and the crest stays a thin lit band.
  */
-function nightfall(image: LightImage, cx: number, cy: number, r: number) {
+function nightfall(image: LightImage, cx: number, cy: number, r: number, hush: (x: number, y: number) => number) {
   const { width, height, data, scale } = image
   const [from, to] = HORIZON.fall
   for (let i = 0; i < width; i++) {
     const x = image.x + (i + 0.5) * scale - cx
     const edge = Math.abs(x) < r ? cy - Math.sqrt(r * r - x * x) : cy
     for (let j = 0; j < height; j++) {
-      const below = image.y + (j + 0.5) * scale - edge
+      const y = image.y + (j + 0.5) * scale
+      const below = y - edge
       if (below <= from) continue
       const t = Math.min(1, (below - from) / (to - from))
       const keep = 1 - t * t * (3 - 2 * t)
@@ -31,6 +40,8 @@ function nightfall(image: LightImage, cx: number, cy: number, r: number) {
       data[o]! *= keep
       data[o + 1]! *= keep
       data[o + 2]! *= keep
+      // Gone to night round the words, the face's cover thins too, so its stars keep off them.
+      if (keep < 0.05) data[o + 3]! *= hush(image.x + (i + 0.5) * scale, y)
     }
   }
 }
@@ -75,11 +86,32 @@ export function FooterHorizon({ watchFieldGeometry }: { watchFieldGeometry?: (li
 
     /** The pictures for a footer this size: the drain into the night, the night, and the planet. */
     const paint = (width: number, height: number) => {
-      const style = getComputedStyle(canvas)
-      const drainDepth = Math.min(height, parseFloat(style.getPropertyValue('--drain')) || 120)
-      const rim = parseFloat(style.getPropertyValue('--rim')) || 220
-      // The drain: no cover at its top, all of it at its foot, laid by the matrix (ORDERED_CLEAR),
-      // so the page's ground (or the field, on the landing) gives way to the night evenly.
+      // The drain's depth and the rim's, set here on the footer for its words to keep clear of.
+      const narrow = width <= HORIZON.narrow
+      const drainDepth = Math.min(height, Math.round(Math.min(140, Math.max(96, width * 0.1))))
+      const rim = narrow ? HORIZON.rimNarrow : Math.round(Math.min(290, Math.max(210, width * 0.19)))
+      const footer = canvas.parentElement
+      footer?.style.setProperty('--drain', `${drainDepth}px`)
+      footer?.style.setProperty('--rim', `${rim}px`)
+      // The words, as boxes on the canvas a little larger than they are: the night's stars and
+      // dust thin out round them and are gone under them, so no star sits on a letter.
+      const origin = canvas.getBoundingClientRect()
+      const words = Array.from(footer?.querySelectorAll('p, li') ?? [], (el) => {
+        const r = el.getBoundingClientRect()
+        return { left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top }
+      })
+      const hush = (x: number, y: number) => {
+        let keep = 1
+        for (const w of words) {
+          const dx = Math.max(w.left - x, 0, x - w.right)
+          const dy = Math.max(w.top - y, 0, y - w.bottom)
+          keep = Math.min(keep, Math.min(1, Math.hypot(dx, dy) / HORIZON.hush))
+        }
+        return keep
+      }
+      // The drain: no cover at its top, all of it at its foot, its cells picked by the print's hash
+      // (not the matrix, whose first cells are the very ones the sky inks as dust), so the dust and
+      // stars come in evenly over the whole of it, out of the page's ground or the field.
       const drain = createLightImage({ x: 0, y: 0, width, height: drainDepth }, 3)
       for (let j = 0; j < drain.height; j++) {
         const y = drain.y + (j + 0.5) * drain.scale
@@ -87,9 +119,13 @@ export function FooterHorizon({ watchFieldGeometry }: { watchFieldGeometry?: (li
         const share = cover * cover * (3 - 2 * cover)
         for (let i = 0; i < drain.width; i++) drain.data[(j * drain.width + i) * 4 + 3] = share
       }
-      // The night under it, to the footer's foot: no light, all cover, so the cells are the sky's.
-      const night = createLightImage({ x: 0, y: drainDepth, width, height: Math.max(1, height - drainDepth) }, 12)
-      for (let k = 3; k < night.data.length; k += 4) night.data[k] = 1
+      // The night under it, to the footer's foot: no light, so the cells are the sky's, all cover
+      // but round the words.
+      const night = createLightImage({ x: 0, y: drainDepth, width, height: Math.max(1, height - drainDepth) }, 6)
+      for (let j = 0; j < night.height; j++) {
+        const y = night.y + (j + 0.5) * night.scale
+        for (let i = 0; i < night.width; i++) night.data[(j * night.width + i) * 4 + 3] = hush(night.x + (i + 0.5) * night.scale, y)
+      }
       state.drain = drain
       state.night = night
       // The planet: wide enough that only its crest shows, its top `rim` px down.
@@ -110,7 +146,7 @@ export function FooterHorizon({ watchFieldGeometry }: { watchFieldGeometry?: (li
           air: Math.min(HORIZON.air, airAt(r, width, height)),
           orbit: 1,
         })
-        if (state.planetOn) nightfall(planet, cx, cy, r)
+        if (state.planetOn) nightfall(planet, cx, cy, r, hush)
       }
       state.planet = planet
       state.painted = true
@@ -143,7 +179,7 @@ export function FooterHorizon({ watchFieldGeometry }: { watchFieldGeometry?: (li
       state.fresh = false
       layer.begin()
       if (state.night) layer.print(state.night)
-      if (state.drain) layer.print(state.drain, { seed: ORDERED_CLEAR })
+      if (state.drain) layer.print(state.drain)
       if (state.planetOn && state.planet) layer.print(state.planet)
       layer.end(ctx)
     }
