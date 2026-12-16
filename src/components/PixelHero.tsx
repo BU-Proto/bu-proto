@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link, useOutletContext } from 'react-router'
 import { CITY_COPY, GLOBE_COPY, HERO_COPY } from '../content/home'
-import { CITY_PLACES } from '../content/places'
+import { CITY_PLACES, HOME_PLACE } from '../content/places'
 import { BEND_KNOTS, TAKE, type FieldGeometry, type FieldPicture } from '../dither-field'
 import { swellLines } from '../dither-field/shapes'
 import {
@@ -79,7 +79,7 @@ import {
   type Lines,
   type MorphPose,
 } from '../lib/pixelGlobe'
-import { CITY_SCREENS, cityFrame, cityPose, placesSeen, type CityFrame, type CityPose, type Seen } from '../lib/pixelCity'
+import { CITY_SCREENS, cityFrame, cityPose, placesSeen, toPlane, type CityFrame, type CityPose, type Seen } from '../lib/pixelCity'
 import { ARRIVED_MS, clamp01, DRIFT_FPS, driftAt, emptyOpening, opening } from '../lib/pixelHero'
 import type { LayoutOutlet } from './Layout'
 import styles from './PixelHero.module.css'
@@ -93,6 +93,8 @@ const WHOLE = MORPH_SCREENS + STORY_SCREENS + CITY_SCREENS
 const MORPH_SHARE = MORPH_SCREENS / WHOLE
 const STORY_SHARE = STORY_SCREENS / WHOLE
 const CITY_SHARE = CITY_SCREENS / WHOLE
+/** Home on the city's plane, km: where Boston's glow is as the camera comes down on it. */
+const HOME_ON_PLANE = toPlane(HOME_PLACE.at)
 /** How many times a second the city's lights move on once it has settled: slowly, so it is calm and its frames cheap. */
 const CITY_FPS = 8
 /** The city's copy comes up a line at a time: its title, then its line. */
@@ -1188,6 +1190,14 @@ export function PixelHero() {
       light.route = marked.flown
       light.trail = kept.keep
       for (let i = 0; i < light.sparks.length; i++) light.sparks[i]!.shown = (told.shown[i] ?? 0) * kept.keep
+      // Home stays lit as the night falls on it, and grows, until the city's own light is there.
+      const home = light.sparks[0]
+      if (home) {
+        home.shown = Math.max(home.shown, pose?.home ?? 0)
+        home.size = pose && pose.home > 0 ? pose.homeSize : undefined
+        // As the night comes, its light turns from the story's warm spark to the city's own.
+        home.cool = pose?.home ?? 0
+      }
       light.towns = pose?.towns ?? 1
       light.orbit = pose ? Math.max(orbitOf(kept.disc.r, width, height), pose.dusk) : undefined
       const painted = !away && !covered && paintGlobe(planet, light)
@@ -1255,6 +1265,7 @@ export function PixelHero() {
         cityLight.camera = pose.camera
         cityLight.mix = pose.mix
         cityLight.grain = grain
+        cityLight.halo = pose.halo > 0 ? { e: HOME_ON_PLANE[0], n: HOME_ON_PLANE[1], shown: pose.halo, size: pose.homeSize } : null
       } else cityBare()
 
       if (away) {

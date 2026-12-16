@@ -761,7 +761,11 @@ export const GLOBE = {
 } as const
 
 /** A place glowing on the globe as a warm spark, and how far it has come in, 0 to 1. */
-export type Spark = { at: LonLat; shown: number }
+/**
+ * A place's warm spark: where, how far it has come in (0 to 1), its glow's radius in CSS px (SPARK's
+ * if left out), and how much of its light is the cool ramp's rather than the warm's, 0 to 1.
+ */
+export type Spark = { at: LonLat; shown: number; size?: number; cool?: number }
 
 export type GlobeLight = {
   disc: GlobeDisc
@@ -1357,6 +1361,7 @@ function paintSparks(image: LightImage, light: GlobeLight) {
   for (let n = 0; n < sparks.length; n++) {
     const { at: place, shown } = sparks[n]!
     if (!(shown > 0)) continue
+    const big = sparks[n]!.size ?? size
     const lat = (place[1] * Math.PI) / 180
     const lon = (place[0] * Math.PI) / 180
     const vx = Math.cos(lat) * Math.cos(lon)
@@ -1371,12 +1376,15 @@ function paintSparks(image: LightImage, light: GlobeLight) {
     const dark = smooth(0.12, -0.02, sun)
     if (!(dark > 0)) continue
     const flicker = 0.92 + 0.08 * Math.sin(light.seconds * 4.7 + n * 2.1)
-    glow(image, x, y, size, shown * flicker * dark * smooth(0.05, 0.35, depth))
+    glow(image, x, y, big, shown * flicker * dark * smooth(0.05, 0.35, depth), sparks[n]!.cool ?? 0)
   }
 }
 
-/** A warm glow round a point: white-hot within `size` CSS px of it, falling through red to nothing. */
-function glow(image: LightImage, x: number, y: number, size: number, strength: number) {
+/**
+ * A warm glow round a point: white-hot within `size` CSS px of it, falling through red to nothing;
+ * or, as much as `cool` (0 to 1), through the cool ramp's cyan and royal instead.
+ */
+function glow(image: LightImage, x: number, y: number, size: number, strength: number, cool = 0) {
   const { width: W, height: H, data, scale } = image
   const reach = size * 2.2
   const i0 = Math.max(0, Math.floor((x - reach - image.x) / scale))
@@ -1393,7 +1401,8 @@ function glow(image: LightImage, x: number, y: number, size: number, strength: n
       LIGHT[0] = data[o]!
       LIGHT[1] = data[o + 1]!
       LIGHT[2] = data[o + 2]!
-      lay(WARM, amount, 1)
+      if (cool < 1) lay(WARM, amount * (1 - cool), 1)
+      if (cool > 0) lay(COOL, amount * cool, 1)
       done(data, o, 1)
     }
 }
