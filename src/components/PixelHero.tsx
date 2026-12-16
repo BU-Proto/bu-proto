@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link, useOutletContext } from 'react-router'
-import { CITY_COPY, GLOBE_COPY, HERO_COPY } from '../content/home'
+import { GLOBE_COPY, HERO_COPY } from '../content/home'
 import { CITY_PLACES, HOME_PLACE } from '../content/places'
 import { BEND_KNOTS, TAKE, type FieldGeometry, type FieldPicture } from '../dither-field'
 import { swellLines } from '../dither-field/shapes'
@@ -94,10 +94,13 @@ const STORY_SHARE = STORY_SCREENS / WHOLE
 const CITY_SHARE = CITY_SCREENS / WHOLE
 /** Home on the city's plane, km: where Boston's glow is as the camera comes down on it. */
 const HOME_ON_PLANE = toPlane(HOME_PLACE.at)
+/** The campuses on the city's plane, km, and how far each has come in (set each frame). */
+const CAMPUSES_ON_PLANE = CITY_PLACES.map((place) => {
+  const [e, n] = toPlane(place.at)
+  return { e, n, shown: 0 }
+})
 /** How many times a second the city's lights move on once it has settled: slowly, so it is calm and its frames cheap. */
 const CITY_FPS = 8
-/** The city's copy comes up a line at a time: its title, then its line. */
-const CITY_LINES = 2
 /** The route's most samples: a sample a cell over as much of the globe as it crosses. */
 const ROUTE_SAMPLES = 160_000
 /** The traveller: a square of the first screen's light, this many pins across (its ring of the ground is globeLight's paintMarks'). */
@@ -268,7 +271,6 @@ export function PixelHero() {
   const cityRef = useRef<HTMLDivElement>(null)
   const cityCanvasRef = useRef<HTMLCanvasElement>(null)
   const cityChipsRef = useRef<HTMLUListElement>(null)
-  const cityCopyRef = useRef<HTMLDivElement>(null)
   // Read once, on the first render, so the markup and the drawing agree for the page's life.
   const [still] = useState(() => typeof window !== 'undefined' && reducedMotion())
   const stops = useMemo(() => worldStops(), [])
@@ -292,10 +294,9 @@ export function PixelHero() {
     const cityBox = cityRef.current
     const cityCanvas = cityCanvasRef.current
     const cityChipList = cityChipsRef.current
-    const cityCopy = cityCopyRef.current
     const cityInk = cityCanvas?.getContext('2d')
     if (!sticky || !track || !caption || !ball || !globe || !chipList || !story || !orbit || !seam || !ink || !seamInk) return
-    if (!cityBox || !cityCanvas || !cityChipList || !cityCopy || !cityInk) return
+    if (!cityBox || !cityCanvas || !cityChipList || !cityInk) return
     const chips = [...chipList.children] as HTMLElement[]
     const cityChips = [...cityChipList.children] as HTMLElement[]
     const captionLetters = lettersIn(HERO_COPY.caption)
@@ -428,7 +429,7 @@ export function PixelHero() {
        * while only its life moves; its cells on the lattice; the campuses' pins and chips; and what
        * its canvas was last printed for.
        */
-      city: { width: 0, height: 0, frame: null as CityFrame | null, at: { x: 0, y: 0 }, bare: true, copy: 0 },
+      city: { width: 0, height: 0, frame: null as CityFrame | null, at: { x: 0, y: 0 }, bare: true },
       cityLight: { camera: null as unknown as CityLight['camera'], width: 0, height: 0, grain: 1.5, mix: 0, globe: null, windows: [0.02, 0.02], fade: 0 } as CityLight,
       cityImage: null as LightImage | null,
       cityMarks: cityMarks(),
@@ -630,10 +631,10 @@ export function PixelHero() {
       run.city.at.y = box.top
       run.city.width = width
       run.city.height = height
-      // Under the copy, with room for the horizon's glow; over the foot, with room for a chip.
-      const copyFoot = (cityCopy.getBoundingClientRect().bottom - box.top) / scale
+      // Under the top bar, with room for the horizon's glow; over the foot, with room for a label.
+      const barFoot = ((bar?.getBoundingClientRect().bottom ?? 0) - box.top) / scale
       const foot = Math.max(56, height * 0.1)
-      run.city.frame = cityFrame(width, Math.min(height * 0.45, copyFoot + 28), height - foot)
+      run.city.frame = cityFrame(width, Math.min(height * 0.45, Math.max(0, barFoot) + 40), height - foot)
       const frame = run.city.frame
       const light = run.cityLight
       light.width = width
@@ -985,13 +986,6 @@ export function PixelHero() {
       }
     }
 
-    /** The city's copy, a line at a time. */
-    const setCityCopy = (copy: number) => {
-      const lines = still ? CITY_LINES : Math.round(copy * CITY_LINES)
-      setVar(cityBox, '--city-copy', lines, run.cityVars)
-      run.city.copy = lines / CITY_LINES
-    }
-
     /** The city's canvas emptied and its chips put away. */
     const cityBare = () => {
       if (run.city.bare) return
@@ -1049,8 +1043,8 @@ export function PixelHero() {
       chipsAt.sizes = run.cityChipSizes
       chipsAt.traveller = null
       chipsAt.only = null
-      // Under the copy, and under the top bar as the page lets go and the city goes up under it.
-      chipsAt.top = Math.max(cityCopy.getBoundingClientRect().bottom, run.barAt.bottom) - run.city.at.y + 8
+      // Under the top bar, as the page lets go and the city goes up under it too.
+      chipsAt.top = run.barAt.bottom - run.city.at.y + 8
       chipsAt.bottom = height - 8
       const places = chipPlaces(chipsAt, run.cityChipPlaces)
       const leaders = run.cityLeaders
@@ -1127,7 +1121,6 @@ export function PixelHero() {
       setVar(sticky, '--copy', lines, run.vars)
       run.copy = lines / COPY_LINES
       story.toggleAttribute('data-up', lines >= COPY_LINES)
-      setCityCopy(pose?.copy ?? 0)
       if (!run.visible) return kept
       const key = run.globeKey.begin().add(progress).add(city).add(beat).add(width).add(height)
       if (!key.add(ready ? 1 : 0).changed() && !run.owed) {
@@ -1150,7 +1143,9 @@ export function PixelHero() {
       const [dl, dp] = still ? [0, 0] : sway(seconds)
       const view = pose ? pose.camera.view : viewOf([lon + dl, lat + dp])
       const marked = marksOf(told, stops, view)
-      const barBox = barOnGlobe()
+      // The light is let down under the top bar so its names read; not on the way down to the city,
+      // where the globe grows past the bar and the dimming would cut a box out of it.
+      const barBox = pose ? null : barOnGlobe()
 
       // The night the globe hangs in: its band of weather, over the field's own drained ground,
       // coming up as the globe draws back and draining away as it comes down on the city. Held
@@ -1263,6 +1258,8 @@ export function PixelHero() {
         cityLight.mix = pose.mix
         cityLight.grain = grain
         cityLight.halo = pose.halo > 0 ? { e: HOME_ON_PLANE[0], n: HOME_ON_PLANE[1], shown: pose.halo, size: pose.homeSize } : null
+        for (let i = 0; i < CAMPUSES_ON_PLANE.length; i++) CAMPUSES_ON_PLANE[i]!.shown = pose.shown[i] ?? 0
+        cityLight.campuses = CAMPUSES_ON_PLANE
       } else cityBare()
 
       if (away) {
@@ -1339,6 +1336,8 @@ export function PixelHero() {
       light.camera = pose.camera
       light.mix = 1
       light.grain = run.grain
+      for (const campus of CAMPUSES_ON_PLANE) campus.shown = 1
+      light.campuses = CAMPUSES_ON_PLANE
       if (painter.offThread && painter.ready) {
         if (!painter.idle) {
           run.cityKey.reset()
@@ -1629,7 +1628,7 @@ export function PixelHero() {
               </Link>
             </div>
           </div>
-          {/* The city at the end: its canvas over the globe's, the campuses' chips, and its copy in the sky over it. */}
+          {/* The city at the end: its canvas over the globe's, and the campuses' names beside their markers. */}
           <div ref={cityRef} className={styles.city}>
             <canvas ref={cityCanvasRef} className={styles.globe} aria-hidden="true" />
             <ul ref={cityChipsRef} className={styles.chips} aria-hidden="true">
@@ -1639,10 +1638,6 @@ export function PixelHero() {
                 </li>
               ))}
             </ul>
-            <div ref={cityCopyRef} className={styles.cityCopy}>
-              <h2 className={styles.cityTitle}>{CITY_COPY.title}</h2>
-              <p className={styles.cityBody}>{CITY_COPY.body}</p>
-            </div>
           </div>
         </div>
       </div>

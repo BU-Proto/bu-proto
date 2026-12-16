@@ -22,16 +22,6 @@ export const GLOBE_COPY = {
 } as const
 
 /**
- * Over the city the globe comes down on at the landing's end, in the sky above its horizon: it
- * names the four campuses the screen shows, a few miles apart along the river, and says again what
- * the rest of the site says, that Proto is for builders at any school or none.
- */
-export const CITY_COPY = {
-  title: 'Four campuses, one city',
-  body: 'Harvard, MIT, Boston University and Northeastern sit a few miles apart along the Charles. Proto is for builders at any of them, or none.',
-} as const
-
-/**
  * The lead under the hero, in two voices: the first sentence in full ink, the rest softer. It says
  * who Proto is for by where they are with what they're making: someone with an idea who wants to
  * learn how to build it, and someone already building.

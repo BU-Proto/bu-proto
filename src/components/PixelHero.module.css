@@ -72,10 +72,9 @@
   background: var(--harbor);
 }
 
-/* The city at the end, over the globe's screen: its canvas, the campuses' chips, and its copy in
-   the sky over the horizon. Held still, it is a screen of its own after the globe's. */
+/* The city at the end, over the globe's screen: its canvas and the campuses' names beside their
+   markers. Held still, it is a screen of its own after the globe's. */
 .city {
-  --city-copy: 0;
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -84,7 +83,6 @@
 }
 
 .stage[data-still] .city {
-  --city-copy: 2;
   top: calc(2 * var(--screen));
   background: var(--harbor);
 }
@@ -132,11 +130,24 @@
   will-change: transform, opacity;
 }
 
-/* A campus's full name: on a phone it may take two lines, so it fits beside its pin. */
+/*
+ * A campus's name beside its marker: no box, just the name in the night's white over the city, a
+ * shadow of the night under it so it reads over lit streets. On a phone it may take two lines.
+ */
 .cityChip {
-  max-width: min(17em, calc(100vw - 48px));
+  max-width: min(14em, calc(100vw - 48px));
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   white-space: normal;
   text-wrap: balance;
+  text-shadow:
+    0 0 2px var(--harbor),
+    0 0 8px var(--harbor),
+    0 0 16px var(--harbor);
 }
 
 /* Home's two names in one cell, so the chip is as wide as the longer and never changes size. */
@@ -258,43 +269,6 @@
   outline-offset: 3px;
 }
 
-/*
- * Over the city, in the sky above its horizon, under the top bar: the title, then the line, a line
- * at a time (PixelHero sets --city-copy, 0 to 2).
- */
-.cityCopy {
-  position: absolute;
-  top: calc(var(--bar-clear) + 4px);
-  left: 0;
-  right: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px clamp(32px, 6vw, 120px);
-  align-items: end;
-  padding: 0 var(--edge);
-  color: var(--frost);
-}
-
-.cityTitle {
-  max-width: 14em;
-  margin: 0;
-  font-size: clamp(30px, 3vw, 56px);
-  font-weight: 300;
-  letter-spacing: -0.04em;
-  line-height: 1;
-  text-wrap: balance;
-  opacity: clamp(0, var(--city-copy), 1);
-}
-
-.cityBody {
-  max-width: 28em;
-  margin: 0;
-  font-size: clamp(16px, 1.15vw, 20px);
-  line-height: 1.4;
-  text-wrap: pretty;
-  opacity: clamp(0, calc(var(--city-copy) - 1), 1);
-}
-
 /* Under the held screen, its night thins out cell by cell into the page's own harbor as the page
    lets go: the cells are printed over the harbor itself. */
 .seam {
@@ -345,22 +319,10 @@
     --globe-cell: 10;
   }
 
-  .story,
-  .cityCopy {
+  .story {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
-  }
-
-  .story {
     bottom: 24px;
-  }
-
-  .cityCopy {
-    gap: 10px;
-  }
-
-  .cityTitle {
-    font-size: clamp(28px, 8vw, 40px);
   }
 
   .storyTitle {

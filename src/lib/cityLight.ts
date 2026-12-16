@@ -44,7 +44,7 @@ export const STAND_FROM = 30
 
 /** The single cells the city holds, CITY_MARK_FLOATS each: where on the screen (x, y, CSS px), what (CITY_MARK), and a hash. */
 export const CITY_MARK_FLOATS = 4
-export const CITY_MARK = { window: 0, beacon: 1, glint: 2, lamp: 3, field: 4, corner: 5, cyan: 6, yellow: 7 } as const
+export const CITY_MARK = { window: 0, beacon: 1, glint: 2, lamp: 3, field: 4, corner: 5, cyan: 6, yellow: 7, beam: 8 } as const
 /** The most cells the city's marks take. */
 export const CITY_MARKS = 90_000
 
@@ -72,7 +72,22 @@ export type CityLight = {
    * how strong, 0 to 1, and its radius, CSS px. Left out or at 0, there is none.
    */
   halo?: { e: number; n: number; shown: number; size: number } | null
+  /**
+   * The campuses, on the plane (km), and how far each has come in, 0 to 1: their buildings lit
+   * warm and their ground glowing, so they stand out of the blue city, and a beam of light standing
+   * up out of each as its marker.
+   */
+  campuses?: readonly { e: number; n: number; shown: number }[] | null
 }
+
+/**
+ * How a campus stands out: how far round its middle its buildings and ground are lit, km; how
+ * much lighter its buildings' faces are; its beam, how tall at the most, CSS px, and how many
+ * cells wide; and how much fewer of the rest of the city's floors are lit once they are in.
+ */
+export const CAMPUS = { radius: 0.38, faces: 0.16, beam: 72, beamCells: 2, dim: 0.14 } as const
+/** How flat a campus's pool of light is seen, up and down against across: the view leans out over the ground. */
+const POOL_FLAT = 0.55
 
 /** A picture of light with room for a screen `width` × `height` CSS px at a sample a cell. */
 export function cityImage(width: number, height: number, grain = 1.5): LightImage {
@@ -97,6 +112,8 @@ for (let k = 0; k < STEPS; k++) {
     WARM[k * 3 + i] = w[i]!
   }
 }
+/** The night's own faint light on the metro's sea (bostonMap's METRO.night): what the far-off brightening leaves as it is. */
+const NIGHT_BASE = cool(METRO.night[0])
 const at = (amount: number) => (amount <= 0 ? 0 : amount >= 1 ? (STEPS - 1) * 3 : ((amount * (STEPS - 1) + 0.5) | 0) * 3)
 
 const clamp01 = (t: number) => (t < 0 ? 0 : t > 1 ? 1 : t)
@@ -282,6 +299,56 @@ function haloOn(image: LightImage, x: number, y: number, size: number, strength:
 }
 
 /**
+ * A campus's ground glowing: a pool of the cool ramp's cyan round (x, y), `radius` CSS px across
+ * and `flat` of that up and down (the ground seen at a slant), brightest in the middle, laid over
+ * what is there wherever it is the brighter, `strength` 0 to 1.
+ */
+function poolOn(image: LightImage, x: number, y: number, radius: number, flat: number, strength: number) {
+  const { width: W, height: H, data, scale } = image
+  const ry = Math.max(1, radius * flat)
+  const i0 = Math.max(0, Math.floor((x - radius) / scale))
+  const i1 = Math.min(W - 1, Math.ceil((x + radius) / scale))
+  const j0 = Math.max(0, Math.floor((y - ry) / scale))
+  const j1 = Math.min(H - 1, Math.ceil((y + ry) / scale))
+  for (let j = j0; j <= j1; j++)
+    for (let i = i0; i <= i1; i++) {
+      const dx = ((i + 0.5) * scale - x) / radius
+      const dy = ((j + 0.5) * scale - y) / ry
+      const d = dx * dx + dy * dy
+      if (d >= 1) continue
+      const amount = strength * (0.46 + 0.3 * (1 - d)) * (1 - d * d)
+      if (amount < 0.05) continue
+      const o = (j * W + i) * 4
+      const k = at(amount)
+      const lit = data[o + 3]! > 0
+      data[o] = lit ? Math.max(data[o]!, COOL[k]!) : COOL[k]!
+      data[o + 1] = lit ? Math.max(data[o + 1]!, COOL[k + 1]!) : COOL[k + 1]!
+      data[o + 2] = lit ? Math.max(data[o + 2]!, COOL[k + 2]!) : COOL[k + 2]!
+      data[o + 3] = 1
+    }
+}
+
+/**
+ * A campus's beam: single cells (CITY_MARK.beam) in a column `cells` wide standing `tall` CSS px up
+ * from (x, y), thinning out toward its top. Each holds how far up it is, so it is lit white at the
+ * foot, cyan above, and scattered toward the top.
+ */
+function beamMarks(marks: CityMarks, image: LightImage, x: number, y: number, tall: number, grain: number, which: number) {
+  const steps = Math.floor(tall / grain)
+  for (let s = 0; s < steps; s++) {
+    const up = s / Math.max(1, steps - 1)
+    for (let c = 0; c < CAMPUS.beamCells; c++) {
+      const h = hash(which * 97 + c, s, 211)
+      if (h > 1 - up * 0.75) continue
+      const px = x + (c - (CAMPUS.beamCells - 1) / 2) * grain
+      const py = y - s * grain
+      if (sampleAt(image, px, py) < 0) continue
+      addMark(marks, px, py, CITY_MARK.beam, Math.min(0.999, up))
+    }
+  }
+}
+
+/**
  * A parallelogram of the screen filled sample by sample: its corner (ox, oy) and its two sides
  * (ax, ay) and (bx, by), each sample handed to `shade` with how far along each side it is, 0 to 1.
  */
@@ -407,7 +474,7 @@ export function paintCity(image: LightImage, marks: CityMarks, light: CityLight,
   const glow = Math.max(grain * 5, Math.min(36, height * 0.045))
   const globe = light.globe && light.mix < 1 ? light.globe : null
   const half = MAP.half
-  const edge = 8
+  const edge = 12
   const texel = MAP.texel
   const r = camera.r
   const R = camera.R
@@ -468,9 +535,10 @@ export function paintCity(image: LightImage, marks: CityMarks, light: CityLight,
         lg += GROUND_LIGHT[1]! * metro
         lb += GROUND_LIGHT[2]! * metro
       }
-      lr = Math.min(1, lr * far)
-      lg = Math.min(1, lg * far)
-      lb = Math.min(1, lb * far)
+      // Far off, its lights brighter, but not the night's own faint light under them.
+      lr = Math.min(1, NIGHT_BASE[0]! + Math.max(0, lr - NIGHT_BASE[0]!) * far)
+      lg = Math.min(1, NIGHT_BASE[1]! + Math.max(0, lg - NIGHT_BASE[1]!) * far)
+      lb = Math.min(1, NIGHT_BASE[2]! + Math.max(0, lb - NIGHT_BASE[2]!) * far)
       // The metro runs out round its edge, and the globe holds past it.
       const inside = clamp01((METRO.half - 1 - out) / edge)
       const w = light.mix * inside
@@ -479,8 +547,14 @@ export function paintCity(image: LightImage, marks: CityMarks, light: CityLight,
         continue
       }
       if (w < 1) {
-        if (globe) globeAt(globe, x, y)
-        else GLOBE_LIGHT.fill(0)
+        if (!globe) {
+          // Without the globe's picture to mix into, the city's own thins out over the globe
+          // printed under it, a cell at a time, rather than going dark.
+          put(data, o, lr, lg, lb)
+          data[o + 3] = w
+          continue
+        }
+        globeAt(globe, x, y)
         const g = GLOBE_LIGHT[3]! > 0 ? 1 : 0
         lr = GLOBE_LIGHT[0]! * g * (1 - w) + lr * w
         lg = GLOBE_LIGHT[1]! * g * (1 - w) + lg * w
@@ -497,9 +571,30 @@ export function paintCity(image: LightImage, marks: CityMarks, light: CityLight,
     if (SEEN[2]! > near) haloOn(image, SEEN[0]!, SEEN[1]!, halo.size, halo.shown)
   }
 
+  // The campuses' ground glowing under them, before their buildings stand up over it.
+  const campuses = light.mix >= 1 ? light.campuses : null
+  if (campuses)
+    for (const campus of campuses) {
+      if (!(campus.shown > 0)) continue
+      see(campus.e, campus.n, 0)
+      if (SEEN[2]! <= near) continue
+      const radius = (CAMPUS.radius * SEEN[3]!) / camera.R
+      poolOn(image, SEEN[0]!, SEEN[1]!, radius, POOL_FLAT, campus.shown)
+    }
+
   // The buildings, stood up once they are big enough to.
   const standing = camera.k >= STAND_FROM && light.mix >= 1
   if (standing) standUp(image, marks, light, city)
+
+  // Each campus's beam, standing up out of it: its marker.
+  if (campuses)
+    for (let i = 0; i < campuses.length; i++) {
+      const campus = campuses[i]!
+      if (!(campus.shown > 0)) continue
+      see(campus.e, campus.n, 0)
+      if (SEEN[2]! <= near) continue
+      beamMarks(marks, image, SEEN[0]!, SEEN[1]!, CAMPUS.beam * campus.shown, grain, i)
+    }
 
   // The ground's marks: the streetlights, the glints on the water, the ballpark's lights.
   if (standing)
@@ -594,6 +689,7 @@ function standUp(image: LightImage, marks: CityMarks, light: CityLight, city: Ci
   list.sort((a, b) => nearness[a]! - nearness[b]!)
 
   const [colKm, floorKm] = light.windows
+  let campus = 0
   let rim = 0
   let tone = 0
   let fade = 1
@@ -608,7 +704,7 @@ function standUp(image: LightImage, marks: CityMarks, light: CityLight, city: Ci
       coolOn(data, o, 0.74 * fade + 0.1)
       return
     }
-    let amount = (0.3 + 0.18 * tone + 0.07 * facing) * fade * (0.68 + 0.32 * t)
+    let amount = (0.3 + 0.18 * tone + 0.07 * facing + CAMPUS.faces * campus) * fade * (0.68 + 0.32 * t)
     if (faceKind === KIND.glass) amount = (0.3 + 0.16 * (((t * faceTall) / (grain * 2)) % 1 < 0.5 ? 1 : 0)) * fade
     coolOn(data, o, amount)
     void s
@@ -621,14 +717,25 @@ function standUp(image: LightImage, marks: CityMarks, light: CityLight, city: Ci
       coolOn(data, o, 0.62 * fade + 0.06)
       return
     }
-    coolOn(data, o, (0.36 + 0.16 * tone) * fade)
+    coolOn(data, o, (0.36 + 0.16 * tone + CAMPUS.faces * campus) * fade)
   }
 
+  const campuses = light.campuses ?? null
+  let campusesIn = 0
+  if (campuses) for (const place of campuses) campusesIn = Math.max(campusesIn, place.shown)
   for (let q = 0; q < seen; q++) {
     const b = list[q]!
     const o = b * BUILDING_FLOATS
     const c = b * 16
     const kind = buildings[o + 8]!
+    // How much it is a campus's: in full near its middle, falling off to its edge.
+    campus = 0
+    if (campuses)
+      for (const place of campuses) {
+        if (!(place.shown > 0)) continue
+        const d = Math.hypot(buildings[o]! - place.e, buildings[o + 1]! - place.n) / CAMPUS.radius
+        if (d < 1) campus = Math.max(campus, place.shown * (1 - smooth(0.6, 1, d)))
+      }
     const tall = buildings[o + 6]! * HEIGHT
     const seed = buildings[o + 9]!
     tone = buildings[o + 7]!
@@ -730,10 +837,13 @@ function standUp(image: LightImage, marks: CityMarks, light: CityLight, city: Ci
         // and some floors dark.
         for (let row = 0; row < rows; row++) {
           const floor = hash(b, f * 64 + row, seed * 1e6)
-          if (floor > (glassy ? 0.3 : 0.62)) continue
+          // A campus's are nearly all lit, and warm: they stand out of the blue city.
+          // The rest of the city a little darker once the campuses are in, so they stand out of it.
+          if (floor > (glassy ? 0.3 : 0.62) - CAMPUS.dim * campusesIn + (0.33 + CAMPUS.dim * campusesIn) * campus) continue
           const t = (row + 0.8) / (rows + 0.6)
           const colour = hash(b, f * 64 + row, 91)
-          const ink = colour < 0.5 ? CITY_MARK.window : colour < 0.86 ? CITY_MARK.cyan : CITY_MARK.yellow
+          const warm = hash(b, f * 64 + row, 93) < campus * 0.85
+          const ink = warm ? (colour < 0.3 ? CITY_MARK.window : CITY_MARK.yellow) : colour < 0.5 ? CITY_MARK.window : colour < 0.86 ? CITY_MARK.cyan : CITY_MARK.yellow
           for (let col = 0; col < cols; col++) {
             const gap = hash(b, f * 4096 + row * 64 + col, seed * 1e6 + 1)
             if (gap > 0.86) continue
@@ -890,6 +1000,13 @@ export function cityCellsOn(marks: CityMarks, life: CityLife, originX: number, o
       case CITY_MARK.field:
         ink = lights > 0.1 ? WHITE_INK : SHOAL_INK
         break
+      case CITY_MARK.beam: {
+        // White at its foot, cyan up it, a slow shimmer running up it.
+        const run = fract(h * 3 - seconds * 0.35)
+        if (h > 0.55 && run < 0.25) break
+        ink = h < 0.3 ? WHITE_INK : h < 0.7 ? CYAN_INK : SHOAL_INK
+        break
+      }
     }
     if (ink < 0) continue
     const x = data[o]! + originX

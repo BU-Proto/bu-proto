@@ -741,10 +741,16 @@ export const GLOBE = {
   /** The cloud's drift on its own, in degrees of longitude a second. */
   drift: 0.4,
   /** The dusk's thread of red: where it lies across the line between day and night and its half-width, in the sun's height; its light on clear ground and over thick cloud. */
-  dusk: [0.0, 0.035] as const,
+  dusk: [0.0, 0.055] as const,
   duskLight: [0.04, 0.24] as const,
   /** The earthshine on the night side, and how far past the line it reaches, in the sun's height. */
-  earth: [0.14, 0.07] as const,
+  earth: [0.2, 0.22] as const,
+  /**
+   * The night face, on the cool ramp, by the light of the sky: the sea's, the land's and the
+   * cloud's, faint, so the continents and the weather still read in the dark, and how far past the
+   * line it takes to come in, in the sun's height.
+   */
+  night: { sea: 0.05, land: 0.1, cloud: 0.13, from: 0.18 },
   /** The night side's faint rim: its light, and its depth in airs. */
   nightRim: [0.2, 0.3] as const,
   /** The towns' light at night. */
@@ -1325,14 +1331,17 @@ function paintGlobeRow(data: Float32Array, j: number) {
       const band = (1 - dusk * dusk) * (1 - dusk * dusk)
       lay(WARM, band * (GLOBE.duskLight[0] + (GLOBE.duskLight[1] - GLOBE.duskLight[0]) * cloud) * shade, 1)
     }
-    // Night: a little earthshine near the line, then the ground, and the towns through what cloud
-    // there is.
+    // Night: earthshine fading away from the line, then the night face, the land, sea and cloud
+    // still there in the dark, and the towns through what cloud there is.
     if (sun < day0 + 0.02) {
       const earth = GLOBE.earth[0] * smooth(-GLOBE.earth[1], day0 + 0.02, sun)
       if (earth > 0.01) {
         k = at(earth * shade)
         if (COOL[k + 2]! > LIGHT[2]!) LIGHT[2] = COOL[k + 2]!
       }
+      const { night } = GLOBE
+      const dark = smooth(day0 + 0.02, day0 - night.from, sun)
+      if (dark > 0) lay(COOL, (night.sea + (night.land - night.sea) * land + night.cloud * cloud) * dark * shade, 1)
       if (townLight > 0 && land > 0.5 && FRAME.towns > 0) lay(WARM, townLight * FRAME.towns * (1 - 0.85 * cloud) * shade, smooth(day0 + 0.02, day0 - 0.1, sun))
     }
     done(data, o, 1)

@@ -32,8 +32,8 @@ export const CITY_SCREENS = 2
 export const CITY_BEATS = {
   /** The copy, the pins and the arcs go. */
   out: [0, 0.08],
-  /** The weather drains off the night, far samples first. */
-  drain: [0.02, 0.3],
+  /** The weather drains off the night, far samples first, gone before the globe grows past it. */
+  drain: [0.02, 0.15],
   /** The globe turns back west until Boston faces the screen. */
   turn: [0.03, 0.3],
   /** The light swings round behind the globe as it turns, and night falls on Boston. */
@@ -51,8 +51,6 @@ export const CITY_BEATS = {
     [0.785, 0.835],
     [0.82, 0.87],
   ],
-  /** The copy, a line at a time. */
-  copy: [0.86, 0.94],
 } as const
 
 /** The Earth's radius, km. */
@@ -235,8 +233,6 @@ export type CityPose = {
   lights: number
   /** How far each campus's pin and chip have come in, in CITY_PLACES' order. */
   shown: number[]
-  /** How far the copy has come up, 0 to 1. */
-  copy: number
   camera: CityCamera
 }
 
@@ -390,7 +386,6 @@ export function cityPose(rest: Disc, from: LonLat, frame: CityFrame, progress: n
     halo: 1 - smooth01(between(lk, HOME_GLOW.out)),
     lights: smooth01(span(progress, CITY_BEATS.lights)),
     shown: CITY_BEATS.places.map((beat) => smooth01(span(progress, beat))),
-    copy: smooth01(span(progress, CITY_BEATS.copy)),
     camera,
   }
 }

@@ -125,6 +125,9 @@ const CHARLES: readonly (readonly [lat: number, lon: number, wide: number])[] = 
 ]
 
 /** The harbor, the sea side of the waterfront from Charlestown round to Dorchester Bay and out past Logan. */
+/** How far the outer harbor's shore is pushed to and fro, km, to break up its outline's straight runs. */
+const HARBOR_SHORE = 0.45
+
 const HARBOR: readonly LL[] = [
   [42.3765, -71.0575],
   [42.3742, -71.0525],
@@ -418,6 +421,21 @@ function noise2(x: number, y: number, s: number) {
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
 }
 
+/** Value noise in octaves, each twice as fine and half as strong: 0 to 1, rough at every scale, as a shore is. */
+function fbm2(x: number, y: number, s: number) {
+  let sum = 0
+  let weight = 0
+  let w = 1
+  let f = 1
+  for (let o = 0; o < 4; o++) {
+    sum += noise2(x * f, y * f, s + o) * w
+    weight += w
+    w *= 0.5
+    f *= 2
+  }
+  return sum / weight
+}
+
 // The ground, as it is built.
 
 type Grid = { cls: Uint8Array; district: Uint8Array; tone: Uint8Array }
@@ -452,7 +470,7 @@ export function inside(points: readonly (readonly [number, number])[], e: number
 }
 
 /** Sets every texel inside a polygon that `may` allows. */
-function fillPolygon(grid: Uint8Array, points: readonly (readonly [number, number])[], value: number, may: (was: number) => boolean) {
+function fillPolygon(grid: Uint8Array, points: readonly (readonly [number, number])[], value: number, may: (was: number) => boolean, ragged = 0) {
   let west = Infinity
   let east = -Infinity
   let south = Infinity
@@ -463,12 +481,30 @@ function fillPolygon(grid: Uint8Array, points: readonly (readonly [number, numbe
     south = Math.min(south, n)
     north = Math.max(north, n)
   }
-  const { i0, i1, j0, j1 } = texelBox(west, south, east, north)
+  const { i0, i1, j0, j1 } = texelBox(west - ragged, south - ragged, east + ragged, north + ragged)
   for (let j = j0; j <= j1; j++)
     for (let i = i0; i <= i1; i++) {
       const k = j * SIZE + i
-      if (may(grid[k]!) && inside(points, centreE(i), centreN(j))) grid[k] = value
+      if (!may(grid[k]!)) continue
+      let e = centreE(i)
+      let n = centreN(j)
+      if (ragged > 0) {
+        // Its edge pushed to and fro, more the further out from the middle of the city, so the
+        // outline's long straight runs out in the harbor break up as a shore does, and the
+        // waterfront downtown stays where it is.
+        const far = ragged * smoothstep(2.5, 6, Math.hypot(e, n))
+        if (far > 0) {
+          e += far * (fbm2(e / 0.9, n / 0.9, 51) - 0.5) * 2
+          n += far * (fbm2(e / 0.9, n / 0.9, 57) - 0.5) * 2
+        }
+      }
+      if (inside(points, e, n)) grid[k] = value
     }
+}
+
+const smoothstep = (a: number, b: number, t: number) => {
+  const x = Math.min(1, Math.max(0, (t - a) / (b - a)))
+  return x * x * (3 - 2 * x)
 }
 
 /** Sets every texel within `wide` / 2 of a line through `points` (its width at each point if given) that `may` allows. */
@@ -719,7 +755,12 @@ class Marks {
 // the city's own ground takes over from it in the middle.
 
 /** The metro's extent, km either side of the plane's middle, and its texel's side, km. */
-export const METRO = { half: 40, texel: 0.1 } as const
+/**
+ * The metro round the city: its picture's half side and texel, km; how far its shore is pushed to
+ * and fro to break up the outline's straight runs, km; and the night's light on its sea and land
+ * (cool ramp), as the globe's night face has it, so the two meet without an edge.
+ */
+export const METRO = { half: 40, texel: 0.1, shore: 3.2, night: [0.08, 0.11] as const } as const
 
 /** The coast from Cape Ann round to Plymouth, north to south: the sea is east of it. */
 const COAST: readonly LL[] = [
@@ -807,7 +848,16 @@ function metroLevels(): GroundLevel[] {
       const e = -METRO.half + (i + 0.5) * METRO.texel
       const n = METRO.half - (j + 0.5) * METRO.texel
       const k = j * size + i
-      if (inside(sea, e, n)) continue
+      // The sea, its shore ragged as a real one is rather than the outline's straight runs, and the
+      // night's own faint light on land and water alike, as the globe's night face has it.
+      const ragged = METRO.shore * (fbm2(e / 3.2, n / 3.2, 41) - 0.5)
+      if (inside(sea, e + ragged, n + ragged * 0.6)) {
+        const c = cool(METRO.night[0])
+        data[k * 3] = Math.round(c[0]! * 255)
+        data[k * 3 + 1] = Math.round(c[1]! * 255)
+        data[k * 3 + 2] = Math.round(c[2]! * 255)
+        continue
+      }
       // How built up it is here: the nearest towns' lights, falling off from each middle.
       let dense = 0.06 * noise2(e / 4, n / 4, 31)
       for (const town of towns) {
@@ -817,7 +867,7 @@ function metroLevels(): GroundLevel[] {
       dense *= 0.55 + 0.45 * noise2(e * 1.3, n * 1.3, 33)
       const spark = hash3(i, j, 35) < dense * 0.5 ? 0.42 : 0
       const road = lit[k] ? 0.5 : 0
-      const c = cool(Math.min(1, 0.04 + 0.16 * dense + spark + road * (0.4 + 0.6 * Math.min(1, dense + 0.3))))
+      const c = cool(Math.min(1, METRO.night[1] + 0.16 * dense + spark + road * (0.4 + 0.6 * Math.min(1, dense + 0.3))))
       data[k * 3] = Math.round(c[0]! * 255)
       data[k * 3 + 1] = Math.round(Math.min(1, c[1]! + (road ? 0.1 : 0)) * 255)
       data[k * 3 + 2] = Math.round(c[2]! * 255)
@@ -846,7 +896,7 @@ function buildCity(): CityModel {
   const { cls } = grid
 
   // Water first: the harbor, the river, the channel and the ponds.
-  fillPolygon(cls, path(HARBOR), GROUND.water, always)
+  fillPolygon(cls, path(HARBOR), GROUND.water, always, HARBOR_SHORE)
   fillLine(cls, CHARLES.map(([lat, lon]) => P([lat, lon])), CHARLES.map(([, , wide]) => wide), GROUND.water, always)
   fillLine(cls, path(CHANNEL), 0.06, GROUND.water, always)
 
