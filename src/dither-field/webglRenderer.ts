@@ -255,9 +255,12 @@ bool pictureTakes(ivec2 cell, vec2 css) {
     float arrive = ${glsl(ASSEMBLE.arrive[0])} + ${glsl(ASSEMBLE.arrive[1] - ASSEMBLE.arrive[0] - ASSEMBLE.jitter)} * away + ${glsl(ASSEMBLE.jitter)} * (fringe + 0.5);
     return arrive <= uTake.z;
   }
-  // The tile: given way from the corners in, the farthest first.
-  float far = length(css - uTake.xy) / (uTake.z * 1.41421356);
-  return 1.0 - far + fringe * uTake.w / (uTake.z * 1.41421356) < uPictureMix;
+  // The tile: its corners give way first, the farthest first, until it is round; then the planet
+  // comes over the round of it from its lit top down, never a ring round a heart.
+  float far = length(css - uTake.xy) / uTake.z;
+  float down = clamp((css.y - uTake.y + uTake.z) / (uTake.z * 2.0), 0.0, 1.0);
+  float turn = far > 1.0 ? (1.41421356 - far) / 0.41421356 * 0.3 : 0.3 + down * 0.68;
+  return turn + fringe * uTake.w / (uTake.z * 2.0) < uPictureMix;
 }
 
 // How sure a cell of the zone is to be in it, 0–1, for its middle's offset from the zone's middle

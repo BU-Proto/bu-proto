@@ -4,18 +4,18 @@
 // When the scroll starts, the field's cells are read exactly as they are on the screen (the field
 // picture's `read`), and every lit one of them becomes a particle: its ink, its cell, and a cell of
 // the cover to go to. They are matched by where they lie round the cover's middle, far under the
-// screen: each thin wedge of the screen out from it is a column of the swell and a column of the
-// planet, and down each the swell's cells go to the planet's in order, the top first. So the
-// swell's red air goes to the planet's air, its white crest to the white under it, and its sea to
-// the face: the bands sweep round into the planet's arc, and nothing crosses the screen.
+// screen: each thin lane of the screen out from it is a column of the swell and a column of the
+// planet, and down each the swell's cells go to the planet's in order, the farthest out first. So
+// the swell's red air goes to the planet's air, its white crest to the white under it, and its sea
+// to the face: the bands sweep round into the planet's arc, and nothing crosses the screen.
 //
 // Each particle sets off at its own moment, the swell's top first and its sea after, and lands when
 // the field brings the planet's own cell on under it (dither-field's ASSEMBLE), the air first and
 // the face down to the screen's foot after it: the colour pours down into the shape. So what lands
 // is the planet as it is, and at the end the screen is the cover exactly. On the way each moves on
 // an eased line, a whole cell of the lattice at a time, in its own ink, and its neighbours with it.
-// Where a wedge has more of the swell's cells than of the planet's, several land on one cell; where
-// fewer, a cell of the swell splits and goes to several, so the planet fills whole. Scrolled back,
+// Where a lane has more of the swell's cells than of the planet's, several land close together;
+// where fewer, a cell of the swell splits and goes to several, so the planet fills whole. Scrolled back,
 // everything goes back the same way.
 
 import { bayerRank, cellHash, cellInk, inkIndex, INKS, TILT } from '../dither-field/dither.ts'
@@ -26,7 +26,7 @@ import { ASSEMBLE } from '../dither-field/settings.ts'
  * When the particles set off, as shares of the morph: those at the top of the screen at the first,
  * those at its foot at the second. Every one sets off before the first lands (ASSEMBLE.arrive).
  */
-export const DEPART = [0.02, 0.36] as const
+export const DEPART = [0, 0.3] as const
 
 /**
  * The cover: its disc on the viewport, CSS px, how far its air and haze reach past its rim, and
@@ -56,18 +56,27 @@ export type Assembly = {
   toX: Float32Array
   toY: Float32Array
   depart: Float32Array
+  /**
+   * When each lands: `land` as its neighbours do, for its way there, so the sheet of them moves as
+   * one; `arrive` when the field brings the planet's cell on under it, a little earlier or later by
+   * the cell's rank, when it goes.
+   */
+  land: Float32Array
   arrive: Float32Array
   ink: Uint8Array
-  /** The ink of the planet's cell each lands in, which it takes on as it comes in to land. */
+  /** The ink of the planet's cell each lands in, which it takes on as it comes in to land, and when (its first cell's rank in the matrix, 0 to 1). */
   toInk: Uint8Array
+  rank: Float32Array
   /** The cover's middle and its outer circle, viewport CSS px: TAKE's assemble, for the field. */
   cx: number
   cy: number
   outer: number
-  /** The lattice, to put a particle in its cell. */
+  /** The screen it was worked out for, CSS px, and the lattice, to put a particle in its cell. */
+  width: number
+  height: number
   dpr: number
   grainPx: number
-  /** The cells drawn this frame, three numbers each (column, row, ink), for PrintLayer.cells. */
+  /** The cells drawn this frame, three numbers each (column, row, ink), for PrintLayer.cells: room for two a particle. */
   list: Int32Array
 }
 
@@ -85,11 +94,16 @@ const VOID = inkIndex('void')
  * middle (`cx`, `cy`) to the screen's foot.
  */
 export function arrivalAt(x: number, y: number, col: number, row: number, cx: number, cy: number, outer: number, height: number) {
+  const rank = (bayerRank(col, row) + 0.5) / 64
+  return landingAt(x, y, cx, cy, outer, height) + ASSEMBLE.jitter * (rank - 0.5)
+}
+
+/** When a particle landing at (`x`, `y`) gets there, as its neighbours do: arrivalAt without the cell's own rank. */
+export function landingAt(x: number, y: number, cx: number, cy: number, outer: number, height: number) {
   const [a0, a1] = ASSEMBLE.arrive
   const inner = cy - height
   const away = Math.min(1, Math.max(0, (outer - Math.hypot(x - cx, y - cy)) / Math.max(1, outer - inner)))
-  const rank = (bayerRank(col, row) + 0.5) / 64
-  return a0 + (a1 - a0 - ASSEMBLE.jitter) * away + ASSEMBLE.jitter * rank
+  return a0 + ASSEMBLE.jitter / 2 + (a1 - a0 - ASSEMBLE.jitter) * away
 }
 
 /** When a particle that starts `y` CSS px down a screen `height` tall sets off. */
@@ -132,7 +146,7 @@ function pictureInk(image: LightImage, x: number, y: number, col: number, row: n
   return sum > 0 ? cellInk(red / sum, green / sum, blue / sum, 0, col, row) : cellInk(0, 0, 0, 0, col, row)
 }
 
-/** Every cell of the lattice whose middle is on a `width` × `height` screen: its column, row and middle, CSS px, row by row from the top. */
+/** Every cell of the lattice whose middle is on a `width` × `height` screen: its column, row and middle, CSS px, row by row from the top, and where each cell is in the list by its place in the lattice. */
 function cellsOn(width: number, height: number, dpr: number, grainPx: number) {
   const w = width * dpr
   const h = height * dpr
@@ -143,11 +157,12 @@ function cellsOn(width: number, height: number, dpr: number, grainPx: number) {
   const col1 = Math.ceil(Math.max(...us) / grainPx) + 1
   const row0 = Math.floor(Math.min(...vs) / grainPx) - 1
   const row1 = Math.ceil(Math.max(...vs) / grainPx) + 1
-  const most = (col1 - col0 + 1) * (row1 - row0 + 1)
-  const cols = new Int32Array(most)
-  const rows = new Int32Array(most)
-  const xs = new Float32Array(most)
-  const ys = new Float32Array(most)
+  const across = col1 - col0 + 1
+  const index = new Int32Array(across * (row1 - row0 + 1)).fill(-1)
+  const cols = new Int32Array(index.length)
+  const rows = new Int32Array(index.length)
+  const xs = new Float32Array(index.length)
+  const ys = new Float32Array(index.length)
   let n = 0
   for (let row = row0; row <= row1; row++)
     for (let col = col0; col <= col1; col++) {
@@ -156,13 +171,14 @@ function cellsOn(width: number, height: number, dpr: number, grainPx: number) {
       const x = u * COS - v * SIN
       const y = u * SIN + v * COS
       if (x < 0 || y < 0 || x >= w || y >= h) continue
+      index[(row - row0) * across + col - col0] = n
       cols[n] = col
       rows[n] = row
       xs[n] = x / dpr
       ys[n] = y / dpr
       n++
     }
-  return { n, cols, rows, xs, ys }
+  return { n, cols: cols.slice(0, n), rows: rows.slice(0, n), xs: xs.slice(0, n), ys: ys.slice(0, n), index, col0, row0, across, rows1: row1 }
 }
 
 /** The screen the particles move on: the viewport, CSS px, and its lattice (device px per CSS px, a cell's side in device px). */
@@ -170,28 +186,50 @@ export type AssembleScreen = { width: number; height: number; dpr: number; grain
 
 /**
  * What the particles go to, worked out ahead for a screen and a cover, before the scroll starts:
- * every cell on the screen and its wedge, and down each wedge the planet's lit cells in order,
- * with each one's ink.
+ * every cell on the screen and the lane it is in, and down each lane how far from the cover's
+ * middle the planet's lit cells lie, nearest the air first; and the planet's ink in each cell.
  */
 export type Targets = {
   screen: AssembleScreen
   cx: number
   cy: number
   outer: number
-  wedges: number
-  cols: Int32Array
-  rows: Int32Array
-  xs: Float32Array
-  ys: Float32Array
-  /** Each cell's wedge. */
-  wedge: Int32Array
-  /** Where each wedge's lit cells of the planet start in `toAt` (one more than there are wedges). */
+  lanes: number
+  cells: ReturnType<typeof cellsOn>
+  /** Each cell's lane. */
+  lane: Int32Array
+  /** Where each lane's distances start in `far` (one more than there are lanes), each lane's falling. */
   toCount: Int32Array
-  toAt: Int32Array
+  far: Float32Array
   /** The planet's ink in each cell. */
   toInk: Uint8Array
-  /** For each wedge, the nearest that has the planet in it (-1 if none has). */
+  /** For each lane, the nearest that has the planet in it (-1 if none has). */
   nearest: Int32Array
+}
+
+/** The lanes: by the slope of the line from the cover's middle (`cx`, `cy`), which lies under the screen. */
+function lanesOf(width: number, height: number, cx: number, cy: number) {
+  const slope = (x: number, y: number) => (x - cx) / Math.max(1, cy - y)
+  const lowest = Math.min(slope(0, 0), slope(0, height))
+  const highest = Math.max(slope(width, 0), slope(width, height))
+  const lanes = Math.max(8, Math.round(width / 3))
+  return { lanes, laneOf: (x: number, y: number) => Math.min(lanes - 1, Math.max(0, Math.floor(((slope(x, y) - lowest) / (highest - lowest)) * lanes))) }
+}
+
+/** Sorts `keys[from..to)` falling, and `values` with them. Insertion sort: the lanes come near enough sorted already. */
+function sortFalling(keys: Float32Array, values: Int32Array | null, from: number, to: number) {
+  for (let i = from + 1; i < to; i++) {
+    const key = keys[i]!
+    const value = values ? values[i]! : 0
+    let j = i - 1
+    while (j >= from && keys[j]! < key) {
+      keys[j + 1] = keys[j]!
+      if (values) values[j + 1] = values[j]!
+      j--
+    }
+    keys[j + 1] = key
+    if (values) values[j + 1] = value
+  }
 }
 
 /** The targets for a screen and a cover (see Targets). */
@@ -199,82 +237,65 @@ export function targetsFor(screen: AssembleScreen, target: AssembleTarget): Targ
   const { width, height, dpr, grainPx } = screen
   const cells = cellsOn(width, height, dpr, grainPx)
   const { cx, cy, r, reach, picture } = target
-  // The wedges: by the slope of the line from the cover's middle, which lies under the screen.
-  const slope = (x: number, y: number) => (x - cx) / Math.max(1, cy - y)
-  const lowest = Math.min(slope(0, 0), slope(0, height))
-  const highest = Math.max(slope(width, 0), slope(width, height))
-  const wedges = Math.max(8, Math.round(width / 3))
-  const wedge = new Int32Array(cells.n)
-  const toWedge = new Int32Array(cells.n)
-  const toCount = new Int32Array(wedges + 1)
+  const { lanes, laneOf } = lanesOf(width, height, cx, cy)
+  const lane = new Int32Array(cells.n)
+  const toLane = new Int32Array(cells.n)
+  const toCount = new Int32Array(lanes + 1)
   const toInk = new Uint8Array(cells.n)
   const edge = (r + reach) ** 2
   for (let k = 0; k < cells.n; k++) {
     const x = cells.xs[k]!
     const y = cells.ys[k]!
-    const w = Math.min(wedges - 1, Math.max(0, Math.floor(((slope(x, y) - lowest) / (highest - lowest)) * wedges)))
-    wedge[k] = w
+    const w = laneOf(x, y)
+    lane[k] = w
     const dx = x - cx
     const dy = y - cy
     // The planet's cells that are lit: within its haze, and inked by its picture.
+    toInk[k] = picture ? pictureInk(picture, x, y, cells.cols[k]!, cells.rows[k]!) : VOID
     let lit = dx * dx + dy * dy <= edge
-    if (lit && picture) {
-      toInk[k] = pictureInk(picture, x, y, cells.cols[k]!, cells.rows[k]!)
-      lit = !GROUND.has(toInk[k]!)
-    }
-    toWedge[k] = lit ? w : -1
+    if (lit && picture) lit = !GROUND.has(toInk[k]!)
+    toLane[k] = lit ? w : -1
     if (lit) toCount[w + 1]!++
   }
-  for (let w = 0; w < wedges; w++) toCount[w + 1]! += toCount[w]!
-  // Sorted into wedges in the order they come, row by row from the top: near enough the order
-  // down each wedge, which is all the matching needs.
-  const toAt = new Int32Array(toCount[wedges]!)
-  const toFill = toCount.slice(0, wedges)
-  for (let k = 0; k < cells.n; k++) if (toWedge[k]! >= 0) toAt[toFill[toWedge[k]!]!++] = k
-  // A wedge with no planet in it (past the planet's side) sends its cells to the nearest that has.
+  for (let w = 0; w < lanes; w++) toCount[w + 1]! += toCount[w]!
+  // Down each lane, how far from the middle each of the planet's lit cells is, the farthest first.
+  const far = new Float32Array(toCount[lanes]!)
+  const fill = toCount.slice(0, lanes)
+  for (let k = 0; k < cells.n; k++) if (toLane[k]! >= 0) far[fill[toLane[k]!]!++] = Math.hypot(cells.xs[k]! - cx, cells.ys[k]! - cy)
+  for (let w = 0; w < lanes; w++) sortFalling(far, null, toCount[w]!, toCount[w + 1]!)
+  // A lane with no planet in it (past the planet's side) sends its cells to the nearest that has.
   const has = (w: number) => toCount[w + 1]! > toCount[w]!
-  const nearest = new Int32Array(wedges).fill(-1)
-  for (let w = 0; w < wedges; w++)
-    for (let d = 0; d < wedges; d++) {
+  const nearest = new Int32Array(lanes).fill(-1)
+  for (let w = 0; w < lanes; w++)
+    for (let d = 0; d < lanes; d++) {
       if (w - d >= 0 && has(w - d)) {
         nearest[w] = w - d
         break
       }
-      if (w + d < wedges && has(w + d)) {
+      if (w + d < lanes && has(w + d)) {
         nearest[w] = w + d
         break
       }
     }
-  const n = cells.n
-  return {
-    screen,
-    cx,
-    cy,
-    outer: r + reach,
-    wedges,
-    cols: cells.cols.slice(0, n),
-    rows: cells.rows.slice(0, n),
-    xs: cells.xs.slice(0, n),
-    ys: cells.ys.slice(0, n),
-    wedge,
-    toCount,
-    toAt,
-    toInk,
-    nearest,
-  }
+  return { screen, cx, cy, outer: r + reach, lanes, cells, lane, toCount, far, toInk, nearest }
 }
 
 /**
  * The particles for a frame of the field, its pixels as drawn (RGBA, bottom row first,
- * `pixelWidth` × `pixelHeight`), going to `targets`: every lit cell of it, matched down its wedge
- * to the planet's. Made once as the scroll starts.
+ * `pixelWidth` × `pixelHeight`), going to `targets`: every lit cell of it. Down each lane the
+ * swell's lit cells and the planet's are each put in order, the farthest from the cover's middle
+ * first, and the particle that is some share of the way down the swell's goes as far from the
+ * middle as the same share of the way down the planet's, on its own line out from the middle. So
+ * neighbours stay neighbours, the bands keep their order, and the sheet of them never scrambles.
+ * Where a lane has fewer of the swell's cells than of the planet's, a cell splits into as many
+ * particles as fill it. Made once as the scroll starts.
  */
 export function assembleFrom(targets: Targets, pixels: Uint8Array, pixelWidth: number, pixelHeight: number): Assembly {
-  const { screen, cols, rows, xs, ys, wedge, wedges, toCount, toAt, toInk, nearest, cx, cy, outer } = targets
+  const { screen, cells, lane, lanes, toCount, far, toInk, nearest, cx, cy, outer } = targets
   const { height, dpr, grainPx } = screen
-  const n = xs.length
+  const { n, xs, ys, index, col0, row0, across } = cells
   const inks = new Uint8Array(n)
-  const fromCount = new Int32Array(wedges + 1)
+  const fromCount = new Int32Array(lanes + 1)
   for (let k = 0; k < n; k++) {
     // The field's ink at the cell's middle.
     const px = Math.min(pixelWidth - 1, Math.floor(xs[k]! * dpr))
@@ -282,18 +303,25 @@ export function assembleFrom(targets: Targets, pixels: Uint8Array, pixelWidth: n
     const o = (py * pixelWidth + px) * 4
     const ink = BY_COLOUR.get((pixels[o]! << 16) | (pixels[o + 1]! << 8) | pixels[o + 2]!) ?? VOID
     inks[k] = ink
-    if (!GROUND.has(ink)) fromCount[wedge[k]! + 1]!++
+    if (!GROUND.has(ink)) fromCount[lane[k]! + 1]!++
   }
-  for (let w = 0; w < wedges; w++) fromCount[w + 1]! += fromCount[w]!
-  const fromAt = new Int32Array(fromCount[wedges]!)
-  const fromFill = fromCount.slice(0, wedges)
-  for (let k = 0; k < n; k++) if (!GROUND.has(inks[k]!)) fromAt[fromFill[wedge[k]!]!++] = k
-  // As many particles in each wedge as it has cells of the swell or of the planet, whichever more.
+  for (let w = 0; w < lanes; w++) fromCount[w + 1]! += fromCount[w]!
+  const fromAt = new Int32Array(fromCount[lanes]!)
+  const fromFar = new Float32Array(fromCount[lanes]!)
+  const fill = fromCount.slice(0, lanes)
+  for (let k = 0; k < n; k++)
+    if (!GROUND.has(inks[k]!)) {
+      const at = fill[lane[k]!]!++
+      fromAt[at] = k
+      fromFar[at] = Math.hypot(xs[k]! - cx, ys[k]! - cy)
+    }
+  for (let w = 0; w < lanes; w++) sortFalling(fromFar, fromAt, fromCount[w]!, fromCount[w + 1]!)
+  // As many particles in each lane as it has cells of the swell or of the planet, whichever more.
   let total = 0
-  for (let w = 0; w < wedges; w++) {
+  for (let w = 0; w < lanes; w++) {
     const into = nearest[w]!
     const many = fromCount[w + 1]! - fromCount[w]!
-    if (many > 0 && into >= 0) total += Math.max(many, into === w ? toCount[w + 1]! - toCount[w]! : 0)
+    if (many > 0 && into >= 0) total += Math.max(many, toCount[into + 1]! - toCount[into]!)
   }
   const out: Assembly = {
     count: total,
@@ -302,38 +330,60 @@ export function assembleFrom(targets: Targets, pixels: Uint8Array, pixelWidth: n
     toX: new Float32Array(total),
     toY: new Float32Array(total),
     depart: new Float32Array(total),
+    land: new Float32Array(total),
     arrive: new Float32Array(total),
     ink: new Uint8Array(total),
     toInk: new Uint8Array(total),
+    rank: new Float32Array(total),
     cx,
     cy,
     outer,
+    width: screen.width,
+    height,
     dpr,
     grainPx,
-    list: new Int32Array(total * 3),
+    list: new Int32Array(total * 6),
   }
+  const scale = dpr / grainPx
   let p = 0
-  for (let w = 0; w < wedges; w++) {
+  for (let w = 0; w < lanes; w++) {
     const from = fromCount[w]!
     const many = fromCount[w + 1]! - from
     const into = nearest[w]!
     if (many <= 0 || into < 0) continue
     const to = toCount[into]!
     const room = toCount[into + 1]! - to
-    // Down the wedge in order: the i-th of `count` from the same share of the way down the
-    // swell's cells to the same share down the planet's.
-    const count = Math.max(many, into === w ? room : 0)
+    const count = Math.max(many, room)
     for (let i = 0; i < count; i++) {
       const k = fromAt[from + Math.min(many - 1, Math.floor(((i + 0.5) * many) / count))]!
-      const j = toAt[to + Math.min(room - 1, Math.floor(((i + 0.5) * room) / count))]!
+      // As far from the middle as the same share of the way down the planet's lit cells.
+      const q = ((i + 0.5) / count) * (room - 1)
+      const q0 = Math.floor(q)
+      const q1 = Math.min(room - 1, q0 + 1)
+      const reachTo = far[to + q0]! + (far[to + q1]! - far[to + q0]!) * (q - q0)
+      // On the particle's own line out from the middle, landed in the middle of the cell there.
+      const sx = xs[k]! - cx
+      const sy = ys[k]! - cy
+      const length = Math.hypot(sx, sy) || 1
+      const lx = (cx + (sx / length) * reachTo) * scale
+      const ly = (cy + (sy / length) * reachTo) * scale
+      const col = Math.floor(lx * COS + ly * SIN)
+      const row = Math.floor(ly * COS - lx * SIN)
+      const u = (col + 0.5) / scale
+      const v = (row + 0.5) / scale
+      const tx = u * COS - v * SIN
+      const ty = u * SIN + v * COS
+      const slot = row - row0 >= 0 && col - col0 >= 0 && col - col0 < across ? (index[(row - row0) * across + col - col0] ?? -1) : -1
       out.fromX[p] = xs[k]!
       out.fromY[p] = ys[k]!
-      out.toX[p] = xs[j]!
-      out.toY[p] = ys[j]!
+      out.toX[p] = tx
+      out.toY[p] = ty
       out.ink[p] = inks[k]!
-      out.toInk[p] = toInk[j]!
+      out.toInk[p] = slot >= 0 ? toInk[slot]! : inks[k]!
+      out.rank[p] = (bayerRank(cells.cols[k]!, cells.rows[k]!) + 0.5) / 64
       out.depart[p] = departureAt(ys[k]!, height)
-      out.arrive[p] = arrivalAt(xs[j]!, ys[j]!, cols[j]!, rows[j]!, cx, cy, outer, height)
+      out.land[p] = landingAt(tx, ty, cx, cy, outer, height)
+      out.arrive[p] = arrivalAt(tx, ty, col, row, cx, cy, outer, height)
       p++
     }
   }
@@ -348,7 +398,7 @@ export function assemble(field: FieldPixels, target: AssembleTarget): Assembly {
 }
 
 /** The arrays of an assembly, to be moved between threads. */
-export const assemblyArrays = (a: Assembly) => [a.fromX, a.fromY, a.toX, a.toY, a.depart, a.arrive, a.ink, a.toInk, a.list]
+export const assemblyArrays = (a: Assembly) => [a.fromX, a.fromY, a.toX, a.toY, a.depart, a.land, a.arrive, a.ink, a.toInk, a.rank, a.list]
 
 /** Where on its way, 0 to 1, a particle takes on the ink of the cell it lands in: between these, by the matrix. */
 export const RECOLOUR = [0.4, 0.85] as const
@@ -359,27 +409,40 @@ const smoother = (t: number) => t * t * t * (t * (t * 6 - 15) + 10)
 /**
  * The cells the particles are in at `t` through the morph (0 to 1), into the assembly's list, three
  * numbers a cell (column, row, ink) as PrintLayer.cells takes them; how many. Those that have landed
- * are left out: the field shows the planet's own cell there.
+ * are left out: the field shows the planet's own cell there. One on its way also inks the cell
+ * under its own, laid first so any particle there covers it: where the sheet of them stretches on
+ * the way, the gaps it opens are filled from above rather than left as holes, so it stays a sheet.
  */
 export function assemblyCells(assembly: Assembly, t: number): number {
-  const { count, fromX, fromY, toX, toY, depart, arrive, ink, toInk, list, dpr, grainPx } = assembly
+  const { count, fromX, fromY, toX, toY, depart, land, arrive, ink, toInk, rank, list, dpr, grainPx } = assembly
   const scale = dpr / grainPx
-  let n = 0
+  // The particles' own cells go after their fills, which are counted first.
+  let fills = 0
+  for (let p = 0; p < count; p++) if (t < arrive[p]! && t > depart[p]!) fills++
+  let f = 0
+  let n = fills
   for (let p = 0; p < count; p++) {
-    const a = arrive[p]!
-    if (t >= a) continue
+    if (t >= arrive[p]!) continue
     const d = depart[p]!
-    const e = t <= d ? 0 : smoother((t - d) / (a - d))
+    const e = t <= d ? 0 : smoother(Math.min(1, (t - d) / (land[p]! - d)))
     const x = (fromX[p]! + (toX[p]! - fromX[p]!) * e) * scale
     const y = (fromY[p]! + (toY[p]! - fromY[p]!) * e) * scale
     const col = Math.floor(x * COS + y * SIN)
     const row = Math.floor(y * COS - x * SIN)
+    // It takes on the ink of the cell it lands in on the second half of its way, once, at a moment
+    // of its own (by the rank its first cell has in the matrix), so it lands already the planet's
+    // and neighbours change in the matrix's order, never flickering as they cross the lattice.
+    const now = e > RECOLOUR[0] + (RECOLOUR[1] - RECOLOUR[0]) * rank[p]! ? toInk[p]! : ink[p]!
     list[n * 3] = col
     list[n * 3 + 1] = row
-    // It takes on the ink of the cell it lands in on the second half of its way, the cells it
-    // passes through in the matrix's order, so it lands already the planet's.
-    list[n * 3 + 2] = e > RECOLOUR[0] + (RECOLOUR[1] - RECOLOUR[0]) * ((bayerRank(col, row) + 0.5) / 64) ? toInk[p]! : ink[p]!
+    list[n * 3 + 2] = now
     n++
+    if (t > d) {
+      list[f * 3] = col
+      list[f * 3 + 1] = row + 1
+      list[f * 3 + 2] = now
+      f++
+    }
   }
   return n
 }

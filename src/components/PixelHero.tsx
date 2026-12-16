@@ -212,21 +212,19 @@ function whenIdle(step: (budget: number) => boolean) {
  * line "Anyone can build anything", the page's heading, types in along its foot as the field comes
  * up.
  *
- * Scrolling turns the swell into the planet in place, in one gesture a screen long (lib/pixelGlobe's
- * morph), with nothing taken away and nothing flying in. The line goes a letter at a time from its
- * first. The swell's red edge and its white crest are pulled onto the planet's air: its crest arches
- * up into the planet's lit edge, its bands become the air, red haze thinning into yellow and white
- * and then the cool day, and the blue under it the face, calm sea and deeper blue land, the cloud
- * coming up out of it in soft swirls. The planet's disc settles under it from the one the swell's
- * edge already traces to the cover's, its edge across the top third of the screen and home up its
- * face under it. All of it happens in the field's own cells: the page paints the planet's light and
- * hands it to the field, which bends its swell to meet it and lets each cell's light pass from the
- * swell's to the planet's, from the planet's edge down, mixed as shares of the cells, so the screen
- * is one print the whole way, changing tone in the matrix's own order as the print always does,
- * with no scatter of the two pictures' cells. At the cover every cell is the planet's, and this
- * screen's canvas takes it over with the same cells while the field goes to its night. (Where the
- * field can't take a picture, without WebGL2, the planet is printed here over the swell instead,
- * coming in from its edge down behind a dithered front.)
+ * Scrolling turns the swell into the planet, in one gesture a screen long (lib/pixelGlobe's
+ * morph), and the line goes a letter at a time from its first. By default the swell's own cells
+ * are reassembled into the planet (transition f, lib/reassemble): the field's cells are read as
+ * they are on the screen when the scroll starts, and each lit one travels, a whole cell at a time
+ * in its own ink, down a lane out from the planet's middle into a cell of the cover, its red air
+ * into the planet's air, its crest into its crest and its sea into its face; the field brings the
+ * planet's own cell on as each lands, from the air down, so the end is the cover exactly. The other
+ * ways (gather, pull back, iris, roll up and blend) are kept behind a picker for comparison
+ * (lib/transitionChoice, TransitionPicker); each is drawn in the field's own cells, the page
+ * painting the planet's light and handing it to the field with how it takes the cells. At the cover
+ * every cell is the planet's, and this screen's canvas takes it over with the same cells while the
+ * field goes to its night. (Where the field can't take a picture, without WebGL2, the planet is
+ * printed here over the swell instead, coming in from its edge down behind a dithered front.)
  *
  * From the cover the globe settles on home, Boston, then draws back to a small one hanging in the
  * night and turns east, the light swinging round in front of it, a faint current of weather coming
@@ -511,8 +509,21 @@ export function PixelHero() {
       run.coverAir = airAt(run.cover.r, layout.width, layout.height)
       run.startAt.x = Number.NaN
       run.morphKey.reset()
-      run.assembly = null
-      run.asked = false
+      // The particles were worked out for a screen: dropped only if it is another one now, so a
+      // measure that changes nothing (the copy's height, the fonts) leaves them on their way.
+      const assembly = run.assembly
+      const field = run.field
+      if (
+        assembly &&
+        (!field ||
+          assembly.dpr !== field.dpr ||
+          assembly.grainPx !== field.grainPx ||
+          assembly.width !== (run.fieldWidth || window.innerWidth) ||
+          assembly.height !== height)
+      ) {
+        run.assembly = null
+        run.asked = false
+      }
     }
 
     /**
@@ -1039,7 +1050,8 @@ export function PixelHero() {
       chipsAt.sizes = run.cityChipSizes
       chipsAt.traveller = null
       chipsAt.only = null
-      chipsAt.top = (cityCopy.getBoundingClientRect().bottom - run.city.at.y) + 8
+      // Under the copy, and under the top bar as the page lets go and the city goes up under it.
+      chipsAt.top = Math.max(cityCopy.getBoundingClientRect().bottom, run.barAt.bottom) - run.city.at.y + 8
       chipsAt.bottom = height - 8
       const places = chipPlaces(chipsAt, run.cityChipPlaces)
       const leaders = run.cityLeaders

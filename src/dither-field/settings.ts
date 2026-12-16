@@ -136,8 +136,9 @@ export function cutPace(speed: number): number {
  *   with the mix; the picture above it.
  * - `iris`: a circle round `[x, y]` of radius `r`, `fringe` CSS px; the picture inside it.
  * - `curtain`: the bend's lower line, `[fringe]` CSS px; the picture under it.
- * - `tile`: a square round `[x, y]`, `half` its half side, giving way from its corners in to its
- *   middle as the mix comes, `fringe` CSS px; the picture where it has given way.
+ * - `tile`: a square round `[x, y]`, `half` its half side, its corners giving way first until it
+ *   is round and then the round of it from its top down as the mix comes, `fringe` CSS px; the
+ *   picture where it has given way.
  * - `assemble`: each cell at its arrival (ASSEMBLE), down from a circle round `[x, y]` of radius
  *   `[outer]` CSS px to the screen's foot, at the moment `[t]`; the picture where it has arrived and
  *   only the ground elsewhere, for the page draws what is still on its way itself.
@@ -151,7 +152,7 @@ export const TAKE = { mix: 0, front: 1, iris: 2, curtain: 3, tile: 4, assemble: 
  * way in all, so the front the picture comes in at is a dithered band, never a line. What the page
  * moves into each cell lands at the same moment (lib/reassemble's arrivalAt).
  */
-export const ASSEMBLE = { arrive: [0.5, 0.96], jitter: 0.06 } as const
+export const ASSEMBLE = { arrive: [0.45, 0.96], jitter: 0.06 } as const
 
 /** The picture under the cells: how it sways and drifts on its own. */
 export const FIELD = {

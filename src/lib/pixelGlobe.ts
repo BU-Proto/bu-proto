@@ -1,12 +1,12 @@
 // The globe after the first screen, as data. The first screen's swell is already the poster's
 // planet seen edge on: red air over white over blue. So scrolling doesn't take it away; it turns
-// it into the planet in place (the morph). Its crest arches up into the planet's lit edge, its
-// bands become the planet's air, and the blue under them its face, the cloud coming up out of it,
-// until the screen is the cover: the edge across the top third, home up the face under it. The
-// globe settles on home, Boston, then turns east as it draws back to a small one over the copy, on
-// the night, and arcs run out from Boston one after another to the cities our builders come from,
-// each as the turn brings it round: south to Latin America, across the Atlantic to Europe and
-// Africa, on to Asia. Under the screen the night thins out into the page's harbor.
+// it into the planet (the morph), by default by moving its own cells into the planet's shape
+// (TRANSITIONS): its red air into the planet's air, its crest into the lit edge and its sea into
+// the face, until the screen is the cover: the edge across the top third, home up the face under
+// it. The globe settles on home, Boston, then turns east as it draws back to a small one over the
+// copy, on the night, and arcs run out from Boston one after another to the cities our builders
+// come from, each as the turn brings it round: south to Latin America, across the Atlantic to
+// Europe and Africa, on to Asia. Under the screen the night thins out into the page's harbor.
 //
 // The globe, its arcs and the night are drawn in the print (lib/globeLight): this file keeps the
 // story's timing, the view and where the marks fall (marksOf), and the morph's: where the planet's
@@ -415,8 +415,9 @@ export function discThrough(width: number, height: number, line: (x: number) => 
  * exactly as it stands and ends on the cover exactly as the story starts from it, so the hand-off
  * is never a step.
  * - `a` Gather: the swell is drawn in, every point straight toward the middle, into a square of its
- *   own light; the square rounds off from its corners in, the planet's cells taking it from its rim
- *   to its heart, and the small planet it leaves swells, hung from its top, into the cover.
+ *   own light; the square's corners give way until it is round, the planet's cells take the round
+ *   of it from its lit top down, and the small planet it leaves swells, hung from its top, into the
+ *   cover.
  * - `b` Pull back: the camera draws back from the swell, its lines bent onto the planet's edge as
  *   the disc settles, and the planet comes in behind a clean line that runs down from its edge.
  * - `c` Iris: the cover opens out of Boston in a hard circle over the swell.
