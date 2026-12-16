@@ -6,8 +6,8 @@
 // and blue, each 0–1, as dither.ts reads them) and a cover, how much of the place is inked at all.
 // This layer lays the field's lattice over a canvas, turned TILT about the viewport's top-left
 // corner, so its cells fall exactly on the field's cells behind it, and gives each cell one flat
-// ink: the light at the cell's middle against the cell's own rank in the matrix, with the sky's dust
-// and stars where the light is empty (dither.ts cellInk). Cover 0 leaves a cell clear, so whatever is
+// ink: the light at the cell's middle against the cell's own rank in the matrix, with the sky's
+// stars where the light is empty (dither.ts cellInk). Cover 0 leaves a cell clear, so whatever is
 // behind the canvas shows; cover 1 inks it; between, that share of cells is inked, each picked by its
 // own hash, so an edge comes and goes a cell at a time and never fades.
 //
@@ -26,7 +26,7 @@
 // or while the context is lost, the CPU works out the same cells by the same rule into a picture of
 // the same kind and lays it on the same way, so the two give the same cells.
 
-import { BAYER8, BLUE_BIAS, BLUE_GAIN, BLUE_SPREAD, BLUE_STEPS, cellHash, DITHER_GLSL, INKS, inkIndex, skyInk, STATE_INK, TILT } from './dither.ts'
+import { BAYER8, BLUE_BIAS, BLUE_GAIN, BLUE_SPREAD, BLUE_STEPS, cellHash, DITHER_GLSL, INKS, inkIndex, skyInk, STATE_INK, TAIL_RANKS, tailThreshold, TILT } from './dither.ts'
 import { DEFAULT_FIELD_SETTINGS } from './settings.ts'
 
 /**
@@ -545,15 +545,23 @@ function printWindow(
       // just when ceil(red × 64 - 0.5) is more than the rank, and the sign of the difference says so.
       const m = matrixRow | (col & 7)
       const rank = RANK[m]!
-      const redOn = ((rank - (Math.min(64, Math.max(-1, Math.ceil(red * 64 - 0.5))) | 0)) >>> 31) << 3
-      const greenOn = ((rank - (Math.min(64, Math.max(-1, Math.ceil(green * 64 - 0.5))) | 0)) >>> 31) << 2
-      const step = Math.min(BLUE_STEPS, Math.max(0, Math.floor(blue * BLUE_GAIN - BLUE_BIAS + LEAN[m]! + 0.5))) | 0
-      const state = redOn | greenOn | step
+      let state: number
+      if (rank < TAIL_RANKS) {
+        // One of the block's lowest ranks: its threshold is its own (dither.ts tailThreshold).
+        const threshold = tailThreshold(col, row)
+        const step = Math.min(BLUE_STEPS, Math.max(0, Math.floor(blue * BLUE_GAIN - BLUE_BIAS + BLUE_SPREAD * (0.5 - threshold) + 0.5)))
+        state = (red > threshold ? 8 : 0) | (green > threshold ? 4 : 0) | step
+      } else {
+        const redOn = ((rank - (Math.min(64, Math.max(-1, Math.ceil(red * 64 - 0.5))) | 0)) >>> 31) << 3
+        const greenOn = ((rank - (Math.min(64, Math.max(-1, Math.ceil(green * 64 - 0.5))) | 0)) >>> 31) << 2
+        const step = Math.min(BLUE_STEPS, Math.max(0, Math.floor(blue * BLUE_GAIN - BLUE_BIAS + LEAN[m]! + 0.5))) | 0
+        state = redOn | greenOn | step
+      }
       const k = base + i
       let ink: number
       if (state) ink = STATE_TO_INK[state]!
       else {
-        // Empty sky: its dust and stars (dither.ts skyInk), read once a cell for each window.
+        // Empty sky: its stars (dither.ts skyInk), read once a cell for each window.
         const known = sky[k]!
         ink = known ? known - 1 : (sky[k] = skyInk(col, row) + 1) - 1
         // A star holds for a few seconds, dims a step, and comes back.

@@ -14,9 +14,11 @@
 //
 // And it lives. The thumb, the index finger, the middle finger and the ring finger each turn at
 // their joints (HAND_SHAPE's parts say which dots are which, and where each grows out of the
-// palm): open as the hand comes up, closing round the globe as it lands; then the fingers stroke
-// the globe, back and forth, one after another, while the thumb holds it, swaying slowly, and now
-// and then all of them grip it.
+// palm): open as the hand comes up, closing round the globe as it lands; then, only a little and
+// always round the reference's own pose, the fingers stroke the globe, back and forth, one after
+// another, while the thumb holds it, swaying faintly, and now and then the fingers squeeze it and
+// let go. No tip ever goes more than a dot and a half off where the reference has it, so the hand
+// alive is still the reference's hand.
 //
 // The hand is drawn in the print (lib/handLight): this file keeps what the hand is and how it
 // moves, its layout, beats, rig and specks. No DOM here: PixelHero loads the pictures, measures and
@@ -107,26 +109,51 @@ export const HAND_SHAPE = {
 } as const
 
 /**
- * How each part moves, in degrees about its joint, toward the globe: `open`, how far it's open as
- * the hand comes up; and alive, `sway`, how far it sways in two slow waves of `waves` seconds, and `stroke`, how far it strokes
- * the globe and back once every STROKE.every seconds, `lag` of a stroke after the index finger.
- * The fingers stroke the globe one after another, as fingers do playing over something in the
- * hand; the thumb holds it, only swaying.
+ * How each part moves. `open`, in degrees about its joint, is how far it's open, away from the
+ * globe, as the hand comes up; it has closed by the time the globe lands.
+ *
+ * Alive, the hand keeps to the reference's own pose and only breathes round it. The reference is
+ * what the hand is to look like, so a part that turns far reads as a hand off it, and a part that
+ * turns more one way than the other holds it off the reference on the whole. So each part's turn
+ * comes to nothing over time, and no dot of it ever goes more than a dot and a half from where the
+ * reference has it, the thumb's under a dot (a dot is about three CSS px on a laptop). These are in
+ * dots at the part's far end (REACH), not degrees, so a long finger turns less than a short one
+ * and every tip goes about as far: `sway`, how far it sways in two slow waves of `waves` seconds;
+ * `stroke`, how far it strokes the globe and back once every STROKE.every seconds, `lag` of a
+ * stroke after the index finger; and `grip`, how far it squeezes the globe when the hand grips.
+ * A finger's three come to under a dot and a half even when they all peak at once, the thumb's
+ * sway alone to under a dot. The fingers stroke one after another, as fingers do resting on
+ * something in the hand; the thumb holds it, only swaying, slower.
  */
 const MOTION = [
-  { open: 9, sway: 2.4, waves: [5.3, 2.9], stroke: 0, lag: 0 },
-  { open: 12, sway: 1.4, waves: [4.1, 2.3], stroke: 4, lag: 0 },
-  { open: 10, sway: 1.2, waves: [6.7, 3.7], stroke: 4.5, lag: 0.17 },
-  { open: 10, sway: 1.2, waves: [5.9, 3.1], stroke: 4.5, lag: 0.34 },
+  { open: 9, sway: 0.6, waves: [7.3, 4.3], stroke: 0, lag: 0, grip: 0 },
+  { open: 12, sway: 0.35, waves: [4.1, 2.3], stroke: 0.7, lag: 0, grip: 0.4 },
+  { open: 10, sway: 0.35, waves: [6.7, 3.7], stroke: 0.7, lag: 0.17, grip: 0.4 },
+  { open: 10, sway: 0.35, waves: [5.9, 3.1], stroke: 0.7, lag: 0.34, grip: 0.4 },
 ] as const
-/** The fingers' strokes: one every `every` seconds, coming in bouts, stronger and lighter, every `bouts`. */
-const STROKE = { every: 2.4, bouts: 9.7 }
-/** Now and then, every `every` seconds, all of them closing on the globe together. */
-const GRIP = { deg: 4, every: 7.9 }
+/** The fingers' strokes: one every `every` seconds, slow, coming in bouts, stronger and lighter, every `bouts`. */
+const STROKE = { every: 3.1, bouts: 9.7 }
+/**
+ * Now and then, every `every` seconds, the fingers grip the globe: over `takes` seconds they close
+ * on it, open as far past the reference's pose, and settle back on it, so the grip, like the rest
+ * of the motion, pulls the hand neither way on the whole.
+ */
+const GRIP = { every: 8.3, takes: 3 }
+/** The most of 2 sin³ cos, at 60°: what the grip's squeeze is divided by to come to 1 at its fullest. */
+const GRIP_PEAK = (3 * Math.sqrt(3)) / 8
 /** Which way each part turns to close on the globe: a turn one way takes its tip toward the ball. */
 const TOWARD = HAND_BONES.map(({ joint, tip }) => {
   const { ball } = HAND_ART
   return Math.sign(-(tip.y - joint.y) * (ball.x - tip.x) + (tip.x - joint.x) * (ball.y - tip.y))
+})
+/**
+ * How far each part reaches from its joint, in dots: its outline's farthest corner from it, past
+ * its tip. A turn of `a` radians takes no dot of the part further than `a` times this, so MOTION's
+ * dots over it make a turn that takes no dot of the part further than that many dots.
+ */
+const REACH = HAND_SHAPE.parts.map(({ outline }, b) => {
+  const { joint } = HAND_BONES[b]!
+  return Math.max(...outline.map(([x, y]) => Math.hypot(x - joint.x, y - joint.y)))
 })
 
 /** The reference's own height, in dots: its frame, without the rows added over it. */
@@ -217,18 +244,24 @@ export type Art = { width: number; height: number; data: Uint8ClampedArray }
 
 /**
  * Each moving part's turn about its joint at `seconds`, in radians, toward the globe: open as the
- * hand comes up, and alive, its sway and the grip. Into `out`, a turn a part in HAND_BONES' order.
+ * hand comes up, and alive, its sway, its strokes and the grip, small and round the reference's
+ * pose (MOTION). Into `out`, a turn a part in HAND_BONES' order.
  */
 export function handTurnsInto(out: Float64Array, now: HandPose, seconds: number): Float64Array {
-  const grip = (0.5 - 0.5 * Math.cos((2 * Math.PI * seconds) / GRIP.every)) ** 4
+  // The grip, -1 to 1: none most of the time, then a squeeze and a letting go as far, smooth at
+  // both ends, the one half the other's mirror.
+  const u = (seconds % GRIP.every) / GRIP.takes
+  const s = u < 1 ? Math.sin(Math.PI * u) : 0
+  const gripping = (2 * s * s * s * Math.cos(Math.PI * u)) / GRIP_PEAK
   const bout = 0.7 + 0.3 * Math.sin((2 * Math.PI * seconds) / STROKE.bouts)
   for (let b = 0; b < MOTION.length; b++) {
-    const { open, sway, waves, stroke, lag } = MOTION[b]!
+    const { open, sway, waves, stroke, lag, grip } = MOTION[b]!
     const wave =
       0.65 * Math.sin((2 * Math.PI * seconds) / waves[0] + b * 1.7) + 0.35 * Math.sin((2 * Math.PI * seconds) / waves[1] + b * 3.4)
     const strokes = stroke * bout * Math.sin(2 * Math.PI * (seconds / STROKE.every - lag))
-    const deg = -open * now.open + now.live * (sway * wave + strokes + GRIP.deg * grip)
-    out[b] = TOWARD[b]! * ((deg * Math.PI) / 180)
+    // Alive, how far its far end goes, in dots, and so the turn that takes it there.
+    const dots = sway * wave + strokes + grip * gripping
+    out[b] = TOWARD[b]! * ((-open * now.open * Math.PI) / 180 + (now.live * dots) / REACH[b]!)
   }
   return out
 }

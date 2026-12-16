@@ -2,8 +2,10 @@
 // leaving the globe in its palm.
 
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { BLUE_STEPS, blueShare, inkIndex } from '../dither-field/dither.ts'
+import { inflateSync } from 'node:zlib'
+import { BLUE_STEPS, blueShare, INK_TONE, inkFor, inkIndex } from '../dither-field/dither.ts'
 import { printCellUnder, printGeometry } from '../dither-field/printLayer.ts'
 import { cool, warm } from '../dither-field/shapes.ts'
 import { handCellsOn, handLightLayers, type LightImage, litRows, paintHandLight, prepareHandLight } from './handLight.ts'
@@ -86,6 +88,12 @@ function onRamp(ramp: typeof cool, r: number, g: number, b: number) {
   return false
 }
 const inDisc = (x: number, y: number, disc: Disc, by = 0) => (x - disc.cx) ** 2 + (y - disc.cy) ** 2 < (disc.r - by) ** 2
+/** How bright a light prints on the whole, 0 (the ground) to 1 (white): each ink its cells take, as bright as INK_TONE has it. */
+const brightness = (r: number, g: number, b: number) => {
+  let sum = 0
+  for (let rank = 0; rank < 64; rank++) sum += INK_TONE[inkFor(r, g, b, (rank + 0.5) / 64)]!
+  return sum / 64
+}
 const EMBER = new Set((['yellow', 'gold', 'red'] as const).map(inkIndex))
 const EXACT_INKS = new Set((['white', 'yellow', 'gold', 'red', 'cyan', 'royal'] as const).map(inkIndex))
 
@@ -152,35 +160,28 @@ const pictureAt = (s: { x: number; y: number }, now: HandPose) => ({
   y: (s.y - now.lift) / layout.dot - layout.y + pad,
 })
 
-/** The least cover the hand's picture gives where it has no dots: only its dark, the ground, and no dot. */
-const DARK = 1 / 256
-
-test('the hand is the reference\'s own dots: white light, as many as its tone, its dark the ground', () => {
+test('the hand is the reference\'s tone along the cool ramp, as bright as it is, every cell of it inked', () => {
   const layers = handLightLayers(W, H, GRAIN)
   const now = poseAt(1)
   paintHandLight(layers, light, scene, now, 3)
-  let dots = 0
-  let cyan = 0
+  let heel = 0
+  let bright = 0
   for (const s of samplesOf(layers.hand)) {
     if (!(s.cover > 0)) continue
-    // White and cyan only: the print lays down as many dots as the cover, in its matrix's order, and
-    // as many of those white as the red, the rest cyan.
-    assert.deepEqual([s.g, s.b], [1, 1], `the hand at ${s.x}, ${s.y} is ${s.r} ${s.g} ${s.b}`)
-    assert.ok(s.r <= s.cover + 1e-6, `more red than dots at ${s.x}, ${s.y}`)
-    // Away from the globe all its dots are white; by it, some of them cyan in its light.
-    const d = Math.hypot(s.x - now.disc.cx, s.y - now.disc.cy) / now.disc.r
-    if (d > 1.6) assert.ok(Math.abs(s.r - s.cover) < 1e-6, `a cyan dot far from the globe at ${s.x}, ${s.y}`)
-    else if (d < 1.05 && s.cover > 0.2 && s.r < 0.6 * s.cover) cyan++
+    // Every cell inked, in a light of the cool ramp: no flat share of it cyan.
+    assert.equal(s.cover, 1, `the hand at ${s.x}, ${s.y} is part covered`)
+    assert.ok(onRamp(cool, s.r, s.g, s.b), `the hand at ${s.x}, ${s.y} is ${s.r} ${s.g} ${s.b}, off the cool ramp`)
     const at = pictureAt(s, now)
-    // Well inside the reference's hand, away from the globe and the parts' folds, the cover is its tone.
-    if (d < 1.2) continue
+    // Well inside the reference's hand, away from the globe and the parts' folds, as bright as its
+    // tone: its 2 × 2s there hold two or three of its dots lit, 0.6875 on the whole.
+    if (Math.hypot(s.x - now.disc.cx, s.y - now.disc.cy) < 1.2 * now.disc.r) continue
     if (inBox(at.x + 4, at.y + 4) && inBox(at.x - 4, at.y - 4) && at.x > 300 && at.y > pad + 200) {
-      assert.ok(Math.abs(s.cover - 0.7) < 0.02, `the palm's heel at ${at.x}, ${at.y} has cover ${s.cover}, not its tone`)
-      dots++
+      bright += brightness(s.r, s.g, s.b)
+      heel++
     }
   }
-  assert.ok(dots > 100, `${dots} samples of the heel`)
-  assert.ok(cyan > 100, `${cyan} samples lit by the globe`)
+  assert.ok(heel > 100, `${heel} samples of the heel`)
+  assert.ok(Math.abs(bright / heel - 0.6875) < 0.05, `the heel prints ${bright / heel} bright, not its tone`)
   // Where its tone has no dots, it is still there, dark in front of the light round it.
   const none = artOf((x, y) => ({ isHand: inBox(x, y), hand: 0 }))
   const unlit = prepareHandLight(none, true)
@@ -188,13 +189,13 @@ test('the hand is the reference\'s own dots: white light, as many as its tone, i
   let ground = 0
   for (const s of samplesOf(layers.hand)) {
     if (!(s.cover > 0)) continue
-    assert.ok(s.cover <= DARK, `a dot at ${s.x}, ${s.y} where the reference has none`)
+    assert.ok(brightness(s.r, s.g, s.b) < 0.01, `light at ${s.x}, ${s.y} where the reference has none`)
     ground++
   }
   assert.ok(ground > 1000, `${ground} samples of the hand's dark`)
 })
 
-test('the hand comes up dark, and its dots come on as the light comes up', () => {
+test('the hand comes up dark, and climbs the ramp as the light comes up', () => {
   const layers = handLightLayers(W, H, GRAIN)
   const means: number[] = []
   for (const progress of [0.25, 0.4, 0.5, 0.6, 0.7]) {
@@ -203,19 +204,19 @@ test('the hand comes up dark, and its dots come on as the light comes up', () =>
     let count = 0
     for (const s of samplesOf(layers.hand)) {
       if (!(s.cover > 0)) continue
-      sum += s.cover
+      sum += brightness(s.r, s.g, s.b)
       count++
     }
     assert.ok(count > 1000, `the hand is there at ${progress}`)
     means.push(sum / count)
   }
   // Before the light, only its dark.
-  assert.ok(means[0]! <= DARK + 1e-9, `${means[0]} before the light`)
-  for (let k = 1; k < means.length; k++) assert.ok(means[k]! > means[k - 1]!, `its dots go out at step ${k}`)
+  assert.equal(means[0], 0, `${means[0]} before the light`)
+  for (let k = 1; k < means.length; k++) assert.ok(means[k]! > means[k - 1]!, `it goes dark at step ${k}`)
   assert.ok(means[means.length - 1]! > 0.5, 'and once the light is up, it is the reference')
 })
 
-test('over the globe\'s face only the fingers in front of it show, their dots and not their dark', () => {
+test('over the globe\'s face only the fingers in front of it show, where they are lit, not their dark', () => {
   const layers = handLightLayers(W, H, GRAIN)
   for (const [progress, seconds] of [
     [0.66, 2.1],
@@ -226,7 +227,7 @@ test('over the globe\'s face only the fingers in front of it show, their dots an
     const { cx, cy, r } = now.disc
     for (const s of samplesOf(layers.hand)) {
       if (!(s.cover > 0) || !inDisc(s.x, s.y, now.disc, 2)) continue
-      assert.ok(s.cover > DARK, `the hand's dark over the globe at ${s.x - cx}, ${s.y - cy}`)
+      assert.ok(s.b > 0, `the hand's dark over the globe at ${s.x - cx}, ${s.y - cy}`)
       // Only the fingers, at the globe's lower left.
       assert.ok(s.x < cx + 0.35 * r && s.y > cy - 0.1 * r, `the hand over the globe at ${s.x - cx}, ${s.y - cy}`)
     }
@@ -314,7 +315,7 @@ test('the palm stays put while the parts move; only what a part can reach change
     // The heel of the palm, far from every part, never moves.
     const onHeel = at.x > 330 && at.y > pad + 208 && s.cover > 0
     if (onHeel) heel++
-    if (after[o + 3] !== before[o + 3]) {
+    if ([0, 1, 2, 3].some((c) => after[o + c] !== before[o + c])) {
       moved++
       assert.ok(!onHeel, `the heel moved at ${at.x}, ${at.y}`)
     }
@@ -349,4 +350,105 @@ test('the hand is where the reference has it', () => {
   assert.ok(at(280, 220) > 0, 'inside it')
   assert.equal(at(280, 260), 0, 'under it')
   assert.equal(at(320, 200), 0, 'beside it')
+})
+
+/** A PNG's pixels, as many channels a pixel as it has (8 bits each, not interlaced, as trace.py writes them). */
+function readPng(path: string) {
+  const file = readFileSync(new URL(path, import.meta.url))
+  let width = 0
+  let height = 0
+  let channels = 0
+  const chunks: Buffer[] = []
+  for (let at = 8; at < file.length; ) {
+    const length = file.readUInt32BE(at)
+    const name = file.toString('latin1', at + 4, at + 8)
+    const body = file.subarray(at + 8, at + 8 + length)
+    if (name === 'IHDR') {
+      width = body.readUInt32BE(0)
+      height = body.readUInt32BE(4)
+      channels = ({ 0: 1, 2: 3, 4: 2, 6: 4 } as Record<number, number>)[body[9]!]!
+    } else if (name === 'IDAT') chunks.push(body)
+    at += 12 + length
+  }
+  const raw = inflateSync(Buffer.concat(chunks))
+  const stride = width * channels
+  const data = new Uint8ClampedArray(height * stride)
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)]!
+    for (let x = 0; x < stride; x++) {
+      const a = x >= channels ? data[y * stride + x - channels]! : 0
+      const b = y > 0 ? data[(y - 1) * stride + x]! : 0
+      const c = x >= channels && y > 0 ? data[(y - 1) * stride + x - channels]! : 0
+      const p = a + b - c
+      const nearest = Math.abs(p - a) <= Math.abs(p - b) && Math.abs(p - a) <= Math.abs(p - c) ? a : Math.abs(p - b) <= Math.abs(p - c) ? b : c
+      const guess = [0, a, b, (a + b) >> 1, nearest][filter]!
+      data[y * stride + x] = (raw[y * (stride + 1) + 1 + x]! + guess) & 255
+    }
+  }
+  return { width, height, channels, data }
+}
+
+/**
+ * The reference's own dots, read off scripts/hand/reference.png as trace.py reads them: each dot's
+ * middle and four quarter points between the picture's px, lit over half way. In the hand's
+ * picture's rows (`pad` rows of air over the reference's top).
+ */
+function referenceDots() {
+  const ref = readPng('../../scripts/hand/reference.png')
+  const [sx, sy, px, py] = [1.5345, 1.534, 1.198, 1.007]
+  const at = (x: number, y: number) => {
+    const cx = Math.min(Math.max(x, 0), ref.width - 1.001)
+    const cy = Math.min(Math.max(y, 0), ref.height - 1.001)
+    const x0 = Math.floor(cx)
+    const y0 = Math.floor(cy)
+    const fx = cx - x0
+    const fy = cy - y0
+    const v = (i: number, j: number) => ref.data[j * ref.width + i]! / 255
+    return v(x0, y0) * (1 - fx) * (1 - fy) + v(x0 + 1, y0) * fx * (1 - fy) + v(x0, y0 + 1) * (1 - fx) * fy + v(x0 + 1, y0 + 1) * fx * fy
+  }
+  return (i: number, j: number) => {
+    const cx = px + (i + 0.5) * sx
+    const cy = py + (j - pad + 0.5) * sy
+    const q = sx / 4
+    return (2 * at(cx, cy) + at(cx - q, cy - q) + at(cx + q, cy - q) + at(cx - q, cy + q) + at(cx + q, cy + q)) / 6 > 0.5 ? 1 : 0
+  }
+}
+
+test('the hand\'s tone is the reference\'s own dots two across, and prints on the ramp short of pink', () => {
+  const picture = readPng('../assets/hand/hand.png')
+  const real = prepareHandLight({ width: picture.width, height: picture.height, data: picture.data }, true)
+  const lit = referenceDots()
+  const { ball } = HAND_ART
+  const w = picture.width
+  const isHand = (x: number, y: number) => picture.data[(y * w + x) * 4 + 2]! >= 128
+  // Each 2 × 2 of the hand, off the ball (where the reference has the ball's dots, not the hand's):
+  // the share of the reference's own dots lit in it, exactly, at the corner the four share.
+  let windows = 0
+  let spread = 0
+  for (let y = pad; y + 1 < picture.height; y++)
+    for (let x = 0; x + 1 < w; x++) {
+      if (!(isHand(x, y) && isHand(x + 1, y) && isHand(x, y + 1) && isHand(x + 1, y + 1))) continue
+      if (Math.hypot(x + 1 - ball.x, y + 1 - pad - ball.y) < ball.r + 2) continue
+      const share = (lit(x, y) + lit(x + 1, y) + lit(x, y + 1) + lit(x + 1, y + 1)) / 4
+      assert.equal(real.tone[y * w + x], share, `the 2 × 2 at ${x}, ${y - pad} isn't the reference's`)
+      spread += Math.abs(share - 0.5)
+      windows++
+    }
+  assert.ok(windows > 15000, `${windows} of the hand's 2 × 2s`)
+  // Its modelling kept: far from a flat tone, most 2 × 2s hold all or none, or one off it.
+  assert.ok(spread / windows > 0.3, `the hand's tone is flat: ${spread / windows} from a half on the whole`)
+
+  // Printed in the full light, every sample of it on the cool ramp, its brightest white: never pink.
+  const layers = handLightLayers(W, H, GRAIN)
+  paintHandLight(layers, real, scene, poseAt(1, { open: 0, live: 0 }), 0)
+  let samples = 0
+  let white = 0
+  for (const s of samplesOf(layers.hand)) {
+    if (!(s.cover > 0)) continue
+    assert.ok(onRamp(cool, s.r, s.g, s.b), `the hand at ${s.x}, ${s.y} is off the cool ramp`)
+    assert.ok(s.r <= s.g + 1e-6, `the hand at ${s.x}, ${s.y} is pink: ${s.r} ${s.g} ${s.b}`)
+    if (s.r > 0.6) white++
+    samples++
+  }
+  assert.ok(samples > 20000 && white > samples / 10, `${white} of ${samples} samples white`)
 })

@@ -1,5 +1,6 @@
 import { CanvasFieldRenderer } from './canvasRenderer'
 import type { FieldSettings } from './settings'
+export { BEND_KNOTS } from './settings'
 import { WebGLFieldRenderer } from './webglRenderer'
 
 /** The screen, the dither lattice laid over it, and the coarser grid the cursor's wake is kept on. */
@@ -38,13 +39,46 @@ export interface WarpField {
 /**
  * How much of the field is drawn: the cells within `level` (0 to 1) of the way from a point on
  * screen (CSS px) to its farthest corner, a little ragged. Past it there is only the ground: the
- * empty sky, its dust and its stars, as the print has it wherever no light is on. A page uses it to
+ * empty sky and its stars, as the print has it wherever no light is on. A page uses it to
  * bring the field up from a point, or drain it into one.
  */
 export interface Reveal {
   level: number
   x: number
   y: number
+}
+
+/**
+ * A picture of light a page hands the field to print in the field's own cells, taking them over
+ * from the field's own: how the landing turns its first screen into the next one in place. Each
+ * cell is the field's ink or the picture's, dithered by the same rule, and goes over once. At a mix
+ * of 1 the cells are exactly the ones a print layer (printLayer.ts) would print from the same
+ * picture, so the page can take the picture over at once.
+ */
+export interface FieldPicture {
+  /**
+   * The light, as a print layer reads it (printLayer's LightImage): red, green, blue and cover for
+   * each sample, its first sample's corner at (`x`, `y`) on the viewport and `scale` CSS px a side.
+   */
+  image: { width: number; height: number; data: Float32Array; x: number; y: number; scale: number }
+  /** Changed whenever the samples or the size change, so they are sent again. */
+  version: number
+  /**
+   * How many of the field's cells the picture has taken, 0 to 1. A cell taken shows the picture's
+   * ink, one not yet taken its own; they go over a cell at a time, each once (settings'
+   * PICTURE_TAKE), so no cell ever shows an ink that neither picture has there. The field's sway
+   * and the wind's push go as the picture comes, so at 1 nothing is left of the field but its
+   * lattice.
+   */
+  mix: number
+  /**
+   * The field's own picture bent to meet the page's, or null to leave it as it is. For each of
+   * BEND_KNOTS columns, four numbers, viewport CSS px down: two lines across the field's picture at
+   * rest, the upper and the lower, and where each is drawn now. Down each column the picture is
+   * stretched straight between the screen's top, the two lines and its foot; between columns the
+   * lines run straight.
+   */
+  bend: Float32Array | null
 }
 
 /** The zone of coarse black and white round the cursor this frame: its middle and radius, in CSS px. */
@@ -57,8 +91,7 @@ export interface Zone {
 /**
  * What a renderer draws for one frame. `cells` holds 4 bytes per cell of the wake's grid, row by
  * row: how much of the picture's own light and drift the cell keeps (0–255, less behind text),
- * how open the sky is there (0–255, falling to 0 at a page's floor), whether the wake is on it
- * (0 or 1) and the wake's strength there (0–255).
+ * how open the sky is there (0–255, falling to 0 at a page's floor), and two spare bytes.
  */
 export interface FieldFrame {
   /** Seconds, for the ambient sway; 0 draws the still pose. */
@@ -71,12 +104,16 @@ export interface FieldFrame {
   warp: WarpField | null
   reveal: Reveal | null
   zone: Zone | null
+  /** A page's picture to take the cells over, if any (only where `canPicture`). */
+  picture?: FieldPicture | null
 }
 
 export interface FieldRenderer {
   readonly kind: 'webgl2' | 'canvas2d'
   /** Whether this renderer can slide the picture with the wind (`FieldFrame.warp`). */
   readonly canWarp: boolean
+  /** Whether this renderer can hand its cells over to a page's picture and bend its own (`FieldFrame.picture`). */
+  readonly canPicture: boolean
   setGeometry(geometry: FieldGeometry): void
   draw(frame: FieldFrame): void
   destroy(): void

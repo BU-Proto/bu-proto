@@ -127,6 +127,11 @@
   --radius-media: 16px;
   --radius-sm: 8px;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  /* A spring (stiffness 500, damping 30, mass 1: lib/liquidPill's lead spring), sampled from 0 to 1
+     over the 0.45s it takes to settle, for things that land with a little give: the nav's
+     chevrons and its menus. It passes 1 by 6% at about a third of the way and comes back. */
+  --spring: linear(0, 0.0238, 0.0874, 0.1722, 0.2759, 0.3805, 0.4897, 0.5886, 0.6795, 0.7644, 0.8341, 0.8955, 0.943, 0.9806, 1.0105, 1.0309, 1.0452, 1.0531, 1.0568, 1.0569, 1.0544, 1.0501, 1.0448, 1.0386, 1.0326, 1.0268, 1.021, 1.0161, 1.0115, 1.0078, 1.0046, 1.0022, 1.0003, 0.9988, 0.9978, 0.9972, 0.9968, 0.9967, 0.9968, 0.997, 0.9973, 0.9976, 0.9979, 0.9983, 0.9986, 0.9989, 0.9992, 0.9994, 1);
+  --spring-time: 450ms;
   --ease-lusion: cubic-bezier(0.35, 0, 0, 1);
 
   color-scheme: dark;

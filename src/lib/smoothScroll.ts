@@ -15,6 +15,8 @@ import { reducedMotion } from './useInView'
 const FRAME_MS = 1000 / 60
 /** A gap between frames longer than this means the loop was idle, not that one frame ran long. */
 const IDLE_MS = 100
+/** How much of the way to where the wheel has been turned the page moves each 60th of a second. */
+const WHEEL_LERP = 0.2
 /** How far, in px, a glide's target may move before it's re-aimed, or a glide land off it. */
 const SLACK_PX = 2
 /** Glides at a target that keeps moving after landing (pictures loading above it) before giving up. */
@@ -72,6 +74,14 @@ export function onFrame(frame: (time: number) => void) {
   return () => {
     frames.delete(frame)
   }
+}
+
+/**
+ * How far the page is scrolled, CSS px: where Lenis has put it this frame, which needs no read of
+ * the page's layout, or the window's own scrollY without Lenis.
+ */
+export function pageScrollTop(): number {
+  return page.lenis ? page.lenis.animatedScroll : window.scrollY
 }
 
 /** The scroll that puts `to` at the top of the screen, as scrollIntoView would. */
@@ -150,8 +160,12 @@ function elementFor(hash: string) {
 
 function mount() {
   if (page.lenis) return
-  // Lenis's defaults otherwise: the window scrolls, wheels ease at a lerp of 0.1, touch is native.
+  // Lenis's defaults otherwise: the window scrolls, touch is native.
   const lenis = new Lenis({
+    // Wheels ease toward where they've been turned to, closing a fifth of the way each 60th of a
+    // second (Lenis's default is a tenth): the page keeps to the wheel within about 80 ms instead of
+    // trailing it by 170, while a mouse's notches still glide rather than jump.
+    lerp: WHEEL_LERP,
     // The frame loop above drives it, so the page moves before anything drawn from it each frame.
     autoRaf: false,
     // In-page links glide through glide() instead, which follows a target that moves under it.

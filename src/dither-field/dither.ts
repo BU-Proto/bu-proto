@@ -105,8 +105,30 @@ export function bayerRank(col: number, row: number) {
   return rank
 }
 
+/**
+ * The bottom of the matrix, scattered. Lit strictly in rank order, the faintest light is one cell
+ * in every 8 × 8 block, a regular grid of lone dots that stops dead where the light drops under its
+ * threshold, and the next few steps show as bands. So each block's lowest TAIL_RANKS cells take a
+ * threshold of their own, at random between TAIL_FLOOR and TAIL_RANKS / 64 (a hash of the cell,
+ * TAIL_SEED): the share of cells that light thins steadily with the light, from TAIL_RANKS / 64
+ * down to none at TAIL_FLOOR, and the cells that stay are scattered anywhere among those ranks,
+ * so the edge of a light dissolves into the dark instead of ending on a line. The floor keeps a
+ * light that only fades toward nothing, as the haze over the bands does, from dusting the whole
+ * sky with lone cells. From TAIL_RANKS / 64 up the matrix is ordered as before, and the scattered
+ * cells are all lit before any other, so the matrix still nests.
+ */
+export const TAIL_RANKS = 8
+export const TAIL_FLOOR = 0.006
+export const TAIL_SEED = 29
+
+/** The threshold of a cell among a block's lowest ranks, in [TAIL_FLOOR, TAIL_RANKS / 64). */
+export const tailThreshold = (col: number, row: number) => TAIL_FLOOR + (TAIL_RANKS / 64 - TAIL_FLOOR) * cellHash(col, row, TAIL_SEED)
+
+/** A cell's threshold in (0, 1) for its rank and place: a low rank lights first. */
+export const thresholdOf = (rank: number, col: number, row: number) => (rank < TAIL_RANKS ? tailThreshold(col, row) : (rank + 0.5) / 64)
+
 /** A cell's threshold in (0, 1): a low rank lights first. */
-export const thresholdAt = (col: number, row: number) => (bayerRank(col & 7, row & 7) + 0.5) / 64
+export const thresholdAt = (col: number, row: number) => thresholdOf(bayerRank(col & 7, row & 7), col, row)
 
 /**
  * Blue's steps are dithered wider than one step apart, as on the print, where a patch of sea holds
@@ -155,7 +177,8 @@ export function cellHash(col: number, row: number, seed = 0) {
 
 /**
  * What an empty sky holds. Its lowest ranks are lit one step up (two cells in every 64, and a few
- * of the next two ranks), which is all the texture the dark has; and now and then a cell is a star.
+ * of the next two ranks), which is all the texture the dark has; and now and then a cell is a star,
+ * with its beat, a few seconds lit and a moment dimmed a step.
  */
 export const SKY = {
   /** Ranks below this are dust. */
@@ -240,6 +263,11 @@ float cellHash(ivec2 cell, int seed) {
   return float(h) * (1.0 / 4294967296.0);
 }
 
+float cellThreshold(ivec2 cell) {
+  int rank = bayerRank(cell);
+  return rank < ${TAIL_RANKS} ? ${f(TAIL_FLOOR)} + ${f(TAIL_RANKS / 64 - TAIL_FLOOR)} * cellHash(cell, ${TAIL_SEED}) : (float(rank) + 0.5) / 64.0;
+}
+
 int skyInk(ivec2 cell) {
   if (cellHash(cell, 7) < ${f(SKY.stars)}) return ${inkIndex('pale')};
   int rank = bayerRank(cell);
@@ -250,7 +278,7 @@ int skyInk(ivec2 cell) {
 }
 
 int ditherInk(vec3 light, float lift, ivec2 cell) {
-  float threshold = (float(bayerRank(cell)) + 0.5) / 64.0;
+  float threshold = cellThreshold(cell);
   light += lift * ${vec3(LIFT_LIGHT, 1)};
   int blue = clamp(int(floor(light.b * ${f(BLUE_GAIN)} - ${f(BLUE_BIAS)} + ${f(BLUE_SPREAD)} * (0.5 - threshold) + 0.5)), 0, ${BLUE_STEPS});
   int ink = STATE_INK[(light.r > threshold ? 8 : 0) + (light.g > threshold ? 4 : 0) + blue];

@@ -42,7 +42,38 @@ export const NEXT_EVENT = {
   when: (days: number) => (days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`),
 } as const
 
-export const EVENTS_LATER = 'Also coming up'
+/**
+ * The calendar under the next event: a month at a time, each day's events beside it, and every
+ * event coming up listed under it.
+ */
+export const EVENTS_CALENDAR = {
+  title: 'Calendar',
+  previous: 'Previous month',
+  next: 'Next month',
+  /**
+   * What the squares mean. A day with an event takes its colour by the night's size, in the words
+   * the home page's rhythm uses for them: sky weekly, iris monthly, rose each semester.
+   */
+  legend: {
+    label: 'Key',
+    selected: 'Selected',
+    today: 'Today',
+    hues: { sky: 'Weekly', iris: 'Monthly', rose: 'Each semester' } satisfies Record<Hue, string>,
+  },
+  /** How many events a day has, after its date, for a screen reader. */
+  count: (n: number) => (n === 0 ? 'no events' : n === 1 ? '1 event' : `${n} events`),
+  details: 'Details',
+  /** Under the calendar: the whole list, each one a way to its day. */
+  all: 'Everything coming up',
+  /** A day with nothing on: what's next after it, or that nothing is planned yet. */
+  empty: {
+    title: (date: string) => `Nothing on ${date}`,
+    next: (title: string, date: string) => `The next event is ${title}, on ${date}.`,
+    go: (date: string) => `Go to ${date}`,
+    none: 'Nothing after this is planned yet. Join Proto and we’ll email you before the next one.',
+    join: { label: 'Join Proto', href: '/join' },
+  },
+} as const
 
 /** The landing's events: the next three nights, on one line down the page from today. */
 export const EVENT_LINE = {

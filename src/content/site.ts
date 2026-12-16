@@ -20,10 +20,13 @@ export interface NavItem {
   /** Shown in the centered pill; everything is always in the menu sheet. */
   inPill?: boolean
   /**
-   * Pages grouped under this item. In the pill it becomes a button that opens them as a menu; in
-   * the menu sheet they're listed under it. Each has a short line saying what's there.
+   * Pages grouped under this item. In the pill it becomes a button that opens them as a menu of
+   * cards; in the menu sheet they're listed under it. Each has a short line saying what's there,
+   * which the menu's card shows under its name.
    */
   children?: readonly NavChild[]
+  /** The first, larger card of its menu in the pill, over the cards for its pages (NavMenu). */
+  feature?: NavFeature
 }
 
 export interface NavChild {
@@ -32,12 +35,30 @@ export interface NavChild {
   line: string
 }
 
+/**
+ * The large card at the top of a menu in the pill: a few words set small at its top, a link at its
+ * foot, and a picture at its right. The pictures are crops of the landing's own field, cut from a
+ * screenshot of the landing at 900 by 560 and 2x, so each sits in the menu at one pixel of the
+ * field to one pixel of the screen; swap in a photo of the real thing when there is one. The picture
+ * is decoration (the link's words say where it goes), and without one the card is its words alone.
+ */
+export interface NavFeature {
+  /** A few words set small in mono capitals at the card's top: a welcome, or what's in here. */
+  eyebrow: string
+  /** The link at the card's foot. */
+  label: string
+  to: string
+  /** The picture at the card's right, 224 by 216 px (shown at half that). */
+  image?: string
+}
+
 export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Home', to: '/' },
   {
     label: 'About',
     to: '/about',
     inPill: true,
+    feature: { eyebrow: 'Hi, we’re Proto', label: 'About us', to: '/about', image: '/nav/about.webp' },
     children: [
       { label: 'What we offer', to: '/about#offer', line: 'Build nights, hackathon trips and firesides' },
       { label: 'The board', to: '/board', line: 'Who runs Proto, and the open seats' },
@@ -50,6 +71,9 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'Groups',
     to: '/engineering',
     inPill: true,
+    // Its own page is the Engineering group's, which the first card under it already opens; the
+    // large card leads to the calendar instead, where both groups' nights are marked.
+    feature: { eyebrow: 'Everyone welcome', label: 'Group nights', to: '/events', image: '/nav/groups.webp' },
     children: [
       { label: 'Engineering', to: '/engineering', line: 'Code and hardware, hackathons and hack nights' },
       { label: 'Business', to: '/business', line: 'Pitching, customers and funding' },
@@ -60,6 +84,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'Resources',
     to: '/resources',
     inPill: true,
+    feature: { eyebrow: 'Guides and programs', label: 'All resources', to: '/resources', image: '/nav/resources.webp' },
     children: [
       { label: 'The playbook', to: '/resources/playbook', line: 'Our guides to hackathons, start to finish' },
       { label: 'Around Boston', to: '/resources#boston-wide', line: 'Events across the city, open to anyone' },

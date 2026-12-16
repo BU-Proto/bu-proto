@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Outlet, ScrollRestoration, useLocation, useNavigation } from 'react-router'
-import { DitherField, SHAPES, type DitherFieldHandle, type FieldGeometry, type Reveal, type ShapeName } from '../dither-field'
-import { GROUNDS, groundFor, type GroundName } from '../lib/pageGround'
-import { useSmoothScroll } from '../lib/smoothScroll'
+import { DitherField, SHAPES, type DitherFieldHandle, type FieldGeometry, type FieldPicture, type Reveal, type ShapeName } from '../dither-field'
+import { GROUNDS, groundFor, HOME_TALL, type GroundName } from '../lib/pageGround'
+import { pageScrollTop, useSmoothScroll } from '../lib/smoothScroll'
 import { reducedMotion } from '../lib/useInView'
 import { Footer } from './Footer'
 import { TopBar } from './TopBar'
@@ -23,16 +23,19 @@ const DRAIN_GAP = 12
  * Every page: the dithered field mounted once behind everything, tuned to the page's ground, then
  * the top bar, the page and the footer.
  */
+/** Whether a change to the page added or took away elements, not only text. */
+const movesElements = (record: MutationRecord) =>
+  [...record.addedNodes, ...record.removedNodes].some((node) => node.nodeType === Node.ELEMENT_NODE)
+
+/** Whether a change to the page was inside text the field steps back from (dither-field's data-fog-clear). */
+const inClearText = (record: MutationRecord) => record.target instanceof Element && record.target.closest('[data-fog-clear]') !== null
+
 /** Under this width a page's copy is as wide as the screen. */
 const NARROW = '(max-width: 640px)'
 /** The share of its light a ground keeps there. */
 const NARROW_LIGHT = 0.6
-/**
- * On a screen taller than it is wide the landing shows the right-hand half of its picture, not the
- * whole of it pressed narrow: there the currents gather, white-hot.
- */
-const TALL = '(max-aspect-ratio: 1/1)'
-const TALL_SPAN = [0.42, 0.92] as const
+/** The landing's picture on a screen taller than it is wide (see pageGround's HOME_TALL). */
+const { query: TALL, span: TALL_SPAN } = HOME_TALL
 
 function useMedia(media: string): boolean {
   const [matches, setMatches] = useState(() => typeof window !== 'undefined' && window.matchMedia(media).matches)
@@ -74,6 +77,7 @@ export function Layout() {
     () => ({
       setFieldShape: setPageShape,
       setFieldReveal: (reveal) => fieldRef.current?.setReveal(reveal),
+      setFieldPicture: (picture) => fieldRef.current?.setPicture(picture) ?? false,
       watchFieldGeometry: (listener) => fieldRef.current?.watchGeometry(listener) ?? (() => {}),
     }),
     [],
@@ -142,7 +146,9 @@ export function Layout() {
       if (!watch.frame) watch.frame = requestAnimationFrame(place)
     }
     const sizes = new ResizeObserver(schedule)
-    const mounts = new MutationObserver(schedule)
+    const mounts = new MutationObserver((records) => {
+      if (records.some(movesElements)) schedule()
+    })
     mounts.observe(shell, { childList: true, subtree: true })
     sizes.observe(shell)
     place()
@@ -159,8 +165,10 @@ export function Layout() {
     const shell = shellRef.current
     if (!shell) return
     const pending = { frame: 0 }
-    const observer = new MutationObserver(() => {
-      if (pending.frame) return
+    const observer = new MutationObserver((records) => {
+      // Letters rewritten in place (a line decoding every frame) move no marked text, unless it
+      // is marked text.
+      if (pending.frame || !records.some((record) => movesElements(record) || inClearText(record))) return
       pending.frame = requestAnimationFrame(() => {
         pending.frame = 0
         fieldRef.current?.refreshClearMask()
@@ -176,7 +184,7 @@ export function Layout() {
   return (
     <>
       <div className={styles.fieldLight} data-dimmed={dimmed || undefined}>
-        <DitherField ref={fieldRef} settings={field} className={styles.field} />
+        <DitherField ref={fieldRef} settings={field} scrollTop={pageScrollTop} className={styles.field} />
       </div>
       <div
         ref={shellRef}
@@ -211,6 +219,12 @@ export interface LayoutOutlet {
   setFieldShape: (shape: ShapeName | null) => void
   /** Draw only part of the field, out from a point on screen, or null for all of it. Reset it when leaving. */
   setFieldReveal: (reveal: Reveal | null) => void
+  /**
+   * Hand the field's cells over to a picture of light, bending the field's own to meet it, or null
+   * for none (dither-field's FieldPicture). Whether the field can; where it can't, print it
+   * yourself. Reset it when leaving.
+   */
+  setFieldPicture: (picture: FieldPicture | null) => boolean
   /**
    * Call `listener` with the field's size and density now, if it has drawn, and whenever they
    * change: what a page prints on the field with (PrintLayer.setField), so its cells are the

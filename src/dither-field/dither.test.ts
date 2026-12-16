@@ -20,6 +20,8 @@ import {
   SKY,
   skyInk,
   STATE_INK,
+  TAIL_FLOOR,
+  TAIL_RANKS,
   thresholdAt,
   TILT_DEG,
   type InkName,
@@ -81,8 +83,44 @@ test('tone is the share of cells that are on, never a blend', () => {
   for (let red = 0; red <= 1.0001; red += 0.05) {
     const ranks = block(red, 0, 0)
     assert.deepEqual([...ranks.keys()].sort(), red < 0.01 ? ['void'] : red > 0.995 ? ['red'] : ['red', 'void'], `at ${red.toFixed(2)}`)
+    // Under the scattered tail a block's share is a matter of chance (the next test).
+    if (red < TAIL_RANKS / 64) continue
     assert.ok(Math.abs(count(ranks, 'red') - red * 64) <= 1, `red ${red.toFixed(2)}: ${count(ranks, 'red')} cells`)
   }
+})
+
+test('the faintest light thins out as scattered cells, down to none at the floor', () => {
+  const size = 512
+  const share = (red: number) => {
+    let on = 0
+    for (let row = 0; row < size; row++) for (let col = 0; col < size; col++) if (red > thresholdAt(col, row)) on++
+    return on / (size * size)
+  }
+  // Between the floor and the ordered ranks the share climbs in a straight line, so it never jumps.
+  const top = TAIL_RANKS / 64
+  for (const red of [0.008, 0.01, 0.03, 0.05, 0.1]) {
+    const want = (top * (red - TAIL_FLOOR)) / (top - TAIL_FLOOR)
+    assert.ok(Math.abs(share(red) - want) < 0.002, `red ${red}: share ${share(red)}, want ${want}`)
+  }
+  assert.equal(share(TAIL_FLOOR), 0)
+  assert.equal(share(0.001), 0)
+  // Only a block's lowest ranks take part, and each one's threshold is under the ordered ranks'.
+  for (let row = 0; row < 64; row++)
+    for (let col = 0; col < 64; col++) {
+      const rank = BAYER8[(row & 7) * 8 + (col & 7)]!
+      const threshold = thresholdAt(col, row)
+      if (rank < TAIL_RANKS) assert.ok(threshold >= TAIL_FLOOR && threshold < TAIL_RANKS / 64)
+      else assert.equal(threshold, (rank + 0.5) / 64)
+    }
+  // At the faintest light the lit cells are no regular grid: blocks hold different counts.
+  const counts = new Set<number>()
+  for (let by = 0; by < 16; by++)
+    for (let bx = 0; bx < 16; bx++) {
+      let on = 0
+      for (let row = 0; row < 8; row++) for (let col = 0; col < 8; col++) if (0.03 > thresholdAt(bx * 8 + col, by * 8 + row)) on++
+      counts.add(on)
+    }
+  assert.ok(counts.size >= 3, `block counts ${[...counts]}`)
 })
 
 test('the three lights share the one matrix, so they nest: sparks inside the red, gaps outside it', () => {

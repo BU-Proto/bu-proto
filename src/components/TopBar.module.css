@@ -47,16 +47,21 @@ header.top[class] {
   filter: none;
 }
 
-/* The seal, cut out of the name's own colour. */
+/* The seal, cut out of the name's own colour. Its drawing has 4 units of margin on each side of
+   its 100 (the SVG's viewBox is -4 -4 108 108): pulled left by that much, the mark itself starts
+   on the bar's edge, as Join's own edge ends on it at the right. */
 .seal {
   width: 1.45em;
   height: 1.45em;
+  margin-inline-start: calc(-1.45em * 4 / 108);
   background: currentColor;
   -webkit-mask: var(--seal) center / contain no-repeat;
   mask: var(--seal) center / contain no-repeat;
 }
 
-/* The pill, centred on the bar whatever stands at either end. */
+/* The pill, centred on the bar whatever stands at either end, and as tall as the bar, so its top
+   and bottom line up with Join's. Its items fill it less its border and padding, and their round
+   ends sit concentric in its own. */
 .nav {
   position: absolute;
   top: 50%;
@@ -64,21 +69,66 @@ header.top[class] {
   transform: translate(-50%, -50%);
   display: flex;
   gap: 2px;
+  height: var(--bar-h);
   padding: 5px;
-  border: 1px solid rgb(var(--frost-rgb) / 0.12);
+  /* The edge is drawn by the material's layer (below); this keeps its place. */
+  border: 1px solid transparent;
   border-radius: 999px;
-  /* Dark enough on its own to carry white labels over the field's white band: the field is not
-     dimmed behind it, which left a smudge round the pill. */
-  background: rgb(var(--navy-rgb) / 0.88);
-  -webkit-backdrop-filter: blur(14px) saturate(130%);
-  backdrop-filter: blur(14px) saturate(130%);
+  /* The pill's material, which the cards of its menus take too (NavMenu.module.css). Dark enough
+     on its own to carry white labels over the field's white band: the field is not dimmed behind
+     it, which left a smudge round the pill. */
+  --bar-fill: rgb(var(--navy-rgb) / 0.88);
+  --bar-edge: rgb(var(--frost-rgb) / 0.12);
+  --bar-blur: blur(14px) saturate(130%);
+}
+
+/* The material on a layer of its own, under the liquid selection and the labels, rather than on the
+   pill itself: a blur on the pill makes it the backdrop of everything in it, and the menus' cards,
+   which hang below it, would then blur nothing and show the page behind them sharp. */
+.nav::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -2;
+  border: 1px solid var(--bar-edge);
+  border-radius: inherit;
+  background: var(--bar-fill);
+  -webkit-backdrop-filter: var(--bar-blur);
+  backdrop-filter: var(--bar-blur);
+  pointer-events: none;
+}
+
+/* The liquid selection's layer, behind the labels (a negative layer still paints over the pill's
+   own ground) and under the gooey filter that keeps the blob's edge round as it stretches. The
+   blob is solid white, and the labels it covers turn navy (below), as Join is navy on white; the
+   layer's opacity, set as it moves, fades it in and out. */
+.goo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  pointer-events: none;
+  filter: url(#nav-goo);
+}
+
+.gooFilter {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.blob {
+  position: absolute;
+  inset: 0;
+  background: var(--frost);
+  clip-path: inset(50%);
 }
 
 .nav > a {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 7px 13px;
+  padding: 0 13px;
   border-radius: 999px;
   color: var(--ink-soft);
   font-size: 13px;
@@ -93,6 +143,38 @@ header.top[class] {
 .nav > a[aria-current='page'] {
   background: rgb(var(--frost-rgb) / 0.08);
   color: var(--ink);
+}
+
+/* Where the liquid selection runs, it marks the current page itself, and the labels invert where
+   the white blob is under them: their text is filled from a gradient that is navy between the
+   blob's two ends (--pill-l, --pill-r, set on the nav every frame) and the label's own colour
+   outside them (--rest), placed by the label's own left (--x). So a word the blob is crossing is
+   navy on it and light off it, a letter at a time. Following the blob frame by frame, the colour
+   needs no transition of its own. */
+.nav[data-liquid] > a,
+.nav[data-liquid] > a:hover {
+  --rest: var(--ink-soft);
+}
+
+.nav[data-liquid] > a[aria-current='page'] {
+  --rest: var(--ink);
+}
+
+.nav[data-liquid] > a,
+.nav[data-liquid] [data-pill-item] > div > a {
+  --from: calc(var(--pill-l, -10000px) - var(--x, 0px));
+  --to: calc(var(--pill-r, -10000px) - var(--x, 0px));
+  background: linear-gradient(to right, var(--rest) var(--from), var(--navy) var(--from), var(--navy) var(--to), var(--rest) var(--to));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nav:not([data-liquid]) > a {
+    transition: color 200ms ease;
+  }
 }
 
 .logo:focus-visible,
@@ -114,11 +196,28 @@ header.top[class] {
   height: var(--bar-h);
 }
 
-/* The primary button at the bar's height. */
+/* The primary button at the bar's height, its label at the pill's size (13px): the two read as one
+   step of type, and only the fill and the weight set Join above the links. A press sinks it a
+   little, and it springs back. */
 .join {
   height: var(--bar-h);
   padding: 0 calc(var(--bar-h) * 0.42);
-  font-size: calc(var(--bar-h) * 0.3);
+  font-size: 13px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .join {
+    transition:
+      transform var(--spring-time) var(--spring),
+      background-color 150ms ease,
+      border-color 150ms ease;
+  }
+
+  .join:active {
+    transform: scale(0.96);
+    transition-duration: 120ms;
+    transition-timing-function: var(--ease-out);
+  }
 }
 
 .menu {

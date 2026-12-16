@@ -2,8 +2,9 @@ import { driftPose, swayPhases } from './ambient'
 import { DETAIL, DETAIL_GLSL, detailTile } from './detail'
 import { DITHER_GLSL, inkIndex, TILT } from './dither'
 import { gradientPixels } from './gradient'
-import type { FieldFrame, FieldGeometry, FieldRenderer } from './renderer'
-import { FIELD, FOG, ZONE } from './settings'
+import { PRINT_SEED } from './printLayer'
+import type { FieldFrame, FieldGeometry, FieldPicture, FieldRenderer } from './renderer'
+import { BEND_KNOTS, FIELD, PICTURE_TAKE, ZONE } from './settings'
 import { shapeFrames, type GradientMap } from './shapes'
 
 /** A number as a GLSL float literal. */
@@ -17,12 +18,16 @@ void main() {
 }
 `
 
-// Per pixel: which cell of the tilted lattice it is in, and that cell's one ink. The cell reads
-// the picture's light at its own middle (between its two latest paintings, swaying, and slid by
-// the wind), turned down behind marked text, with the fine weather through it (detail.ts) and the
-// cursor's wake added on top, and dithers it (dither.ts). Every pixel of a cell gets the same
-// answer, so cells are flat and hard-edged. Round the cursor, in the zone, cells a few times as
-// big read how bright the print is under them and are white or the ground by the same matrix.
+// Per pixel: which cell of the tilted lattice it is in, and that cell's one ink. The cursor's wind
+// carries the print itself: a pixel is first moved back to where what it shows sits at rest, so
+// the cells, inks and all, are pushed along and ease home, and nothing is added or taken away.
+// The cell reads the picture's light at its own middle (between its two latest paintings, and
+// swaying), turned down behind marked text, with the fine weather through it (detail.ts), and
+// dithers it (dither.ts). Every pixel of a cell gets the same answer, so cells are flat and
+// hard-edged. Round the cursor, in the zone, cells a few times as big read how bright the print is
+// under them and are white or the ground by the same matrix. A page can hand it a picture of its
+// own (FieldPicture): the field's picture is bent to meet it, and the page's picture takes the
+// cells over one at a time as its mix comes in, each in the picture's own ink.
 const FRAGMENT_SHADER = `#version 300 es
 precision highp float;
 precision highp int;
@@ -51,6 +56,12 @@ uniform vec2 uTilt;
 uniform float uTime;
 uniform vec4 uReveal;
 uniform vec4 uZone;
+uniform highp sampler2D uPicture;
+uniform ivec2 uPictureSize;
+uniform vec3 uPictureBox;
+uniform float uPictureMix;
+uniform vec4 uBend[${BEND_KNOTS}];
+uniform float uBendOn;
 
 out vec4 fragColor;
 ${DITHER_GLSL}${DETAIL_GLSL}
@@ -72,30 +83,80 @@ vec2 onScreen(vec2 lattice) {
   return vec2(mid.x * uTilt.x - mid.y * uTilt.y, mid.x * uTilt.y + mid.y * uTilt.x);
 }
 
-// The picture's light at a point of the lattice (in cells), with the wake's lift there and how
-// open the sky is.
-vec3 lightAt(vec2 lattice, out float lift, out float open) {
-  vec2 css = onScreen(lattice) / uDpr;
-  // The part of the picture over this cell lives, at rest, this far upwind.
-  vec2 home = css;
-  if (uWarpOn > 0.5) home += texture(uWarp, (css * uWarpScale + 0.5) / uWarpSize).rg;
-  vec2 at = home / uView;
-  vec3 light = gradient(vec2(mix(uSpan.x, uSpan.y, at.x), at.y) + sway(home));
+// Where a point on screen (CSS px) reads the picture down its column: as it is, or bent to meet a
+// page's picture, stretched straight between the screen's top, the bend's two lines and its foot.
+float bentY(vec2 css) {
+  if (uBendOn < 0.5) return css.y;
+  float k = clamp(css.x / uView.x, 0.0, 1.0) * ${glsl(BEND_KNOTS - 1)};
+  int i = min(int(k), ${BEND_KNOTS - 2});
+  // The upper line at rest and where it's drawn, then the lower's.
+  vec4 b = mix(uBend[i], uBend[i + 1], k - float(i));
+  if (css.y < b.y) return css.y * b.x / max(b.y, 0.001);
+  if (css.y < b.w) return b.x + (css.y - b.y) * (b.z - b.x) / max(b.w - b.y, 0.001);
+  return b.z + (css.y - b.w) * (uView.y - b.z) / max(uView.y - b.w, 0.001);
+}
 
-  // From the CPU, on the wake's grid: the cell's share of the light, how open the sky is there,
-  // and the wake over it.
+// The picture's light at a point of the lattice (in cells), and how open the sky is. Its sway goes
+// as a page's picture comes in.
+vec3 lightAt(vec2 lattice, out float open) {
+  vec2 css = onScreen(lattice) / uDpr;
+  vec2 at = vec2(css.x, bentY(css)) / uView;
+  vec3 light = gradient(vec2(mix(uSpan.x, uSpan.y, at.x), at.y) + sway(css) * (1.0 - uPictureMix));
+
+  // From the CPU, on the wake's grid: the cell's share of the light and how open the sky is there.
   vec4 state = texture(uCells, css * uDpr / uCell / vec2(uGrid));
   open = state.g;
   light *= state.r * uLight * open;
-  lift = state.b > 0.0 ? state.a * open * ${glsl(FOG.LIFT)} : 0.0;
-  if (uDrift > 0.0) {
-    // The weather lies on the lattice and goes where the wind has carried the picture.
-    vec2 slid = (home - css) * uDpr / uGrain;
-    vec2 lies = lattice + vec2(slid.x * uTilt.x + slid.y * uTilt.y, slid.y * uTilt.x - slid.x * uTilt.y);
-    light = weather(light, lies, uDriftFlow, uDrift * state.r);
-  }
+  // The weather lies on the lattice.
+  if (uDrift > 0.0) light = weather(light, lattice, uDriftFlow, uDrift * state.r);
 
   return light;
+}
+
+// A page's picture's light at a cell, read as a print layer reads it (printLayer's PRINT_SHADER):
+// the cover at the sample the cell's middle is in, the light between the four round it, each
+// counting by its cover. Dark where the picture leaves the cell clear.
+vec3 pictureAt(ivec2 cell, vec2 css) {
+  vec2 at = (css - uPictureBox.xy) / uPictureBox.z;
+  ivec2 near = ivec2(floor(at));
+  if (near.x < 0 || near.y < 0 || near.x >= uPictureSize.x || near.y >= uPictureSize.y) return vec3(0.0);
+  float cover = texelFetch(uPicture, near, 0).a;
+  if (!(cover > 0.0)) return vec3(0.0);
+  if (cover < 1.0 && cellHash(cell, ${PRINT_SEED}) >= cover) return vec3(0.0);
+  vec2 b = at - 0.5;
+  vec2 low = floor(b);
+  vec2 f = b - low;
+  ivec2 last = uPictureSize - 1;
+  ivec2 p0 = clamp(ivec2(low), ivec2(0), last);
+  ivec2 p1 = clamp(ivec2(low) + 1, ivec2(0), last);
+  vec4 a00 = texelFetch(uPicture, p0, 0);
+  vec4 a10 = texelFetch(uPicture, ivec2(p1.x, p0.y), 0);
+  vec4 a01 = texelFetch(uPicture, ivec2(p0.x, p1.y), 0);
+  vec4 a11 = texelFetch(uPicture, p1, 0);
+  vec2 g = 1.0 - f;
+  float w00 = g.x * g.y * a00.a;
+  float w10 = f.x * g.y * a10.a;
+  float w01 = g.x * f.y * a01.a;
+  float w11 = f.x * f.y * a11.a;
+  float norm = 1.0 / (w00 + w10 + w01 + w11);
+  return (w00 * a00.rgb + w10 * a10.rgb + w01 * a01.rgb + w11 * a11.rgb) * norm;
+}
+
+// When a page's picture takes a cell over, 0 to 1: the cell shows the picture's ink once the mix
+// has passed this (settings' PICTURE_TAKE). Its depth under the bend's upper line, so the picture
+// comes in from that line down, and its place in an even, dispersed order of its own (interleaved
+// gradient noise), not the matrix's, so neither picture's tones are favoured on the way and the
+// change shows no grid.
+float pictureTurn(ivec2 cell, vec2 css) {
+  float order = fract(52.9829189 * fract(dot(vec2(cell), vec2(0.06711056, 0.00583715))));
+  float edge = 0.0;
+  if (uBendOn > 0.5) {
+    float k = clamp(css.x / uView.x, 0.0, 1.0) * ${glsl(BEND_KNOTS - 1)};
+    int i = min(int(k), ${BEND_KNOTS - 2});
+    edge = mix(uBend[i].y, uBend[i + 1].y, k - float(i));
+  }
+  float down = clamp((css.y - edge) / max(uView.y - edge, 1.0), 0.0, 1.0);
+  return order * ${glsl(1 - PICTURE_TAKE.sweep)} + down * ${glsl(PICTURE_TAKE.sweep)};
 }
 
 // How sure a cell of the zone is to be in it, 0–1, for its middle's offset from the zone's middle
@@ -118,11 +179,14 @@ float zoneReach(vec2 offset, float radius) {
 void main() {
   // Device px from the top-left corner; pixel centers sit on .5.
   vec2 screen = vec2(gl_FragCoord.x, uCanvas.y - gl_FragCoord.y);
+  // What the wind has carried here sits, at rest, this far upwind: the pixel shows that. A page's
+  // picture isn't carried, so the push goes as it comes in.
+  if (uWarpOn > 0.5) screen += texture(uWarp, (screen / uDpr * uWarpScale + 0.5) / uWarpSize).rg * uDpr * (1.0 - uPictureMix);
   // The cell of the lattice this pixel is in, and that cell's middle on screen.
   ivec2 cell = ivec2(floor(vec2(screen.x * uTilt.x + screen.y * uTilt.y, screen.y * uTilt.x - screen.x * uTilt.y) / uGrain));
   vec2 css = onScreen(vec2(cell) + 0.5) / uDpr;
 
-  // Past the reveal there is only the ground: the empty sky, its dust and its stars, going out
+  // Past the reveal there is only the ground: the empty sky and its stars, going out
   // toward a page's floor as the sky's own do.
   if (uReveal.x < 1.0) {
     float order = min(1.0, distance(css, uReveal.yz) / uReveal.w * 0.82 + cellHash(cell, 11) * 0.18);
@@ -139,13 +203,15 @@ void main() {
     }
   }
 
-  float lift;
   float open;
-  vec3 light = lightAt(vec2(cell) + 0.5, lift, open);
-  int ink = ditherInk(light, lift, cell);
-  // Toward a page's floor the sky's own dust and stars go out as well, so the field ends on
+  vec3 light = lightAt(vec2(cell) + 0.5, open);
+  int ink = ditherInk(light, 0.0, cell);
+  // A page's picture takes the cell over once the mix has passed the cell's turn: a cell shows the
+  // field's ink or the picture's, never an ink of the two lights mixed, and changes over once.
+  if (uPictureMix > 0.0 && (uPictureMix >= 1.0 || pictureTurn(cell, css) < uPictureMix)) ink = ditherInk(pictureAt(cell, css), 0.0, cell);
+  // Toward a page's floor the sky's own stars go out as well, so the field ends on
   // plain ground.
-  bool sky = ink == ${inkIndex('dust')} || ink == ${inkIndex('pale')};
+  bool sky = ink == ${inkIndex('pale')};
   if (open < 1.0 && sky && cellHash(cell, 13) >= open) ink = ${inkIndex('void')};
   // A star holds for a few seconds, dims a step, and comes back.
   if (ink == ${inkIndex('pale')} && uTime > 0.0) {
@@ -159,12 +225,11 @@ void main() {
     vec2 middle = (vec2(coarse) + 0.5) * ${glsl(ZONE.STEP)};
     float reach = zoneReach(onScreen(middle) - uZone.xy, uZone.z);
     if (reach > 0.0 && cellHash(coarse, 23) < reach) {
-      float zoneLift;
       float zoneOpen;
-      vec3 zoneLight = lightAt(middle, zoneLift, zoneOpen);
+      vec3 zoneLight = lightAt(middle, zoneOpen);
       float tone = 0.0;
       for (int j = 0; j < ${ZONE.STEP}; j++)
-        for (int i = 0; i < ${ZONE.STEP}; i++) tone += INK_TONE[ditherInk(zoneLight, zoneLift, coarse * ${ZONE.STEP} + ivec2(i, j))];
+        for (int i = 0; i < ${ZONE.STEP}; i++) tone += INK_TONE[ditherInk(zoneLight, 0.0, coarse * ${ZONE.STEP} + ivec2(i, j))];
       tone = tone / ${glsl(ZONE.STEP * ZONE.STEP)} * ${glsl(ZONE.GAIN)} + ${glsl(ZONE.FLOOR)};
       ink = tone > (float(bayerRank(coarse)) + 0.5) / 64.0 ? ${inkIndex('white')} : ${inkIndex('void')};
     }
@@ -199,6 +264,12 @@ const UNIFORMS = [
   'uTime',
   'uReveal',
   'uZone',
+  'uPicture',
+  'uPictureSize',
+  'uPictureBox',
+  'uPictureMix',
+  'uBend',
+  'uBendOn',
 ] as const
 
 type UniformName = (typeof UNIFORMS)[number]
@@ -211,6 +282,10 @@ interface GLState {
   detail: WebGLTexture
   cells: WebGLTexture
   warp: WebGLTexture
+  /** A page's picture of light, and the size it was allocated at. */
+  picture: WebGLTexture
+  pictureWidth: number
+  pictureHeight: number
   /** Size the warp texture was allocated at. */
   warpCols: number
   warpRows: number
@@ -247,6 +322,7 @@ const UNIT_CELLS = 1
 const UNIT_WARP = 2
 const UNIT_GRADIENT_NEXT = 3
 const UNIT_DETAIL = 4
+const UNIT_PICTURE = 5
 
 /**
  * Draws the field with one fullscreen fragment shader. The CPU uploads a few bytes per cell of
@@ -255,6 +331,7 @@ const UNIT_DETAIL = 4
 export class WebGLFieldRenderer implements FieldRenderer {
   readonly kind = 'webgl2'
   readonly canWarp = true
+  readonly canPicture = true
   private readonly canvas: HTMLCanvasElement
   private readonly gl: WebGL2RenderingContext
   private readonly onRestored: () => void
@@ -265,6 +342,8 @@ export class WebGLFieldRenderer implements FieldRenderer {
   private mapNext: GradientMap | null = null
   /** The cells texture was (re)allocated and holds nothing yet. */
   private cellsStale = true
+  /** The page's picture last sent, by its version: -1 is none. */
+  private pictureVersion = -1
 
   constructor(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, onRestored: () => void) {
     this.canvas = canvas
@@ -368,7 +447,38 @@ export class WebGLFieldRenderer implements FieldRenderer {
       this.upload(UNIT_GRADIENT_NEXT, state.gradientNext, frames.to)
     }
     gl.uniform1f(u.uMix, frames.mix)
+    this.setPicture(frame.picture ?? null)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
+  }
+
+  /** A page's picture: its light sent when it has changed, how many cells it has taken, and the bend. */
+  private setPicture(picture: FieldPicture | null): void {
+    const { gl, state } = this
+    if (!state) return
+    const u = state.uniforms
+    const { image } = picture ?? { image: null }
+    // A picture whose samples have gone (moved to another thread to be painted into again) is none.
+    const whole = image && image.data.length >= image.width * image.height * 4
+    const mix = picture && image && whole && image.width > 0 && image.height > 0 ? Math.min(1, Math.max(0, picture.mix)) : 0
+    gl.uniform1f(u.uPictureMix, mix)
+    if (mix > 0 && image && picture!.version !== this.pictureVersion) {
+      this.pictureVersion = picture!.version
+      const data = image.data.subarray(0, image.width * image.height * 4)
+      gl.activeTexture(gl.TEXTURE0 + UNIT_PICTURE)
+      gl.bindTexture(gl.TEXTURE_2D, state.picture)
+      if (image.width !== state.pictureWidth || image.height !== state.pictureHeight) {
+        state.pictureWidth = image.width
+        state.pictureHeight = image.height
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, image.width, image.height, 0, gl.RGBA, gl.FLOAT, data)
+      } else {
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, image.width, image.height, gl.RGBA, gl.FLOAT, data)
+      }
+      gl.uniform2i(u.uPictureSize, image.width, image.height)
+    }
+    if (mix > 0 && image) gl.uniform3f(u.uPictureBox, image.x, image.y, image.scale)
+    const bend = picture?.bend
+    gl.uniform1f(u.uBendOn, bend && bend.length >= BEND_KNOTS * 4 ? 1 : 0)
+    if (bend && bend.length >= BEND_KNOTS * 4) gl.uniform4fv(u.uBend, bend, 0, BEND_KNOTS * 4)
   }
 
   private upload(unit: number, texture: WebGLTexture, shape: GradientMap): void {
@@ -391,6 +501,7 @@ export class WebGLFieldRenderer implements FieldRenderer {
     gl.deleteTexture(state.detail)
     gl.deleteTexture(state.cells)
     gl.deleteTexture(state.warp)
+    gl.deleteTexture(state.picture)
     gl.deleteVertexArray(state.vao)
     gl.deleteProgram(state.program)
   }
@@ -431,6 +542,9 @@ export class WebGLFieldRenderer implements FieldRenderer {
     const cells = texture(gl, UNIT_CELLS, gl.LINEAR)
     const warp = texture(gl, UNIT_WARP, gl.LINEAR)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, 1, 1, 0, gl.RG, gl.FLOAT, new Float32Array(2))
+    // Read a sample at a time (texelFetch), as a print layer reads its light: never filtered.
+    const picture = texture(gl, UNIT_PICTURE, gl.NEAREST)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 1, 1, 0, gl.RGBA, gl.FLOAT, new Float32Array(4))
 
     const uniforms = {} as Record<UniformName, WebGLUniformLocation | null>
     for (const name of UNIFORMS) uniforms[name] = gl.getUniformLocation(program, name)
@@ -440,9 +554,14 @@ export class WebGLFieldRenderer implements FieldRenderer {
     gl.uniform1i(uniforms.uCells, UNIT_CELLS)
     gl.uniform1i(uniforms.uWarp, UNIT_WARP)
     gl.uniform2f(uniforms.uWarpSize, 1, 1)
+    gl.uniform1i(uniforms.uPicture, UNIT_PICTURE)
+    gl.uniform2i(uniforms.uPictureSize, 1, 1)
+    gl.uniform1f(uniforms.uPictureMix, 0)
+    gl.uniform1f(uniforms.uBendOn, 0)
     this.map = null
     this.mapNext = null
-    return { program, vao, gradient, gradientNext, detail, cells, warp, warpCols: 1, warpRows: 1, uniforms }
+    this.pictureVersion = -1
+    return { program, vao, gradient, gradientNext, detail, cells, warp, picture, pictureWidth: 1, pictureHeight: 1, warpCols: 1, warpRows: 1, uniforms }
   }
 
   private readonly onContextLost = (event: Event): void => {

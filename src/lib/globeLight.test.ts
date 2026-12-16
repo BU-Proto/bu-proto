@@ -5,12 +5,14 @@ import { test } from 'node:test'
 import { blueShare, BLUE_STEPS } from '../dither-field/dither.ts'
 import { HOME_PLACE } from '../content/places.ts'
 import {
+  airAt,
   BAR,
   GLOBE_SAMPLES,
   globeReady,
   globeSurface,
   hazeReach,
   lightImage,
+  limbLines,
   paintGlobe,
   paintMarks,
   paintSeam,
@@ -23,7 +25,7 @@ import {
   type GlobeLight,
   type LightImage,
 } from './globeLight.ts'
-import { toLonLat, viewOf, type Vec } from './pixelGlobe.ts'
+import { LIMB, limbOf, storyLook, toLonLat, viewOf, worldStops, type Vec } from './pixelGlobe.ts'
 
 const W = 1440
 const H = 900
@@ -403,4 +405,34 @@ test("the traveller's ring is closed, two cells of the night all round its squar
       assert.equal(image.data[o + 3], 1)
       assert.equal(image.data[o]! + image.data[o + 1]! + image.data[o + 2]!, 0)
     }
+})
+
+test("at the cover the planet's two lines are where it paints them: half-red air at its edge, white at its crest", () => {
+  const disc = limbOf(W, H)
+  const air = airAt(disc.r, W, H)
+  const image = lightImage(W, H, 1.5)
+  const view = viewOf(storyLook(worldStops(), 0, 0, LIMB.lean))
+  assert.equal(paintGlobe(image, restLight({ disc, view, air })), true)
+  const at = (x: number, y: number) => {
+    const o = sampleAt(image, x, y)
+    return [image.data[o]!, image.data[o + 1]!, image.data[o + 2]!] as const
+  }
+  for (const x of [0.1, 0.3, 0.55, 0.8, 0.95].map((f) => f * W)) {
+    const { red, crest } = limbLines(disc, x, W, H, air)
+    assert.ok(Math.abs(red - (disc.cy - Math.sqrt(disc.r ** 2 - (x - disc.cx) ** 2))) < 1e-6, `${x}: the red line is the disc's edge`)
+    assert.ok(crest > red + air * 0.3, `${x}: the crest is inside the air`)
+    const edge = at(x, red)
+    assert.ok(edge[0] > 0.3 && edge[0] < 0.7 && edge[1] < 0.1 && edge[2] < 0.1, `${x}: the edge is half red, ${edge}`)
+    const white = at(x, crest)
+    assert.ok(white.every((v) => v > 0.75), `${x}: the crest is white, ${white}`)
+  }
+})
+
+test("an air given is the planet's air, whatever the size of its disc", () => {
+  const disc = { cx: 720, cy: 3000, r: 2700 }
+  const own = limbLines(disc, 720, W, H)
+  const given = limbLines(disc, 720, W, H, 40)
+  assert.equal(own.red, given.red)
+  assert.ok(given.crest - given.red < own.crest - own.red, 'a thinner air puts the crest nearer the edge')
+  assert.ok(airAt(2700, W, H) > airAt(400, W, H), 'a bigger disc has deeper air of its own')
 })

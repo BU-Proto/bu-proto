@@ -405,6 +405,24 @@ const TIDE_STYLES = {
 
 type TideName = keyof typeof TIDE_STYLES
 
+/**
+ * The landing's swell as two lines across the screen, where they run at rest: `red`, the upper
+ * edge of its top current, where the red air turns from sparse cells to whole ones, and `crest`,
+ * the middle of the white-hot current under it. `x` is across the screen, 0 to 1, and `span` the
+ * part of the picture's width the screen shows (FieldSettings.span); each line is a share of the
+ * screen's height down. What a page bends the field by to meet a picture of its own (the landing's
+ * planet, whose air has the same two lines: renderer's FieldPicture).
+ */
+export function swellLines(x: number, span: readonly [number, number] = [0, 1]): { red: number; crest: number } {
+  const style = SWELL
+  const sky = style.sky!
+  const u = (span[0] + (span[1] - span[0]) * clamp01(x)) * ASPECT
+  return {
+    red: sky.drop + sky.squeeze * (currentY(style, 0, u) - style.currents[0]!.R),
+    crest: sky.drop + sky.squeeze * currentY(style, 1, u),
+  }
+}
+
 /** Each style's buffers, repainted in place. */
 const tideBuffers = new Map<TideName, { data: Float32Array; scratch: Float32Array }>()
 
@@ -763,6 +781,75 @@ export interface ShapeFrames {
 const STILL_RATE = 12
 const pairs = new Map<ShapeName, { step: number; from: GradientMap; to: GradientMap }>()
 
+/** A moving shape painted at `time`, as a new map of its own (a moving shape paints into one buffer, so this is a copy). */
+export function paintShape(name: ShapeName, time: number): GradientMap {
+  const map = PAINTERS[name](time)
+  return { width: map.width, height: map.height, data: map.data.slice() }
+}
+
+/**
+ * A moving shape's paintings made ahead of time, off the page's thread (shapes.worker.ts): a
+ * painting of the landing's swell takes a few ms, a long frame's worth on a slow laptop, twelve
+ * times a second. The renderer asks for the painting after next as each comes due, and finds it
+ * waiting; one that isn't back yet is painted here, as it was before there was a worker. Where
+ * there are no workers (tests, an old browser) every painting is made here.
+ */
+const ahead = {
+  worker: undefined as Worker | null | undefined,
+  /** Paintings back from the worker, by `name:step`, and those asked for and not back yet. */
+  ready: new Map<string, GradientMap>(),
+  asked: new Set<string>(),
+}
+
+function painter(): Worker | null {
+  if (ahead.worker !== undefined) return ahead.worker
+  ahead.worker = null
+  if (typeof window === 'undefined' || typeof Worker === 'undefined') return null
+  try {
+    const worker = new Worker(new URL('./shapes.worker.ts', import.meta.url), { type: 'module' })
+    worker.onmessage = (event: MessageEvent<{ key: string; map: GradientMap }>) => {
+      const { key, map } = event.data
+      if (ahead.asked.delete(key)) ahead.ready.set(key, map)
+    }
+    // A worker that can't start (a strict policy) leaves every painting to the page.
+    worker.onerror = () => {
+      worker.terminate()
+      ahead.worker = null
+      ahead.asked.clear()
+    }
+    ahead.worker = worker
+  } catch {
+    ahead.worker = null
+  }
+  return ahead.worker
+}
+
+/** Painting `step` of a moving shape: the worker's, if it has come back, else painted here. */
+function paintingAt(name: ShapeName, step: number, rate: number): GradientMap {
+  const key = `${name}:${step}`
+  const made = ahead.ready.get(key)
+  if (made) {
+    ahead.ready.delete(key)
+    return made
+  }
+  ahead.asked.delete(key)
+  return paintShape(name, step / rate)
+}
+
+/** Asks the worker for painting `step` of a moving shape, if it isn't asked for already, and forgets those already past. */
+function paintAhead(name: ShapeName, step: number, rate: number): void {
+  const worker = painter()
+  if (!worker) return
+  for (const key of ahead.ready.keys()) {
+    const [shape, at] = key.split(':')
+    if (shape !== name || Number(at) < step - 1) ahead.ready.delete(key)
+  }
+  const key = `${name}:${step}`
+  if (ahead.asked.has(key) || ahead.ready.has(key)) return
+  ahead.asked.add(key)
+  worker.postMessage({ key, name, time: step / rate })
+}
+
 export function shapeFrames(name: ShapeName, time = 0): ShapeFrames {
   const rate = MOVING[name]
   if (!rate) {
@@ -774,17 +861,13 @@ export function shapeFrames(name: ShapeName, time = 0): ShapeFrames {
   const step = Math.floor(time * rate)
   let pair = pairs.get(name)
   if (!pair || pair.step !== step) {
-    // A moving shape is painted into one buffer, so each painting kept is a copy; the buffer of
-    // the painting just left behind takes the new one.
-    const keep = (map: GradientMap, into?: GradientMap['data']): GradientMap => {
-      const data = into ?? map.data.slice()
-      if (into) into.set(map.data)
-      return { ...map, data }
-    }
+    // Each painting is a map of its own; the one after next is asked for now, so it's ready when
+    // it comes due.
     const next = pair && pair.step === step - 1
-    const from = next ? pair!.to : keep(PAINTERS[name](step / rate))
-    pair = { step, from, to: keep(PAINTERS[name]((step + 1) / rate), next ? pair!.from.data : undefined) }
+    const from = next ? pair!.to : paintingAt(name, step, rate)
+    pair = { step, from, to: paintingAt(name, step + 1, rate) }
     pairs.set(name, pair)
+    if (time !== 0) paintAhead(name, step + 2, rate)
   }
   if (time === 0) return { from: pair.from, to: pair.from, mix: 0, fromTime: 0, toTime: 0 }
   return { from: pair.from, to: pair.to, mix: time * rate - step, fromTime: step / rate, toTime: (step + 1) / rate }

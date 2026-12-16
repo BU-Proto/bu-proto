@@ -7,6 +7,7 @@ import {
   type Disc,
   HAND_ART,
   HAND_BONES,
+  HAND_SHAPE,
   HAND_TURN,
   handLayout,
   handPose,
@@ -19,6 +20,16 @@ import {
 
 /** Each moving part's turn at `seconds`, as a list. */
 const handTurns = (now: HandPose, seconds: number) => Array.from(handTurnsInto(new Float64Array(HAND_BONES.length), now, seconds))
+
+/** How far each moving part reaches from its joint, in dots: its tip or its outline's farthest corner, whichever is further. */
+const REACH = HAND_BONES.map(({ joint, tip }, b) =>
+  Math.max(
+    Math.hypot(tip.x - joint.x, tip.y - joint.y),
+    ...HAND_SHAPE.parts[b]!.outline.map(([x, y]) => Math.hypot(x - joint.x, y - joint.y)),
+  ),
+)
+/** How far a turn of `turn` radians takes a point `reach` dots from the joint, in dots. */
+const travel = (turn: number, reach: number) => 2 * reach * Math.sin(Math.abs(turn) / 2)
 
 /** The specks orbiting the globe, as a list. */
 function ringsOf(disc: Disc, seconds: number, turn: number, shown = 1) {
@@ -187,41 +198,71 @@ test('each speck knows how far in front of the globe or behind it it is, and non
     }
 })
 
-test('alive, every part moves enough to see, the thumb only swaying round where it was', () => {
+test("alive, the hand keeps to the reference's pose: no tip ever a dot and a half off it, the thumb's not a dot, every part's turn centred on it", () => {
   const { pose } = screenOf()
-  // Closed and alive, it sways round where it was, never far.
-  for (let t = 0; t < 12; t += 0.37) {
-    const [sway] = handTurns(pose(0, 1), t)
-    assert.ok(Math.abs(sway!) <= ((2.4 + 4) * Math.PI) / 180 + 1e-9, `the thumb sways ${sway} at ${t}s`)
+  const alive = pose(0, 1)
+  // Twenty minutes at sixty frames a second: every wave, stroke, bout and grip comes round many times.
+  const frames = 20 * 60 * 60
+  const most = HAND_BONES.map(() => 0)
+  const sum = HAND_BONES.map(() => 0)
+  const out = new Float64Array(HAND_BONES.length)
+  for (let k = 0; k < frames; k++) {
+    handTurnsInto(out, alive, k / 60)
+    for (let b = 0; b < HAND_BONES.length; b++) {
+      most[b] = Math.max(most[b]!, Math.abs(out[b]!))
+      sum[b] = sum[b]! + out[b]!
+    }
   }
-  assert.ok(new Set([0, 1, 2, 3, 4, 5].map((t) => handTurns(pose(0, 1), t)[1]!.toFixed(4))).size > 4, 'the index finger holds still')
-  // And it moves enough to see: alive, each part's turn spans degrees, not a fraction of one.
-  for (let b = 0; b < HAND_BONES.length; b++) {
-    const turns = Array.from({ length: 240 }, (_, n) => (handTurns(pose(0, 1), n / 12)[b]! * 180) / Math.PI)
-    assert.ok(Math.max(...turns) - Math.min(...turns) > 5, `part ${b} turns over ${Math.max(...turns) - Math.min(...turns)} degrees alive`)
+  for (const [b, { name }] of HAND_BONES.entries()) {
+    // Every dot of the part, out to its tip and its outline's farthest corner, stays this close to
+    // where the reference has it.
+    const far = travel(most[b]!, REACH[b]!)
+    assert.ok(far <= (name === 'thumb' ? 1 : 1.5), `the ${name}'s far end goes ${far.toFixed(2)} dots off the reference's pose`)
+    // And over time it turns as far one way as the other: on the whole it sits on the reference's pose.
+    const mean = sum[b]! / frames
+    assert.ok(
+      Math.abs(mean * REACH[b]!) < 0.01,
+      `the ${name} sits ${((mean * 180) / Math.PI).toFixed(4)} degrees, ${(mean * REACH[b]!).toFixed(3)} dots at its far end, off the reference's pose on the whole`,
+    )
+  }
+})
+
+test('as the hand comes up, the fingers are open as wide as ever, and still', () => {
+  const { pose } = screenOf()
+  const open = handTurns(pose(1, 0), 0)
+  for (const [b, { name }] of HAND_BONES.entries()) {
+    assert.ok(Math.abs(open[b]!) >= (8 * Math.PI) / 180, `the ${name} opens only ${((Math.abs(open[b]!) * 180) / Math.PI).toFixed(1)} degrees`)
+    for (let t = 0; t < 20; t += 0.37) assert.equal(handTurns(pose(1, 0), t)[b], open[b], `the ${name} moves before the hand is alive`)
+  }
+})
+
+test('alive, every part moves enough to see, the thumb least, and none holds still', () => {
+  const { pose } = screenOf()
+  assert.ok(new Set([0, 1, 2, 3, 4, 5].map((t) => handTurns(pose(0, 1), t)[1]!.toFixed(5))).size > 4, 'the index finger holds still')
+  // Over twenty seconds each part's far end goes back and forth over a dot, the thumb's over half of one.
+  for (const [b, { name }] of HAND_BONES.entries()) {
+    const ends = Array.from({ length: 24 * 20 }, (_, n) => handTurns(pose(0, 1), n / 24)[b]! * REACH[b]!)
+    const span = Math.max(...ends) - Math.min(...ends)
+    assert.ok(span > (name === 'thumb' ? 0.5 : 1), `the ${name}'s far end moves over only ${span.toFixed(2)} dots in 20 s`)
   }
 })
 
 test('alive, the fingers stroke the globe back and forth, one after another; the thumb holds it', () => {
   const { pose } = screenOf()
-  const turns = (b: number) => Array.from({ length: 24 * 20 }, (_, n) => (handTurns(pose(0, 1), n / 24)[b]! * 180) / Math.PI)
+  // Where each part's far end is, in dots round the reference's pose, every 24th of a second for twenty seconds.
+  const turns = (b: number) => Array.from({ length: 24 * 20 }, (_, n) => handTurns(pose(0, 1), n / 24)[b]! * REACH[b]!)
   // Times a part turns back the other way, over the twenty seconds.
   const back = (t: number[]) => t.slice(2).filter((v, n) => (v - t[n + 1]!) * (t[n + 1]! - t[n]!) < 0).length
   const fingers = [1, 2, 3].map(turns)
   for (const [n, t] of fingers.entries()) {
     const name = HAND_BONES[n + 1].name
-    // Back and forth every two and a half seconds or so: eight strokes, sixteen turns back.
-    assert.ok(back(t) >= 12 && back(t) <= 24, `the ${name} finger turns back ${back(t)} times in 20 s`)
-    assert.ok(
-      Math.max(...t) - Math.min(...t) > 9,
-      `the ${name} finger strokes over ${(Math.max(...t) - Math.min(...t)).toFixed(1)} degrees`,
-    )
-    // Never more than about a dot a frame at its tip, so its dots go on, not jump.
-    const { joint, tip } = HAND_BONES[n + 1]
-    const far = Math.hypot(tip.x - joint.x, tip.y - joint.y)
+    // Back and forth every three seconds or so: six or seven strokes, a dozen or so turns back.
+    assert.ok(back(t) >= 10 && back(t) <= 20, `the ${name} finger turns back ${back(t)} times in 20 s`)
+    assert.ok(Math.max(...t) - Math.min(...t) > 1, `the ${name} finger strokes over ${(Math.max(...t) - Math.min(...t)).toFixed(2)} dots`)
+    // Slowly: its far end never goes faster than three and a half dots a second, about ten CSS px.
     for (let k = 1; k < t.length; k++) {
-      const step = (Math.abs(t[k]! - t[k - 1]!) * Math.PI * far) / 180
-      assert.ok(step < 1.05, `the ${name} finger's tip goes ${step.toFixed(2)} dots in a 24th of a second at ${(k / 24).toFixed(2)}s`)
+      const step = Math.abs(t[k]! - t[k - 1]!)
+      assert.ok(step < 3.5 / 24, `the ${name} finger's far end goes ${step.toFixed(3)} dots in a 24th of a second at ${(k / 24).toFixed(2)}s`)
     }
   }
   // One after another: the middle finger's strokes follow the index finger's, the ring finger's the
@@ -251,5 +292,5 @@ test('alive, the fingers stroke the globe back and forth, one after another; the
   // The thumb only sways, holding the globe: it goes far slower than a finger strokes.
   const pace = (t: number[]) => t.slice(1).reduce((sum, v, k) => sum + Math.abs(v - t[k]!), 0) / 20
   for (const t of fingers)
-    assert.ok(pace(turns(0)) < pace(t) * 0.6, `the thumb at ${pace(turns(0)).toFixed(1)}°/s, a finger at ${pace(t).toFixed(1)}°/s`)
+    assert.ok(pace(turns(0)) < pace(t) * 0.6, `the thumb at ${pace(turns(0)).toFixed(2)} dots/s, a finger at ${pace(t).toFixed(2)} dots/s`)
 })

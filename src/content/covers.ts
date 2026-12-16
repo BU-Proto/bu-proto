@@ -27,6 +27,10 @@ const CDS: CoverPhoto = {
 /** A cover at thumbnail size: Commons serves a 500px copy beside the 1920px one. */
 export const coverThumb = (src: string) => src.replace('/1920px-', '/500px-')
 
+/** A cover at the sizes Commons serves between the thumbnail and the full 1920px, for a srcset. */
+export const coverSrcSet = (src: string) =>
+  [500, 960, 1280].map((width) => `${src.replace('/1920px-', `/${width}px-`)} ${width}w`).join(', ')
+
 const BASE_COVERS: Record<Exclude<EventKind, 'Fireside' | 'Social' | 'Pitch night'>, CoverPhoto> = {
   'Build night': CDS,
   'Hack night': CDS,

@@ -7,15 +7,18 @@
 // paints no colour itself: every tone comes out of the print's own two ramps, cool (night, dusk,
 // royal, cyan, white) and warm (sparse red, red, yellow, white-hot).
 //
-// The hand is the team's reference, as the reference draws it: a hand in white dots on the dark,
-// holding a glowing ball, its shape and its light the reference's own. scripts/hand/trace.py read
-// the reference's dots back into the tone each stood for (assets/hand/hand.png); here that tone is
-// printed again as an ordered dither, white dots as many as the tone says, on the field's own
-// lattice and in its own cells, so the hand is the reference's at the print's grain. Between its
-// dots is the bare ground, so the hand is a dark shape in front of the light round it and the light
-// doesn't show through it. Its shape is where the reference has its hand; the globe takes the
-// ball's place, the size the ball was. A finger the reference shows in front of the ball is in
-// front of the globe too.
+// The hand is the team's reference: a hand in white dots on the dark, holding a glowing ball, its
+// shape and its light the reference's own. scripts/hand/trace.py read the reference's dots back
+// (assets/hand/hand.png), and here the hand's tone is read off them as finely as the reference's
+// dither lets it be, two of its dots across: the bright top of the thumb and the broken dark along
+// its outer edge, the palm's hollow, the creases, the lit edges of the curled fingers. That tone is
+// printed as the globe's face is, on the field's own lattice and in its own cells, each sample of it
+// a place along the cool ramp, as bright on the whole as the reference is there: its brightest white
+// with cyan among it, its middle royal and cyan, its shadows dusk and night with the reference's
+// sparse dots in them. Every cell of the hand is inked, so the hand is a dark shape in front of the
+// light round it and the light doesn't show through it. Its shape is where the reference has its
+// hand; the globe takes the ball's place, the size the ball was. A finger the reference shows in
+// front of the ball is in front of the globe too.
 
 // Round it the air holds the globe's light: a glow from the globe's edge, strongest where its limb is
 // brightest and thinning into the dark, meeting the globe's own haze with no gap; the reference's
@@ -25,16 +28,16 @@
 // a flicker, gone; and specks orbiting the globe, bright in front of it and dim behind.
 //
 // The hand comes up out of the dark as the globe comes down into the palm, a dark shape at first,
-// and the globe's light comes up on it: its dots come on in the dither's order, the brightest first,
-// until it is the reference. Nothing fades: cells turn on or off.
+// and the globe's light comes up on it: it climbs the ramp, its brightest first, its cells coming on
+// in the dither's order, until it is the reference. Nothing fades: cells turn on or off.
 //
 // Its parts move as lib/pixelHand's rig says (handTurnsInto): the fingers closing round the globe,
 // stroking it, the thumb holding it, the grip. Each light sample finds the point of the hand that
-// has turned onto it, so a finger carries its own dots wherever it goes.
+// has turned onto it, so a finger carries its own tone wherever it goes.
 //
 // No DOM here: the caller owns the pictures of light and hands them in; a frame allocates nothing.
 
-import { BLUE_STEPS, blueShare, inkIndex, latticeOf } from '../dither-field/dither.ts'
+import { BLUE_STEPS, blueShare, INK_TONE, inkFor, inkIndex, latticeOf } from '../dither-field/dither.ts'
 import type { LightImage } from '../dither-field/printLayer.ts'
 import { cool, fbm } from '../dither-field/shapes.ts'
 import {
@@ -89,6 +92,32 @@ function tableOf(ramp: (t: number) => readonly [number, number, number]) {
 const COOL = tableOf(cool)
 const place = (amount: number) => (amount <= 0 ? 0 : amount >= 1 ? (RAMP - 1) * 3 : ((amount * (RAMP - 1) + 0.5) | 0) * 3)
 
+/** How finely the hand's tones are told apart on their way to the ramp. */
+const TONES = 1024
+/**
+ * Where on the cool ramp each tone of the reference's sits, TONES + 1 of them from none of its dots
+ * lit to all: the place whose cells, as the print inks them, are as bright on the whole as that
+ * share of the reference's dots, white on the dark, each ink as bright as INK_TONE has it. Its
+ * brightest go no further up than white, short of where the ramp's red outruns its green and puts
+ * pink in it; a little short of that, cyan comes in among the white.
+ */
+const PLACE_OF = (() => {
+  let top = 0
+  while (top < RAMP - 1 && COOL[(top + 1) * 3]! <= COOL[(top + 1) * 3 + 1]!) top++
+  const bright = new Float64Array(top + 1)
+  for (let k = 0; k <= top; k++) {
+    let sum = 0
+    for (let rank = 0; rank < 64; rank++) sum += INK_TONE[inkFor(COOL[k * 3]!, COOL[k * 3 + 1]!, COOL[k * 3 + 2]!, (rank + 0.5) / 64)]!
+    bright[k] = Math.max(sum / 64, k > 0 ? bright[k - 1]! : 0)
+  }
+  const out = new Float32Array(TONES + 1)
+  for (let s = 0, k = 0; s <= TONES; s++) {
+    while (k < top && bright[k]! < s / TONES) k++
+    out[s] = k / (RAMP - 1)
+  }
+  return out
+})()
+
 /** The inks the marks are printed in, a cell each, each exactly that ink (dither-field/dither.ts INKS). */
 const INK = {
   white: inkIndex('white'),
@@ -127,11 +156,20 @@ export type HandLight = {
   width: number
   height: number
   /**
-   * The tone of the reference's hand at each pixel, 0 to 1, as its dots stood for it: carried a
-   * little way out past its edge and under the ball where a finger runs on in front of it, so the
-   * tone read between pixels at the edge is the hand's own.
+   * The tone of the reference's hand, 0 to 1: the share of its dots lit in each 2 × 2 of the
+   * picture's pixels, of those that are the hand, held at the corner the four share, so pixel
+   * (x, y) holds the point (x + 1, y + 1). Carried a little way out past its edge and under the
+   * ball where a finger runs on in front of it, so the tone read between pixels at the edge is the
+   * hand's own.
    */
   tone: Float32Array
+  /**
+   * The least of the cool ramp the hand is printed at, held at the corners as `tone` is: its
+   * shadows' night, as deep as the hand round it is lit, so the palm's hollow and the creases are
+   * night and dusk and the hand's dark side, lit nowhere near, goes into the ground as the
+   * reference's does.
+   */
+  shadow: Float32Array
   /** Which part each pixel is, carried a few pixels out into the air round it: 0 none, 1 the palm, 2 + b part b. */
   owner: Uint8Array
   /**
@@ -395,25 +433,54 @@ export function prepareHandLight(art: Art, moves = false, shape: HandShape = HAN
   const n = w * h
   const moving = moves
 
-  // The reference's hand: where it is, and the tone each of its dots stood for, carried a little way
-  // out past its edge.
+  // The reference's hand: where it is, and its own dots, as its dither gives them back: the tone
+  // trace.py wrote for each over its place in the matrix.
   const isArt = new Uint8Array(n)
   const notArt = new Uint8Array(n)
-  const raw = new Float32Array(n)
-  for (let i = 0; i < n; i++) {
-    isArt[i] = data[i * 4 + 2]! >= 128 ? 1 : 0
-    notArt[i] = 1 - isArt[i]!
-    raw[i] = isArt[i] ? data[i * 4]! / 255 : 0
-  }
+  const dots = new Uint8Array(n)
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x
+      isArt[i] = data[i * 4 + 2]! >= 128 ? 1 : 0
+      notArt[i] = 1 - isArt[i]!
+      dots[i] = isArt[i] && data[i * 4]! / 255 > needAt(x, y) ? 1 : 0
+    }
   // The shape: how far each pixel is from the reference hand's edge, in from it positive.
   const inward = distanceTo(notArt, w, h)
   const outward = distanceTo(isArt, w, h)
+  // Its tone as finely as the dither lets it be read: the share of its dots lit in each 2 × 2 of
+  // the hand's, at the corner the four share. The reference's matrix holds one place of each
+  // quarter of its range in every 2 × 2, so a flat tone comes back to within a quarter, and its
+  // modelling down to two of its dots across. (trace.py's tone, the share over 4 × 4 cells, keeps
+  // the reference's dots but smooths its modelling away.)
+  const raw = new Float32Array(n)
+  const some = new Float32Array(n)
+  const near = new Float32Array(n)
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      let hand = 0
+      let lit = 0
+      let nearest = Infinity
+      for (let k = 0; k < 4; k++) {
+        const xx = Math.min(w - 1, x + (k & 1))
+        const yy = Math.min(h - 1, y + (k >> 1))
+        hand += isArt[yy * w + xx]!
+        lit += dots[yy * w + xx]!
+        nearest = Math.min(nearest, outward[yy * w + xx]!)
+      }
+      raw[y * w + x] = hand > 0 ? lit / hand : 0
+      some[y * w + x] = hand > 0 ? 1 : 0
+      near[y * w + x] = nearest
+    }
   // Past the reference's hand, where a finger runs on over the ball, its tone carried on from the
   // nearest of the hand's own and thinning out over TONE_FADE pixels: the blur alone reaches a
   // square round the hand, which would end a finger on a straight line.
-  const spread = blurred(raw, w, h, 2.5, Float32Array.from(isArt))
+  const spread = blurred(raw, w, h, 2.5, some)
   const tone = new Float32Array(n)
-  for (let i = 0; i < n; i++) tone[i] = isArt[i] ? raw[i]! : spread[i]! * (1 - smoothstep(1, TONE_FADE, outward[i]!))
+  for (let i = 0; i < n; i++) tone[i] = some[i] ? raw[i]! : spread[i]! * (1 - smoothstep(1, TONE_FADE, near[i]!))
+  const round = blurred(raw, w, h, SKIN.round, some)
+  const shadow = new Float32Array(n)
+  for (let i = 0; i < n; i++) shadow[i] = some[i] ? SKIN.shadow * smoothstep(SKIN.lit[0], SKIN.lit[1], round[i]!) : 0
   const whole = new Float32Array(n)
   for (let i = 0; i < n; i++) whole[i] = Math.max(-BAND, Math.min(BAND, isArt[i] ? inward[i]! - 0.5 : 0.5 - outward[i]!))
   // Each part's outline is loose, its dark side and all: it says which of the hand is that part,
@@ -599,6 +666,7 @@ export function prepareHandLight(art: Art, moves = false, shape: HandShape = HAN
     width: w,
     height: h,
     tone,
+    shadow,
     owner,
     take: takes,
     reach,
@@ -620,18 +688,14 @@ export function prepareHandLight(art: Art, moves = false, shape: HandShape = HAN
 // How the light looks. Lengths are in the globe's radii unless they say otherwise.
 
 /**
- * The hand's dots: its cover where the reference's tone is too low for any dot, so the hand is still
- * there, its dark the ground, in front of the light round it (less than the least of the matrix's
- * places, so no dot comes on at it); and how far in from its edge, in CSS px, that dark reaches: at
- * the very edge, where the reference has no dots, the light round it shows.
+ * The hand's skin: the least of the reference's tone that counts as any, short of which its very
+ * edge and a finger over the globe show nothing; how far in from its edge, in CSS px, a tone of none
+ * is still clear, so at the very edge, where the reference has no dots, the light round it shows;
+ * and its shadows (HandLight.shadow): the place on the cool ramp where the reference has no dots,
+ * night with dusk in it, where the hand round it, `round` pixels about, is lit between `lit`'s two
+ * tones, and none where it is darker.
  */
-const DOTS = { least: 1 / 256, edgeIn: 2 } as const
-
-/**
- * The globe's light on the hand by it: the share of the hand's dots printed cyan, not white, at most
- * (on its face and at its edge), and how far past its edge, in its radii, that share runs out.
- */
-const LIT_BY_GLOBE = { most: 0.55, reach: 0.55 } as const
+const SKIN = { least: 1 / 256, edgeIn: 2, shadow: 0.16, round: 6, lit: [0.08, 0.3] } as const
 
 /** The glow round the globe: how bright at its edge, how fast it falls off, how far it reaches, how uneven round it, its slow breath; and how much of it is left where the globe's limb is dark. */
 const HALO = { peak: 0.74, fall: 0.11, reach: 0.75, uneven: 0.4, beat: 4.1, breath: 0.12, dark: 0.45 } as const
@@ -708,7 +772,7 @@ export function handLightLayers(width: number, height: number, grain = 1.5): Han
  * whole numbers a cell, its column and row on the field's lattice (dither-field/printLayer
  * printCellAt's) and its ink. How many.
  */
-export function handCellsOn(layers: HandLayers, originX: number, originY: number, grain: number, out: Int32Array): number {
+export function handCellsOn(layers: Pick<HandLayers, 'cells'>, originX: number, originY: number, grain: number, out: Int32Array): number {
   const { data, count } = layers.cells
   const { cos, sin } = LATTICE
   const most = Math.min(count, Math.floor(out.length / 3))
@@ -1134,13 +1198,14 @@ function paintRing(hand: LightImage, scratch: Scratch, air: LightImage, globe: L
 /** Each part's turn for every share of it a pixel can take, as cosines and sines: 256 shares a part. */
 const cosTake = new Float64Array(HAND_BONES.length * 256)
 const sinTake = new Float64Array(HAND_BONES.length * 256)
+/** Where each of the hand's tones is on the cool ramp this frame, as far up it as the light is: its light's place in COOL. */
+const shownAt = new Int32Array(TONES + 1)
 
 /**
  * The hand into `hand`: each sample finds the point of the picture that has turned onto it, the
- * frontmost part's or the palm's, and takes the reference's tone there, between the pixels, as the
- * cover of white light, which the print lays down as an ordered dither (printLayer ORDERED_COVER):
- * the reference's own dots, as many as the light is up for. Clear on the globe's face, but for the
- * fingers in front of it.
+ * frontmost part's or the palm's, and takes the reference's tone there, between its 2 × 2s, to its
+ * place on the cool ramp (PLACE_OF), as far up it as the light is; every cell of it inked. Clear on
+ * the globe's face, but for the fingers in front of it.
  */
 function paintSkin(hand: LightImage, scratch: Scratch, light: HandLight, scene: HandLightScene, now: HandPose, seconds: number) {
   const dot = scene.layout.dot
@@ -1157,6 +1222,7 @@ function paintSkin(hand: LightImage, scratch: Scratch, light: HandLight, scene: 
   const rowFrom = Math.max(0, Math.floor((hand.y - oy) / dot - room))
   const rowTo = Math.min(light.height, Math.ceil((hand.y + hand.height * hand.scale - oy) / dot + room))
   findSources(light, rowFrom, rowTo)
+  for (let s = 0; s <= TONES; s++) shownAt[s] = place(PLACE_OF[s]! * now.light)
 
   const k = SKIN_ROW
   k.W = hand.width
@@ -1167,7 +1233,6 @@ function paintSkin(hand: LightImage, scratch: Scratch, light: HandLight, scene: 
   k.cx = now.disc.cx
   k.cy = now.disc.cy
   k.r2 = now.disc.r * now.disc.r
-  k.r = now.disc.r
   k.dot = dot
   k.ox = ox
   k.oy = oy
@@ -1176,12 +1241,13 @@ function paintSkin(hand: LightImage, scratch: Scratch, light: HandLight, scene: 
   k.spans = light.spans
   k.lit = light.lit
   k.tone = light.tone
+  k.shadow = light.shadow
   k.fold = light.fold
   k.found = light.found
   k.owner = light.owner
   k.reach = light.reach
   k.level = now.light
-  k.edgeIn = DOTS.edgeIn
+  k.edgeIn = SKIN.edgeIn
   for (let j = scratch.from; j < scratch.to; j++) skinRow(k, j)
 }
 
@@ -1194,7 +1260,6 @@ const SKIN_ROW = {
   cx: 0,
   cy: 0,
   r2: 0,
-  r: 0,
   dot: 0,
   ox: 0,
   oy: 0,
@@ -1206,6 +1271,7 @@ const SKIN_ROW = {
   spans: new Int32Array(0) as Int32Array<ArrayBufferLike>,
   lit: new Float32Array(0) as Float32Array<ArrayBufferLike>,
   tone: new Float32Array(0) as Float32Array<ArrayBufferLike>,
+  shadow: new Float32Array(0) as Float32Array<ArrayBufferLike>,
   fold: new Float32Array(0) as Float32Array<ArrayBufferLike>,
   found: new Int16Array(0) as Int16Array<ArrayBufferLike>,
   owner: new Uint8Array(0) as Uint8Array<ArrayBufferLike>,
@@ -1214,7 +1280,7 @@ const SKIN_ROW = {
 
 /** Row `j` of the hand's picture, as paintSkin says. */
 function skinRow(k: typeof SKIN_ROW, j: number) {
-  const { W, data, scale, handX, handY, cx, cy, r2, r, dot, ox, oy, aw, ah, spans, lit, tone, fold, found, owner, reach, level, edgeIn } = k
+  const { W, data, scale, handX, handY, cx, cy, r2, dot, ox, oy, aw, ah, spans, lit, tone, shadow, fold, found, owner, reach, level, edgeIn } = k
   const Y = handY + (j + 0.5) * scale
   const dy = Y - cy
   const py = (Y - oy) / dot
@@ -1254,7 +1320,7 @@ function skinRow(k: typeof SKIN_ROW, j: number) {
       qy = JY[b]! - ux * s + uy * c
     } else if (onFace) continue
     else if (code === FOLDED) shade = 1 - FOLD_SHADE * fold[here]!
-    // The edge and the tone there, between the picture's pixels.
+    // The edge there, between the picture's pixels.
     let fx = qx - 0.5
     let fy = qy - 0.5
     if (fx < 0) fx = 0
@@ -1277,24 +1343,39 @@ function skinRow(k: typeof SKIN_ROW, j: number) {
     const e = onFace ? L.own : L.edge
     const edgePx = (lit[p00 * LIT + e]! * w00 + lit[p10 * LIT + e]! * w10 + lit[p01 * LIT + e]! * w01 + lit[p11 * LIT + e]! * w11) * dot
     if (edgePx <= 0) continue
-    let cover = (tone[p00]! * w00 + tone[p10]! * w10 + tone[p01]! * w01 + tone[p11]! * w11) * shade * level
-    // Where it has no dots its dark is the ground, but not over the globe, where a finger in front
-    // of it is only its dots, and not at its very edge.
-    if (!(cover > DOTS.least)) {
-      if (onFace || edgePx < edgeIn) continue
-      cover = DOTS.least
+    // The tone there, between its 2 × 2s, each held at the corner its four pixels share.
+    let gx = qx - 1
+    let gy = qy - 1
+    if (gx < 0) gx = 0
+    else if (gx > aw - 1.001) gx = aw - 1.001
+    if (gy < 0) gy = 0
+    else if (gy > ah - 1.001) gy = ah - 1.001
+    const g0 = (gy | 0) * aw + (gx | 0)
+    const ux = gx - (gx | 0)
+    const uy = gy - (gy | 0)
+    const v00 = (1 - ux) * (1 - uy)
+    const v10 = ux * (1 - uy)
+    const v01 = (1 - ux) * uy
+    const v11 = ux * uy
+    let shown = (tone[g0]! * v00 + tone[g0 + 1]! * v10 + tone[g0 + aw]! * v01 + tone[g0 + aw + 1]! * v11) * shade
+    // Where it has no dots, over the globe, where a finger in front of it is only its dots, and at
+    // its very edge, nothing.
+    if (!(shown * level > SKIN.least) && (onFace || edgePx < edgeIn)) continue
+    if (shown > 1) shown = 1
+    // Its place on the cool ramp, as bright as the reference is there, and its shadows night, but
+    // over the globe; as far up it as the light is.
+    const which = (shown * TONES + 0.5) | 0
+    let at = shownAt[which]!
+    const along = PLACE_OF[which]!
+    if (!onFace && along < SKIN.shadow) {
+      const least = shadow[g0]! * v00 + shadow[g0 + 1]! * v10 + shadow[g0 + aw]! * v01 + shadow[g0 + aw + 1]! * v11
+      if (along < least) at = place(least * level)
     }
-    if (cover > 1) cover = 1
-    // By the globe, some of the dots cyan in its light: the print picks a dot's ink by the same
-    // matrix place the cover does, so a red of the cover less that share leaves that share of the
-    // dots without red.
-    const past = (Math.sqrt(dx * dx + dy * dy) - r) / (LIT_BY_GLOBE.reach * r)
-    const tint = past <= 0 ? LIT_BY_GLOBE.most : past >= 1 ? 0 : LIT_BY_GLOBE.most * (1 - past) * (1 - past)
     const o = (j * W + i) * 4
-    data[o] = cover * (1 - tint * level)
-    data[o + 1] = 1
-    data[o + 2] = 1
-    data[o + 3] = cover
+    data[o] = COOL[at]!
+    data[o + 1] = COOL[at + 1]!
+    data[o + 2] = COOL[at + 2]!
+    data[o + 3] = 1
   }
 }
 

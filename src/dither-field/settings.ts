@@ -8,7 +8,7 @@ export interface FieldSettings {
   wind: number
   /** Multiplier on how long the cursor's wake lingers. */
   trailLength: number
-  /** Fraction of the wind that slides the picture under the cells, 0–1 (0 keeps it still). */
+  /** Fraction of the wind that carries the print's cells along, 0–1 (0 keeps them still). */
   push: number
   /** Strength of the fine weather that drifts through the picture's light; 0 turns it off. */
   drift: number
@@ -67,6 +67,19 @@ export const ZONE = {
   TOUCH_HOLD: 0.9,
 } as const
 
+/** How many columns, evenly across the screen from its left edge to its right, a page's bend of the field is given at (FieldPicture.bend). */
+export const BEND_KNOTS = 17
+
+/**
+ * How a page's picture takes the field's cells over as its mix comes in (FieldPicture.mix): each
+ * cell once, at its turn. A cell's turn is `sweep` its depth under the bend's upper line (down to
+ * the screen's foot) and the rest its place in an even, dispersed order, so the picture comes in
+ * from that line down, sweeping with the bend, without reading as noise. Measured against the
+ * matrix's own order and against a hash, this order changes the fewest cells on the way and shows
+ * no grid of its own.
+ */
+export const PICTURE_TAKE = { sweep: 0.5 } as const
+
 /** The picture under the cells: how it sways and drifts on its own. */
 export const FIELD = {
   /**
@@ -88,10 +101,10 @@ export const FIELD = {
   DRIFT_FLOW: 7,
   DRIFT_SHEAR: 1.6,
   /**
-   * The cursor moves the picture, not the cells: it slides with a fraction of the wind (the
-   * `push` setting) and eases back home at PUSH_RELAX per second. The slide is blurred over
-   * about WARP_BLUR px so the picture moves as one smooth sheet, and where the wind shears hard
-   * it is scaled back so it stretches by at most WARP_LIMIT and never folds.
+   * The cursor moves the print's own cells, inks and all: they are carried with a fraction of the
+   * wind (the `push` setting) and ease back home at PUSH_RELAX per second. The slide is blurred
+   * over about WARP_BLUR px so the cells move as one soft sheet, and where the wind shears hard it
+   * is scaled back so the sheet stretches by at most WARP_LIMIT and never folds.
    */
   PUSH_RELAX: 2.5,
   WARP_BLUR: 20,
@@ -109,7 +122,7 @@ export const FIELD = {
   GUST_LIFE: 1.8,
   /**
    * A page can give the field a floor (an element marked data-field-floor): over this many px above
-   * it the picture's light, the wake and the sky's own dust go out, so the field ends on plain
+   * it the picture's light, the wake and the sky's stars go out, so the field ends on plain
    * ground exactly where the page's ground begins.
    */
   FLOOR_FADE: 260,
@@ -118,9 +131,10 @@ export const FIELD = {
 } as const
 
 /**
- * The cursor's wake: a Stable-Fluids fog that lights the cells it passes over. Constants and
- * formulas follow the reference fog (fluid-simulation.js). Its lengths are px on an 11px grid
- * (REF_CELL) and scale with the wake's own grid, so it keeps its proportions.
+ * The cursor's wind: a Stable-Fluids simulation that carries the print (see FIELD's PUSH and WARP),
+ * with a fog it lays along the pointer's path that says where the wind is still stirring.
+ * Constants and formulas follow the reference fog (fluid-simulation.js). Its lengths are px on an
+ * 11px grid (REF_CELL) and scale with the wake's own grid, so it keeps its proportions.
  */
 export const FOG = {
   REF_CELL: 11,
@@ -158,16 +172,8 @@ export const FOG = {
   SPLASH_TRAVEL_EASE: 2.5,
   SPLASH_DEN_DECAY: 2,
   SPLASH_FORCE_DECAY: 1.2,
-  /** Value-noise texture that grains the wake, so it reads as light through mist, not a smear. */
-  NOISE_N: 64,
-  TEX_SCALE: 0.06,
-  TEX_FLOW: 0.16,
-  TEX_FLOOR: 0.42,
-  TEX_SHAPE: 1.8,
-  /** Cells below this density are untouched by the fog. */
+  /** Fog below this density is gone. */
   MIN_DENSITY: 0.02,
-  /** How much light the densest wake adds to the cells under it (see dither's LIFT_LIGHT). */
-  LIFT: 0.62,
   /** The fog steps back where it crosses elements marked data-fog-clear. */
   CLEAR_GAIN: 2.4,
   CLEAR_PAD: 5,

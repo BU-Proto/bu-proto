@@ -1,9 +1,9 @@
 import { driftPose, swayPhases, swayU, swayV } from './ambient'
-import { DETAIL, DETAIL_LIE, DETAIL_NORM, detailTile } from './detail'
-import { BAYER8, bayerRank, BLUE_BIAS, BLUE_GAIN, BLUE_SPREAD, BLUE_STEPS, cellHash, INK_TONE, INKS, inkIndex, latticeOf, LIFT_LIGHT, skyInk, STATE_INK } from './dither'
+import { DETAIL, DETAIL_LIE, DETAIL_NORM, detailTile, pushLight, WEATHER_REACH } from './detail'
+import { BAYER8, bayerRank, BLUE_BIAS, BLUE_GAIN, BLUE_SPREAD, BLUE_STEPS, cellHash, INK_TONE, INKS, inkIndex, latticeOf, skyInk, STATE_INK, TAIL_RANKS, tailThreshold } from './dither'
 import { sampleGradient } from './gradient'
 import type { FieldFrame, FieldGeometry, FieldRenderer, Zone } from './renderer'
-import { FOG, ZONE } from './settings'
+import { ZONE } from './settings'
 import { shapeFrames, type GradientMap } from './shapes'
 
 /** The fallback works every cell out on the CPU, so it redraws at most this often, in seconds. */
@@ -15,8 +15,8 @@ const SPAN = 4
 /** Cells between nodes: the lattice's window is cut to whole multiples, and the matrix repeats in it. */
 const STEP = BLOCK * SPAN
 
-/** What a node carries each frame: red, green and blue, the wake's lift, how open the sky is, and how much of its light and weather the cell keeps. */
-const CARRY = 6
+/** What a node carries each frame: red, green and blue, how open the sky is, and how much of its light and weather the cell keeps. */
+const CARRY = 5
 
 /** Each ink as one little-endian RGBA word, opaque. */
 const WORDS = Uint32Array.from(INKS, ([r, g, b]) => ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0)
@@ -51,9 +51,14 @@ function zoneReach(dx: number, dy: number, radius: number) {
 }
 /** A state's ink as a word (dither's STATE_INK). */
 const STATE_WORD = Uint32Array.from(STATE_INK, (ink) => WORDS[ink]!)
-/** Each cell of the matrix, row by row: its threshold, and what its rank adds to blue's step. */
+/**
+ * Each cell of the matrix, row by row: its threshold, what its rank adds to blue's step, and
+ * whether it is one of the lowest ranks, whose thresholds are each cell's own (dither.ts
+ * tailThreshold) and are worked out where they are needed.
+ */
 const THRESHOLD = Float32Array.from(BAYER8, (rank) => (rank + 0.5) / 64)
 const BLUE_LEAN = Float32Array.from(THRESHOLD, (threshold) => BLUE_SPREAD * (0.5 - threshold) + 0.5 - BLUE_BIAS)
+const IN_TAIL = Uint8Array.from(BAYER8, (rank) => (rank < TAIL_RANKS ? 1 : 0))
 
 /**
  * Fallback for browsers without WebGL2: the same lattice, the same dither (dither.ts) and the
@@ -66,6 +71,8 @@ export class CanvasFieldRenderer implements FieldRenderer {
   readonly kind = 'canvas2d'
   /** The picture stays put here; sliding it per cell every frame needs the GPU. */
   readonly canWarp = false
+  /** A page's picture doesn't take the cells over here either: the page prints it on its own canvas instead. */
+  readonly canPicture = false
   private readonly canvas: HTMLCanvasElement
   private readonly ctx: CanvasRenderingContext2D
   private readonly onDestroy: (() => void) | undefined
@@ -118,7 +125,7 @@ export class CanvasFieldRenderer implements FieldRenderer {
   private shown: Uint8Array | null = null
   /** The part of the picture of one pixel a cell changed since it was last sent: [left, top, right, bottom). */
   private readonly dirty = new Int32Array(4)
-  /** Every cell of empty sky that is not the ground (its dust and stars), and the stars alone (made when first needed). */
+  /** Every cell of empty sky that is not the ground (its stars), and the stars alone (made when first needed). */
   private skyLit: Int32Array | null = null
   private stars: Int32Array | null = null
   private spanKey = ''
@@ -302,9 +309,8 @@ export class CanvasFieldRenderer implements FieldRenderer {
       now[q] = (keyFrom[k]! + (keyTo[k]! - keyFrom[k]!) * mix) * share
       now[q + 1] = (keyFrom[k + 1]! + (keyTo[k + 1]! - keyFrom[k + 1]!) * mix) * share
       now[q + 2] = (keyFrom[k + 2]! + (keyTo[k + 2]! - keyFrom[k + 2]!) * mix) * share
-      now[q + 3] = cells[o + 2]! > 0 ? (cells[o + 3]! / 255) * open * FOG.LIFT : 0
-      now[q + 4] = open
-      now[q + 5] = keeps
+      now[q + 3] = open
+      now[q + 4] = keeps
     }
 
     // The zone's cells were inked over in the picture: the frame has just inked every cell afresh.
@@ -415,7 +421,7 @@ export class CanvasFieldRenderer implements FieldRenderer {
     this.zoneCount = count
   }
 
-  /** Drained: the sky's dust and stars go out toward a page's floor, as on the GPU. */
+  /** Drained: the sky's stars go out toward a page's floor, as on the GPU. */
   private floorGround(cells: Uint8Array): void {
     const { geometry, words, sky, across, col0, row0 } = this
     if (!geometry || !words) return
@@ -486,7 +492,7 @@ export class CanvasFieldRenderer implements FieldRenderer {
     const time = frame.time % TIME_WRAP
     const ground = GROUND_WORD
 
-    // Past the reveal there is only the ground, the empty sky's dust and stars: each cell's place in
+    // Past the reveal there is only the ground, the empty sky's stars: each cell's place in
     // the order is its distance from the reveal's point and a little of its own grit.
     let hiding = false
     let hideX = 0
@@ -525,7 +531,7 @@ export class CanvasFieldRenderer implements FieldRenderer {
     const flowA = flow[0] * size
     const flowB = flow[1] * size
     const finer = DETAIL.second.scale
-    const swingScale = (4 * amount * DETAIL_NORM) / 255
+    const swingScale = (WEATHER_REACH * amount * DETAIL_NORM) / 255
     const second = DETAIL.second.weight
     const half = 127.5 * (1 + second)
     const [gainRed, gainGreen, gainBlue] = DETAIL.gain
@@ -535,8 +541,6 @@ export class CanvasFieldRenderer implements FieldRenderer {
     const { cos, sin } = latticeOf(geometry.grainPx)
     const css = geometry.grainPx / geometry.dpr
     const blocksDown = down / BLOCK
-    const liftGreen = LIFT_LIGHT[1]
-    const liftBlue = LIFT_LIGHT[2]
 
     for (let j = 0; j < blocksDown; j++) {
       const first = spans[j * 2]!
@@ -572,11 +576,10 @@ export class CanvasFieldRenderer implements FieldRenderer {
         let red = line[q]! + (line[q + CARRY]! - line[q]!) * fx
         let green = line[q + 1]! + (line[q + CARRY + 1]! - line[q + 1]!) * fx
         let blue = line[q + 2]! + (line[q + CARRY + 2]! - line[q + 2]!) * fx
-        const lift = line[q + 3]! + (line[q + CARRY + 3]! - line[q + 3]!) * fx
-        const open = line[q + 4]! + (line[q + CARRY + 4]! - line[q + 4]!) * fx
+        const open = line[q + 3]! + (line[q + CARRY + 3]! - line[q + 3]!) * fx
 
         if (swingScale > 0 && red + green + blue > 0) {
-          const keeps = line[q + 5]! + (line[q + CARRY + 5]! - line[q + 5]!) * fx
+          const keeps = line[q + 4]! + (line[q + CARRY + 4]! - line[q + 4]!) * fx
           const tileX = along0 + i * alongStep
           const tileY = across0 + i * acrossStep
           const xa = tileX + flowA
@@ -603,15 +606,12 @@ export class CanvasFieldRenderer implements FieldRenderer {
           const topB = tile[rowB0 + b0]! + (tile[rowB0 + b1]! - tile[rowB0 + b0]!) * fxB
           const lowB = tile[rowB1 + b0]! + (tile[rowB1 + b1]! - tile[rowB1 + b0]!) * fxB
           const swing = (topA + (lowA - topA) * fyA + second * (topB + (lowB - topB) * fyB) - half) * swingScale * keeps
-          red += red * (1 - red) * swing * gainRed
-          green += green * (1 - green) * swing * gainGreen
-          blue += blue * (1 - blue) * swing * gainBlue
-          red = red < 0 ? 0 : red > 1 ? 1 : red
-          green = green < 0 ? 0 : green > 1 ? 1 : green
-          blue = blue < 0 ? 0 : blue > 1 ? 1 : blue
+          // Moved as weathered() moves light (detail.ts).
+          red = pushLight(red, swing * gainRed)
+          green = pushLight(green, swing * gainGreen)
+          blue = pushLight(blue, swing * gainBlue)
         }
-        green += lift * liftGreen
-        const blueAt = (blue + lift * liftBlue) * BLUE_GAIN
+        const blueAt = blue * BLUE_GAIN
 
         // How far this block is into the reveal's order, before each cell's own grit.
         const order = hiding ? Math.hypot(startX + i * stepX - hideX, startY + i * stepY - hideY) * hideScale : 0
@@ -633,15 +633,16 @@ export class CanvasFieldRenderer implements FieldRenderer {
               }
             }
             const m = matrixRow | (col & 7)
-            const threshold = THRESHOLD[m]!
-            let step = Math.floor(blueAt + BLUE_LEAN[m]!)
+            const tail = IN_TAIL[m] ? tailThreshold(col0 + col, row0 + row) : -1
+            const threshold = tail < 0 ? THRESHOLD[m]! : tail
+            let step = Math.floor(blueAt + (tail < 0 ? BLUE_LEAN[m]! : BLUE_SPREAD * (0.5 - tail) + 0.5 - BLUE_BIAS))
             step = step < 0 ? 0 : step > BLUE_STEPS ? BLUE_STEPS : step
             const state = (red > threshold ? 8 : 0) + (green > threshold ? 4 : 0) + step
             if (state > 0) {
               words[k] = STATE_WORD[state]!
               continue
             }
-            // Empty sky: its dust and stars, which go out toward a page's floor, and the stars beat.
+            // Empty sky: its stars, which go out toward a page's floor, and the stars beat.
             const ink = sky[k]!
             words[k] = ink === GROUND || (open < 1 && cellHash(col0 + col, row0 + row, 13) >= open) ? ground : ink === PALE && beat && starDims(col0 + col, row0 + row, time) ? DUST_WORD : WORDS[ink]!
           }

@@ -1,6 +1,6 @@
 /*
  * The events page: the intro with build night's weekly beat beside it, the next event set large
- * with its photo, then everything after it as one ruled agenda, month by month.
+ * with its photo, then the calendar (its own styles are EventCalendar.module.css).
  */
 .page {
   gap: clamp(32px, 5vh, 56px);
@@ -194,94 +194,7 @@
   text-wrap: balance;
 }
 
-/* ---- The rest: one ruled agenda, the month in the margin ------------------------------- */
-
-.later {
-  display: grid;
-  gap: 18px;
-}
-
-.sheet {
-  padding-block: 8px;
-}
-
-.month {
-  display: grid;
-  grid-template-columns: 150px minmax(0, 1fr);
-  gap: 0 24px;
-  align-items: start;
-}
-
-.month + .month {
-  border-top: 1px solid var(--rule-strong);
-}
-
-/* Fixed in its row beside the month's events, so it doesn't slide as the page scrolls. */
-.monthName {
-  margin: 0;
-  padding: 24px 0;
-  color: var(--ink-soft);
-  font-size: 15px;
-  font-weight: 500;
-}
-
-.list {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.event {
-  position: relative;
-  display: grid;
-  grid-template-columns: 56px 132px minmax(0, 1fr) auto;
-  gap: 12px 20px;
-  align-items: start;
-  padding: 22px 0;
-}
-
-.event + .event {
-  border-top: 1px solid var(--rule);
-}
-
-/* The day is what the list is scanned by: set large and light, the weekday under it. */
-.rowDate {
-  display: grid;
-  justify-items: start;
-  margin: 0;
-  line-height: 1;
-}
-
-.rowDay {
-  color: var(--hue);
-  font-size: 34px;
-  font-weight: 300;
-  letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
-}
-
-.rowWeekday {
-  margin-top: 6px;
-  color: var(--ink-dim);
-  font-size: 13px;
-}
-
-.body {
-  display: grid;
-  gap: 4px;
-  padding-top: 2px;
-}
-
-.title {
-  margin: 0;
-  font-size: 19px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  line-height: 1.25;
-  text-wrap: balance;
-}
-
+/* Kind, time and place under the lead's title. */
 .meta {
   display: flex;
   flex-wrap: wrap;
@@ -306,86 +219,11 @@
   font-size: 13px;
 }
 
-.text {
-  max-width: 62ch;
-  margin: 2px 0 0;
-  color: var(--ink-soft);
-  text-wrap: pretty;
-}
+/* ---- The calendar: its title over it ------------------------------------------------------- */
 
-/* The event's photo, small: the same picture its page opens with. */
-.thumb {
-  aspect-ratio: 4 / 3;
-  overflow: hidden;
-  border: 1px solid var(--slab-edge);
-  border-radius: 12px;
-  background: var(--harbor);
-}
-
-.thumb img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.event:has(.rowLink:hover) .thumb img {
-  transform: scale(1.04);
-}
-
-/* The stock covers' credits, once, under the list. */
-.listCredit {
-  margin: -6px 0 0;
-  color: var(--ink-dim);
-  font-size: 12px;
-}
-
-.listCredit a {
-  border-bottom: 1px solid rgb(var(--frost-rgb) / 0.3);
-}
-
-.listCredit a:hover {
-  color: var(--ink-soft);
-  border-bottom-color: currentColor;
-}
-
-/* The title's link covers the row; the RSVP button and form sit above it so they still work. */
-.rowLink::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-}
-
-.rowLink:focus-visible {
-  outline: none;
-}
-
-.event:has(.rowLink:focus-visible) {
-  outline: 2px solid var(--frost);
-  outline-offset: 4px;
-  border-radius: 12px;
-}
-
-.event:has(.rowLink:hover) .title a {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 4px;
-}
-
-.above {
-  position: relative;
-  z-index: 2;
-}
-
-/* The RSVP form opens under its own event, lined up with the event's text. */
-.rsvp {
-  position: relative;
-  z-index: 2;
-  grid-column: 3 / -1;
-  padding: 18px 0 4px;
-  border-top: 1px solid var(--rule);
+.calendar {
+  display: grid;
+  gap: 18px;
 }
 
 /* The page's one unprompted motion: the lead's photo settles in as the page opens. */
@@ -394,7 +232,6 @@
     animation: settle 1200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
 
-  .rsvp,
   .leadRsvp {
     animation: open 200ms ease-out;
   }
@@ -440,52 +277,11 @@
   .leadBody {
     padding-top: 8px;
   }
-
-  .month {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .monthName {
-    padding: 20px 0 0;
-  }
-
-  .month + .month {
-    margin-top: 8px;
-  }
 }
 
 @media (max-width: 560px) {
   .day {
     font-size: 96px;
-  }
-
-  .event {
-    grid-template-columns: 44px minmax(0, 1fr);
-    gap: 12px 14px;
-  }
-
-  .rowDay {
-    font-size: 30px;
-  }
-
-  /* The photo above the title, beside the date. */
-  .thumb {
-    grid-column: 2;
-    width: min(100%, 240px);
-    aspect-ratio: 16 / 9;
-  }
-
-  .body,
-  .event > .above {
-    grid-column: 2;
-  }
-
-  .event > .above {
-    justify-self: start;
-  }
-
-  .rsvp {
-    grid-column: 1 / -1;
   }
 }
 

@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { DETAIL, DETAIL_GLSL, DETAIL_LIE, detailAt, detailSwing, detailTile, weathered, weatheredLight } from './detail.ts'
+import { DETAIL, DETAIL_GLSL, DETAIL_LIE, detailAt, detailSwing, detailTile, weathered, weatheredLight, WEATHER_REACH } from './detail.ts'
 import { driftPose } from './ambient.ts'
 import { FIELD } from './settings.ts'
 import { shapeFrames } from './shapes.ts'
@@ -77,6 +77,28 @@ test('weather moves light that is part on, leaves what is whole or out, and keep
   // Red swings the most and blue the least.
   const [red, green, blue] = weatheredLight([0.5, 0.5, 0.5], 0.5, 0.5)
   assert.ok(red > green && green > blue && blue > 0.5)
+})
+
+test('weather leaves a faint edge going out into the dark even, and still moves what is half on', () => {
+  // Nearly the fullest swing the tile gives (more than 99 in 100 of its points swing less), at the
+  // field's full drift.
+  const amount = FIELD.DRIFT_AMOUNT
+  for (const swing of [-0.75, 0.75]) {
+    // Faint light, where an edge thins out into the empty sky, moves by a small share of itself,
+    // so the edge falls off at the same pace wherever the cloud is over it.
+    for (const light of [0.006, 0.02, 0.04]) {
+      const moved = weathered(light, swing, amount)
+      assert.ok(moved > 0, `faint light at ${light} is never put out`)
+      assert.ok(Math.abs(moved / light - 1) < 0.3, `${light} moved to ${moved.toFixed(4)} by a swing of ${swing}`)
+    }
+    // A tenth on moves by less than itself either way: never doubled, never put out.
+    assert.ok(Math.abs(weathered(0.1, swing, amount) / 0.1 - 1) < 1)
+  }
+  // Half on, a swing moves it about as far as its amount: the grain in the light stays.
+  assert.ok(weathered(0.5, 0.5, amount) - 0.5 > 0.2)
+  assert.ok(0.5 - weathered(0.5, -0.5, amount) > 0.2)
+  // The GPU moves light on the same scale.
+  assert.ok(DETAIL_GLSL.includes(`${WEATHER_REACH.toFixed(1)} * amount * swing`))
 })
 
 test('the drift carries both readings one way, the finer faster, and stands still at time 0', () => {

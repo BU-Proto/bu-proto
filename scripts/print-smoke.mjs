@@ -1,6 +1,8 @@
 // A check of the print layer (src/dither-field/printLayer.ts) in a real browser, before a release:
 // the GPU and the CPU print the same cells, pixel for pixel, and a layer whose GPU context is lost
-// goes on printing on the CPU, then on the GPU again once the context comes back.
+// goes on printing on the CPU, then on the GPU again once the context comes back. And the field's
+// own renderer sets up on the GPU: a shader that no longer compiles drops it to the CPU's few
+// frames a second without a word but a console warning.
 //
 // It drives a Chrome that is already running with its DevTools port open, in a tab of its own that
 // it closes after, against the dev server (npm run dev), which serves the layer's source as is.
@@ -259,6 +261,14 @@ const inPage = async () => {
       results[`${name}FrameMs`] = +times[15].toFixed(2)
       layer.destroy()
     }
+  }
+  // The field's renderer: on the GPU, or its shader failed to compile and it fell back.
+  {
+    const { createFieldRenderer } = await import('/src/dither-field/renderer.ts')
+    const canvas = document.createElement('canvas')
+    const field = createFieldRenderer(canvas, () => {})
+    results.checks.push({ name: 'the field draws on the GPU', ok: field.kind === 'webgl2', kind: field.kind })
+    field.destroy()
   }
   results.ok = results.webgl2 && results.checks.every((c) => c.ok)
   return results

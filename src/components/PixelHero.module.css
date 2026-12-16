@@ -1,34 +1,23 @@
 /*
- * The opening: a stage some screens tall, and inside it one screen that holds still while the
- * stage scrolls past it. The scroll across the stage drains the field, lands the tile, grows the
- * globe and brings up the hand, every mark of it printed in the field's own cells on the canvases
- * here (see PixelHero); the tagline's comings and goings, the caption's and the copy's, are here.
- * Type over the print comes and goes a whole letter or line at a time, never in a fade: each is
- * either there or not, as the print's cells are.
+ * The landing's first screen and its story: a stage some screens tall, and inside it one screen
+ * that holds still while the stage scrolls past it. The scroll across the stage turns the first
+ * screen's swell into the planet, flies the route, draws the globe back and brings up the hand,
+ * every mark of it printed in the field's own cells, in the field itself or on the canvases here
+ * (see PixelHero); the heading's comings and goings and the copy's are here. Type over the print
+ * comes and goes a whole letter or line at a time, never in a fade: each is either there or not,
+ * as the print's cells are.
  */
 
 .stage {
-  /* CSS px per layout cell, read by PixelHero: the seal's box and the tile at home are 14 of them a side. */
-  --cell: 22;
-  /* The tagline's size, its two lines as wide as fit; its cap height is the slot the tile lands in. */
-  --title-size: min(106px, 12.6vw);
   /* CSS px a side of a pin on the globe, read by PixelHero: it sizes the pins, the traveller (two
      pins across) and the gap between a pin and its chip. */
   --globe-cell: 12;
-  /* The print's gold ink (dither-field's INKS), for what's made up: the chips' sample tag. */
-  --gold: #e9df5c;
-  /* Screens of scroll held for the opening, the globe's story and the hand; PixelHero sets all three. */
+  /* Screens of scroll held for the morph, the globe's story and the hand; PixelHero sets all three. */
   --hold: 1;
-  --story: 3.6;
+  --story: 2.8;
   --hand: 1.6;
   --screen: max(640px, 100vh);
   --screen: max(640px, 100svh);
-  /* Room under the seal's box and the tagline, so they sit a little above the middle, clear of the top bar. */
-  --under: 104px;
-  /* Each letter of the tagline takes this long, and they come in over `span`, closer together as
-     they go. lib/openingLight's TYPE keeps the printed marks in step with these. */
-  --word: 500ms;
-  --span: 420ms;
   position: relative;
   /* Over the first band below. */
   z-index: 1;
@@ -38,21 +27,18 @@
   margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
 }
 
-/* The site's field is the opening's ground, seen straight through the stage. Held still there is
-   no field to drain: the stage stands on harbor and its canvases print their own night on it. */
-.stage[data-still] {
-  background: var(--harbor);
-}
+/* The site's field is the first screen's ground, seen straight through the stage: its swell, and
+   through the morph the planet the swell turns into. Held still, the field stands still behind the
+   first screen, and the globe's screen under it prints its own night. */
 
-/* The screen held while the page scrolls past it: one screen, then the opening's hold, the story's and the hand's. */
+/* The screen held while the page scrolls past it: one screen, then the morph's hold, the story's and the hand's. */
 .track {
   height: calc((1 + var(--hold) + var(--story) + var(--hand)) * var(--screen));
 }
 
 /* svh, not dvh: a phone's toolbar coming and going would resize the screen, and rebuild it. */
 .sticky {
-  /* Set by PixelHero, whole numbers: the tagline's ticks as it lifts away, and the copy's lines up. */
-  --lift: 0;
+  /* Set by PixelHero, a whole number: the copy's lines up. */
   --copy: 0;
   position: sticky;
   top: 0;
@@ -60,7 +46,7 @@
   overflow: hidden;
 }
 
-/* Nothing held under reduced motion: the landed tagline, then the finished globe, a screen each. */
+/* Nothing held under reduced motion: the first screen, then the finished globe, a screen each. */
 .stage[data-still] .track {
   height: auto;
 }
@@ -70,23 +56,8 @@
   height: calc(2 * var(--screen));
 }
 
-.sky {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  display: block;
-  width: 100%;
-  height: 100%;
-  /* If it's ever shown at other than its own size, its squares stay square-edged. */
-  image-rendering: pixelated;
-}
-
-.stage[data-still] .sky {
-  height: var(--screen);
-}
-
 /* The globe's screen: its night, the globe, the route, the traveller and the hand, printed, and the
-   chips beside the pins, all under the tagline. */
+   chips beside the pins, all under the heading. Empty through the morph, which the field prints. */
 .ball {
   position: absolute;
   inset: 0;
@@ -96,6 +67,7 @@
 
 .stage[data-still] .ball {
   top: var(--screen);
+  background: var(--harbor);
 }
 
 .globe {
@@ -117,9 +89,9 @@
 }
 
 /*
- * A place's name beside its pin, and by turns what it is: Boston, home; a trip, its town. A label in
- * the print's own inks: white on the night's ground, in a square edge of the pins' white, the way
- * the pins are cut.
+ * A place's name beside its pin: Boston, and by turns what it is, home; a city, with its country. A
+ * label in the print's own inks: white on the night's ground, in a square edge of the pins' white,
+ * the way the pins are cut.
  */
 .chip {
   position: absolute;
@@ -141,15 +113,7 @@
   will-change: transform, opacity;
 }
 
-/* A made-up trip's sample tag, in the print's gold. */
-.chip > :not(.chipLabel) {
-  margin-left: 0;
-  color: var(--gold);
-  text-decoration-color: currentColor;
-  text-shadow: none;
-}
-
-/* Both names in one cell, so the chip is as wide as the longer and never changes size. */
+/* Home's two names in one cell, so the chip is as wide as the longer and never changes size. */
 .chipLabel {
   display: inline-grid;
   overflow: hidden;
@@ -275,29 +239,10 @@
   image-rendering: pixelated;
 }
 
-/* The seal's box, then the tagline, in the middle of the screen between the top bar and the room under it. */
-.copy {
-  position: absolute;
-  inset: 0 0 var(--under);
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  padding: 72px var(--edge) 0;
-  color: var(--frost);
-  z-index: 2;
-  text-align: center;
-  pointer-events: none;
-}
-
-.stage[data-still] .copy {
-  bottom: auto;
-  height: calc(var(--screen) - var(--under));
-}
-
-/* The print's line along the foot of the first screen, in its headline's face, centred, as far in
-   from the foot as the print's type is from its edges. It types in a letter at a time as the field
-   comes up, and goes a letter at a time from its first as the opening begins: PixelHero sets how
-   many letters are in (--in) and how many gone (--out), whole numbers. */
+/* The page's heading, the print's line along the foot of the first screen, in its headline's face,
+   centred, as far in from the foot as the print's type is from its edges. It types in a letter at a
+   time as the field comes up, and goes a letter at a time from its first as the morph begins:
+   PixelHero sets how many letters are in (--in) and how many gone (--out), whole numbers. */
 .caption {
   position: absolute;
   right: var(--edge);
@@ -319,132 +264,18 @@
   --out: 0;
 }
 
+/* Held still, the first screen and the globe's are a screen each: the line stays at the foot of the first. */
+.stage[data-still] .caption {
+  bottom: calc(var(--screen) + clamp(24px, 4vw, 64px));
+}
+
 .letter {
   opacity: clamp(0, min(var(--in) - var(--k), var(--k) + 1 - var(--out)), 1);
 }
 
-/* Held still, the tagline already stands in the middle: no second copy at the foot. */
-.stage[data-still] .caption {
-  display: none;
-}
-
-/* The seal's box and the tagline in one cell, so the tagline takes its place. */
-.title {
-  display: grid;
-  margin: 0;
-  font-family: var(--font-ui);
-  font-size: var(--title-size);
-  font-weight: 300;
-  letter-spacing: -0.04em;
-  line-height: 1.06;
-  white-space: nowrap;
-}
-
-.before,
-.after {
-  position: relative;
-  grid-area: 1 / 1;
-  align-self: center;
-}
-
-/*
- * The seal's box, where the name stood, fourteen layout cells across: nothing shows in it, but
- * PixelHero centres the tile on it, and the tagline takes its place.
- */
-.seal {
-  display: block;
-  width: calc(var(--cell) * 14px);
-  aspect-ratio: 100 / 65.46;
-  margin: 0 auto;
-}
-
-.line {
-  display: block;
-}
-
-/* Each letter's turn, eased: the first ones apart, the last close together. */
-.word {
-  --at: calc(var(--span) * (1 - (1 - var(--f)) * (1 - var(--f))));
-  position: relative;
-  display: inline-block;
-  transform-origin: left bottom;
-}
-
-.text {
-  display: inline-block;
-}
-
-/*
- * Where a letter's mark stands, beside its foot: a square of the print's cells that steps up from
- * red to white as the letter lands and goes out. PixelHero measures this box and prints the mark
- * round its middle; the box itself shows nothing.
- */
-.mark {
-  position: absolute;
-  bottom: 0.08em;
-  width: 0.16em;
-  height: 0.16em;
-  visibility: hidden;
-}
-
-.word[data-side='left'] {
-  --dir: -1;
-}
-
-.word[data-side='left'] .text {
-  transform-origin: left bottom;
-}
-
-.word[data-side='left'] .mark {
-  right: calc(100% + 0.04em);
-}
-
-.word[data-side='right'] {
-  --dir: 1;
-  transform-origin: right bottom;
-}
-
-.word[data-side='right'] .text {
-  transform-origin: right bottom;
-}
-
-.word[data-side='right'] .mark {
-  left: calc(100% + 0.06em);
-}
-
-/* The tagline waits for the swap, and goes at once if the scroll takes it back. */
-.after .word {
-  opacity: 0;
-}
-
-/*
- * Once the tile has landed and the hold goes on, it lifts away a letter at a time, for the globe:
- * the way it typed in, the other way round. A tick after the letter before, each goes smaller, and
- * smaller again, toward the corner it grew from, and is gone (PixelHero sets --lift, whole ticks).
- */
-.sticky[data-swapped] .after .word {
-  --gone: clamp(0, var(--lift) - var(--k), 3);
-  opacity: clamp(0, 3 - var(--gone), 1);
-  scale: calc(1 - 0.325 * var(--gone));
-}
-
-.stage[data-still] .after .word {
-  opacity: 1;
-  scale: none;
-}
-
-/* Where the tile lands: a cap height square, a little after the tagline. */
-.slot {
-  display: inline-block;
-  width: 1cap;
-  height: 1cap;
-  margin-left: 0.075em;
-}
-
-/* A phone: finer cells, so the tile isn't most of the screen's width. */
+/* A phone: finer pins, and the copy in one column. */
 @media (max-width: 809.98px) {
   .stage {
-    --cell: 16;
     --globe-cell: 10;
   }
 
@@ -457,29 +288,15 @@
   .storyTitle {
     font-size: clamp(28px, 8vw, 40px);
   }
-
-  .copy {
-    padding-top: 64px;
-  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* Each letter ticks in at the swap, once its printed mark has flashed: small, larger, whole,
-     and it settles the last of the way in. */
-  .sticky[data-swapped] .after .text {
-    animation:
-      word-text var(--word) step-end var(--at) both,
-      word-drift calc(var(--word) * 0.5) cubic-bezier(0.22, 1, 0.36, 1) calc(var(--at) + var(--word) * 0.55) both;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  /* A chip's two names take turns, every three seconds, the one swapped for the other whole. */
-  .chipLabel > span {
+  /* Home's two names take turns, every three seconds, the one swapped for the other whole. */
+  .chipLabel > span:not(:only-child) {
     animation: chip-name 6s step-end infinite;
   }
 
-  .chipLabel > span + span {
+  .chipLabel > span:not(:only-child) + span {
     visibility: visible;
     animation-name: chip-alt;
   }
@@ -516,33 +333,5 @@
   100% {
     opacity: 0;
     translate: 0 110%;
-  }
-}
-
-@keyframes word-text {
-  0% {
-    opacity: 0;
-    scale: 0.35;
-  }
-  30% {
-    opacity: 1;
-    scale: 0.35;
-  }
-  45% {
-    scale: 0.65;
-  }
-  55%,
-  100% {
-    opacity: 1;
-    scale: 1;
-  }
-}
-
-@keyframes word-drift {
-  from {
-    translate: calc(var(--dir) * 0.08em) 0;
-  }
-  to {
-    translate: 0 0;
   }
 }

@@ -1,79 +1,86 @@
-// The globe after the opening, as data. Once the tile has landed in the square after the tagline,
-// scrolling on grows the tile into a globe that fills the screen, close in on Boston. The route then
-// runs out to where the next trips go, a leg at a time, while the globe draws back to a small one
-// over the copy, on the night. Under the screen the night thins out into the page's harbor.
+// The globe after the first screen, as data. The first screen's swell is already the poster's
+// planet seen edge on: red air over white over blue. So scrolling doesn't take it away; it turns
+// it into the planet in place (the morph). Its crest arches up into the planet's lit edge, its
+// bands become the planet's air, and the blue under them its face, the cloud coming up out of it,
+// until the screen is the cover: the edge across the top third, home up the face under it. The
+// globe settles on home, Boston, then turns east as it draws back to a small one over the copy, on
+// the night, and arcs run out from Boston one after another to the cities our builders come from,
+// each as the turn brings it round: south to Latin America, across the Atlantic to Europe and
+// Africa, on to Asia. Under the screen the night thins out into the page's harbor.
 //
-// The globe, its route and the night are drawn in the print (lib/globeLight): this file keeps the
-// story's timing, the view and where the marks fall (marksOf). No DOM here: PixelHero measures,
+// The globe, its arcs and the night are drawn in the print (lib/globeLight): this file keeps the
+// story's timing, the view and where the marks fall (marksOf), and the morph's: where the planet's
+// disc is as it settles, and how far the light has passed to it. No DOM here: PixelHero measures,
 // scrolls and prints.
 //
 // The sequence follows andreas.vision's globe, used with its author's permission. Proto's part is
-// the colour, the places and the tile.
+// the colour, the places and the swell.
 
-import { HOME_PLACE, placeOf, type LonLat } from '../content/places.ts'
-import { clamp01, easeInOutCubic, stepped, STEPS, type Box } from './pixelHero.ts'
+import { HOME_PLACE, WORLD_PLACES, type LonLat, type WorldPlace } from '../content/places.ts'
+import { clamp01 } from './pixelHero.ts'
 
 export type { LonLat }
 
 /** CSS px per globe cell. The stylesheet sets it (see .stage's --globe-cell), smaller on a phone. */
 export const GLOBE_CELL = 12
-/** Screens of scroll the story takes, after the opening's own hold. */
-export const STORY_SCREENS = 3.6
-/** At most this many trips on the route after home. */
-export const MAX_STOPS = 3
-/** A trip this close to home is home: Cambridge is across the river. */
-export const NEAR_KM = 40
+/** Screens of scroll the first screen takes to turn into the cover: one gesture. */
+export const MORPH_SCREENS = 1
+/** Screens of scroll the story takes after it, from the cover. */
+export const STORY_SCREENS = 2.8
 
-/** The story's beats, as shares of its scroll. */
+/**
+ * The morph's beats, as shares of its scroll. The caption at the foot goes first, a letter at a
+ * time, as the swell's two lines (its red edge and its white crest) are pulled onto the planet's;
+ * the planet's disc settles from the one the swell's crest already traces to the cover's, eased at
+ * both ends, mostly before many cells have gone over to it, so few go over and then change again
+ * as it moves; and the cells pass from the swell to the planet evenly through the middle, each
+ * once, the last of them onto a planet already still. Nothing travels: the cells stay where they
+ * are on the lattice and change ink.
+ */
+export const MORPH = {
+  caption: [0, 0.14],
+  bend: [0, 0.3],
+  settle: [0, 0.6],
+  mix: [0.15, 0.95],
+} as const satisfies Record<string, readonly [number, number]>
+
+/** The story's beats, as shares of its scroll, from the cover. */
 export const BEATS = {
-  /** The name goes, after a breath on the landed name. */
-  fade: [0.02, 0.09],
-  /** The tile's own cells give way to the globe's, corners first. */
-  turn: [0.02, 0.08],
-  /** The tile grows into a globe covering the screen. */
-  grow: [0.02, 0.22],
-  /**
-   * Home's pin and chip come in, as the spin brings it round, a moment after the globe has grown:
-   * on a phone the face is so much wider than the screen that home is off its side until then.
-   */
-  home: [0.195, 0.23],
+  /** Home's pin and chip come in, after a breath on the cover. */
+  home: [0.02, 0.07],
   /** The route, a leg at a time: the first close in, the rest as the globe draws back. */
-  legs: [0.21, 0.88],
+  legs: [0.03, 0.85],
   /** The globe draws back to rest over the copy. */
-  zoom: [0.3, 0.6],
-  copy: [0.66, 0.8],
+  zoom: [0.1, 0.49],
+  copy: [0.57, 0.75],
 } as const satisfies Record<string, readonly [number, number]>
 
 export type Vec = [number, number, number]
 export type Disc = { cx: number; cy: number; r: number }
-/** A place on the route, with what its chip says, by turns. */
-export type Stop = { at: LonLat; name: string; alt: string; sample: boolean }
-/** What the globe needs of a hackathon. */
-export type Trip = { name: string; starts: string; location: string; mode?: string; placeholder?: boolean }
+/** A place on the globe, and what its chip says: home's name and, by turns, what it is; a city's name and country. */
+export type Stop = { at: LonLat; name: string; alt?: string }
 
-/** The screen and where the globe starts and ends, in CSS px from the top left of the held screen. */
+/** The screen and where the globe comes to rest, in CSS px from the top left of the held screen. */
 export type GlobeLayout = {
   width: number
   height: number
   /** CSS px per cell. */
   cell: number
-  /** The tile's square where it landed, after "Proto". */
-  slot: Box
   /** Where the globe comes to rest, over the copy. */
   rest: Disc
 }
 
+/** Where the traveller is: on flight `on` (-1 waiting at home), `t` of the way along it, and how much of it shows, 0 to 1. */
+export type TravellerPose = { on: number; t: number; shown: number }
+
 export type GlobePose = {
   disc: Disc
-  /** The tile's cells giving way to the globe's, 0 to 1 in steps. */
-  turn: number
-  /** The name's way out, 0 to 1. */
-  fade: number
-  /** Distance along the route, in legs: 0 at home. */
-  route: number
+  /** How far each flight has gone, 0 to 1: one an arc, home to each city in turn. */
+  flights: number[]
   copy: number
   /** How far each stop's pin and chip have come in, home first. */
   shown: number[]
+  traveller: TravellerPose
 }
 
 export type Point = { x: number; y: number; seen: boolean }
@@ -82,11 +89,13 @@ export type Point = { x: number; y: number; seen: boolean }
 export type GlobeMarksFrame = {
   /** Each stop's pin, home first. */
   pins: Point[]
-  /** The route flown so far, a little above the ground: the rest isn't drawn until it's flown. */
+  /**
+   * The arcs flown so far, each lifted off the ground in the middle, one after another with a point
+   * out of sight between them, so the line breaks there. The rest isn't drawn until it's flown.
+   */
   flown: Point[]
-  /** The traveller in the air, and its shadow on the ground under it. */
+  /** The traveller in the air. */
   traveller: Point
-  shadow: Point
 }
 
 // Spheres.
@@ -137,59 +146,59 @@ export function project(v: Vec, view: View) {
 /** Whether a projected point is in sight: on the near side, or high enough to clear the rim. */
 export const inSight = (p: { x: number; y: number; depth: number }) => p.depth > 0 || p.x * p.x + p.y * p.y > 1
 
-// The route.
+/** b less a in longitude, the short way round: -180 to 180. */
+const lonFrom = (a: number, b: number) => ((((b - a + 180) % 360) + 360) % 360) - 180
+const wrapLon = (lon: number) => lonFrom(0, lon)
 
-/** How high the route flies over the ground, in radii, at the ends of a leg. */
-const LIFT = 0.03
-/** The least a leg's arc rises at its middle, in radii. */
-const HOP = 0.04
+/** The angle between two places, in radians. */
+export const angleBetween = (a: LonLat, b: LonLat) => Math.acos(Math.min(1, Math.max(-1, dot(toVec(a), toVec(b)))))
 
-/** Where the traveller is `s` legs along the route: on the ground, and in the air over it. */
-export function along(stops: readonly Stop[], s: number): { ground: LonLat; air: Vec } {
-  if (stops.length < 2) {
-    const v = toVec(stops[0]?.at ?? HOME_PLACE.at)
-    return { ground: toLonLat(v), air: [v[0] * (1 + LIFT), v[1] * (1 + LIFT), v[2] * (1 + LIFT)] }
-  }
-  const leg = Math.min(Math.max(0, Math.floor(s)), stops.length - 2)
-  const t = clamp01(s - leg)
-  const a = toVec(stops[leg]!.at)
-  const b = toVec(stops[leg + 1]!.at)
+// The arcs: home to each city.
+
+/**
+ * An arc's shape. It follows the great circle from home to its city, its ends on the ground at the
+ * pins, and rises in the middle by `rise` radii for each radian it spans, at least `least` and at
+ * most `most`: a hop next door clears the ground, and a flight across an ocean reads as one
+ * without towering over the globe. It is drawn in a straight line every `step` degrees, at least
+ * `fewest` lines.
+ */
+export const ARC = { rise: 0.12, least: 0.03, most: 0.17, step: 1.5, fewest: 12 } as const
+
+/** How high an arc spanning `angle` radians rises at its middle, in radii. */
+export const riseOf = (angle: number) => Math.min(ARC.most, Math.max(ARC.least, angle * ARC.rise))
+
+/** The point `t` of the way along the arc from `from` to `to`, in the air over the great circle between them. */
+export function arcAt(from: LonLat, to: LonLat, t: number): Vec {
+  const a = toVec(from)
+  const b = toVec(to)
   const on = slerp(a, b, t)
-  const angle = Math.acos(Math.min(1, dot(a, b)))
-  // A leg's arc rises with its length, and even a short hop next door clears the ground.
-  const up = 1 + LIFT + Math.sin(Math.PI * t) * Math.min(0.25, Math.max(HOP, angle * 0.35))
-  return { ground: toLonLat(on), air: [on[0] * up, on[1] * up, on[2] * up] }
+  const up = 1 + Math.sin(Math.PI * clamp01(t)) * riseOf(Math.acos(Math.min(1, Math.max(-1, dot(a, b)))))
+  return [on[0] * up, on[1] * up, on[2] * up]
 }
 
-/** The route's points in the air from `from` legs to `to`, every `step` of a leg. */
-export function arc(stops: readonly Stop[], from: number, to: number, step = 0.02): Vec[] {
+/** The arc from `from` to `to` as far as `upTo` of the way along, 0 to 1, as points to join with straight lines. */
+export function arcPoints(from: LonLat, to: LonLat, upTo: number): Vec[] {
+  const end = clamp01(upTo)
+  if (!(end > 0)) return []
+  const lines = Math.max(ARC.fewest, Math.ceil((angleBetween(from, to) * 180) / Math.PI / ARC.step))
   const points: Vec[] = []
-  for (let s = from; s < to; s += step) points.push(along(stops, s).air)
-  if (to > from) points.push(along(stops, to).air)
+  for (let k = 0; k < lines * end; k++) points.push(arcAt(from, to, k / lines))
+  points.push(arcAt(from, to, end))
   return points
 }
 
 /**
- * The route: home, then the next trips we can place, one stop a city (its soonest trip). Trips
- * already started, online or close enough to be home are left off. Nearest first, so the first leg
- * plays close in and the far ones once the globe has drawn back; past MAX_STOPS, the nearest, the
- * middle and the farthest.
+ * Home, then a stop for each city (content/places' WORLD_PLACES), its chip "City, Country", in the
+ * order the globe brings them into view as it draws back and turns east (inViewFrom), the nearest
+ * first of those that come into view together. So the first arcs run south and over the Atlantic
+ * while the globe still fills much of the screen, and the last over the top of the world to Asia
+ * once it has drawn back and turned.
  */
-export function planStops(trips: readonly Trip[], today: string): Stop[] {
-  const home: Stop = { at: HOME_PLACE.at, name: HOME_PLACE.name, alt: HOME_PLACE.alt, sample: false }
-  const byPlace = new Map<string, { trip: Trip; at: LonLat; km: number }>()
-  for (const trip of [...trips].sort((a, b) => a.starts.localeCompare(b.starts))) {
-    if (trip.starts < today || trip.mode === 'online') continue
-    const at = placeOf(trip.location)
-    if (!at) continue
-    const km = kmBetween(at, home.at)
-    const key = at.join()
-    if (km < NEAR_KM || byPlace.has(key)) continue
-    byPlace.set(key, { trip, at, km })
-  }
-  let picks = [...byPlace.values()].sort((a, b) => a.km - b.km)
-  if (picks.length > MAX_STOPS) picks = [picks[0]!, picks[Math.floor((picks.length - 1) / 2)]!, picks.at(-1)!]
-  return [home, ...picks.map(({ trip, at }) => ({ at, name: trip.name, alt: trip.location, sample: Boolean(trip.placeholder) }))]
+export function worldStops(places: readonly WorldPlace[] = WORLD_PLACES): Stop[] {
+  const home: Stop = { at: HOME_PLACE.at, name: HOME_PLACE.name, alt: HOME_PLACE.alt }
+  const cities = places.map((place) => ({ place, from: inViewFrom(place.at), far: angleBetween(home.at, place.at) }))
+  cities.sort((a, b) => a.from - b.from || a.far - b.far)
+  return [home, ...cities.map(({ place }): Stop => ({ at: place.at, name: `${place.name}, ${place.country}` }))]
 }
 
 // The story.
@@ -197,11 +206,87 @@ export function planStops(trips: readonly Trip[], today: string): Stop[] {
 const span = (v: number, [a, b]: readonly [number, number]) => clamp01((v - a) / (b - a))
 const smooth01 = (t: number) => t * t * (3 - 2 * t)
 
-/** Where leg `i` of `legs` plays, as shares of the story. */
-export function legWindow(i: number, legs: number): [number, number] {
-  const [a, b] = BEATS.legs
-  const each = (b - a) / legs
-  return [a + i * each, a + (i + 1) * each - Math.min(0.04, each * 0.2)]
+/**
+ * The flights through the legs beat, one an arc: they start as the globe starts to draw back and
+ * follow one after another to the beat's end, each given scroll as its arc is long (`least` plus
+ * its length in half turns: a flight across the world takes longer than a hop south), with a
+ * `breath` between them while the traveller comes together at home again. One that would land
+ * before its city is in view is flown slower, up to `stretch` times as long. The last `land` of a
+ * flight is its landing: the city's pin and chip come in as the traveller goes.
+ */
+export const FLIGHTS = { from: BEATS.zoom[0], breath: 0.012, least: 0.55, land: 0.12, stretch: 3 } as const
+
+/**
+ * The two screens the flights are timed on, a laptop's and a phone's: each one's size, and how far
+ * down it a pin may be and still be clear of the copy, a share of its height.
+ */
+const TIMED_ON = [
+  { width: 1440, height: 900, clear: 0.8 },
+  { width: 390, height: 844, clear: 0.62 },
+] as const
+
+/** How far a place must face the viewer to be well in view: the cosine of its angle from the view's middle. */
+const FACING = 0.3
+
+/** Home alone, for the view: storyLook needs nothing else. */
+const HOME_ONLY: readonly Stop[] = [{ at: HOME_PLACE.at, name: HOME_PLACE.name }]
+
+/**
+ * The share of the story from which a place is well in view on both screens the flights are timed
+ * on (TIMED_ON): facing the viewer (FACING), and on the screen clear of its edges and of the copy.
+ * Past the story's end (2) if it never is: it lies round the far side.
+ */
+export function inViewFrom(at: LonLat): number {
+  const v = toVec(at)
+  for (let p = FLIGHTS.from; p <= 1 + 1e-9; p += 0.01) {
+    let seen = true
+    for (const { width, height, clear } of TIMED_ON) {
+      const r = Math.min(height * 0.27, width * 0.34)
+      const { disc, lean } = drawnBackAt({ width, height, cell: GLOBE_CELL, rest: { cx: width / 2, cy: height * 0.12 + r, r } }, p)
+      const q = project(v, viewOf(storyLook(HOME_ONLY, p, 0, lean)))
+      const x = disc.cx + q.x * disc.r
+      const y = disc.cy - q.y * disc.r
+      if (!(q.depth > FACING && x > width * 0.08 && x < width * 0.92 && y > height * 0.1 && y < height * clear)) seen = false
+    }
+    if (seen) return p
+  }
+  return 2
+}
+
+const windowsKept = new WeakMap<readonly Stop[], [number, number][]>()
+
+/**
+ * Where each flight plays, as shares of the story, in the order they fly (FLIGHTS). A flight never
+ * lands before its city is well in view (inViewFrom): if it would, the traveller waits at home
+ * until the turn brings the city round, and the flights after it share what's left of the beat.
+ */
+export function flightWindows(stops: readonly Stop[]): [number, number][] {
+  const kept = windowsKept.get(stops)
+  if (kept) return kept
+  const home = stops[0]?.at ?? HOME_PLACE.at
+  const cities = stops.slice(1)
+  const weights = cities.map((stop) => FLIGHTS.least + angleBetween(home, stop.at) / Math.PI)
+  const end = BEATS.legs[1]
+  let left = weights.reduce((sum, w) => sum + w, 0)
+  let start = FLIGHTS.from
+  const windows = cities.map((stop, i): [number, number] => {
+    const w = weights[i]!
+    const breaths = FLIGHTS.breath * (cities.length - 1 - i)
+    let length = ((end - start - breaths) * w) / left
+    const seen = Math.min(inViewFrom(stop.at), end - breaths - 0.02)
+    if (start + length < seen) {
+      // It lands as its city comes into view: flown slower, up to `stretch` times as long, and if
+      // that isn't enough, after a wait at home. Those after it share the rest of the beat.
+      length = Math.min(seen - start, length * FLIGHTS.stretch)
+      start = seen - length
+    }
+    const window: [number, number] = [start, start + length]
+    start += length + FLIGHTS.breath
+    left -= w
+    return window
+  })
+  windowsKept.set(stops, windows)
+  return windows
 }
 
 /**
@@ -234,7 +319,7 @@ export function limbOf(width: number, height: number): Disc {
 
 /**
  * Partway from one disc to another, hung from its top: the top point moves in a straight line and
- * the size changes by equal ratios, so the edge the eye follows never dips while the disc swells
+ * the size changes by equal ratios, so the edge the eye follows never dips while the disc settles
  * or draws back.
  */
 export function hang(a: Disc, b: Disc, t: number): Disc {
@@ -247,45 +332,145 @@ export function hang(a: Disc, b: Disc, t: number): Disc {
 export type StoryPose = GlobePose & { lean: number }
 
 /**
- * Everything about the story at `progress` through its scroll, 0 to 1, over a route of `legs` legs,
- * the cover seen as the poster sees its planet (LIMB): the tile swells, hung from its top, until its
- * edge lies across the top third of the screen, home under it; then it draws back, still hung from
- * its top, to rest over the copy. Pass `lean` on to storyLook.
+ * Everything about the story at `progress` through its scroll, 0 to 1, with an arc to each of
+ * `stops` after home, from the cover as the poster sees its planet (LIMB), its edge across the top
+ * third of the screen and home under it: the globe draws back, hung from its top, to rest over the
+ * copy, while the flights go out (flightWindows). The traveller waits at home until the first,
+ * flies each in turn and goes as the city's pin comes in, then comes together at home again for
+ * the next; after the last it is gone, and the arcs stand. Pass `lean` on to storyLook.
  */
-export function storyPose(layout: GlobeLayout, progress: number, legs: number): StoryPose {
-  const { width, height, slot, rest } = layout
-  const tile: Disc = { cx: slot.x + slot.size / 2, cy: slot.y + slot.size / 2, r: slot.size / 2 }
-  const cover = limbOf(width, height)
-  const grow = easeInOutCubic(span(progress, BEATS.grow))
-  const zoom = smooth01(span(progress, BEATS.zoom))
-  let route = 0
-  for (let i = 0; i < legs; i++) route += smooth01(span(progress, legWindow(i, legs)))
+export function storyPose(layout: GlobeLayout, progress: number, stops: readonly Stop[]): StoryPose {
+  const { disc, lean } = drawnBackAt(layout, progress)
+  const windows = flightWindows(stops)
+  const flights = windows.map((window) => smooth01(span(progress, window)))
+  const landed = (t: number) => clamp01((t - (1 - FLIGHTS.land)) / FLIGHTS.land)
+  const home = smooth01(span(progress, BEATS.home))
+  let on = -1
+  for (let i = 0; i < windows.length; i++) if (progress >= windows[i]![0]) on = i
+  const traveller: TravellerPose =
+    on < 0
+      ? { on: -1, t: 0, shown: home }
+      : flights[on]! < 1
+        ? { on, t: flights[on]!, shown: 1 - landed(flights[on]!) }
+        : on + 1 < windows.length
+          ? { on: -1, t: 0, shown: span(progress, [windows[on]![1], windows[on + 1]![0]]) }
+          : { on: -1, t: 0, shown: 0 }
   return {
-    disc: zoom > 0 ? hang(cover, rest, zoom) : hang(tile, cover, grow),
-    turn: stepped(span(progress, BEATS.turn), STEPS),
-    fade: span(progress, BEATS.fade),
-    route,
+    disc,
+    flights,
     copy: smooth01(span(progress, BEATS.copy)),
-    shown: Array.from({ length: legs + 1 }, (_, i) => (i === 0 ? smooth01(span(progress, BEATS.home)) : clamp01((route - (i - 0.12)) / 0.12))),
-    lean: LIMB.lean * grow * (1 - zoom),
+    shown: [home, ...flights.map(landed)],
+    traveller,
+    lean,
   }
+}
+
+/** The globe at `progress` through the story: drawn back, hung from its top, from the cover toward its rest, and how far the view still leans south. */
+function drawnBackAt(layout: GlobeLayout, progress: number): { disc: Disc; lean: number } {
+  const zoom = smooth01(span(progress, BEATS.zoom))
+  return { disc: hang(limbOf(layout.width, layout.height), layout.rest, zoom), lean: LIMB.lean * (1 - zoom) }
+}
+
+// The morph: the first screen into the cover.
+
+/** Two lines across the screen, CSS px down: an edge of red air and the white crest under it. */
+export type Lines = { red: number; crest: number }
+
+/**
+ * The disc whose edge runs along a line across the screen, given at three columns, a tenth in from
+ * either side and the middle: the circle through the three. The swell's red edge already rises to
+ * a crest and falls away, so this is the planet it is the edge of, far bigger than the cover's.
+ * Where the line doesn't rise to a crest (straight, or sagging) the disc is a flat one, its top at
+ * the middle column: `most` screens across at the most.
+ */
+export function discThrough(width: number, height: number, line: (x: number) => number, most = 12): Disc {
+  const x1 = width * 0.1
+  const x2 = width * 0.5
+  const x3 = width * 0.9
+  const y1 = line(x1)
+  const y2 = line(x2)
+  const y3 = line(x3)
+  const flat = { cx: x2, cy: y2 + most * Math.max(width, height), r: most * Math.max(width, height) }
+  // The circle through three points: where the perpendicular bisectors of two chords meet.
+  const ax = x2 - x1
+  const ay = y2 - y1
+  const bx = x3 - x2
+  const by = y3 - y2
+  const det = 2 * (ax * by - ay * bx)
+  if (!(Math.abs(det) > 1e-9)) return flat
+  const a = ax * (x1 + x2) + ay * (y1 + y2)
+  const b = bx * (x2 + x3) + by * (y2 + y3)
+  const cx = (a * by - b * ay) / det
+  const cy = (ax * b - bx * a) / det
+  const r = Math.hypot(x2 - cx, y2 - cy)
+  // Its middle must be under the line, and the disc no bigger than a flat one.
+  if (!(cy > Math.max(y1, y2, y3)) || !(r < flat.r)) return flat
+  return { cx, cy, r }
+}
+
+/** The morph at a point of its scroll: where the planet's disc is, and how far each part has gone, 0 to 1. */
+export type MorphPose = {
+  disc: Disc
+  /** How far the swell's lines are pulled onto the planet's. */
+  bend: number
+  /** How many of the cells the planet has taken. */
+  mix: number
+  /** How much of the caption has gone. */
+  caption: number
+}
+
+/**
+ * The morph `t` of the way through its scroll (0 the first screen, 1 the cover), from `start`, the
+ * disc the swell's red edge traces (discThrough): the disc settles, hung from its top, to the
+ * cover's (limbOf), eased at both ends; the lines are pulled onto it and the cells pass to it, each
+ * in its beat (MORPH). Written into `into` if given.
+ */
+export function morphPose(layout: GlobeLayout, t: number, start: Disc, into?: MorphPose): MorphPose {
+  const settle = smooth01(span(t, MORPH.settle))
+  const disc = hang(start, limbOf(layout.width, layout.height), settle)
+  const out = into ?? { disc, bend: 0, mix: 0, caption: 0 }
+  out.disc = disc
+  out.bend = smooth01(span(t, MORPH.bend))
+  out.mix = smooth01(span(t, MORPH.mix))
+  out.caption = span(t, MORPH.caption)
+  return out
+}
+
+/**
+ * The bend the field draws its swell with (dither-field's FieldPicture.bend), into `out`: at each
+ * column, the swell's two lines at rest, then each pulled `bend` of the way onto the planet's, in
+ * the order the field reads them (upper at rest, upper drawn, lower at rest, lower drawn). Each is
+ * kept on the screen, `height` CSS px tall, and the crest a cell or two under the red.
+ */
+export function bendInto(out: Float32Array, swell: readonly Lines[], planet: readonly Lines[], bend: number, height: number) {
+  const keep = (y: number) => Math.min(height - 2, Math.max(2, y))
+  for (let k = 0; k < swell.length; k++) {
+    const s = swell[k]!
+    const p = planet[k]!
+    const red = keep(s.red + (p.red - s.red) * bend)
+    const crest = Math.max(red + 2, keep(s.crest + (p.crest - s.crest) * bend))
+    out[k * 4] = keep(s.red)
+    out[k * 4 + 1] = red
+    out[k * 4 + 2] = Math.max(keep(s.red) + 2, keep(s.crest))
+    out[k * 4 + 3] = crest
+  }
+  return out
 }
 
 /** The idle sway of the view, in degrees, `seconds` after the page opened. */
 export const sway = (seconds: number): LonLat => [6 * Math.sin(seconds * 0.23), 3 * Math.sin(seconds * 0.17 + 1)]
 
 /**
- * How the globe turns with the scroll, in degrees. As it grows it spins in `into` and tilts in
- * `tilt` from the south, to come to rest over home as home's pin comes in. Then it goes on turning
- * the same way to the end: `on` evenly, and `back` more as it draws back, since a turn shows less
- * on a small globe than on one filling the screen. Past the route's middle it turns only as far as
- * keeps every stop within `face` of the view, well on the globe's face.
+ * How the globe turns with the scroll, in degrees. Through the morph it holds still, `into` east
+ * of home and `tilt` south of it, the poster's composition, its cloud across the middle of the
+ * face; from the cover it turns the rest of the way and comes to rest over home as home's pin comes
+ * in. As the globe starts to draw back it sets off east, carrying the eye from home across the
+ * Atlantic to Europe and Africa and on toward Asia, the way the flights go: `on` evenly, and `back`
+ * more as it draws back, since a turn shows less on a small globe than on one filling the screen.
+ * As it draws back the view also rises or sinks to `lat`, the middle of the cities' latitudes, so
+ * those south of the equator come up the face.
  */
-export const SPIN = { into: 130, tilt: 25, on: 15, back: 31, face: 70 } as const
-
-/** b less a in longitude, the short way round: -180 to 180. */
-const lonFrom = (a: number, b: number) => ((((b - a + 180) % 360) + 360) % 360) - 180
-const wrapLon = (lon: number) => lonFrom(0, lon)
+export const SPIN = { into: 18, tilt: 3.5, on: 20, back: 90, lat: 28, north: 58 } as const
 
 /** How far the globe has drawn back, summed over the story to `progress`: 0 before, 1 at the end. */
 function drawnBack(progress: number) {
@@ -295,58 +480,30 @@ function drawnBack(progress: number) {
   return ((b - a) * (t ** 3 - t ** 4 / 2) + Math.max(0, progress - b)) / ((b - a) / 2 + 1 - b)
 }
 
-/** How far the route reaches east of home at its ends, and how far its latitudes run. */
-function spreadOf(stops: readonly Stop[]) {
-  const home = stops[0]?.at ?? HOME_PLACE.at
-  const east = stops.map((s) => lonFrom(home[0], s.at[0]))
-  const lats = stops.map((s) => s.at[1])
-  return {
-    home,
-    west: Math.min(0, ...east),
-    east: Math.max(0, ...east),
-    south: Math.min(home[1], ...lats),
-    north: Math.max(home[1], ...lats),
-  }
-}
-
-/** The middle of the route: halfway across its spread of longitudes and of latitudes. */
-export function middleOf(stops: readonly Stop[]): LonLat {
-  const { home, west, east, south, north } = spreadOf(stops)
-  return [wrapLon(home[0] + (west + east) / 2), (south + north) / 2]
-}
-
 /**
- * Where the view looks `progress` through the story, the traveller `route` legs along. Close in, it
- * follows the traveller; as the globe draws back it moves to the middle of the route, so all of it
- * shows. On top of that the globe turns with the scroll: it spins in as it grows and keeps turning
- * to the end, so scrolling on turns it on and scrolling back turns it back. It turns the way the
- * route goes, so the two read as one motion: west to east, as the Earth does, unless the route
- * heads east. `beyond` turns it that many degrees more, the same way, past the story's end. And it
- * leans `lean` degrees south (storyPose's lean): at the cover the traveller sits up the globe's
- * face, under its lit edge, rather than under the middle of the disc.
+ * Where the view looks `progress` through the story: settled on home by the end of the home beat,
+ * then turning east with the scroll (SPIN), so scrolling on turns it on and scrolling back turns it
+ * back. `beyond` turns it that many degrees more, the same way, past the story's end. And it leans
+ * `lean` degrees south (storyPose's lean): at the cover home sits up the globe's face, under its
+ * lit edge, rather than under the middle of the disc.
  */
-export function storyLook(stops: readonly Stop[], progress: number, route: number, beyond = 0, lean = 0): LonLat {
-  const { ground } = along(stops, route)
-  const { west, east } = spreadOf(stops)
-  const mid = middleOf(stops)
-  // 1: the view goes west, so the globe turns west to east. -1: the other way.
-  const way = west + east > 0 ? -1 : 1
-  const settled = BEATS.home[1]
-  const even = (v: number) => span(v, [BEATS.grow[0], 1])
-  const whole = SPIN.on * (1 - even(settled)) + SPIN.back
-  const reach = clamp01((SPIN.face - (east - west) / 2) / whole)
-  const turn = reach * (SPIN.on * (even(progress) - even(settled)) + SPIN.back * drawnBack(progress))
-  const into = 1 - smooth01(span(progress, [BEATS.grow[0], settled]))
+export function storyLook(stops: readonly Stop[], progress: number, beyond = 0, lean = 0): LonLat {
+  const home = stops[0]?.at ?? HOME_PLACE.at
+  const into = 1 - smooth01(span(progress, [0, BEATS.home[1]]))
+  const turn = SPIN.on * span(progress, [BEATS.zoom[0], 1]) + SPIN.back * drawnBack(progress)
   const back = smooth01(span(progress, BEATS.zoom))
-  const lon = ground[0] + lonFrom(ground[0], mid[0]) * back + way * (SPIN.into * into - turn - beyond)
-  const lat = ground[1] + (mid[1] - ground[1]) * back - SPIN.tilt * into - lean
+  const lon = home[0] + SPIN.into * into + turn + beyond
+  const lat = home[1] + (SPIN.lat - home[1]) * back + (SPIN.north - SPIN.lat) * smooth01(span(progress, [BEATS.zoom[1], 1])) - SPIN.tilt * into - lean
   return [wrapLon(lon), lat]
 }
 
+/** A point out of sight, put between one arc's points and the next's so the line breaks there. */
+const BREAK: Point = { x: 0, y: 0, seen: false }
+
 /**
- * Where the marks fall on the screen for a pose and a view: each stop's pin, the route flown so
- * far, the traveller and its shadow. What the print's marks (globeLight's paintMarks) and the chips
- * are placed by; it draws nothing.
+ * Where the marks fall on the screen for a pose and a view: each stop's pin, the arcs flown so far
+ * and the traveller. What the print's marks (globeLight's paintMarks) and the chips are placed by;
+ * it draws nothing.
  */
 export function marksOf(pose: GlobePose, stops: readonly Stop[], view: View): GlobeMarksFrame {
   const { cx, cy, r } = pose.disc
@@ -354,14 +511,20 @@ export function marksOf(pose: GlobePose, stops: readonly Stop[], view: View): Gl
     const p = project(v, view)
     return { x: cx + p.x * r, y: cy - p.y * r, seen: inSight(p) }
   }
-  const legs = stops.length - 1
-  const flownTo = Math.min(pose.route, Math.max(0, legs))
-  const { ground, air } = along(stops, pose.route)
+  const home = stops[0]?.at ?? HOME_PLACE.at
+  const flown: Point[] = []
+  for (let i = 1; i < stops.length; i++) {
+    const points = arcPoints(home, stops[i]!.at, pose.flights[i - 1] ?? 0)
+    if (points.length === 0) continue
+    if (flown.length > 0) flown.push(BREAK)
+    for (const point of points) flown.push(seen(point))
+  }
+  const { on, t } = pose.traveller
+  const to = stops[on + 1]
   return {
     pins: stops.map((stop) => seen(toVec(stop.at))),
-    flown: arc(stops, 0, flownTo).map(seen),
-    traveller: seen(air),
-    shadow: seen(toVec(ground)),
+    flown,
+    traveller: seen(on >= 0 && to ? arcAt(home, to.at, t) : toVec(home)),
   }
 }
 
@@ -399,25 +562,39 @@ export type ChipsAt = {
   sizes: readonly { w: number; h: number }[]
   /** The traveller's square, CSS px, if it is in sight: no chip comes within CHIPS.ring of it. */
   traveller?: { x: number; y: number; size: number } | null
-  /** Which chips may show, by stop: chipsFor's choice on a narrow screen. All of them if left out. */
+  /** Which chips may show, by stop: chipsFor's choice. All of them if left out. */
   only?: readonly boolean[] | null
+  /**
+   * The band of the screen chips keep to, CSS px down: under the top bar and over the copy. A pin
+   * outside it has no chip. The whole screen if left out.
+   */
+  top?: number
+  bottom?: number
 }
 
 /**
- * How chips keep apart, CSS px: from each other, from the screen's edges, from any pin, in cells
- * from the traveller's ring, and how far a chip may be pushed out along its leader before it gives up.
+ * How chips keep apart, CSS px: from each other, from the edges of their band, from any pin, in
+ * cells from the traveller's ring, and how far a chip may be pushed out along its leader before it
+ * gives up. Under `narrow` px across a screen is a phone's; `recent` is how many cities' chips a
+ * wider one shows at once.
  */
-export const CHIPS = { apart: 8, margin: 12, pin: 6, ring: 4, reach: 220, narrow: 600 } as const
+export const CHIPS = { apart: 8, margin: 12, pin: 6, ring: 4, reach: 220, narrow: 600, recent: 3 } as const
 
 /**
- * The chips a screen has room for. On a narrow one only home's and the leg the traveller is on (or
- * last came to) show, so the names don't hide the route; on a wide one every chip does. `out` is
- * filled and returned, so nothing is made per frame.
+ * The chips a screen has room for, from how far each stop's pin is in (storyPose's shown): home's,
+ * and the cities' last landed, CHIPS.recent of them on a wide screen and one on a phone. So the
+ * names follow the turn east, each going whole as a newer one lands, and never pile up over the
+ * arcs. `out` is filled and returned, so nothing is made per frame.
  */
-export function chipsFor(width: number, route: number, count: number, out: boolean[] = []): boolean[] {
-  out.length = count
-  const current = Math.min(count - 1, Math.max(1, Math.ceil(route - 1e-6)))
-  for (let i = 0; i < count; i++) out[i] = width >= CHIPS.narrow || i === 0 || i === current
+export function chipsFor(width: number, shown: readonly number[], out: boolean[] = []): boolean[] {
+  out.length = shown.length
+  let left = width >= CHIPS.narrow ? CHIPS.recent : 1
+  for (let i = shown.length - 1; i >= 1; i--) {
+    const landed = (shown[i] ?? 0) >= 0.5
+    out[i] = landed && left > 0
+    if (landed) left--
+  }
+  if (shown.length > 0) out[0] = true
   return out
 }
 
@@ -426,9 +603,10 @@ let blocked = new Float64Array(64)
 let blockedCount = 0
 /** The first box that is a chip's: those before it are pins and the traveller's ring. */
 let firstChip = 0
-/** The screen the chips are placed on. */
+/** The screen the chips are placed on, and the band of it they keep to. */
 let screenW = 0
-let screenH = 0
+let screenTop = 0
+let screenBottom = 0
 /** Where a chip may go beside its pin, tried in turn: right, left, above and below. */
 const TRIES = new Float64Array(8)
 
@@ -440,9 +618,9 @@ function block(left: number, top: number, right: number, bottom: number) {
   blocked[k + 3] = bottom
 }
 
-/** Whether a chip at (x, y), w × h, is on the screen and covers nothing it mustn't. */
+/** Whether a chip at (x, y), w × h, is in its band of the screen and covers nothing it mustn't. */
 function free(x: number, y: number, w: number, h: number) {
-  if (x < CHIPS.margin || y < CHIPS.margin || x + w > screenW - CHIPS.margin || y + h > screenH - CHIPS.margin) return false
+  if (x < CHIPS.margin || y < screenTop + CHIPS.margin || x + w > screenW - CHIPS.margin || y + h > screenBottom - CHIPS.margin) return false
   for (let k = 0; k < blockedCount; k++) {
     const pad = k >= firstChip ? CHIPS.apart : 0
     const o = k * 4
@@ -453,9 +631,10 @@ function free(x: number, y: number, w: number, h: number) {
 
 /**
  * Where each chip goes, home first. A chip sits beside its pin, to the right if it fits, else the
- * left, else above or below; never over a pin, the traveller's ring or another chip, and always on
- * the screen. With no room beside its pin it is pushed straight out from the globe's middle, past
- * the pin, as far as it must, and a leader joins it back to the pin. `out` is filled and returned.
+ * left, else above or below; never over a pin, the traveller's ring or another chip, and always in
+ * its band of the screen, as its pin must be. With no room beside its pin it is pushed straight out
+ * from the globe's middle, past the pin, as far as it must, and a leader joins it back to the pin.
+ * `out` is filled and returned.
  */
 export function chipPlaces(at: ChipsAt, out: ChipPlace[] = []): ChipPlace[] {
   const { disc, cell, grain, pins, shown, sizes, traveller, only } = at
@@ -464,7 +643,8 @@ export function chipPlaces(at: ChipsAt, out: ChipPlace[] = []): ChipPlace[] {
   out.length = count
   if (blocked.length < (count * 2 + 2) * 4) blocked = new Float64Array((count * 2 + 2) * 4)
   screenW = at.width
-  screenH = at.height
+  screenTop = Math.max(0, at.top ?? 0)
+  screenBottom = Math.min(at.height, at.bottom ?? at.height)
   blockedCount = 0
   // What no chip may cover: every pin in sight, and the traveller's ring with room round it.
   const pinReach = cell / 2 + grain * 2 + CHIPS.pin
@@ -487,6 +667,7 @@ export function chipPlaces(at: ChipsAt, out: ChipPlace[] = []): ChipPlace[] {
     chip.leader = false
     chip.on = false
     if (!pin.seen || (shown[i] ?? 0) <= 0 || (only && !only[i]) || !(w > 0)) continue
+    if (pin.x < 0 || pin.x > screenW || pin.y < screenTop || pin.y > screenBottom) continue
     const gap = pinReach + 2
     TRIES[0] = pin.x + gap
     TRIES[1] = pin.y - h / 2
@@ -499,8 +680,8 @@ export function chipPlaces(at: ChipsAt, out: ChipPlace[] = []): ChipPlace[] {
     // Each slid along its side of the pin as far as it must to keep on the screen.
     const lowX = CHIPS.margin
     const highX = screenW - CHIPS.margin - w
-    const lowY = CHIPS.margin
-    const highY = screenH - CHIPS.margin - h
+    const lowY = screenTop + CHIPS.margin
+    const highY = screenBottom - CHIPS.margin - h
     for (let k = 0; k < 8 && !chip.on; k += 2) {
       let x = TRIES[k]!
       let y = TRIES[k + 1]!

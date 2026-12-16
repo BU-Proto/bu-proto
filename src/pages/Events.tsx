@@ -1,15 +1,16 @@
 import { Link, useLoaderData } from 'react-router'
 import type { ProtoEvent } from '../../shared/api'
+import { EventCalendar } from '../components/EventCalendar'
 import { Firesides } from '../components/Firesides'
 import { GroupLine } from '../components/GroupLine'
 import { PageIntro } from '../components/PageIntro'
 import { RsvpButton, RsvpForm } from '../components/Rsvp'
 import { SampleTag } from '../components/SampleTag'
 import ui from '../components/ui.module.css'
-import { coverThumb, EVENT_COVERS, type CoverPhoto } from '../content/covers'
-import { BUILD_NIGHT, EVENTS_EMPTY, EVENTS_INTRO, EVENTS_LATER, KIND_HUE, NEXT_EVENT } from '../content/events'
+import { EVENT_COVERS, type CoverPhoto } from '../content/covers'
+import { BUILD_NIGHT, EVENTS_CALENDAR, EVENTS_EMPTY, EVENTS_INTRO, KIND_HUE, NEXT_EVENT } from '../content/events'
 import { INVITE_ONLY } from '../content/founders'
-import { dateParts, daysUntil, formatMonth } from '../lib/dates'
+import { dateParts, daysUntil } from '../lib/dates'
 import { kindAddsInfo } from '../lib/events'
 import { useRsvp } from '../lib/useRsvp'
 import styles from './Events.module.css'
@@ -21,24 +22,18 @@ const BUILD_NIGHT_COVER = EVENT_COVERS['Build night']
 const stockCover = (event: ProtoEvent) => EVENT_COVERS[event.kind] ?? BUILD_NIGHT_COVER
 
 /**
- * What's coming up: the next event set large with its photo, then the rest as one ruled list
- * grouped by month. Past events are left off; each event's own page links to its neighbours.
+ * What's coming up: the next event set large with its photo, then the calendar (components/
+ * EventCalendar), a month at a time with each day's events beside it and the whole list under it,
+ * then the firesides. Past events are left off, but for this month's in the calendar; each
+ * event's own page links to its neighbours.
  */
 export function Events() {
   const events = useLoaderData<ProtoEvent[]>()
   const upcoming = events
     .filter((event) => daysUntil(event.date) >= 0)
     .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
-  const [next, ...later] = upcoming
+  const [next] = upcoming
   const nextBuildNight = upcoming.find((event) => event.kind === 'Build night')
-
-  const months = new Map<string, ProtoEvent[]>()
-  for (const event of later) {
-    const month = formatMonth(event.date)
-    months.set(month, [...(months.get(month) ?? []), event])
-  }
-  // The stock covers the list shows, each credited once under it, as their licences require.
-  const credits = [...new Set(later.filter((event) => !event.photo).map((event) => stockCover(event)))]
 
   return (
     <div className={`${ui.page} ${styles.page}`}>
@@ -50,44 +45,17 @@ export function Events() {
 
       {next ? <NextEvent key={next.id} event={next} /> : <Empty />}
 
-      <Firesides events={events} />
-
-      {months.size > 0 && (
-        <section className={styles.later} aria-labelledby="later">
-          <h2 id="later" className={ui.sectionTitle} data-fog-clear>
-            {EVENTS_LATER}
+      {/* Every event by its day, after the next one: the page's way to see what's on and when. */}
+      {next && (
+        <section className={styles.calendar} aria-labelledby="calendar-title">
+          <h2 id="calendar-title" className={ui.sectionTitle} data-fog-clear>
+            {EVENTS_CALENDAR.title}
           </h2>
-          <div className={`${ui.panel} ${styles.sheet}`}>
-            {[...months].map(([month, monthEvents]) => (
-              <section key={month} className={styles.month} aria-label={month}>
-                <h3 className={styles.monthName} data-fog-clear>
-                  {month}
-                </h3>
-                <ol className={styles.list}>
-                  {monthEvents.map((event) => (
-                    <EventRow key={event.id} event={event} />
-                  ))}
-                </ol>
-              </section>
-            ))}
-          </div>
-          {credits.length > 0 && (
-            <p className={styles.listCredit} data-fog-clear>
-              Photos by{' '}
-              {credits.map((cover, i) => (
-                <span key={cover.source}>
-                  {i > 0 && (i === credits.length - 1 ? ' and ' : ', ')}
-                  <a href={cover.source} target="_blank" rel="noopener noreferrer">
-                    {cover.author}
-                  </a>{' '}
-                  ({cover.license})
-                </span>
-              ))}{' '}
-              via Wikimedia Commons
-            </p>
-          )}
+          <EventCalendar events={events} />
         </section>
       )}
+
+      <Firesides events={events} />
     </div>
   )
 }
@@ -212,50 +180,5 @@ function InviteLine({ event }: { event: ProtoEvent }) {
     <p className={styles.inviteLine} data-fog-clear>
       {INVITE_ONLY.text}
     </p>
-  )
-}
-
-/** One later event: the day to scan by, what and where, and a quiet RSVP. */
-function EventRow({ event }: { event: ProtoEvent }) {
-  const rsvp = useRsvp(event)
-  const { day, weekday } = dateParts(event.date)
-
-  return (
-    <li className={styles.event} data-hue={KIND_HUE[event.kind]}>
-      <time className={styles.rowDate} dateTime={event.date} data-fog-clear>
-        <span className={styles.rowDay}>{day}</span>
-        <span className={styles.rowWeekday}>{weekday}</span>
-      </time>
-
-      {/* Its own photo, or the stock cover its page opens with (credited under the list). */}
-      <div className={styles.thumb}>
-        <img src={event.photo || coverThumb(stockCover(event).src)} alt="" loading="lazy" decoding="async" />
-      </div>
-
-      <div className={styles.body}>
-        <h4 className={styles.title} data-fog-clear>
-          {/* Stretched over the whole row, so a click anywhere opens the event's page. */}
-          <Link className={styles.rowLink} to={eventPath(event)}>
-            {event.title}
-          </Link>
-          <SampleTag show={event.placeholder} />
-        </h4>
-        <p className={styles.meta} data-fog-clear>
-          {kindAddsInfo(event.kind, event.title) && <span className={styles.kind}>{event.kind}</span>}
-          <span>{event.time}</span>
-          <span className={styles.place}>{event.place}</span>
-        </p>
-        <GroupLine event={event} className={styles.group} />
-        <InviteLine event={event} />
-        {event.text && (
-          <p className={styles.text} data-fog-clear>
-            {event.text}
-          </p>
-        )}
-      </div>
-
-      <RsvpButton rsvp={rsvp} className={styles.above} />
-      <RsvpForm rsvp={rsvp} className={styles.rsvp} />
-    </li>
   )
 }

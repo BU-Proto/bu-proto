@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bayerRank, cellHash, cellInk, INK_NAMES, INKS, latticeOf, type InkName } from './dither.ts'
+import { bayerRank, cellHash, cellInk, INK_NAMES, INKS, latticeOf, SKY, type InkName } from './dither.ts'
 import { CellPicture, CLEAR, createLightImage, createPrintLayer, imageCells, ORDERED_COVER, PRINT_SEED, printCellAt, printCells, printCellUnder, printGeometry, printPixels, printTransform, type LightImage, type PrintGeometry } from './printLayer.ts'
 
 /** A light image over the whole canvas, every sample the same light and cover. */
@@ -222,7 +222,7 @@ test('no light under a full cover is the night ground: void, its dust and stars'
   const dust = (counts.get('dust') ?? 0) / total
   // Two ranks in 64, and a fifth and a tenth of the next two.
   assert.ok(Math.abs(dust - 2.3 / 64) < 0.003, `dust is ${dust}`)
-  assert.ok((counts.get('pale') ?? 0) > 0, 'a few stars')
+  assert.ok((counts.get('pale') ?? 0) > SKY.stars * total * 0.4, 'a few stars')
 })
 
 /** The swells, cleared but for a few short streaks and a blob: a sparse image, as the weather and the route are. */

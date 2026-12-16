@@ -1,7 +1,7 @@
-/* A pill item with pages under it, and the small navy panel they open in. */
+/* A pill item with pages under it, and the column of cards its menu opens as. */
 
+/* Not positioned: its menu is placed against the pill itself, which it lines up with. */
 .root {
-  position: relative;
   display: flex;
 }
 
@@ -22,8 +22,25 @@
   color: var(--ink, #f6fbff);
 }
 
+/* Under the bar's liquid selection the label inverts where the white blob is under it, as the
+   pill's links do (TopBar.module.css fills its text), and the chevron turns navy when the blob is
+   under its middle (--cover, 0 or 1, set on the button as it moves). */
+:global([data-liquid]) .trigger,
+:global([data-liquid]) .trigger:hover,
+:global([data-liquid]) .trigger[data-open] {
+  --rest: var(--ink-soft, rgb(246 251 255 / 0.78));
+  text-shadow: none;
+}
+
+:global([data-liquid]) .toggle {
+  color: color-mix(in srgb, var(--navy, #142833) calc(var(--cover, 0) * 100%), var(--rest));
+}
+
+/* Both halves fill the pill's height, so the whole item takes the pointer. */
 .label {
-  padding: 7px 2px 7px 13px;
+  display: flex;
+  align-items: center;
+  padding: 0 2px 0 13px;
   border-radius: 999px 0 0 999px;
   color: inherit;
 }
@@ -31,7 +48,7 @@
 .toggle {
   display: grid;
   place-items: center;
-  padding: 7px 11px 7px 3px;
+  padding: 0 11px 0 3px;
   border: 0;
   border-radius: 0 999px 999px 0;
   background: none;
@@ -39,10 +56,16 @@
   cursor: pointer;
 }
 
-/* On any of its pages it reads as the current section, the way a current link does. */
+/* On any of its pages it reads as the current section, the way a current link does: where the
+   bar's liquid selection runs, that marks it. */
 .trigger[data-current] {
   background: rgb(var(--frost-rgb, 246 251 255) / 0.08);
   color: var(--ink, #f6fbff);
+}
+
+:global([data-liquid]) .trigger[data-current] {
+  --rest: var(--ink, #f6fbff);
+  background: none;
 }
 
 .label:focus-visible,
@@ -61,81 +84,196 @@
   transform: rotate(180deg);
 }
 
-/* Solid navy, so its small print never sits on the field. Hangs from the trigger's left edge,
-   just below the pill. */
+
+/*
+ * The menu: a column of separate cards hanging from the pill, in the pill's own material (its fill,
+ * edge and blur, which TopBar.module.css sets on the pill as --bar-fill, --bar-edge and --bar-blur),
+ * so it reads as part of the bar rather than a sheet laid over the page. Its measures follow the
+ * design it's drawn from, where the pill is 31px tall, scaled to this pill's 44px (by 1.42) while
+ * the type stays at the pill's own 13px: it hangs 10px below the pill with 10px between cards, each
+ * card rounded 12px, and lines up with one of the pill's ends. The design's column is 74% as wide
+ * as its pill; this one is 82%, so the longest of the pages' lines (Engineering's) fits on one line.
+ */
 .panel {
+  --gap: 10px;
+  --pad: 15px;
   position: absolute;
-  top: calc(100% + 12px);
-  left: -5px;
+  /* Placed in the pill's padding box: down past its 1px edge, then the gap. */
+  top: calc(100% + 1px + var(--gap));
+  right: -1px;
   z-index: 3;
-  width: 272px;
-  padding: 6px;
-  border: 1px solid rgb(var(--frost-rgb, 246 251 255) / 0.14);
-  border-radius: 16px;
-  background: var(--navy, #142833);
-  box-shadow: 0 28px 56px -28px rgb(var(--harbor-rgb, 0 0 0) / 0.95);
-  text-shadow: none;
+  width: calc((100% + 2px) * 0.82);
+  transform-origin: right top;
 }
 
-/* A bridge over the gap between the trigger and the panel, so moving the mouse down to a link
-   never leaves the menu on the way. */
+/* Under an item that stands left of where the column would start, it hangs from the pill's left
+   end instead (NavMenu decides as it opens). */
+.panel[data-side='start'] {
+  right: auto;
+  left: -1px;
+  transform-origin: left top;
+}
+
+/* A bridge over the gap between the pill and the column, so moving the mouse down to a card never
+   leaves the menu on the way. The gaps between the cards are the column's own, so they hold too. */
 .panel::before {
   content: '';
   position: absolute;
   right: 0;
   bottom: 100%;
   left: 0;
-  height: 14px;
+  height: calc(var(--gap) + 6px);
 }
 
+/* Never past the foot of the screen: on a short one (a phone on its side, wide enough for the
+   pill) the column scrolls. Its padding is room for the cards' focus rings inside the scroll. */
 .list {
   display: grid;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
+  gap: var(--gap);
+  max-height: calc(100dvh - var(--bar-top, 20px) - var(--bar-h, 44px) - var(--gap) - 12px);
+  margin: -4px;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   list-style: none;
 }
 
-.link {
-  display: grid;
-  gap: 3px;
-  padding: 10px 12px 11px;
-  border-radius: 11px;
+.card {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  border: 1px solid var(--bar-edge, rgb(255 255 255 / 0.12));
+  border-radius: 12px;
+  background: var(--bar-fill, rgb(20 40 51 / 0.88));
+  -webkit-backdrop-filter: var(--bar-blur, none);
+  backdrop-filter: var(--bar-blur, none);
+  color: var(--ink, #fff);
+  font-size: 13px;
+  line-height: 1.25;
 }
 
-.link:hover,
-.link:focus-visible {
-  background: rgb(var(--frost-rgb, 246 251 255) / 0.07);
+/* Under the pointer or keyboard focus a card comes up a step lighter: a wash of white over its
+   fill, under its words and picture. */
+.card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: rgb(var(--frost-rgb, 255 255 255) / 0.07);
+  opacity: 0;
+  pointer-events: none;
 }
 
-.link:focus-visible {
-  outline: 2px solid var(--frost, #f6fbff);
-  outline-offset: -2px;
+.card:hover::before,
+.card:focus-visible::before {
+  opacity: 1;
 }
 
-/* The page you're on gets the accent dot the menu sheet uses. */
+.card:focus-visible {
+  outline: 2px solid var(--frost, #fff);
+  outline-offset: 2px;
+}
+
+.words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .name {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--ink, #f6fbff);
-  font-size: 14px;
-  font-weight: 500;
+  color: var(--ink, #fff);
   letter-spacing: -0.005em;
 }
 
-.link[aria-current='page'] .name::after {
+/* The page you're on gets the accent dot the menu sheet uses. */
+.card[aria-current='page'] .name::after {
   content: '';
+  display: inline-block;
   width: 6px;
   height: 6px;
+  margin-inline-start: 8px;
   border-radius: 50%;
   background: var(--accent, #fbf989);
+  vertical-align: 0.1em;
+}
+
+.onward {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--ink-soft, rgb(255 255 255 / 0.78));
+}
+
+/* The large card: a few words at its top left, its link at its foot and the picture at its right,
+   inset as far from the card's edges as the words are from the picture. */
+.feature {
+  gap: 12px;
+  min-height: 128px;
+  padding: 10px;
+}
+
+.feature .words {
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 0 4px 5px;
+}
+
+/* Without a picture it is its words alone, and a little shorter. */
+.feature:not(:has(.art)) {
+  min-height: 100px;
+}
+
+.eyebrow {
+  color: var(--ink-dim, rgb(255 255 255 / 0.58));
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+/* A crop of the field at its own pixels: every cell stays one flat ink, as on the page. */
+.art {
+  flex: none;
+  align-self: stretch;
+  width: 112px;
+  height: auto;
+  min-height: 106px;
+  border-radius: 6px;
+  outline: 1px solid rgb(var(--frost-rgb, 255 255 255) / 0.08);
+  outline-offset: -1px;
+  background: var(--harbor, #0c1d27);
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+
+/* A card for each page under the item: its name, its line on what's there, smaller and dimmer
+   under it, and a chevron on. */
+.row {
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 9px var(--pad);
+}
+
+.row .words {
+  gap: 2px;
 }
 
 .line {
-  color: var(--ink-soft, rgb(246 251 255 / 0.78));
-  font-size: 12.5px;
-  line-height: 1.4;
+  color: var(--ink-dim, rgb(255 255 255 / 0.58));
+  font-size: 12px;
+  line-height: 1.3;
 }
 
 .srOnly {
@@ -147,26 +285,109 @@
   white-space: nowrap;
 }
 
+/*
+ * The column comes down out of the pill as one piece: it settles from a few px up and a little
+ * small, from the end of the pill it hangs from, as its cards fade in, in 200ms on the strong
+ * ease-out. It leaves the same way in 130ms. A menu opened from the keyboard, or in place of another
+ * that was still open, comes and goes at once. The pill's chevron turns over on the spring.
+ */
 @media (prefers-reduced-motion: no-preference) {
-  .panel:not([hidden]) {
-    animation: drop 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  .panel {
+    transition:
+      transform 200ms var(--ease-out, ease-out),
+      display 200ms allow-discrete;
+  }
+
+  .card {
+    transition: opacity 200ms var(--ease-out, ease-out);
+  }
+
+  .panel[hidden] {
+    display: none;
+    transform: translateY(-4px) scale(0.97);
+    transition-duration: 130ms;
+  }
+
+  .panel[hidden] .card {
+    opacity: 0;
+    transition-duration: 130ms;
+  }
+
+  @starting-style {
+    .panel:not([hidden]) {
+      transform: translateY(-4px) scale(0.97);
+    }
+
+    .panel:not([hidden]) .card {
+      opacity: 0;
+    }
+  }
+
+  .panel[data-instant],
+  .panel[data-instant] .card {
+    transition: none;
+  }
+
+  .card::before {
+    transition: opacity 150ms ease;
   }
 
   .chevron {
-    transition: transform 160ms ease;
+    transition: transform var(--spring-time, 450ms) var(--spring, ease);
   }
 
-  .trigger,
-  .link {
+  .trigger {
     transition:
       background-color 120ms,
-      color 120ms;
+      color 200ms ease;
+  }
+
+  /* Under the liquid selection the colour follows the blob frame by frame. */
+  :global([data-liquid]) .trigger,
+  :global([data-liquid]) .toggle {
+    transition: background-color 120ms;
   }
 }
 
-@keyframes drop {
-  from {
+/* With a mouse, the chevron of the card under it leans on toward the page. */
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .onward {
+    transition: transform 160ms var(--ease-out, ease-out);
+  }
+
+  .card:hover .onward {
+    transform: translateX(2px);
+  }
+}
+
+/* With less motion the cards only fade, in 150ms and out in 100ms. */
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    transition: display 150ms allow-discrete;
+  }
+
+  .card {
+    transition: opacity 150ms ease;
+  }
+
+  .panel[hidden] {
+    display: none;
+    transition-duration: 100ms;
+  }
+
+  .panel[hidden] .card {
     opacity: 0;
-    transform: translateY(-4px);
+    transition-duration: 100ms;
+  }
+
+  @starting-style {
+    .panel:not([hidden]) .card {
+      opacity: 0;
+    }
+  }
+
+  .panel[data-instant],
+  .panel[data-instant] .card {
+    transition: none;
   }
 }

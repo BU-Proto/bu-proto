@@ -364,6 +364,28 @@ export function mountWinStage(sheet: HTMLElement, canvas: HTMLCanvasElement): ()
     state.wake = true
   })
   observer.observe(sheet)
+  // The frame loop runs only while the sheet is within half a screen of being seen: far off, there
+  // is nothing to draw, and the page's loop can rest. Near, it follows the scroll's speed, so the
+  // bend is right by the time the sheet comes on.
+  const frames = { stop: null as (() => void) | null }
+  const near = new IntersectionObserver(
+    ([entry]) => {
+      if (entry?.isIntersecting && !frames.stop && !state.stopped) {
+        state.lastAt = performance.now()
+        state.scrollY = window.scrollY
+        frames.stop = onFrame(draw)
+      } else if (!entry?.isIntersecting && frames.stop) {
+        frames.stop()
+        frames.stop = null
+      }
+    },
+    { rootMargin: '50% 0px' },
+  )
+  near.observe(sheet)
+  const stopFrames = () => {
+    frames.stop?.()
+    frames.stop = null
+  }
 
   const release = () => {
     for (const tile of tiles) delete tile.media.dataset.gl
@@ -377,12 +399,12 @@ export function mountWinStage(sheet: HTMLElement, canvas: HTMLCanvasElement): ()
   }
   canvas.addEventListener('webglcontextlost', lost)
   sheet.dataset.gl = ''
-  const stopFrames = onFrame(draw)
 
   return () => {
     state.stopped = true
     stopFrames()
     observer.disconnect()
+    near.disconnect()
     canvas.removeEventListener('webglcontextlost', lost)
     release()
     for (const tile of tiles) gl.deleteTexture(tile.texture)

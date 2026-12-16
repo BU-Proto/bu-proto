@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react'
 import { DitherFieldEngine } from './engine'
-import type { FieldGeometry, Reveal } from './renderer'
+import type { FieldGeometry, FieldPicture, Reveal } from './renderer'
 import type { FieldSettings } from './settings'
 
 export interface DitherFieldHandle {
@@ -10,6 +10,12 @@ export interface DitherFieldHandle {
   refreshClearMask(): void
   /** Draw only part of the field, out from a point (see Reveal); null draws all of it. */
   setReveal(reveal: Reveal | null): void
+  /**
+   * Hand the field's cells over to a page's picture of light (see FieldPicture), or null for none.
+   * Whether the field can: false before it is up and where it draws without WebGL2, and then the
+   * page prints the picture itself.
+   */
+  setPicture(picture: FieldPicture | null): boolean
   /**
    * The field's size and density as it draws now (its dpr, at most 2, and its cells' side in device
    * px, grainPx), or null before it has drawn. Hand it to what prints on the field
@@ -26,15 +32,20 @@ export interface DitherFieldHandle {
 interface DitherFieldProps {
   settings: FieldSettings
   className?: string
+  /**
+   * How far the page is scrolled, CSS px, where the page drives its own scroll (smooth scrolling)
+   * and knows it without asking the browser; else the window's scrollY is read.
+   */
+  scrollTop?: () => number
   ref?: Ref<DitherFieldHandle>
 }
 
 /**
- * Full-viewport canvas running the dithered field and the cursor's wake.
+ * Full-viewport canvas running the dithered field, which the cursor's wind pushes along.
  * Mark text the field should step back from with `data-fog-clear` (or `data-fog-clear="box"`),
  * and controls whose clicks shouldn't trigger the shockwave with `data-fog-ignore`.
  */
-export function DitherField({ settings, className, ref }: DitherFieldProps) {
+export function DitherField({ settings, className, scrollTop, ref }: DitherFieldProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const engineRef = useRef<DitherFieldEngine | null>(null)
   const initialSettings = useRef(settings)
@@ -65,6 +76,10 @@ export function DitherField({ settings, className, ref }: DitherFieldProps) {
     engineRef.current?.setSettings(settings)
   }, [settings])
 
+  useEffect(() => {
+    engineRef.current?.setScrollSource(scrollTop ?? null)
+  }, [scrollTop])
+
   useImperativeHandle(
     ref,
     () => ({
@@ -74,6 +89,7 @@ export function DitherField({ settings, className, ref }: DitherFieldProps) {
         reveal.current = next
         engineRef.current?.setReveal(next)
       },
+      setPicture: (next) => engineRef.current?.setPicture(next) ?? false,
       geometry: () => engineRef.current?.fieldGeometry ?? null,
       watchGeometry: (listener) => {
         const set = watchers.current

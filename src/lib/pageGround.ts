@@ -4,7 +4,7 @@
 // building. The rooms share one light: every shape is painted in the same inks, so every page is
 // in the site's one palette (see dither-field/shapes.ts); the landing's is its tides.
 
-import { DEFAULT_FIELD_SETTINGS, type FieldSettings } from '../dither-field'
+import { DEFAULT_FIELD_SETTINGS, type FieldSettings } from '../dither-field/settings.ts'
 
 /** Solid grounds, for canvas-drawn edges and textures. Kept in step with the tokens in index.css. */
 export const GROUND = {
@@ -16,6 +16,14 @@ export const GROUND = {
       frozen texture keeps the field's colour. */
   textureMask: '#ffffff',
 } as const
+
+/**
+ * On a screen taller than it is wide the landing shows the right-hand half of its picture, not the
+ * whole of it pressed narrow: there the currents gather, white-hot. The part of the picture's width
+ * it shows (FieldSettings.span), and the query that picks such a screen. The landing's first screen
+ * reads its swell's lines by it as well.
+ */
+export const HOME_TALL = { query: '(max-aspect-ratio: 1/1)', span: [0.42, 0.92] as const } as const
 
 export type GroundName = 'home' | 'events' | 'hackathons' | 'record' | 'reading' | 'membership' | 'fund' | 'legal' | 'circle'
 
@@ -38,7 +46,7 @@ export const GROUNDS: Record<GroundName, PageGround> = {
   // print's, at the size the print's is seen at.
   home: {
     name: 'home',
-    field: field({ shape: 'swell', drift: 1, zone: 1 }),
+    field: field({ shape: 'swell', drift: 1 }),
     reach: 'full',
   },
   // Events: rings rolling out from the corner, in slightly bigger cells.

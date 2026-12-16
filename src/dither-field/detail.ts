@@ -142,13 +142,29 @@ export function detailSwing(data: Uint8Array, col: number, row: number, flow: re
 }
 
 /**
- * One amount of light with the swing through it: most at a half on, none at fully on or off. It
- * never changes which of two amounts is the greater, so what nests in the picture still nests.
+ * How far a swing of 1 moves light, on the scale it is moved along: light is read as
+ * 1/(1 − light) − 1/light, which runs from −∞ when it is out to ∞ when it is whole, the swing
+ * is added there, and the sum is read back. At a half on, that moves it by `amount × swing`, as
+ * far as it always has; toward the dark, by the square of how much is on, so a faint edge going
+ * out into the empty sky keeps the even falloff the picture gives it instead of breaking into
+ * patches the size of the cloud: a tenth on moves about a twelfth as far as a half on does.
  */
-export function weathered(light: number, swing: number, amount: number) {
-  const next = light + 4 * light * (1 - light) * amount * swing
-  return next < 0 ? 0 : next > 1 ? 1 : next
+export const WEATHER_REACH = 8
+
+/** Light moved by `push` along that scale; fully on and out stay as they are. */
+export function pushLight(light: number, push: number) {
+  if (light <= 0) return 0
+  if (light >= 1) return 1
+  const y = 1 / (1 - light) - 1 / light + push
+  return 2 / (Math.sqrt(4 + y * y) - y + 2)
 }
+
+/**
+ * One amount of light with the swing through it: most at a half on, less and less toward fully
+ * on or out, and none there. It never changes which of two amounts is the greater, so what nests
+ * in the picture still nests, and it never puts out light that is on, or fills what is not whole.
+ */
+export const weathered = (light: number, swing: number, amount: number) => pushLight(light, WEATHER_REACH * amount * swing)
 
 /** Light in its three amounts with the swing through it, each by its gain. */
 export const weatheredLight = (light: readonly [number, number, number], swing: number, amount: number): [number, number, number] => [
@@ -172,6 +188,10 @@ vec3 weather(vec3 light, vec2 cells, vec2 flow, float amount) {
   float first = texture(uDetail, st + vec2(flow.x, 0.0)).r - 0.5;
   float second = texture(uDetail, st * ${f(SECOND.scale)} + vec2(flow.y, 0.0)).r - 0.5;
   float swing = (first + ${f(SECOND.weight)} * second) * ${f(DETAIL_NORM)};
-  return clamp(light + 4.0 * light * (1.0 - light) * amount * swing * vec3(${DETAIL.gain.map(f).join(', ')}), 0.0, 1.0);
+  // Moved on the scale weathered() moves it on (detail.ts), and only what is part on.
+  vec3 part = clamp(light, 1e-4, 1.0 - 1e-4);
+  vec3 y = 1.0 / (1.0 - part) - 1.0 / part + ${f(WEATHER_REACH)} * amount * swing * vec3(${DETAIL.gain.map(f).join(', ')});
+  vec3 moved = 2.0 / (sqrt(4.0 + y * y) - y + 2.0);
+  return mix(moved, light, vec3(lessThanEqual(light, vec3(0.0))) + vec3(greaterThanEqual(light, vec3(1.0))));
 }
 `

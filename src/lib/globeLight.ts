@@ -14,9 +14,9 @@
 // ramp has one place only, the air at the lit edge, as on the poster: red thinning out into the
 // sky, then yellow, then white, and the white running on inside into the cyan of the day.
 //
-// The light comes from the upper right and in front while the globe is small, and swings round
-// behind the planet as it grows to fill the screen, so at the cover the face is brightest under the
-// lit edge and falls away toward the foot of the screen, and the zoom becomes the poster. Across the
+// The light comes from the upper right and in front while the globe is small, and from behind the
+// planet while it fills the screen, so at the cover the face is brightest under the lit edge and
+// falls away toward the foot of the screen, as on the poster. Across the
 // line between day and night the light falls through the ramps to the night ground; a thin thread
 // of red lies along that line where it catches the cloud tops; the night side is the print's own
 // dark, a little earthshine near the line, a faint rim at the edge, and its towns a scatter of warm
@@ -28,7 +28,13 @@
 // distance to the far side of its edge, smoothed and read between texels, so it runs in curves and
 // not in steps. Each frame only looks up what lies under each point of the disc and lights it.
 //
-// Behind the globe is the night (paintSky): the print's empty sky, its dust and its stars, with one
+// The landing's first screen turns into this planet in place (lib/pixelGlobe's morph): the field's
+// swell is pulled onto the planet's air and its cells handed over to the planet's. For that the
+// planet keeps the cover's air while its disc settles from a far bigger one (GlobeLight.air), and
+// limbLines says where its two lines are, the red edge of the air and the white crest under it, so
+// the swell's red edge and crest can be laid on them.
+//
+// Behind the globe is the night (paintSky): the print's empty sky and its stars, with one
 // faint current drifting across the middle, an echo of the first screen's swell, which drains away
 // far samples first as the hand comes. Under the held screen the seam (paintSeam) lets that night
 // thin out, cell by cell, into the page's own ground. Over the globe the route and the pins
@@ -39,7 +45,7 @@
 import { BLUE_BIAS, BLUE_GAIN, BLUE_SPREAD, BLUE_STEPS, TILT } from '../dither-field/dither.ts'
 import type { LightImage } from '../dither-field/printLayer.ts'
 import { cool, warm } from '../dither-field/shapes.ts'
-import { PLACES, type LonLat } from '../content/places.ts'
+import { HOME_PLACE, WORLD_PLACES, type LonLat } from '../content/places.ts'
 import { isLand } from './landMask.ts'
 
 export type { LightImage }
@@ -317,8 +323,8 @@ const REACH = 7
 /** The coast's distance across the land map's values: a whole degree either side of the coast. */
 const COAST_SPAN = 1
 
-/** Every place the route can go, a bright knot of town light. */
-const TOWNS: readonly LonLat[] = Object.values(PLACES)
+/** Home and every city an arc runs out to, each a bright knot of town light. */
+const TOWNS: readonly LonLat[] = [HOME_PLACE.at, ...WORLD_PLACES.map((place) => place.at)]
 
 /**
  * Storms whose arms wind the cloud round them: where each is, its size and its strength, in
@@ -476,7 +482,7 @@ function landRow(m: Making, j: number) {
   }
 }
 
-/** Each known place a bright knot of town light, so the route's towns glow at night. */
+/** Each known place a bright knot of town light, so the arcs' towns glow at night. */
 function knotTowns(land: Uint16Array) {
   for (const [lon, lat] of TOWNS) {
     const c = Math.floor(((lon + 180) / 360) * LAND_ACROSS)
@@ -678,6 +684,22 @@ export function prepareGlobe(budget = Infinity): boolean {
 /** Whether the surface is ready, without doing any of the work. */
 export const globeReady = () => surface !== null
 
+/** What the globe is made of, the surface and the night's noise, once made: to hand to another thread (adoptGlobe there). */
+export type GlobeMade = { surface: GlobeSurface; sky: Float32Array }
+
+/** The surface and the night's noise as made here, or null before they are. */
+export function globeMade(): GlobeMade | null {
+  return surface && skyTile ? { surface, sky: skyTile } : null
+}
+
+/** Takes the surface as made on another thread (globeMade there), so this one need not make its own. */
+export function adoptGlobe(made: GlobeMade): void {
+  if (surface) return
+  surface = made.surface
+  skyTile ??= made.sky
+  making = null
+}
+
 /** The surface, worked out on first use if prepareGlobe hasn't finished it, and kept. */
 export function globeSurface(): GlobeSurface {
   prepareGlobe()
@@ -758,8 +780,20 @@ export type GlobeLight = {
    * through the ramps toward the night, and it comes back up over BAR.reach outside it.
    */
   bar?: GlobeBox | null
-  /** The route flown so far (pixelGlobe's frame.flown): the light is let down a little in a corridor along it, so the line holds. */
+  /** The arcs flown so far (pixelGlobe's frame.flown), one after another, broken by a point out of sight: the light is let down a little in a corridor along them, so the line holds. */
   route?: readonly MarkPoint[] | null
+  /**
+   * How much of the route is left, 0 to 1, as the marks' `trail` is: the corridor lets the light
+   * down only as far as the line still shows, so when the route goes (into the hand) no dark track
+   * of it is left on the planet.
+   */
+  trail?: number
+  /**
+   * The air's depth at the lit edge, CSS px, if not the disc's own (airAt): the landing's first
+   * screen settles into a disc far bigger than the cover's with the cover's air, so its bands keep
+   * their width as the edge rounds.
+   */
+  air?: number
   /**
    * If given, the most ms paintGlobe may spend finishing the surface. If that isn't enough it paints
    * nothing, leaves the picture empty and returns false; call again next frame. Without it the
@@ -786,13 +820,56 @@ export const orbitOf = (r: number, width: number, height: number) => smooth(GLOB
 /** The air's depth at the lit edge, CSS px, for a disc of radius `r` this far round (orbitOf). */
 const airOf = (r: number, orbit: number) => Math.max(GLOBE.airLeast, r * (GLOBE.air[0] + (GLOBE.air[1] - GLOBE.air[0]) * orbit))
 
+/** The air's depth at the lit edge, CSS px, of a disc of radius `r` on a `width` × `height` screen. */
+export const airAt = (r: number, width: number, height: number) => airOf(r, orbitOf(r, width, height))
+
+/** How far past the rim the picture reaches, in CSS px, for air `air` deep: the haze, and a cell or two to spare. */
+const reachOf = (air: number) => air * GLOBE.haze[1] * 4.2 + 3
+
 /** How far past the rim the picture reaches, in CSS px: the haze, and a cell or two to spare. */
-export const hazeReach = (r: number, orbit = 0) => airOf(r, orbit) * GLOBE.haze[1] * 4.2 + 3
+export const hazeReach = (r: number, orbit = 0) => reachOf(airOf(r, orbit))
+
+/** Where the light comes from across the screen, for a disc this far round (orbitOf): x right, y up. */
+function sunAcross(orbit: number): [number, number] {
+  const x = SUN_NEAR[0] + (SUN_FAR[0] - SUN_NEAR[0]) * orbit
+  const y = SUN_NEAR[1] + (SUN_FAR[1] - SUN_NEAR[1]) * orbit
+  const flat = Math.hypot(x, y) || 1
+  return [x / flat, y / flat]
+}
+
+/**
+ * Where the white of the air begins under the lit edge, in airs of depth at the top of the disc:
+ * the air's light is past the warm ramp's white there. The landing's swell's white-hot current
+ * meets the planet here (limbLines).
+ */
+export const CREST_DEPTH = 0.8
+
+/**
+ * The planet's air as two lines across the screen, CSS px down, in column `x` of a `width` ×
+ * `height` screen, over the top of the disc: `red`, its edge, where the red air is half its cells
+ * as the swell's top current's upper edge is, and `crest`, where its white begins, which runs
+ * deeper where the edge is turned from the light, as paintGlobe paints it. The lines are the
+ * disc's own circle and one inside it; a column past the disc's side reads them at its side.
+ * `air` is the air's depth if not the disc's own. What the landing bends its first screen's swell
+ * to meet (shapes.ts swellLines).
+ */
+export function limbLines(disc: GlobeDisc, x: number, width: number, height: number, air?: number): { red: number; crest: number } {
+  const { cx, cy, r } = disc
+  const orbit = orbitOf(r, width, height)
+  const deepest = air ?? airOf(r, orbit)
+  const u = Math.max(-0.98, Math.min(0.98, (x - cx) / r))
+  const v = Math.sqrt(1 - u * u)
+  const [lx, ly] = sunAcross(orbit)
+  const facing = smooth(-0.25, 0.85, u * lx + v * ly)
+  const depth = Math.min(r * 0.5, CREST_DEPTH * deepest * (1.55 - 0.85 * facing))
+  const dx = u * r
+  return { red: cy - r * v, crest: cy - Math.sqrt(Math.max(0, (r - depth) ** 2 - dx * dx)) }
+}
 
 /** The box the globe's picture must cover: the disc and its haze, within the screen. */
 function globeBox(light: GlobeLight, into: GlobeBox): GlobeBox {
   const { cx, cy, r } = light.disc
-  const reach = r + hazeReach(r, orbitOf(r, light.width, light.height))
+  const reach = r + reachOf(light.air ?? airOf(r, orbitOf(r, light.width, light.height)))
   into.left = Math.max(0, cx - reach)
   into.top = Math.max(0, cy - reach)
   into.right = Math.min(light.width, cx + reach)
@@ -948,11 +1025,11 @@ export function paintGlobe(image: LightImage, light: GlobeLight): boolean {
   F.dayRate = 1 / (day1 - day0)
   F.glint = GLOBE.glint * (1 - orbit)
 
-  const air = airOf(r, orbit)
+  const air = light.air ?? airOf(r, orbit)
   F.air = air
   F.glow = air * GLOBE.glow
   F.haze = air * GLOBE.haze[1]
-  F.reach = hazeReach(r, orbit)
+  F.reach = reachOf(air)
   // Points this far out from the middle (squared) are within the air, the white under it or the night's rim.
   F.rimFrom = Math.max(0, 1 - (air * 6) / r) ** 2
   F.cx = cx
@@ -981,11 +1058,13 @@ export function paintGlobe(image: LightImage, light: GlobeLight): boolean {
 
 /**
  * Lays the route's corridor over the picture: the share of the light each sample keeps, falling to
- * 1 − CORRIDOR.depth within CORRIDOR.cells of the line. Whether there is any route.
+ * 1 − CORRIDOR.depth (less as the route goes, by `trail`) within CORRIDOR.cells of the line. Whether there is
+ * any route.
  */
 function paintCorridor(image: LightImage, light: GlobeLight) {
   const points = light.route
-  if (!points || points.length < 2) return false
+  const depth = CORRIDOR.depth * clamp01(light.trail ?? 1)
+  if (!points || points.length < 2 || depth <= 0) return false
   const { width: W, height: H, scale } = image
   if (corridor.length < W * H) corridor = new Float32Array(W * H)
   corridor.fill(1, 0, W * H)
@@ -1012,7 +1091,7 @@ function paintCorridor(image: LightImage, light: GlobeLight) {
         const along = clamp01(((x - a.x) * dx + (y - a.y) * dy) / length)
         const d = Math.hypot(x - a.x - dx * along, y - a.y - dy * along)
         if (d >= reach) continue
-        const keep = 1 - CORRIDOR.depth * (1 - smooth(inner, reach, d))
+        const keep = 1 - depth * (1 - smooth(inner, reach, d))
         if (keep < corridor[j * W + i]!) corridor[j * W + i] = keep
       }
   }
@@ -1310,7 +1389,7 @@ function glow(image: LightImage, x: number, y: number, size: number, strength: n
 // The sky the globe hangs in: the story screen's backdrop.
 
 /**
- * The night the story's globe hangs in. Mostly it is the ground, its dust and its stars (the
+ * The night the story's globe hangs in. Mostly it is the ground and its stars (the
  * print's empty sky). Across its middle, behind the globe, runs one faint current, an echo of the
  * first screen's swell at a fifth of its light: rising to the right on the swell's sweep, its body
  * the cool ramp's night and dusk with a little royal at its heart, broken into fronts and cloud by
@@ -1396,7 +1475,7 @@ function skyNoise() {
 }
 
 /**
- * The sky as light over the whole screen, cover 1 everywhere: the ground's dust and stars, and the
+ * The sky as light over the whole screen, cover 1 everywhere: the ground's stars, and the
  * current. Its weather drains far samples first, each sample's light falling through the ramps to
  * the ground as the drain's ragged front passes it. Without its `ground`, only the current's lit
  * samples are covered. Whether any sample is.
@@ -1522,7 +1601,7 @@ export function seamImage(width: number, height: number, grain = 1.5): LightImag
 }
 
 /**
- * The seam as light: the screen's night carried on under it, its dust and stars thinning out cell
+ * The seam as light: the screen's night carried on under it, its stars thinning out cell
  * by cell, down a ragged edge, until the page's own ground is all that's left. The light is 0
  * throughout; only the cover falls, so the cells go out in the print's hash order. `shift` moves the
  * ragged edge along with the drift, CSS px.
@@ -1576,7 +1655,7 @@ export type GlobeMarks = {
   /** A pin's side, CSS px (the globe's --globe-cell). */
   cell: number
   pins?: readonly Pin[]
-  /** The route flown so far (pixelGlobe's frame.flown), and how much of it is left, 0 to 1. */
+  /** The arcs flown so far (pixelGlobe's frame.flown), broken where a point is out of sight, and how much of them is left, 0 to 1. */
   route?: readonly MarkPoint[]
   trail?: number
   /**

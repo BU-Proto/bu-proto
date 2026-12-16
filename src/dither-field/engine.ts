@@ -1,8 +1,7 @@
 import { FluidField } from './fluid'
-import { createValueNoise } from './noise'
-import { createFieldRenderer, type FieldGeometry, type FieldRenderer, type Reveal, type WarpField } from './renderer'
+import { createFieldRenderer, type FieldGeometry, type FieldPicture, type FieldRenderer, type Reveal, type WarpField } from './renderer'
 import { FIELD, FOG, ZONE, type FieldSettings } from './settings'
-import { buildClearMask, CLEAR_SELECTOR } from './textClearing'
+import { CLEAR_SELECTOR, clearBoxes, clearMask, sameBoxes } from './textClearing'
 
 /** Pointer-downs inside elements marked `data-fog-ignore` (e.g. the tweak panel) don't splash. */
 const IGNORE_SELECTOR = '[data-fog-ignore]'
@@ -10,6 +9,17 @@ const IGNORE_SELECTOR = '[data-fog-ignore]'
 const ZONE_STEP = 1 / 240
 /** The element whose top edge is the field's floor on this page, if it has one. */
 const FLOOR_SELECTOR = '[data-field-floor]'
+/**
+ * Elements a page lays over the field that hide it wherever they are: opaque bands as wide as the
+ * screen. While they and the floor between them cover the whole screen, the field draws nothing.
+ */
+const COVER_SELECTOR = '[data-field-cover]'
+/**
+ * The field rests only while its covers reach this share of a screen past its top and its foot, and
+ * marked text that far off the screen is left unmeasured: so the field is drawing again, and the
+ * text's light let down, well before either comes on.
+ */
+const PAGE_MARGIN = 0.25
 /**
  * Drained, the field is only its ground, whose one motion is the stars' beat: a star dims and
  * comes back a few times a minute. Drawn this often, in seconds, no step of it is late enough to see.
@@ -19,63 +29,54 @@ const GROUND_BEAT = 1 / 8
 /** Whether a reveal leaves nothing of the field but its ground. */
 const drains = (reveal: Reveal | null) => reveal !== null && reveal.level <= 0
 
+/** Running sums down each column for blurPairs, kept between frames. */
+let columnSums = new Float64Array(0)
+
 /**
  * Box-blur a grid of w × h nodes holding two interleaved floats each, in place, with edges
- * clamped. Running sums keep it linear in the grid size whatever the radius.
+ * clamped. Running sums keep it linear in the grid size whatever the radius. Both passes walk the
+ * grid row by row, in memory order (the pass down the columns keeps a running sum for each column),
+ * and each sum takes the same steps in the same order as it would a column at a time.
  */
 function blurPairs(data: Float32Array, scratch: Float32Array, w: number, h: number, r: number): void {
   const inv = 1 / (2 * r + 1)
+  const last = w - 1
   for (let j = 0; j < h; j++) {
-    const row = j * w
-    for (let c = 0; c < 2; c++) {
-      let sum = 0
-      for (let o = -r; o <= r; o++) sum += data[(row + (o < 0 ? 0 : o > w - 1 ? w - 1 : o)) * 2 + c]
-      for (let i = 0; i < w; i++) {
-        scratch[(row + i) * 2 + c] = sum * inv
-        const add = i + r + 1 > w - 1 ? w - 1 : i + r + 1
-        const drop = i - r < 0 ? 0 : i - r
-        sum += data[(row + add) * 2 + c] - data[(row + drop) * 2 + c]
-      }
+    const row = j * w * 2
+    let sumX = 0
+    let sumY = 0
+    for (let o = -r; o <= r; o++) {
+      const at = row + (o < 0 ? 0 : o > last ? last : o) * 2
+      sumX += data[at]!
+      sumY += data[at + 1]!
+    }
+    for (let i = 0; i < w; i++) {
+      const out = row + i * 2
+      scratch[out] = sumX * inv
+      scratch[out + 1] = sumY * inv
+      const add = row + (i + r + 1 > last ? last : i + r + 1) * 2
+      const drop = row + (i - r < 0 ? 0 : i - r) * 2
+      sumX += data[add]! - data[drop]!
+      sumY += data[add + 1]! - data[drop + 1]!
     }
   }
-  for (let i = 0; i < w; i++) {
-    for (let c = 0; c < 2; c++) {
-      let sum = 0
-      for (let o = -r; o <= r; o++) sum += scratch[((o < 0 ? 0 : o > h - 1 ? h - 1 : o) * w + i) * 2 + c]
-      for (let j = 0; j < h; j++) {
-        data[(j * w + i) * 2 + c] = sum * inv
-        const add = j + r + 1 > h - 1 ? h - 1 : j + r + 1
-        const drop = j - r < 0 ? 0 : j - r
-        sum += scratch[(add * w + i) * 2 + c] - scratch[(drop * w + i) * 2 + c]
-      }
+  const span = w * 2
+  if (columnSums.length < span) columnSums = new Float64Array(span)
+  const sums = columnSums
+  sums.fill(0, 0, span)
+  for (let o = -r; o <= r; o++) {
+    const row = (o < 0 ? 0 : o > h - 1 ? h - 1 : o) * span
+    for (let k = 0; k < span; k++) sums[k] += scratch[row + k]!
+  }
+  for (let j = 0; j < h; j++) {
+    const out = j * span
+    const add = (j + r + 1 > h - 1 ? h - 1 : j + r + 1) * span
+    const drop = (j - r < 0 ? 0 : j - r) * span
+    for (let k = 0; k < span; k++) {
+      data[out + k] = sums[k]! * inv
+      sums[k] += scratch[add + k]! - scratch[drop + k]!
     }
   }
-}
-
-/**
- * Bilinear sample of a node grid (w × h nodes, `stride` floats per node, starting at `offset`)
- * at node coordinates (x, y), clamped to the grid.
- */
-function sampleNodes(
-  data: Float32Array,
-  w: number,
-  h: number,
-  stride: number,
-  offset: number,
-  x: number,
-  y: number,
-): number {
-  x = x < 0 ? 0 : x > w - 1.001 ? w - 1.001 : x
-  y = y < 0 ? 0 : y > h - 1.001 ? h - 1.001 : y
-  const i = x | 0
-  const j = y | 0
-  const fx = x - i
-  const fy = y - j
-  const a = (j * w + i) * stride + offset
-  const b = a + w * stride
-  return (
-    (data[a] * (1 - fx) + data[a + stride] * fx) * (1 - fy) + (data[b] * (1 - fx) + data[b + stride] * fx) * fy
-  )
 }
 
 /**
@@ -84,21 +85,20 @@ function sampleNodes(
  *
  * - The picture stays where it is apart from a slow ambient sway and the waves that drift through
  *   its brightness.
- * - The cursor's wind (a Stable-Fluids simulation) carries the picture: it slides under the cells
- *   around the pointer and eases back, while the cells stay put. Every few seconds a gentle swell
- *   slides a patch of it on its own, so the field keeps breathing.
- * - Along the pointer's path a fog is laid down that lights the cells under it, born where the
- *   pointer passes and gone within about a second.
+ * - The cursor's wind (a Stable-Fluids simulation) carries the print: the cells round the pointer,
+ *   inks and all, are pushed along its path as one soft sheet and ease back home. Nothing is
+ *   added to the print or taken from it; the dots that are there are moved. Every few seconds a
+ *   gentle swell slides a patch of it on its own, so the field keeps breathing.
  * - Behind marked text the picture's light comes down, so copy set on the field stays readable.
  *
- * The CPU runs the fluid, lays the fog onto a coarse grid and works out how far the picture has
- * slid. The WebGL2 renderer does the rest per cell on the GPU; where WebGL2 isn't available, a
- * Canvas 2D renderer draws the same field a few times a second, held in place. The engine owns
- * its DOM listeners and animation loop; call `destroy()` to release them.
+ * The CPU runs the fluid and works out how far it has carried the print. The WebGL2 renderer does
+ * the rest per pixel on the GPU; where WebGL2 isn't available, a Canvas 2D renderer draws the same
+ * field a few times a second, held in place. While nothing of the field can be seen (the page's
+ * floor or its covers over the whole screen) the loop rests. The engine owns its DOM listeners and
+ * animation loop; call `destroy()` to release them.
  */
 export class DitherFieldEngine {
   private readonly renderer: FieldRenderer
-  private readonly noise = createValueNoise(FOG.NOISE_N)
   private readonly motionQuery: MediaQueryList
   private readonly clearObserver: ResizeObserver | null
 
@@ -109,32 +109,23 @@ export class DitherFieldEngine {
   private geometry: FieldGeometry | null = null
   /** The wake's cell size relative to the reference fog's 11px cells; scales brush and rings. */
   private readonly sizeScale = FOG.CELL / FOG.REF_CELL
-  /** 4 bytes per cell of the wake's grid for the renderer: its share of the light, a spare, wake on, wake strength. */
+  /** 4 bytes per cell of the wake's grid for the renderer: its share of the light, how open the sky is, two spare. */
   private cells = new Uint8Array(0)
   /** How much of the field is drawn; null is all of it. */
   private reveal: Reveal | null = null
+  /** A page's picture taking the field's cells over, if any (FieldPicture). */
+  private picture: FieldPicture | null = null
 
-  // Per column / row, fixed for a given grid.
-  private colX = new Float32Array(0)
-  private colNode = new Int32Array(0)
-  private colFrac = new Float32Array(0)
+  /** Each row's middle, CSS px, fixed for a given grid. */
   private rowY = new Float32Array(0)
-  private rowNode = new Int32Array(0)
-  private rowFrac = new Float32Array(0)
 
   // Fluid.
   private fluid: FluidField | null = null
   /** How far the wind has carried the picture, for the renderer to slide it. */
   private warp: WarpField | null = null
   private warpScratch = new Float32Array(0)
-  /** Longest slide in the warp field, CSS px. */
-  private warpReach = 0
-  /** Cells whose fog bytes were written last frame: [i0, j0, i1, j1] inclusive. */
-  private fogRect: [number, number, number, number] | null = null
-  private clearMask: Float32Array = new Float32Array(0)
-  /** The clear mask changed, so `cells` needs uploading even if the fog didn't move. */
+  /** The clear mask or the floor changed, so `cells` needs uploading. */
   private shareChanged = false
-  private texTime = 0
 
   // Pointer.
   private hasPointer = false
@@ -158,6 +149,27 @@ export class DitherFieldEngine {
   // since the clear mask was last measured.
   private groundAt = -Infinity
   private clearStale = false
+  /**
+   * Nothing of the field can be seen: the page's floor is above the screen, or its covers lie over
+   * all of it. The loop rests, and starts again, drawing at once, when any of it shows.
+   */
+  private covered = false
+  /** The marked text as the clear mask last saw it, cell boxes on the wake's grid: i0, i1, j0, j1 each. */
+  private clearBoxes: number[] = []
+  private nextBoxes: number[] = []
+  /**
+   * The page's layout as last read, in px down the document, so a scroll needs no read of it: the
+   * floor's top (Infinity without one), each cover's top and bottom, and how far down the marked
+   * text ran. Read again whenever anything may have moved other than by scrolling (stale).
+   */
+  private readonly laid = { stale: true, floor: Infinity, covers: [] as number[], textTop: Infinity, textBottom: -Infinity }
+  private readonly textExtent = { top: Infinity, bottom: -Infinity }
+  /**
+   * Where the page is scrolled to, CSS px. A page that drives its own scroll (smooth scrolling)
+   * knows without asking the browser, which would have to bring its layout up to date first, in the
+   * middle of a frame other things have changed (setScrollSource).
+   */
+  private scrollTop: () => number = () => window.scrollY
 
   // The screen's density: watched, as moving to another screen or zooming changes it.
   private densityQuery: MediaQueryList | null = null
@@ -178,7 +190,7 @@ export class DitherFieldEngine {
     this.motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
     this.reduceMotion = this.motionQuery.matches
     this.clearObserver =
-      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(this.scheduleClearMask)
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(this.relayout)
 
     window.addEventListener('pointermove', this.onPointerMove, { passive: true })
     window.addEventListener('pointerdown', this.onPointerDown, { passive: true })
@@ -187,7 +199,7 @@ export class DitherFieldEngine {
     window.addEventListener('scroll', this.scheduleClearMask, { passive: true })
     document.addEventListener('visibilitychange', this.onVisibilityChange)
     // Copy set in a face that arrives late moves when it does: measure the clearing again.
-    document.fonts.addEventListener('loadingdone', this.scheduleClearMask)
+    document.fonts.addEventListener('loadingdone', this.relayout)
     this.motionQuery.addEventListener('change', this.onMotionChange)
 
     this.booted = true
@@ -213,6 +225,11 @@ export class DitherFieldEngine {
   watchGeometry(listener: (geometry: FieldGeometry) => void): () => void {
     this.geometryListeners.add(listener)
     return () => this.geometryListeners.delete(listener)
+  }
+
+  /** Where to read how far the page is scrolled from, CSS px, if not the window's own scrollY. */
+  setScrollSource(scrollTop: (() => number) | null): void {
+    this.scrollTop = scrollTop ?? (() => window.scrollY)
   }
 
   /** Apply new settings; rebuilds the grid only when the grain changes. */
@@ -243,10 +260,27 @@ export class DitherFieldEngine {
     } else if (this.clearStale) {
       // Text moved while the field was drained: measure it before the picture shows round it again.
       this.clearStale = false
-      this.measureClearMask(document.querySelectorAll(CLEAR_SELECTOR))
+      this.measureClearMask()
     }
     this.groundAt = -Infinity
     if (!this.running) this.render(0)
+  }
+
+  /**
+   * Hand the field's cells over to a page's picture of light, and bend the field's own to meet it
+   * (FieldPicture), or null for none. The page keeps the picture and changes it in place, bumping
+   * its version; the field draws it with its next frame. Whether this renderer can (canPicture):
+   * where it can't, the page prints the picture itself.
+   */
+  setPicture(picture: FieldPicture | null): boolean {
+    this.picture = picture
+    if (this.booted && !this.destroyed && !this.running) this.render(0)
+    return this.renderer.canPicture
+  }
+
+  /** Whether a page's picture can take the field's cells over here (see setPicture). */
+  get canPicture(): boolean {
+    return this.renderer.canPicture
   }
 
   /** Clear the wake, still the wind and put the picture back in place. */
@@ -265,8 +299,11 @@ export class DitherFieldEngine {
       // The floor moves when the page's ground does, which changes its height.
       const floor = document.querySelector(FLOOR_SELECTOR)
       if (floor) this.clearObserver.observe(floor)
+      // A cover that changes size can bare the field without a scroll, and moves what is below it.
+      for (const cover of document.querySelectorAll(COVER_SELECTOR)) this.clearObserver.observe(cover)
     }
-    this.measureClearMask(elements)
+    this.laid.stale = true
+    this.measurePage(elements)
   }
 
   destroy(): void {
@@ -285,7 +322,7 @@ export class DitherFieldEngine {
     window.removeEventListener('resize', this.onResize)
     window.removeEventListener('scroll', this.scheduleClearMask)
     document.removeEventListener('visibilitychange', this.onVisibilityChange)
-    document.fonts.removeEventListener('loadingdone', this.scheduleClearMask)
+    document.fonts.removeEventListener('loadingdone', this.relayout)
     this.motionQuery.removeEventListener('change', this.onMotionChange)
     this.renderer.destroy()
   }
@@ -315,8 +352,9 @@ export class DitherFieldEngine {
     }
     this.geometry = geometry
     this.cells = new Uint8Array(geometry.cols * geometry.rows * 4)
+    // A new grid: the text is laid on it afresh, whatever it covered on the last.
+    this.clearBoxes = [-1]
     for (let o = 0; o < this.cells.length; o += 4) this.cells[o] = this.cells[o + 1] = 255
-    this.fogRect = null
 
     // The reference sizes its fluid grid from its character cells × RES_SCALE; the wake's grid
     // stands in for them here.
@@ -337,7 +375,7 @@ export class DitherFieldEngine {
       scaleY: fluid.scaleY,
     }
     this.warpScratch = new Float32Array(fluid.size * 2)
-    this.layoutCells(geometry, fluid)
+    this.rowY = Float32Array.from({ length: geometry.rows }, (_, j) => (j + 0.5) * geometry.cellH)
     this.renderer.setGeometry(geometry)
     this.watchDensity(window.devicePixelRatio || 1)
     this.refreshClearMask()
@@ -349,31 +387,6 @@ export class DitherFieldEngine {
     this.densityQuery?.removeEventListener('change', this.onDensityChange)
     this.densityQuery = window.matchMedia(`(resolution: ${dpr}dppx)`)
     this.densityQuery.addEventListener('change', this.onDensityChange)
-  }
-
-  /** Precompute where each column and row of the wake's grid sits on the fluid grid. */
-  private layoutCells(geometry: FieldGeometry, fluid: FluidField): void {
-    const { cols, rows, cellW, cellH } = geometry
-    this.colX = new Float32Array(cols)
-    this.colNode = new Int32Array(cols)
-    this.colFrac = new Float32Array(cols)
-    for (let i = 0; i < cols; i++) {
-      const x = (i + 0.5) * cellW
-      const node = Math.min(x * fluid.scaleX, fluid.cols - 1.001)
-      this.colX[i] = x
-      this.colNode[i] = node | 0
-      this.colFrac[i] = node - (node | 0)
-    }
-    this.rowY = new Float32Array(rows)
-    this.rowNode = new Int32Array(rows)
-    this.rowFrac = new Float32Array(rows)
-    for (let j = 0; j < rows; j++) {
-      const y = (j + 0.5) * cellH
-      const node = Math.min(y * fluid.scaleY, fluid.rows - 1.001)
-      this.rowY[j] = y
-      this.rowNode[j] = node | 0
-      this.rowFrac[j] = node - (node | 0)
-    }
   }
 
   // ---- loop ---------------------------------------------------------------------------------
@@ -398,7 +411,8 @@ export class DitherFieldEngine {
   private readonly frame = (now: number): void => {
     this.raf = 0
     const { fluid } = this
-    if (!this.running || !fluid) return
+    // Out of sight, the loop rests until some of the field shows again (setCovered).
+    if (!this.running || !fluid || this.covered) return
     let dt = this.lastFrame ? (now - this.lastFrame) / 1000 : 0.016
     this.lastFrame = now
     if (dt > 0.05) dt = 0.05
@@ -414,7 +428,6 @@ export class DitherFieldEngine {
     }
     fluid.step(dt, this.settings.trailLength, this.renderer.canWarp ? this.settings.push : 0)
     this.moveZone(dt)
-    this.texTime += dt
     this.render(time)
     this.raf = requestAnimationFrame(this.frame)
   }
@@ -432,7 +445,7 @@ export class DitherFieldEngine {
       return
     }
     const warping = this.renderer.canWarp && this.updateWarp()
-    const cellsChanged = this.paintFog(warping) || this.shareChanged
+    const cellsChanged = this.shareChanged
     this.shareChanged = false
     this.renderer.draw({
       time,
@@ -442,6 +455,7 @@ export class DitherFieldEngine {
       warp: warping ? this.warp : null,
       reveal: this.reveal,
       zone: this.zoneOut && this.running && this.zoneR > 0.5 ? { x: this.zoneX, y: this.zoneY, radius: this.zoneR } : null,
+      picture: this.picture,
     })
   }
 
@@ -526,106 +540,129 @@ export class DitherFieldEngine {
         if (sy > shear) shear = sy
       }
     }
-    const scale = shear > FIELD.WARP_LIMIT ? FIELD.WARP_LIMIT / shear : 1
-    let reach = 0
-    for (let k = 0; k < data.length; k++) {
-      const d = (data[k] *= scale)
-      if (d > reach) reach = d
-      else if (-d > reach) reach = -d
+    if (shear > FIELD.WARP_LIMIT) {
+      const scale = FIELD.WARP_LIMIT / shear
+      for (let k = 0; k < data.length; k++) data[k] *= scale
     }
-    this.warpReach = reach
     return true
   }
 
   /**
-   * The fog's part of each cell of the wake's grid: how strongly it lights the cells under it,
-   * grained by a drifting noise so it reads as light through mist. Only the cells around the fog
-   * are visited. With `warping`, the renderer draws the picture where the wind has carried it, so
-   * the fog is read there. Returns whether any cell changed.
+   * Measures what the page has laid over the field, after a scroll, a resize or new content: the
+   * floor and the covers (whether any of the field shows), and the marked text, which is measured
+   * only while the picture shows round it; until then it is noted as stale, as when drained.
    */
-  private paintFog(warping: boolean): boolean {
-    const { fluid, geometry, warp, cells, clearMask, noise } = this
-    if (!fluid || !geometry || !warp) return false
-    const { cols, rows, cellW, cellH } = geometry
-    const hadFog = this.fogRect !== null
-
-    // Put last frame's cells back to "no fog".
-    if (this.fogRect) {
-      const [a0, b0, a1, b1] = this.fogRect
-      for (let j = b0; j <= b1; j++) {
-        for (let o = (j * cols + a0) * 4, end = (j * cols + a1) * 4; o <= end; o += 4) {
-          cells[o + 2] = 0
-          cells[o + 3] = 0
-        }
-      }
-      this.fogRect = null
+  private measurePage(elements?: Iterable<Element>): void {
+    const covered = this.coveredNow()
+    if (covered || drains(this.reveal)) {
+      this.clearStale = true
+      this.measureFloor()
+      if (this.shareChanged && !this.running) this.render(0)
+    } else {
+      this.clearStale = false
+      this.measureClearMask(elements)
     }
-    const box = fluid.fogBox
-    if (fluid.maxDensity < FOG.MIN_DENSITY || box.i1 < box.i0) return hadFog
-
-    // The fog's nodes in cells, widened by a node for interpolation and by the longest slide.
-    const margin = warping ? this.warpReach : 0
-    const i0 = Math.max(0, Math.floor(((box.i0 - 1) / fluid.scaleX - margin) / cellW))
-    const i1 = Math.min(cols - 1, Math.ceil(((box.i1 + 1) / fluid.scaleX + margin) / cellW))
-    const j0 = Math.max(0, Math.floor(((box.j0 - 1) / fluid.scaleY - margin) / cellH))
-    const j1 = Math.min(rows - 1, Math.ceil(((box.j1 + 1) / fluid.scaleY + margin) / cellH))
-    if (i1 < i0 || j1 < j0) return hadFog
-    this.fogRect = [i0, j0, i1, j1]
-
-    const { colX, colNode, colFrac, rowY, rowNode, rowFrac } = this
-    const { cols: fw, rows: fh, density, scaleX, scaleY } = fluid
-    const shift = warp.data
-    const flow = this.texTime * FOG.TEX_FLOW
-    const texStepX = (cellW / cellH) * FOG.TEX_SCALE
-    for (let j = j0; j <= j1; j++) {
-      const y = rowY[j]
-      const fy = rowFrac[j]
-      const nodeRow = rowNode[j] * fw
-      for (let i = i0; i <= i1; i++) {
-        const k = j * cols + i
-        let d: number
-        if (warping) {
-          // Where this cell is drawn: solve p + shift(p) = home by two fixed-point steps.
-          const x = colX[i]
-          let px = x - sampleNodes(shift, fw, fh, 2, 0, x * scaleX, y * scaleY)
-          let py = y - sampleNodes(shift, fw, fh, 2, 1, x * scaleX, y * scaleY)
-          const sx = sampleNodes(shift, fw, fh, 2, 0, px * scaleX, py * scaleY)
-          const sy = sampleNodes(shift, fw, fh, 2, 1, px * scaleX, py * scaleY)
-          px = x - sx
-          py = y - sy
-          d = sampleNodes(density, fw, fh, 1, 0, px * scaleX, py * scaleY)
-        } else {
-          const fx = colFrac[i]
-          const n00 = nodeRow + colNode[i]
-          d =
-            (density[n00] * (1 - fx) + density[n00 + 1] * fx) * (1 - fy) +
-            (density[n00 + fw] * (1 - fx) + density[n00 + fw + 1] * fx) * fy
-        }
-        if (d < FOG.MIN_DENSITY) continue
-        const c = clearMask[k]
-        const keep = c > 0 ? 1 - c * c * (3 - 2 * c) : 1
-        if (keep < 0.5) continue
-        if (d > 1) d = 1
-        const o = k * 4
-        const n = noise.sample(i * texStepX + flow, j * FOG.TEX_SCALE - flow * 0.7)
-        const texture = FOG.TEX_FLOOR + (1 - FOG.TEX_FLOOR) * Math.pow(n, FOG.TEX_SHAPE)
-        cells[o + 2] = 1
-        cells[o + 3] = (texture * d * keep * 255 + 0.5) | 0
-      }
-    }
-    return true
+    this.setCovered(covered)
   }
 
-  private measureClearMask(elements: Iterable<Element>): void {
-    const { geometry } = this
+  /**
+   * The page's layout read into document px (laid): done when it may have moved other than by a
+   * scroll, never for a scroll alone, so scrolling reads no layout here.
+   */
+  private readLayout(): void {
+    const laid = this.laid
+    laid.stale = false
+    const scroll = window.scrollY
+    const width = document.documentElement.clientWidth
+    const floor = document.querySelector(FLOOR_SELECTOR)
+    laid.floor = floor ? floor.getBoundingClientRect().top + scroll : Infinity
+    laid.covers.length = 0
+    for (const cover of document.querySelectorAll(COVER_SELECTOR)) {
+      const box = cover.getBoundingClientRect()
+      if (box.left <= 0.5 && box.right >= width - 0.5 && box.bottom > box.top) laid.covers.push(box.top + scroll, box.bottom + scroll)
+    }
+  }
+
+  private measureClearMask(elements?: Iterable<Element>): void {
+    const { geometry, laid } = this
     if (!geometry) return
-    const mask = buildClearMask(elements, geometry.cols, geometry.rows, geometry.cellW, geometry.cellH)
-    this.clearMask = mask
-    // Each cell's share of the picture's light: all of it on open ground, less behind text.
-    for (let k = 0; k < mask.length; k++) this.cells[k * 4] = ((1 - mask[k]! * (1 - FIELD.TEXT_LIGHT)) * 255 + 0.5) | 0
-    this.shareChanged = true
+    if (laid.stale) this.readLayout()
+    // Text well off the screen, where it was last measured, and no text on the mask: nothing to
+    // read, nothing changes.
+    const scroll = this.scrollTop()
+    const height = geometry.height
+    const margin = height * PAGE_MARGIN
+    const away = laid.textBottom - scroll < -margin || laid.textTop - scroll > height + margin
+    if (!away || this.clearBoxes.length > 0) {
+      // The mask hangs only on the cells the text covers: while those are the same (text held
+      // still while the page scrolls), so is the mask, and nothing is redone.
+      const extent = this.textExtent
+      const boxes = clearBoxes(elements ?? document.querySelectorAll(CLEAR_SELECTOR), geometry.cols, geometry.rows, geometry.cellW, geometry.cellH, this.nextBoxes, extent)
+      // The boxes are read off the layout as it is, so they go down the page by the window's own scroll.
+      const at = window.scrollY
+      laid.textTop = extent.top + at
+      laid.textBottom = extent.bottom + at
+      if (!sameBoxes(boxes, this.clearBoxes)) {
+        this.nextBoxes = this.clearBoxes
+        this.clearBoxes = boxes
+        const mask = clearMask(boxes, geometry.cols, geometry.rows)
+        // Each cell's share of the picture's light: all of it on open ground, less behind text.
+        for (let k = 0; k < mask.length; k++) this.cells[k * 4] = ((1 - mask[k]! * (1 - FIELD.TEXT_LIGHT)) * 255 + 0.5) | 0
+        this.shareChanged = true
+      }
+    }
     this.measureFloor()
-    if (!this.running) this.render(0)
+    if (!this.running && this.shareChanged) this.render(0)
+  }
+
+  /**
+   * Whether nothing of the field can be seen: the page's floor (under which the field is only plain
+   * ground, the floor's own colour) and its covers (COVER_SELECTOR), each as wide as the screen,
+   * running on unbroken from PAGE_MARGIN of a screen over its top to as far under its foot.
+   */
+  private coveredNow(): boolean {
+    const { laid, geometry } = this
+    if (laid.stale) this.readLayout()
+    const scroll = this.scrollTop()
+    const height = geometry?.height ?? window.innerHeight
+    const margin = height * PAGE_MARGIN
+    const covers = laid.covers
+    let reach = -margin
+    for (let moved = true; moved && reach < height + margin; ) {
+      moved = false
+      if (laid.floor - scroll <= reach + 0.5) {
+        reach = Infinity
+        break
+      }
+      for (let k = 0; k < covers.length; k += 2) {
+        const top = covers[k]! - scroll
+        const bottom = covers[k + 1]! - scroll
+        if (top <= reach + 0.5 && bottom > reach) {
+          reach = bottom
+          moved = true
+        }
+      }
+    }
+    return reach >= height + margin
+  }
+
+  /**
+   * The field goes out of sight, or comes back. Going, it draws once more as it stands (under a
+   * floor still fading in, that is plain ground); coming back, it draws at once, in this frame, and
+   * its loop runs on.
+   */
+  private setCovered(covered: boolean): void {
+    if (covered === this.covered) return
+    this.covered = covered
+    if (covered) {
+      this.render(this.running ? performance.now() / 1000 : 0)
+      return
+    }
+    if (this.clearStale && !drains(this.reveal)) {
+      this.clearStale = false
+      this.measureClearMask()
+    }
+    if (this.running && !this.raf) this.frame(performance.now())
   }
 
   /**
@@ -633,10 +670,10 @@ export class DitherFieldEngine {
    * cells changed only where a row's openness did.
    */
   private measureFloor(): void {
-    const { geometry, cells } = this
+    const { geometry, cells, laid } = this
     if (!geometry) return
-    const floor = document.querySelector(FLOOR_SELECTOR)
-    const top = floor ? floor.getBoundingClientRect().top : Infinity
+    if (laid.stale) this.readLayout()
+    const top = laid.floor - this.scrollTop()
     for (let j = 0; j < geometry.rows; j++) {
       const t = Math.min(1, Math.max(0, (top - this.rowY[j]!) / FIELD.FLOOR_FADE))
       const open = (t * t * (3 - 2 * t) * 255 + 0.5) | 0
@@ -650,7 +687,7 @@ export class DitherFieldEngine {
   // ---- events -------------------------------------------------------------------------------
 
   private readonly onPointerMove = (event: PointerEvent): void => {
-    // Like the reference, the trail follows a mouse or pen; touch drags are left to scrolling.
+    // The wind follows a mouse or pen; touch drags are left to scrolling.
     if (event.pointerType === 'touch') return
     const hadPointer = this.hasPointer
     const dx = event.clientX - this.pointerX
@@ -721,22 +758,22 @@ export class DitherFieldEngine {
   }
 
   /**
-   * Text moved or resized: recompute the clear mask on the next frame. Drained, nothing of the
-   * picture shows to step back from text, so only the floor is followed, and the text is measured
-   * when the field comes back.
+   * The page scrolled, or text or a cover moved or resized: measure it all again on the next frame
+   * (measurePage). Drained or covered, nothing of the picture shows to step back from text, so only
+   * the floor and the covers are followed, and the text is measured when the field comes back.
    */
   private readonly scheduleClearMask = (): void => {
     if (this.clearFrame || this.destroyed) return
     this.clearFrame = requestAnimationFrame(() => {
       this.clearFrame = 0
       if (!this.booted || this.destroyed) return
-      if (drains(this.reveal)) {
-        this.clearStale = true
-        if (document.querySelector(FLOOR_SELECTOR)) this.measureFloor()
-        if (this.shareChanged && !this.running) this.render(0)
-        return
-      }
-      this.measureClearMask(document.querySelectorAll(CLEAR_SELECTOR))
+      this.measurePage()
     })
   }
+  /** Something on the page changed size, or a face arrived: its layout is read again with the next measure. */
+  private readonly relayout = (): void => {
+    this.laid.stale = true
+    this.scheduleClearMask()
+  }
+
 }

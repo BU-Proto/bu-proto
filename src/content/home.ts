@@ -6,20 +6,19 @@ import type { Hue, Link, TrackName } from './types'
 export const HERO_COPY = {
   /** The browser tab's title on the home page, after the name. */
   tab: 'Build nights, hackathon trips and firesides',
-  /** What the seal breaks open on, a line to a string; the tile lands after the last. */
-  tagline: ['Anyone can', 'build anything'],
-  /** Set along the foot of the first screen, in the print's headline face. */
+  /** The page's heading, set along the foot of the first screen in the print's headline face. */
   caption: 'Anyone can build anything',
 } as const
 
 /**
- * Under the globe the opening grows into: it opens on Boston and flies to where the next trips go,
- * so this says the two halves of that, the room at home and going together.
+ * Under the globe the first screen turns into: it opens on Boston and runs arcs out to the cities
+ * our builders come from, so this says both halves of that, one home and people from everywhere,
+ * and what they do there: the whole way from an idea to something shipped, whatever it is.
  */
 export const GLOBE_COPY = {
-  title: HERO_COPY.tab,
-  body: 'We build together in Boston every week, and go to hackathons at other schools as a group.',
-  link: { label: 'Where we’re headed', href: '/hackathons' } satisfies Link,
+  title: 'From everywhere, building together in Boston',
+  body: 'Our builders come from all over the world. Bring an idea, find people to make it with and ship it, whether it’s an app, a device, a design or a company.',
+  link: { label: 'How Proto works', href: '/about' } satisfies Link,
 } as const
 
 /**

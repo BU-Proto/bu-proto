@@ -141,12 +141,14 @@ export function Home() {
   return (
     <>
       <title>{`${BRAND.fullName} · ${HERO_COPY.tab}`}</title>
-      <PixelHero trips={hackathons} />
+      <PixelHero />
 
       {/* Everything below the hero settles in as it comes up the screen (see motion/useReveal). */}
       <div ref={revealRef} className={`${motion.reveal} ${styles.landing}`}>
-      {/* Harbor, straight on from the opening's own, and the three ways in stand on it. */}
-      <div className={`${styles.bleed} ${styles.ink} ${styles.afterHero}`}>
+      {/* Harbor, straight on from the opening's own, and the three ways in stand on it. Both harbor
+          bands are opaque and as wide as the screen: while they fill it, the field behind rests
+          (dither-field's data-field-cover). */}
+      <div className={`${styles.bleed} ${styles.ink} ${styles.afterHero}`} data-field-cover>
         {/* The opening lead: who Proto is for, in two voices, the first sentence in full ink. */}
         <div className={lui.tight}>
           <div className={lui.wrap}>
@@ -168,6 +170,7 @@ export function Home() {
       <div
         ref={bandRef}
         className={`${styles.bleed} ${styles.ink} ${styles.inkTextured}`}
+        data-field-cover
         style={
           {
             '--texture': texture ? `url(${texture})` : 'none',
