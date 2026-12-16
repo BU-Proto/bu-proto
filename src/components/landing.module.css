@@ -53,10 +53,11 @@
 }
 
 .sectionTitle {
+  font-family: var(--font-print);
   margin: 0;
   font-size: var(--title-size, clamp(44px, 5.4vw, 120px));
-  font-weight: 300;
-  letter-spacing: -0.04em;
+  font-weight: 400;
+  letter-spacing: -0.015em;
   line-height: 0.95;
 }
 
@@ -70,29 +71,36 @@
 
 .sectionLede {
   margin: 0;
+  font-family: var(--font-print);
+  letter-spacing: -0.005em;
   color: var(--ink-soft);
   line-height: 1.5;
   text-wrap: pretty;
 }
 
-/* ---- Type, in the site's own voice ---- */
+/* ---- Type, in the site's own voice ----
+   The landing's titles and subtitles are set in the hero tagline's face ("Anyone can build
+   anything"): the print's Helvetica (--font-print) at its regular weight, tracked as tight as the
+   tagline, so the page opens, runs and closes in one voice. Body copy stays in the UI face. */
 
 .h2 {
+  font-family: var(--font-print);
   max-width: 16ch;
   margin: 0;
   font-size: clamp(36px, 5vw, 68px);
-  font-weight: 300;
-  letter-spacing: -0.035em;
+  font-weight: 400;
+  letter-spacing: -0.015em;
   line-height: 1.02;
   text-wrap: balance;
 }
 
 /* The big opening paragraph. The second voice in the soft ink. */
 .lead {
+  font-family: var(--font-print);
   margin: 0;
   font-size: clamp(26px, 3.2vw, 42px);
-  font-weight: 300;
-  letter-spacing: -0.025em;
+  font-weight: 400;
+  letter-spacing: -0.015em;
   line-height: 1.18;
   text-wrap: pretty;
 }
@@ -165,10 +173,11 @@
 }
 
 .stepTitle {
+  font-family: var(--font-print);
   margin: 0;
   font-size: clamp(22px, 2vw, 28px);
   font-weight: 400;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
   line-height: 1.15;
 }
 

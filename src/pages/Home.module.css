@@ -34,10 +34,11 @@
 }
 
 .title {
+  font-family: var(--font-print);
   margin: 0;
   font-size: clamp(40px, 6.4vw, 128px);
-  font-weight: 300;
-  letter-spacing: -0.035em;
+  font-weight: 400;
+  letter-spacing: -0.015em;
   line-height: 0.98;
 }
 
@@ -152,14 +153,15 @@
 }
 
 .countdown {
+  font-family: var(--font-print);
   display: inline-flex;
   align-items: baseline;
   gap: 0.12em;
   margin-bottom: clamp(10px, 1.6vh, 18px);
   color: var(--hue);
   font-size: clamp(64px, 5.6vw, 128px);
-  font-weight: 300;
-  letter-spacing: -0.045em;
+  font-weight: 400;
+  letter-spacing: -0.015em;
   line-height: 0.9;
   font-variant-numeric: tabular-nums;
 }

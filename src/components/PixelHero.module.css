@@ -217,11 +217,12 @@
 }
 
 .storyTitle {
+  font-family: var(--font-print);
   max-width: 14em;
   margin: 0;
   font-size: clamp(32px, 3.4vw, 64px);
-  font-weight: 300;
-  letter-spacing: -0.04em;
+  font-weight: 400;
+  letter-spacing: -0.015em;
   line-height: 1;
   text-wrap: balance;
 }
@@ -235,6 +236,7 @@
 
 .storyBody {
   margin: 0;
+  font-family: var(--font-print);
   font-size: clamp(16px, 1.15vw, 20px);
   line-height: 1.4;
   text-wrap: pretty;

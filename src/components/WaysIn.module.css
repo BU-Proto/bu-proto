@@ -44,11 +44,12 @@
    its longest form (one line in the page's column, two on a phone), so nothing below jumps as the
    endings change. */
 .line {
+  font-family: var(--font-print);
   margin: 0;
   /* The landing's title size, and never so big that an ending won't fit one line of the column. */
   font-size: calc(min(var(--title-size, clamp(44px, 5.4vw, 120px)), var(--maxw) / 15) * var(--fit, 1));
-  font-weight: 300;
-  letter-spacing: -0.04em;
+  font-weight: 400;
+  letter-spacing: -0.015em;
   line-height: 1.02;
 }
 
@@ -67,6 +68,8 @@
   max-width: 46ch;
   margin: calc(var(--cell) * 1.5 * var(--fit, 1)) 0 0;
   color: var(--ink-soft);
+  font-family: var(--font-print);
+  letter-spacing: -0.005em;
   font-size: max(15px, var(--lede-size, clamp(16px, 1.1vw, 22px)) * var(--fit, 1));
   line-height: 1.5;
 }
@@ -137,10 +140,11 @@
 }
 
 .name {
+  font-family: var(--font-print);
   color: rgb(var(--frost-rgb) / 0.34);
   font-size: var(--name-size);
-  font-weight: 300;
-  letter-spacing: -0.045em;
+  font-weight: 400;
+  letter-spacing: -0.015em;
   line-height: 0.9;
   transition:
     color 0.5s ease,
@@ -283,9 +287,10 @@
   max-width: 30ch;
   margin: 0;
   color: var(--ink);
+  font-family: var(--font-print);
   font-size: max(15px, clamp(18px, 1.5vw, 32px) * var(--fit, 1));
-  font-weight: 300;
-  letter-spacing: -0.01em;
+  font-weight: 400;
+  letter-spacing: -0.015em;
   line-height: 1.35;
 }
 

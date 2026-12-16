@@ -162,11 +162,12 @@
 
 /* The verb, in the landing's large light type: dim ahead, soft once it's behind, lit on it. */
 .name {
+  font-family: var(--font-print);
   margin: 0;
   /* As wide as the screen allows and as tall as four lines of it fit. */
   font-size: clamp(34px, min(4.2vw, 7.6vh), 104px);
-  font-weight: 300;
-  letter-spacing: -0.035em;
+  font-weight: 400;
+  letter-spacing: -0.015em;
   line-height: 1.06;
 }
 

@@ -286,10 +286,11 @@
 }
 
 .day {
+  font-family: var(--font-print);
   color: var(--ink-soft);
   font-size: var(--day-size);
-  font-weight: 200;
-  letter-spacing: -0.06em;
+  font-weight: 400;
+  letter-spacing: -0.015em;
   line-height: 0.76;
   font-variant-numeric: tabular-nums;
   transition: color 0.5s ease;
@@ -338,11 +339,12 @@
 }
 
 .title {
+  font-family: var(--font-print);
   max-width: 24ch;
   margin: 0;
   font-size: clamp(24px, 2vw, 46px);
   font-weight: 400;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.015em;
   line-height: 1.08;
   text-wrap: balance;
 }
@@ -350,7 +352,7 @@
 .row[data-next] .title {
   max-width: 20ch;
   font-size: clamp(32px, 3vw, 72px);
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
   line-height: 1.04;
 }
 
@@ -479,11 +481,12 @@
 
 /* The words, and the rule under them, drawn in from the left once they're reached. */
 .allLabel {
+  font-family: var(--font-print);
   padding-bottom: 6px;
   background: linear-gradient(var(--rule-strong), var(--rule-strong)) no-repeat 0 100% / 0% 1px;
   font-size: var(--all-size);
-  font-weight: 300;
-  letter-spacing: -0.03em;
+  font-weight: 400;
+  letter-spacing: -0.015em;
   line-height: 1.1;
   transition: background-size 1.1s var(--ease-out) 0.45s;
 }
@@ -533,9 +536,10 @@
 .emptyTitle {
   max-width: 16ch;
   margin: 0;
+  font-family: var(--font-print);
   font-size: clamp(32px, 3.4vw, 46px);
-  font-weight: 300;
-  letter-spacing: -0.03em;
+  font-weight: 400;
+  letter-spacing: -0.015em;
   line-height: 1.04;
   text-wrap: balance;
 }

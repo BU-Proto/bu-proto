@@ -65,11 +65,12 @@
 }
 
 .title {
+  font-family: var(--font-print);
   margin: 0 0 0 -0.05em;
   padding-top: 0.5em;
   font-size: clamp(56px, 8vw, 128px);
-  font-weight: 300;
-  letter-spacing: -0.04em;
+  font-weight: 400;
+  letter-spacing: -0.015em;
   line-height: 0.95;
 }
 
@@ -194,11 +195,12 @@
 /* ---- The name in its one-line mask ---- */
 
 .name {
+  font-family: var(--font-print);
   margin: 0;
   /* A long name comes down to fit the column, leaving room for the hover's shift. */
   font-size: min(clamp(26px, 3vw, 48px), calc(100cqw / (var(--n) * 0.54 + 1.6)));
-  font-weight: 300;
-  letter-spacing: -0.03em;
+  font-weight: 400;
+  letter-spacing: -0.015em;
 }
 
 .mask {
@@ -450,7 +452,7 @@
   margin: 0;
   padding-top: 0;
   font-size: var(--title-size, clamp(36px, 5vw, 112px));
-  letter-spacing: -0.04em;
+  letter-spacing: -0.015em;
 }
 
 .latest .grid {
