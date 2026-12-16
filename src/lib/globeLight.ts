@@ -1586,7 +1586,9 @@ export function paintSky(image: LightImage, sky: SkyLight): boolean {
       const weather = 1.3 * (fronts - 0.5) + 1.1 * (cloud - 0.5)
       const body = Math.exp(-1.6 * off * off)
       lay(COOL, SKY.band * body * clamp01(0.62 + 1.6 * weather) * lit, 1)
-      // Its upper edge: red, only where a broad warm front lies over it, broken by the cloud.
+      // Its upper edge: red, only where a broad warm front lies over it, broken by the cloud. The
+      // fronts are read by how far out from the globe they are, either side the same, so the red
+      // lies balanced on both sides of it and drifts out from it both ways.
       const e = (off - edgeAt - 0.25 * (cloud - 0.5)) / edgeWide
       let clear = 1
       if (disc) {
@@ -1594,7 +1596,8 @@ export function paintSky(image: LightImage, sky: SkyLight): boolean {
         clear = smooth(SKY.clear[0], SKY.clear[1], reach)
       }
       if (e > -2 && e < 2 && clear > 0) {
-        const warmFront = smooth(0.47, 0.6, tileAt(tile, (u - shift * 0.8) * 0.3 + 0.71, 0.43 + u * 0.05))
+        const out = Math.abs(x - tx) / H
+        const warmFront = smooth(0.44, 0.58, tileAt(tile, (out - shift * 0.8) * 0.3 + 0.71, 0.43 + out * 0.05))
         lay(WARM, SKY.thread * Math.exp(-e * e) * warmFront * clamp01(0.45 + 2.2 * (cloud - 0.42)) * clear * lit, 1)
       }
       done(data, o, 1)
