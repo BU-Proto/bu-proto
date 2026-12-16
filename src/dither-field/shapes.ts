@@ -599,6 +599,38 @@ const TRAILS: readonly [at: number, head: number, length: number, width: number,
 ]
 
 
+/**
+ * The dawn under the ask (the end of a page), on the painted canvas (x across 0 to ASPECT, y down 0
+ * to 1). Its horizon is a wide, low U: `foot` down the middle, rising by `lift` to the screen's
+ * sides, so the light cradles the ask from below. Under the horizon it is a band of warm light,
+ * `heat` of the way to white down the middle and up the sides (gold, near white only at the
+ * sides), settling by `settle` toward red over `deep` below it as the sea's blue (`sea`) comes up
+ * under it. Above it the warm light dies out within `warm` and the blue dusk within `dusk`
+ * (`blue` its strength), so the words stand in calm blue and the top stays night. `shafts` faint
+ * shafts fan up from under the foot. Sized so that, with the ask settled mid-screen, the light
+ * sits under the button and round the footer, well clear of the words.
+ *
+ * It moves, slowly: the horizon breathes by `breathe` and rolls by `roll` along its length, cloud
+ * drifts through the band and the dusk (`cloud` how much it thins them), and the shafts sway.
+ * Speeds are in cycles a second or canvas units a second, all slow enough to read as calm.
+ */
+const DAWN = {
+  foot: 0.83,
+  lift: 0.39,
+  warm: [0.185, 0.15] as const,
+  dusk: 0.54,
+  blue: 0.32,
+  heat: [0.64, 0.87] as const,
+  settle: 0.58,
+  deep: 0.44,
+  sea: 0.28,
+  shafts: 11,
+  breathe: 0.014,
+  roll: 0.03,
+  cloud: 0.35,
+  drift: 0.05,
+} as const
+
 const PAINTERS: Record<ShapeName, (time: number) => GradientMap> = {
   // Currents of light flowing across the landing's first screen (see paintTides).
   tides: paintTides,
@@ -720,20 +752,29 @@ const PAINTERS: Record<ShapeName, (time: number) => GradientMap> = {
       return dim(c, 1 - smooth(0.6, 0.78, y))
     })),
 
-  // A sun coming up from under the bottom edge: a white core breaking the horizon, yellow and
-  // red round it, and a blue sky fanned with faint shafts. For the end of a page.
-  dawn: () =>
+  // A dawn for the end of a page, coming up from the foot: a warm glow along a wide, low horizon
+  // that rises a little up the screen's sides, red over it, then a blue dusk fanned with faint
+  // shafts that fades out well short of the top, which stays night. It breathes and drifts (DAWN).
+  dawn: (time) =>
     painted((x, y) => {
-      // The sun comes up from under the screen's foot: its dome clears the footer, the ask above
-      // it stands in the dusk, and the top of the screen is still night.
-      const dx = x - ASPECT / 2
-      const dy = y - 1.1
-      const d = Math.hypot(dx, dy)
-      const angle = Math.atan2(dy, dx) // about -π/2 straight up
-      const R = 0.4
-      const shafts = 0.5 + 0.5 * Math.cos((angle + Math.PI / 2) * 9)
-      const sky = cool(smooth(R + 0.62, R + 0.08, d) * (0.3 + 0.14 * shafts))
-      return lit(sky, warm(smooth(R + 0.26, R - 0.2, d)))
+      const across = (x - ASPECT / 2) / (ASPECT / 2)
+      // The horizon breathes as a whole and rolls along its length, slowly.
+      const roll = noise(across * 1.6 + time * DAWN.drift, time * DAWN.drift * 0.6, 7) - 0.5
+      const horizon = DAWN.foot - DAWN.lift * across * across + DAWN.breathe * Math.sin(time * 0.4) + DAWN.roll * roll
+      // How far under the horizon the point is: under 0 above it, in screen heights.
+      const under = y - horizon
+      // Cloud drifting through it, thinning the light in soft patches.
+      const cloud = 1 - DAWN.cloud * smooth(0.35, 0.75, fbm(x * 1.8 - time * DAWN.drift, y * 2.6 + time * DAWN.drift * 0.4, 11))
+      const angle = Math.atan2(y - 1.35, x - ASPECT / 2)
+      const sway = 0.5 * Math.sin(time * 0.13)
+      const shafts = 0.5 + 0.5 * Math.cos((angle + Math.PI / 2) * DAWN.shafts + sway)
+      const sky = cool(smooth(-DAWN.dusk, 0, under) * DAWN.blue * (0.75 + 0.25 * shafts) * (0.6 + 0.4 * cloud))
+      // The warm light is a band along the horizon, settling toward red deeper down, where the
+      // blue of the sea comes up under it: colour all the way down, not a sheet of white.
+      const heat = DAWN.heat[0] + (DAWN.heat[1] - DAWN.heat[0]) * across * across
+      const band = heat * cloud * smooth(-DAWN.warm[0], DAWN.warm[1], under) * (1 - DAWN.settle * smooth(DAWN.warm[1], DAWN.deep, under))
+      const sea = cool(DAWN.sea * smooth(DAWN.warm[1] * 0.5, DAWN.deep, under))
+      return lit(lit(sky, sea), warm(band))
     }),
 
   // The landing's: the tides under a night sky, rolling in waves.
@@ -741,7 +782,7 @@ const PAINTERS: Record<ShapeName, (time: number) => GradientMap> = {
 }
 
 /** Shapes that move on their own, and how many times a second they're repainted. */
-const MOVING: Partial<Record<ShapeName, number>> = { tides: 12, limb: 8, swell: 12 }
+const MOVING: Partial<Record<ShapeName, number>> = { tides: 12, limb: 8, swell: 12, dawn: 6 }
 
 const cache = new Map<ShapeName, GradientMap>()
 /** For a moving shape: which repaint its cached map is. */

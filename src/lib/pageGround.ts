@@ -43,10 +43,14 @@ const field = (overrides: Partial<FieldSettings>): FieldSettings => ({ ...DEFAUL
 export const GROUNDS: Record<GroundName, PageGround> = {
   // The landing: currents of light sweeping up across the first screen in one arc and bundled on
   // the right, red and white-hot over a night sea, the seal standing in the blue. The grain is the
-  // print's, at the size the print's is seen at.
+  // print's, at the size the print's is seen at. The cursor cuts a shallow groove through the top
+  // of the print as it goes, healing behind it, and carries the print near it a little with its
+  // wind, as main's landing does: the surface slides with the stroke, coasts on as the wind
+  // lingers after the cursor stops, and eases home. Its blur is kept tight (about one node of the
+  // wind's grid), so only the cells near the stroke slide and it never reads as a sheet dragged along.
   home: {
     name: 'home',
-    field: field({ shape: 'swell', drift: 1 }),
+    field: field({ shape: 'swell', drift: 1, push: 0.25, pushBlur: 8, cut: 1 }),
     reach: 'full',
   },
   // Events: rings rolling out from the corner, in slightly bigger cells.

@@ -114,6 +114,12 @@
   --my: 0;
   position: relative;
   aspect-ratio: 20 / 13;
+  /* A slab on the harbor: a lit hairline round it and a shadow under it, so a dark cover still
+     stands off the ground instead of sinking into one blue. */
+  border-radius: var(--radius-media);
+  box-shadow:
+    0 0 0 1px var(--slab-edge),
+    0 30px 60px -30px rgb(0 0 0 / 0.7);
 }
 
 .clip {

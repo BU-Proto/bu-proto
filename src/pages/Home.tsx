@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { Link, useLoaderData, useOutletContext } from 'react-router'
 import { newestWins } from '../components/accolade'
-import { DawnEdge } from '../components/DawnEdge'
 import { JourneyScene } from '../components/JourneyScene'
 import { EventLine } from '../components/EventLine'
 import { ScrubWords } from '../components/motion/ScrubWords'
@@ -30,8 +29,6 @@ import { BRAND } from '../content/site'
 import { WINS_EMPTY } from '../content/wins'
 import type { HomeData } from '../lib/content'
 import { daysUntil, formatDay, isoToday } from '../lib/dates'
-import { glyphTexture } from '../lib/glyphArt'
-import { GROUND } from '../lib/pageGround'
 import { RING, ringPhotos } from '../lib/photoRing'
 import { pageScrollTop } from '../lib/smoothScroll'
 import styles from './Home.module.css'
@@ -45,16 +42,46 @@ const after = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
 /** Each deadline's colour, in turn across the row, as the events take them down their line. */
 const DEADLINE_HUES = ['sky', 'iris', 'rose'] as const
 
-/** The latest wins' heading: it names the record, and the band's texture is whole by the time it starts. */
+/** The latest wins' heading: it names the record, and the band's glows are whole by the time it starts. */
 const LATEST_WINS_ID = 'latest-wins'
 
 /**
- * Where the last band's frozen texture comes in. The rhythm stands on plain harbor; the texture
- * eases in over the end of the orbit and is whole by the latest wins' heading, or with no wins yet
- * by the end of the record. Both marks are measured down the band and handed to the stylesheet,
- * which draws no texture until they land and never lets it start above the record (see
+ * Where the last band's glows come in. The rhythm stands on plain harbor; the glows ease in over
+ * the end of the orbit and are whole by the latest wins' heading, or with no wins yet by the end
+ * of the record. Both marks are measured down the band and handed to the stylesheet, which draws
+ * nothing until they land and never lets the glows start above the record (see
  * .inkTextured::before). Kept in step as the page above grows: pictures, fonts, a resize.
  */
+/**
+ * The room the footer takes under the ask at the very end of the page, handed to the stylesheet as
+ * --footer-room, so the ask and the footer together are one screen when the page is scrolled to its
+ * end and the words are centred in what the footer leaves (see .join). Where the footer would take
+ * more than FOOTER_ROOM_MAX of the screen (a phone, where it stacks tall), it's 0: the ask is a whole
+ * screen of its own and the footer scrolls in after it. Kept in step as the footer or screen resizes.
+ */
+const FOOTER_ROOM_MAX = 0.4
+
+function useFooterRoom(sectionRef: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const section = sectionRef.current
+    const footer = document.querySelector('footer')
+    if (!section || !footer) return
+    const measure = () => {
+      const below = document.documentElement.scrollHeight - (footer.getBoundingClientRect().top + window.scrollY)
+      const room = below > 0 && below <= window.innerHeight * FOOTER_ROOM_MAX ? below : 0
+      section.style.setProperty('--footer-room', `${Math.round(room)}px`)
+    }
+    measure()
+    const sizes = new ResizeObserver(measure)
+    sizes.observe(footer)
+    window.addEventListener('resize', measure)
+    return () => {
+      sizes.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [sectionRef])
+}
+
 function useTextureStart(bandRef: RefObject<HTMLElement | null>, recordRef: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const band = bandRef.current
@@ -78,7 +105,7 @@ function useTextureStart(bandRef: RefObject<HTMLElement | null>, recordRef: RefO
 
 /**
  * The landing. The hero keeps the field; below it the field drains into one long harbor ground,
- * which takes on a frozen texture of the field at the latest wins and fills back up with the live
+ * which takes on soft glows of the field's blues at the latest wins and fills back up with the live
  * field for the ask. Each section has one job: the ways in, the rhythm and its next beat, the record.
  */
 /**
@@ -140,12 +167,12 @@ export function Home() {
     .sort((a, b) => a.applyBy.localeCompare(b.applyBy))
     .slice(0, 3)
   const latest = newestWins(wins, GALLERY_SIZE)
-  const texture = useMemo(() => glyphTexture(GROUND.texture), [])
-  const textureMask = useMemo(() => glyphTexture(GROUND.textureMask), [])
   const revealRef = useReveal<HTMLDivElement>()
   useClosingShape(revealRef)
   const bandRef = useRef<HTMLDivElement>(null)
   const recordRef = useRef<HTMLElement>(null)
+  const joinRef = useRef<HTMLElement>(null)
+  useFooterRoom(joinRef)
   useTextureStart(bandRef, recordRef)
   // The nights people have already had, in a ring round the ask, once there are enough of them.
   const photos = useMemo(() => ringPhotos(events, isoToday()), [events])
@@ -179,20 +206,10 @@ export function Home() {
         <JourneyScene />
       </div>
 
-      {/* Harbor still: the rhythm on plain harbor, then the record, where the field freezes into the
-          ground just ahead of the latest wins (see useTextureStart), and the deadlines to apply by.
-          The field comes back by degrees: plain harbor, its texture, then the field. */}
-      <div
-        ref={bandRef}
-        className={`${styles.bleed} ${styles.ink} ${styles.inkTextured}`}
-        data-field-cover
-        style={
-          {
-            '--texture': texture ? `url(${texture})` : 'none',
-            '--texture-mask': textureMask ? `url(${textureMask})` : 'none',
-          } as CSSProperties
-        }
-      >
+      {/* Harbor still: the rhythm on plain harbor, then the record, where soft glows of the field's
+          blues come up in the ground just ahead of the latest wins (see useTextureStart), and the
+          deadlines to apply by. */}
+      <div ref={bandRef} className={`${styles.bleed} ${styles.ink} ${styles.inkTextured}`} data-field-cover>
         <section className={`${styles.column} ${styles.rhythm}`} aria-labelledby="rhythm">
           <header className={lui.sectionHead}>
             <h2 id="rhythm" className={lui.sectionTitle} data-reveal="words">
@@ -281,23 +298,28 @@ export function Home() {
         </section>
 
         <LogoBand />
-        {/* The dark gives way to the field for the last word: dawn, rising as the page comes down. */}
-        <DawnEdge />
+        {/* The dark gives way to the field for the last word: the harbor fades out under the band
+            onto the field's dawn below. It hangs off the band's foot, outside the band's own box,
+            so the field never counts it as covering (data-field-cover) where it shows through. */}
+        <div className={styles.bandFoot} aria-hidden="true" />
       </div>
       </div>
 
       <div className={styles.column}>
         {/* The ask, back on the field, lit word by word as it rises up the screen, in the middle of
             a ring of photos from past nights when there are enough of them (see PhotoRing). The
-            ring comes after the button, so Tab reaches the button first. */}
-        <section className={styles.join} data-ring={ring || undefined} aria-labelledby="join-cta">
-          <h2 id="join-cta" className={styles.joinTitle} data-fog-clear>
+            ring comes after the button, so Tab reaches the button first. None of it is marked for
+            the field to step back from (data-fog-clear): the field's dawn (shapes.ts) comes up from
+            the foot and the lower sides and leaves the words in calm blue, so there's nothing to dim
+            behind them, and dimming there only cut dark boxes into the light. */}
+        <section ref={joinRef} className={styles.join} data-ring={ring || undefined} aria-labelledby="join-cta">
+          <h2 id="join-cta" className={styles.joinTitle}>
             <ScrubWords text={JOIN_CTA.title} />
           </h2>
-          <p className={styles.joinLede} data-fog-clear>
+          <p className={styles.joinLede}>
             {JOIN_CTA.lede}
           </p>
-          <Link className={`${ui.primary} ${styles.joinButton}`} to={JOIN_CTA.cta.href} data-fog-clear="box">
+          <Link className={`${ui.primary} ${styles.joinButton}`} to={JOIN_CTA.cta.href}>
             {JOIN_CTA.cta.label}
           </Link>
           {ring && <PhotoRing photos={photos} onEmpty={dropRing} />}

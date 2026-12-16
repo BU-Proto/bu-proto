@@ -36,6 +36,9 @@ const NARROW = '(max-width: 640px)'
 const NARROW_LIGHT = 0.6
 /** The landing's picture on a screen taller than it is wide (see pageGround's HOME_TALL). */
 const { query: TALL, span: TALL_SPAN } = HOME_TALL
+/** On a tall screen the dawn round the ask (shapes.ts) is shown from the middle of its width, not
+    the swell's off-centre part, so its opening stays round the words, its sides just in view. */
+const DAWN_TALL_SPAN = [0.12, 0.88] as const
 
 function useMedia(media: string): boolean {
   const [matches, setMatches] = useState(() => typeof window !== 'undefined' && window.matchMedia(media).matches)
@@ -70,7 +73,7 @@ export function Layout() {
   const tall = useMedia(TALL)
   const field = useMemo(() => {
     const base = shape ? { ...ground.field, shape } : ground.field
-    if (shown === 'home') return tall ? { ...base, span: TALL_SPAN } : base
+    if (shown === 'home') return tall ? { ...base, span: base.shape === 'dawn' ? DAWN_TALL_SPAN : TALL_SPAN } : base
     return narrow ? { ...base, light: base.light * NARROW_LIGHT } : base
   }, [ground.field, shape, narrow, tall, shown])
   const outlet = useMemo<LayoutOutlet>(

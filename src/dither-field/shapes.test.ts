@@ -188,3 +188,17 @@ test('swell, the landing’s: the tides under a night sky, rolling in waves, end
   for (let k = 0; k < still.length; k++) if (Math.abs(still[k]! - tides[k]!) > 40) apart++
   assert.ok(apart > still.length * 0.005, `not the tides themselves: ${apart} of ${still.length} amounts apart`)
 })
+
+test('dawn, the end of a page’s: its light low and up the sides, night over the top, the words in dusk, and moving', () => {
+  for (const time of [0, 3.7, 40]) {
+    const map = shapeMap('dawn', time)
+    const top = mean(map, 0.2, 0.8, 0, 0.15)
+    const words = mean(map, 0.3, 0.7, 0.2, 0.6)
+    const sides = Math.min(mean(map, 0, 0.12, 0.65, 0.95), mean(map, 0.88, 1, 0.65, 0.95))
+    assert.ok(top < 0.06, `night over the top: ${top.toFixed(3)}`)
+    assert.ok(words < 0.2, `dusk round the words: ${words.toFixed(3)}`)
+    assert.ok(sides > words * 2, `the light low on the sides: ${sides.toFixed(3)} against ${words.toFixed(3)}`)
+  }
+  const a = Float32Array.from(shapeMap('dawn', 0).data)
+  assert.notDeepEqual(Float32Array.from(shapeMap('dawn', 20).data), a, 'it drifts')
+})

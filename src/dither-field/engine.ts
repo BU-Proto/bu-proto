@@ -1,6 +1,6 @@
 import { FluidField } from './fluid'
 import { createFieldRenderer, type FieldGeometry, type FieldPicture, type FieldRenderer, type Reveal, type WarpField } from './renderer'
-import { FIELD, FOG, ZONE, type FieldSettings } from './settings'
+import { CUT, cutPace, FIELD, FOG, ZONE, type FieldSettings } from './settings'
 import { CLEAR_SELECTOR, clearBoxes, clearMask, sameBoxes } from './textClearing'
 
 /** Pointer-downs inside elements marked `data-fog-ignore` (e.g. the tweak panel) don't splash. */
@@ -129,6 +129,15 @@ export class DitherFieldEngine {
 
   // Pointer.
   private hasPointer = false
+  /**
+   * The cursor's path for the cut (CUT), oldest first: x and y in CSS px, when it was made
+   * (performance.now, seconds), whether it joins the point before it, and its pace (cutPace).
+   */
+  private cutPath: { x: number; y: number; t: number; joined: boolean; pace: number }[] = []
+  private readonly cutPoints = new Float32Array(CUT.MAX_POINTS * 4)
+  private readonly cutPaces = new Float32Array(CUT.MAX_POINTS)
+  /** The pointer's speed as the cut reads it, px/s, eased from one move to the next. */
+  private cutSpeed = 0
   /**
    * The zone round the cursor: whether it's out, its middle and radius (CSS px) and how fast each
    * is moving, and how long it stays where a finger touched.
@@ -461,7 +470,8 @@ export class DitherFieldEngine {
       settings: this.settings,
       warp: warping ? this.warp : null,
       reveal: this.reveal,
-      zone: this.zoneOut && this.running && this.zoneR > 0.5 ? { x: this.zoneX, y: this.zoneY, radius: this.zoneR } : null,
+      zone: this.settings.zone > 0 && this.zoneOut && this.running && this.zoneR > 0.5 ? { x: this.zoneX, y: this.zoneY, radius: this.zoneR } : null,
+      cut: this.cutFrame(),
       picture: this.picture,
     })
   }
@@ -528,7 +538,7 @@ export class DitherFieldEngine {
 
     // The wind is concentrated in a narrow band along the path; blur its displacement so the
     // picture slides as one smooth sheet instead of tearing at the band's edges.
-    const radius = Math.max(1, Math.round(FIELD.WARP_BLUR * Math.min(scaleX, scaleY)))
+    const radius = Math.max(1, Math.round(this.settings.pushBlur * Math.min(scaleX, scaleY)))
     blurPairs(data, this.warpScratch, w, h, radius)
     blurPairs(data, this.warpScratch, w, h, radius)
 
@@ -704,9 +714,65 @@ export class DitherFieldEngine {
     this.pointerX = event.clientX
     this.pointerY = event.clientY
     this.pointerTime = event.timeStamp
+    this.cutTo(event.clientX, event.clientY, hadPointer, hadPointer && elapsed > 0 ? Math.hypot(dx, dy) / elapsed : 0)
     // Drained, there is no picture for the wind to carry.
     if (!hadPointer || !this.running || !this.fluid || drains(this.reveal)) return
     this.fluid.stroke(dx, dy, event.clientX, event.clientY, elapsed, this.settings.wind, this.sizeScale)
+  }
+
+  /**
+   * The cut follows the pointer: a point each MIN_STEP px it goes, so holding still cuts nothing.
+   * One that comes after the pointer left, or after the last point healed, starts a new stroke.
+   */
+  private cutTo(x: number, y: number, hadPointer: boolean, speed: number): void {
+    if (this.settings.cut <= 0 || !this.running || drains(this.reveal)) return
+    // A fresh stroke starts from its own first speed; after that each move eases it along.
+    this.cutSpeed = hadPointer ? this.cutSpeed + (speed - this.cutSpeed) * CUT.SPEED_EASE : speed
+    const path = this.cutPath
+    const now = performance.now() / 1000
+    const last = path[path.length - 1]
+    const live = last !== undefined && now - last.t < CUT.LIFE * (1 + CUT.LIFE_FAST * last.pace)
+    if (live && hadPointer && Math.hypot(x - last.x, y - last.y) < CUT.MIN_STEP) return
+    path.push({ x, y, t: now, joined: live && hadPointer, pace: cutPace(this.cutSpeed) })
+    if (path.length > CUT.MAX_POINTS) path.shift()
+  }
+
+  /** The cut as it stands this frame, its healed points let go, or null with nothing left of it. */
+  private cutFrame(): { points: Float32Array; paces: Float32Array; count: number; box: [number, number, number, number] } | null {
+    const path = this.cutPath
+    if (this.settings.cut <= 0 || !this.running) {
+      path.length = 0
+      return null
+    }
+    const now = performance.now() / 1000
+    let gone = 0
+    const span = (pace: number) => CUT.LIFE * (1 + CUT.LIFE_FAST * pace)
+    while (gone < path.length && now - path[gone]!.t >= span(path[gone]!.pace)) gone++
+    if (gone) path.splice(0, gone)
+    if (path.length < 2) return null
+    const points = this.cutPoints
+    const paces = this.cutPaces
+    const depth = Math.min(1, this.settings.cut)
+    let widest = 0
+    let left = Infinity
+    let top = Infinity
+    let right = -Infinity
+    let bottom = -Infinity
+    path.forEach((point, k) => {
+      points[k * 4] = point.x
+      points[k * 4 + 1] = point.y
+      points[k * 4 + 2] = Math.max(0, 1 - (now - point.t) / span(point.pace)) * depth
+      points[k * 4 + 3] = k > 0 && point.joined ? 1 : 0
+      paces[k] = point.pace
+      if (point.pace > widest) widest = point.pace
+      if (point.x < left) left = point.x
+      if (point.x > right) right = point.x
+      if (point.y < top) top = point.y
+      if (point.y > bottom) bottom = point.y
+    })
+    // Out as far as the widest point's groove (ragged up to a quarter past it) and its rim.
+    const reach = (CUT.WIDTH[0] + (CUT.WIDTH[1] - CUT.WIDTH[0]) * widest) * 1.25 + CUT.RIM[0] + (CUT.RIM[1] - CUT.RIM[0]) * widest
+    return { points, paces, count: path.length, box: [left - reach, top - reach, right + reach, bottom + reach] }
   }
 
   private readonly onPointerDown = (event: PointerEvent): void => {

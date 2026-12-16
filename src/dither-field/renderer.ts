@@ -89,6 +89,20 @@ export interface Zone {
 }
 
 /**
+ * The cursor's cut this frame (see CUT): `count` points along its path, oldest first, four numbers
+ * each: x and y in CSS px, how much of its life is left (1 new, 0 healed, times the cut's depth),
+ * and 1 if it joins the point before it or 0 where a new stroke starts. `paces` has each point's
+ * pace, 0 slow to 1 fast (cutPace). `box` bounds the path at its widest, left, top, right and
+ * bottom in CSS px.
+ */
+export interface Cut {
+  points: Float32Array
+  paces: Float32Array
+  count: number
+  box: readonly [number, number, number, number]
+}
+
+/**
  * What a renderer draws for one frame. `cells` holds 4 bytes per cell of the wake's grid, row by
  * row: how much of the picture's own light and drift the cell keeps (0–255, less behind text),
  * how open the sky is there (0–255, falling to 0 at a page's floor), and two spare bytes.
@@ -104,6 +118,8 @@ export interface FieldFrame {
   warp: WarpField | null
   reveal: Reveal | null
   zone: Zone | null
+  /** The cursor's cut, if the page asks for one (WebGL2 only; Canvas 2D draws without it). */
+  cut?: Cut | null
   /** A page's picture to take the cells over, if any (only where `canPicture`). */
   picture?: FieldPicture | null
 }

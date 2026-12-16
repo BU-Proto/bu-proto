@@ -10,6 +10,12 @@ export interface FieldSettings {
   trailLength: number
   /** Fraction of the wind that carries the print's cells along, 0–1 (0 keeps them still). */
   push: number
+  /**
+   * How far, in CSS px, the carry is blurred so the cells go as one surface (FIELD.WARP_BLUR by
+   * default). Smaller keeps the slide to the cells near the stroke: in fine cells a wide blur reads
+   * as a soft sheet dragged along.
+   */
+  pushBlur: number
   /** Strength of the fine weather that drifts through the picture's light; 0 turns it off. */
   drift: number
   /** How bright the picture is, 0–1: a page can turn its light down, never recolour it. */
@@ -26,6 +32,11 @@ export interface FieldSettings {
    * has none; between, it is that much smaller): see ZONE.
    */
   zone: number
+  /**
+   * How deep the cursor cuts into the print as it moves, 0–1 (0, the default, cuts nothing): a
+   * shallow groove along its path that heals behind it. See CUT.
+   */
+  cut: number
 }
 
 export const DEFAULT_FIELD_SETTINGS: FieldSettings = {
@@ -33,11 +44,13 @@ export const DEFAULT_FIELD_SETTINGS: FieldSettings = {
   wind: 1,
   trailLength: 1,
   push: 0.25,
+  pushBlur: 20,
   drift: 1,
   light: 1,
   shape: 'tides',
   span: [0, 1],
   zone: 0,
+  cut: 0,
 }
 
 /**
@@ -80,6 +93,42 @@ export const BEND_KNOTS = 17
  */
 export const PICTURE_TAKE = { sweep: 0.5 } as const
 
+/**
+ * The cursor cutting into the print as it moves (the `cut` setting), like a knife drawn through
+ * the top of it and not all the way down. Its path is kept as points, one each MIN_STEP CSS px it
+ * moves, at most MAX_POINTS; holding still cuts nothing. Each point keeps how fast the cursor was
+ * going there (px/s, eased by SPEED_EASE from one move to the next so one jittery sample can't
+ * spike it), read as a pace from 0 at SPEED_SLOW to 1 at SPEED_FAST on a smooth curve that levels
+ * off at both ends: a slow drag is a hairline nick, a fast swipe a wide gash.
+ *
+ * Along the path is a groove WIDTH CSS px to a side, from WIDTH[0] slow to WIDTH[1] fast, narrowing
+ * as it heals: in it the print's light comes down to FLOOR of itself (lower when fast), the layer
+ * under the top one, never bare ground. In a rim RIM px past it the cells read the print from up
+ * to SHIFT px nearer the line and are PILE brighter, so what the groove pushed aside lies along
+ * both its edges. A point heals LIFE seconds after it was made, and up to LIFE_FAST longer as share
+ * of that when fast.
+ */
+export const CUT = {
+  MIN_STEP: 3,
+  MAX_POINTS: 48,
+  SPEED_SLOW: 150,
+  SPEED_FAST: 2400,
+  SPEED_EASE: 0.45,
+  LIFE: 0.5,
+  LIFE_FAST: 0.4,
+  WIDTH: [2.5, 9] as const,
+  FLOOR: [0.5, 0.4] as const,
+  RIM: [4, 11] as const,
+  SHIFT: [2, 6] as const,
+  PILE: 0.6,
+} as const
+
+/** How fast a pointer is going as the cut reads it, 0 at CUT.SPEED_SLOW to 1 at CUT.SPEED_FAST, levelling off at both. */
+export function cutPace(speed: number): number {
+  const t = Math.min(1, Math.max(0, (speed - CUT.SPEED_SLOW) / (CUT.SPEED_FAST - CUT.SPEED_SLOW)))
+  return t * t * (3 - 2 * t)
+}
+
 /** The picture under the cells: how it sways and drifts on its own. */
 export const FIELD = {
   /**
@@ -103,7 +152,7 @@ export const FIELD = {
   /**
    * The cursor moves the print's own cells, inks and all: they are carried with a fraction of the
    * wind (the `push` setting) and ease back home at PUSH_RELAX per second. The slide is blurred
-   * over about WARP_BLUR px so the cells move as one soft sheet, and where the wind shears hard it
+   * over about WARP_BLUR px (a page's `pushBlur`) so the cells move as one surface, and where the wind shears hard it
    * is scaled back so the sheet stretches by at most WARP_LIMIT and never folds.
    */
   PUSH_RELAX: 2.5,

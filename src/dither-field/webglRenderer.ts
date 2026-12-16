@@ -4,7 +4,7 @@ import { DITHER_GLSL, inkIndex, TILT } from './dither'
 import { gradientPixels } from './gradient'
 import { PRINT_SEED } from './printLayer'
 import type { FieldFrame, FieldGeometry, FieldPicture, FieldRenderer } from './renderer'
-import { BEND_KNOTS, FIELD, PICTURE_TAKE, ZONE } from './settings'
+import { BEND_KNOTS, CUT, FIELD, PICTURE_TAKE, ZONE } from './settings'
 import { shapeFrames, type GradientMap } from './shapes'
 
 /** A number as a GLSL float literal. */
@@ -56,6 +56,10 @@ uniform vec2 uTilt;
 uniform float uTime;
 uniform vec4 uReveal;
 uniform vec4 uZone;
+uniform vec4 uCut[${CUT.MAX_POINTS}];
+uniform float uCutPace[${CUT.MAX_POINTS}];
+uniform int uCutCount;
+uniform vec4 uCutBox;
 uniform highp sampler2D uPicture;
 uniform ivec2 uPictureSize;
 uniform vec3 uPictureBox;
@@ -81,6 +85,58 @@ vec2 sway(vec2 css) {
 vec2 onScreen(vec2 lattice) {
   vec2 mid = lattice * uGrain;
   return vec2(mid.x * uTilt.x - mid.y * uTilt.y, mid.x * uTilt.y + mid.y * uTilt.x);
+}
+
+// A point on screen (device px) on the lattice, in cells: onScreen's inverse.
+vec2 onLattice(vec2 screen) {
+  return vec2(screen.x * uTilt.x + screen.y * uTilt.y, screen.y * uTilt.x - screen.x * uTilt.y) / uGrain;
+}
+
+// The cursor's cut at a cell (settings' CUT): where the cell reads the print from, and how much of
+// its light it keeps. In the groove along the path the light comes down to the layer under the top
+// one, its edge ragged by the cell's hash; in the rim past it the cell reads from nearer the line
+// and a little brighter, so what the groove pushed aside lies along its edges. Both heal with the
+// path's points, and are as wide and deep as the cursor was fast there (its pace, along the segment).
+vec2 cutAt(ivec2 cell, out float keep) {
+  vec2 at = vec2(cell) + 0.5;
+  keep = 1.0;
+  if (uCutCount < 2) return at;
+  vec2 p = onScreen(at);
+  if (p.x < uCutBox.x || p.y < uCutBox.y || p.x > uCutBox.z || p.y > uCutBox.w) return at;
+  float dist = 1e9;
+  float life = 0.0;
+  float pace = 0.0;
+  vec2 normal = vec2(0.0);
+  for (int i = 1; i < ${CUT.MAX_POINTS}; i++) {
+    if (i >= uCutCount) break;
+    vec4 b = uCut[i];
+    if (b.w < 0.5) continue;
+    vec4 a = uCut[i - 1];
+    vec2 ab = b.xy - a.xy;
+    float len2 = max(dot(ab, ab), 1e-4);
+    float t = clamp(dot(p - a.xy, ab) / len2, 0.0, 1.0);
+    vec2 q = a.xy + ab * t;
+    float d = distance(p, q);
+    if (d < dist) {
+      dist = d;
+      life = mix(a.z, b.z, t);
+      pace = mix(uCutPace[i - 1], uCutPace[i], t);
+      normal = d > 1e-3 ? (p - q) / d : vec2(-ab.y, ab.x) / sqrt(len2);
+    }
+  }
+  if (life <= 0.0) return at;
+  float width = mix(${glsl(CUT.WIDTH[0])}, ${glsl(CUT.WIDTH[1])}, pace);
+  float edge = width * uDpr * life * (0.75 + 0.5 * cellHash(cell, 43));
+  if (dist < edge) {
+    keep = mix(1.0, mix(${glsl(CUT.FLOOR[0])}, ${glsl(CUT.FLOOR[1])}, pace), life);
+    return at;
+  }
+  float rim = mix(${glsl(CUT.RIM[0])}, ${glsl(CUT.RIM[1])}, pace) * uDpr;
+  float past = dist - edge;
+  if (past >= rim) return at;
+  float fall = 1.0 - past / rim;
+  keep = 1.0 + ${glsl(CUT.PILE)} * life * fall;
+  return onLattice(p - normal * mix(${glsl(CUT.SHIFT[0])}, ${glsl(CUT.SHIFT[1])}, pace) * uDpr * life * fall);
 }
 
 // Where a point on screen (CSS px) reads the picture down its column: as it is, or bent to meet a
@@ -204,11 +260,15 @@ void main() {
   }
 
   float open;
-  vec3 light = lightAt(vec2(cell) + 0.5, open);
+  float keep;
+  vec2 source = cutAt(cell, keep);
+  vec3 light = lightAt(source, open) * keep;
   int ink = ditherInk(light, 0.0, cell);
   // A page's picture takes the cell over once the mix has passed the cell's turn: a cell shows the
-  // field's ink or the picture's, never an ink of the two lights mixed, and changes over once.
-  if (uPictureMix > 0.0 && (uPictureMix >= 1.0 || pictureTurn(cell, css) < uPictureMix)) ink = ditherInk(pictureAt(cell, css), 0.0, cell);
+  // field's ink or the picture's, never an ink of the two lights mixed, and changes over once. The
+  // cursor cuts the picture as it does the field.
+  if (uPictureMix > 0.0 && (uPictureMix >= 1.0 || pictureTurn(cell, css) < uPictureMix))
+    ink = ditherInk(pictureAt(cell, onScreen(source) / uDpr) * keep, 0.0, cell);
   // Toward a page's floor the sky's own stars go out as well, so the field ends on
   // plain ground.
   bool sky = ink == ${inkIndex('pale')};
@@ -264,6 +324,10 @@ const UNIFORMS = [
   'uTime',
   'uReveal',
   'uZone',
+  'uCut',
+  'uCutPace',
+  'uCutCount',
+  'uCutBox',
   'uPicture',
   'uPictureSize',
   'uPictureBox',
@@ -344,6 +408,8 @@ export class WebGLFieldRenderer implements FieldRenderer {
   private cellsStale = true
   /** The page's picture last sent, by its version: -1 is none. */
   private pictureVersion = -1
+  /** The cut's points in device px, for its uniform. */
+  private readonly cutScratch = new Float32Array(CUT.MAX_POINTS * 4)
 
   constructor(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, onRestored: () => void) {
     this.canvas = canvas
@@ -421,6 +487,23 @@ export class WebGLFieldRenderer implements FieldRenderer {
     const { zone } = frame
     if (zone) gl.uniform4f(u.uZone, zone.x * geometry.dpr, zone.y * geometry.dpr, zone.radius * geometry.dpr, 1)
     else gl.uniform4f(u.uZone, 0, 0, 1, 0)
+    const { cut } = frame
+    if (cut && cut.count > 1) {
+      const dpr = geometry.dpr
+      const points = this.cutScratch
+      for (let k = 0; k < cut.count; k++) {
+        points[k * 4] = cut.points[k * 4]! * dpr
+        points[k * 4 + 1] = cut.points[k * 4 + 1]! * dpr
+        points[k * 4 + 2] = cut.points[k * 4 + 2]!
+        points[k * 4 + 3] = cut.points[k * 4 + 3]!
+      }
+      gl.uniform4fv(u.uCut, points, 0, cut.count * 4)
+      gl.uniform1fv(u.uCutPace, cut.paces, 0, cut.count)
+      gl.uniform1i(u.uCutCount, cut.count)
+      gl.uniform4f(u.uCutBox, cut.box[0] * dpr, cut.box[1] * dpr, cut.box[2] * dpr, cut.box[3] * dpr)
+    } else {
+      gl.uniform1i(u.uCutCount, 0)
+    }
     const { warp } = frame
     gl.uniform1f(u.uWarpOn, warp ? 1 : 0)
     if (warp) {

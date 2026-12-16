@@ -218,47 +218,62 @@
 /* ---- Harbor, plain then textured: the rhythm, the record and the names we build with -------- */
 
 .inkTextured {
-  /* Just tall enough for the light to rise through, so the ask comes straight after it. */
-  --dawn-h: clamp(280px, 40vh, 440px);
+  /* How far the harbor takes to fade out onto the field under the band (.bandFoot). */
+  --foot-h: clamp(220px, 32vh, 320px);
   isolation: isolate;
-  /* Room below for the dawn, where the field comes back in (DawnEdge). */
-  margin-bottom: var(--dawn-h);
+  /* Room below for the whole fade, so it is done before the ask's screen starts: with the ask in
+     place, nothing of the band shows. */
+  margin-bottom: var(--foot-h);
   padding-bottom: clamp(40px, 6vh, 72px);
 }
 
-/* The frozen field texture. Not under the rhythm, which stands on plain harbor: it eases in over
-   the end of the orbit, whole by the latest wins' heading, so it never starts on a line, and runs
-   on to the foot of the band. Home measures the two marks (useTextureStart): --texture-full, where
-   it is whole, and --texture-floor, the top of the record, above which it never starts. Until they
-   land the layer has no height, so nothing shows behind the rhythm first. Behind the content (the
-   band isolates it), above the ink. Its glyphs are cut from the field's own sweep, so the field
-   freezes with its colour still in it, faint enough that copy reads over any of it. */
+/* The band's foot: the harbor fading out onto the field below, eased so there's no line where it
+   starts or ends. It hangs off the band's bottom (top: 100%), so it is outside the band's box and
+   the field doesn't take it for a cover, and it draws as the field shows through it. */
+.bandFoot {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: var(--foot-h);
+  margin-top: -1px;
+  background: linear-gradient(
+    rgb(var(--harbor-rgb)) 0%,
+    rgb(var(--harbor-rgb) / 0.82) 22%,
+    rgb(var(--harbor-rgb) / 0.5) 48%,
+    rgb(var(--harbor-rgb) / 0.2) 74%,
+    rgb(var(--harbor-rgb) / 0) 100%
+  );
+  pointer-events: none;
+}
+
+/* The record's ground: plain harbor with a few soft glows of the field's blues, placed, not strewn.
+   The widest and deepest rises behind the latest wins' cards; two fainter ones sit low at either
+   side under the deadlines. The cards carry the colour. (A frozen dither of the field used to lie
+   here: behind cards that are dithered themselves it read as static.) Not under the rhythm, which
+   stands on plain harbor: it eases in over the end of the orbit, whole by the latest wins' heading,
+   so it never starts on a line, and runs on to the foot of the band. Home measures the two marks
+   (useTextureStart): --texture-full, where it is whole, and --texture-floor, the top of the record,
+   above which it never starts. Until they land the layer has no height, so nothing shows behind
+   the rhythm first. Behind the content (the band isolates it), above the ink. */
 .inkTextured::before {
   --fade: clamp(300px, 48vh, 480px);
   content: '';
   position: absolute;
   inset: max(var(--texture-floor, 100%), var(--texture-full, 100%) - var(--fade)) 0 0;
   z-index: -1;
-  background: var(--field-sweep);
-  opacity: 0.3;
-  /* It eases out again over the band's foot, so the dawn under it starts from plain harbor. */
-  -webkit-mask-image: var(--texture-mask), linear-gradient(transparent, #000 var(--fade), #000 calc(100% - 220px), transparent);
-  mask-image: var(--texture-mask), linear-gradient(transparent, #000 var(--fade), #000 calc(100% - 220px), transparent);
-  -webkit-mask-size:
-    576px 400px,
-    100% 100%;
-  mask-size:
-    576px 400px,
-    100% 100%;
-  -webkit-mask-repeat: repeat, no-repeat;
-  mask-repeat: repeat, no-repeat;
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
+  background:
+    radial-gradient(55% 38% at 50% 26%, rgb(var(--iris-deep-rgb) / 0.2), transparent 72%),
+    radial-gradient(40% 32% at 88% 62%, rgb(var(--sky-rgb) / 0.07), transparent 72%),
+    radial-gradient(40% 32% at 12% 70%, rgb(var(--iris-rgb) / 0.07), transparent 72%);
+  /* It eases out again over the band's foot, so the fade under it starts from plain harbor. */
+  -webkit-mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - 220px), transparent);
+  mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - 220px), transparent);
   pointer-events: none;
 }
 
 /* Where the band fills back up with the field, the field's light rises into the harbor first:
-   teal and iris, the colours waiting below. Nothing at the seam itself, so the strip still starts
+   teal and iris, the colours waiting below. Nothing at the foot itself, so the fade still starts
    from plain harbor. */
 .inkTextured::after {
   content: '';
@@ -288,24 +303,39 @@
 
 /* ---- Join, back on the field ---------------------------------------------------------------- */
 
+/* The ask is a screen of its own: at least the screen's height, so with it in place nothing of the
+   band above shows, and the field's dawn (painted to the screen, shapes.ts) rises from its foot.
+   The words stand in the middle of the screen: the same room above and below them, the top bar's
+   clearance at each end, so they never run under the bar and their middle is the screen's own.
+   svh, so a phone's toolbar coming and going doesn't move them. */
 .join {
   position: relative;
   isolation: isolate;
   display: grid;
+  align-content: center;
   justify-items: center;
   gap: 22px;
-  /* Close under the dawn: the field it rises into is the ask's ground, not a gap before it. */
-  padding: clamp(16px, 3vh, 48px) 0 clamp(64px, 12vh, 120px);
+  /* A screen of its own, less the room the footer takes under it at the page's end (Home's
+     useFooterRoom), so scrolled to the end the words sit centred in what's left above the footer.
+     The top bar floats over its top, so the words are centred in the room under the bar: the bar's
+     clearance on top, only its 16px of air at the foot. */
+  min-height: 100vh;
+  min-height: calc(100svh - var(--footer-room, 0px));
+  padding: var(--bar-clear) 0 16px;
   text-align: center;
 }
 
-/* The hero's pool of harbor again, under the ask, so it reads over the brightest part of the field. */
+/* The night lifting behind the ask: a haze of the field's deep blue over the dawn's dusk (the
+   field's light comes up from the foot and the lower sides, shapes.ts), so the words stand on blue
+   and not bare ground, gone again toward the foot so the dawn's colours come through untouched. */
 .join::before {
   content: '';
   position: absolute;
   z-index: -1;
-  inset: 6% -10% 0;
-  background: radial-gradient(52% 56% at 50% 54%, rgb(var(--harbor-rgb) / 0.6), rgb(var(--harbor-rgb) / 0) 100%);
+  inset: 0 -20%;
+  background: radial-gradient(closest-side at 50% 52%, rgb(var(--iris-deep-rgb) / 0.34), rgb(var(--iris-deep-rgb) / 0.14) 60%, rgb(var(--iris-deep-rgb) / 0));
+  -webkit-mask-image: linear-gradient(#000 55%, transparent 80%);
+  mask-image: linear-gradient(#000 55%, transparent 80%);
   pointer-events: none;
 }
 
@@ -317,7 +347,7 @@
   letter-spacing: -0.05em;
   line-height: 0.9;
   text-wrap: balance;
-  text-shadow: 0 4px 60px rgb(var(--harbor-rgb) / 0.5);
+  text-shadow: 0 2px 30px rgb(var(--harbor-rgb) / 0.35);
 }
 
 .joinLede {
@@ -335,12 +365,12 @@
 }
 
 /* With photos from past nights to show, the ask stands in the middle of their ring (see PhotoRing),
-   a screen tall. The ring's photos stack in with the words: the far half under the pool of harbor
-   (16) and the words (20), the near half over the words (21 up), and the button over everything,
-   so a photo coming round never covers the way in. */
+   the screen the ask already fills, and never shorter than the ring needs on a low screen. The
+   ring's photos stack in with the words: the far half under the haze (16) and the words (20), the
+   near half over the words (21 up), and the button over everything, so a photo coming round never
+   covers the way in. */
 .join[data-ring] {
-  min-height: clamp(560px, 100svh, 1000px);
-  align-content: center;
+  min-height: max(560px, calc(100svh - var(--footer-room, 0px)));
 }
 
 .join[data-ring]::before {
