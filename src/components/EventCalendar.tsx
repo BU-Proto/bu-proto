@@ -43,6 +43,9 @@ const WEEKDAYS = [
 const HUE_RANK: Record<Hue, number> = { sky: 0, iris: 1, rose: 2 }
 const HUES = Object.keys(HUE_RANK) as Hue[]
 
+/** How many of the events coming up the list shows before it's asked for the rest. */
+const LIST_FIRST = 6
+
 const fullDate = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 const at = (day: string) => new Date(`${day}T00:00:00Z`)
 
@@ -98,6 +101,7 @@ export function EventCalendar({ events }: { events: readonly ProtoEvent[] }) {
     return { month: monthOf(day), selected: day, focused: day, slide: null }
   })
   const [status, setStatus] = useState('')
+  const [listAll, setListAll] = useState(false)
   const gridRef = useRef<HTMLDivElement>(null)
   const detailRef = useRef<HTMLElement>(null)
   // Set when a key moved the focus, so the day it moved to takes it once it's drawn.
@@ -270,7 +274,7 @@ export function EventCalendar({ events }: { events: readonly ProtoEvent[] }) {
           {EVENTS_CALENDAR.all}
         </h3>
         <ul className={styles.allList}>
-          {upcoming.map((event) => {
+          {(listAll ? upcoming : upcoming.slice(0, LIST_FIRST)).map((event) => {
             const { weekday, month: monthShort, day } = dateParts(event.date)
             return (
               <li key={event.id}>
@@ -291,6 +295,11 @@ export function EventCalendar({ events }: { events: readonly ProtoEvent[] }) {
             )
           })}
         </ul>
+        {upcoming.length > LIST_FIRST && (
+          <button type="button" className={`${ui.textLink} ${styles.more}`} aria-expanded={listAll} onClick={() => setListAll(!listAll)}>
+            {listAll ? EVENTS_CALENDAR.fewer : EVENTS_CALENDAR.allOf(upcoming.length)}
+          </button>
+        )}
       </section>
 
       <p className={ui.srOnly} role="status">
@@ -303,8 +312,10 @@ export function EventCalendar({ events }: { events: readonly ProtoEvent[] }) {
 /** One of the selected day's events: what and when, its photo, a line on it, and what to do. */
 function DayCard({ event, past }: { event: ProtoEvent; past: boolean }) {
   const rsvp = useRsvp(event)
-  // No photo of its own yet: the BU building matched to its kind, credited as its licence asks.
-  const stock = event.photo ? null : stockCover(event)
+  // No photo of its own yet, or one that won't load: the BU building matched to its kind,
+  // credited as its licence asks.
+  const [photoFailed, setPhotoFailed] = useState(false)
+  const stock = event.photo && !photoFailed ? null : stockCover(event)
   const titleId = `calendar-event-${event.id}`
 
   return (
@@ -332,7 +343,7 @@ function DayCard({ event, past }: { event: ProtoEvent; past: boolean }) {
             decoding="async"
           />
         ) : (
-          <img src={event.photo ?? undefined} alt="" loading="lazy" decoding="async" />
+          <img src={event.photo ?? undefined} alt="" loading="lazy" decoding="async" onError={() => setPhotoFailed(true)} />
         )}
         {stock && (
           <figcaption className={styles.credit}>

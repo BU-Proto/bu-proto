@@ -65,6 +65,9 @@ export const EVENTS_CALENDAR = {
   details: 'Details',
   /** Under the calendar: the whole list, each one a way to its day. */
   all: 'Everything coming up',
+  /** The list shows the first few; these open and close the rest. */
+  allOf: (n: number) => `Show all ${n}`,
+  fewer: 'Show fewer',
   /** A day with nothing on: what's next after it, or that nothing is planned yet. */
   empty: {
     title: (date: string) => `Nothing on ${date}`,

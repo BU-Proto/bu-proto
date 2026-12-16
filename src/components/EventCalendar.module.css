@@ -138,7 +138,10 @@
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   user-select: none;
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+  /* Clear of the top bar when the keyboard brings it into view. */
+  scroll-margin-block: var(--bar-clear) 16px;
 }
 
 /* Gone by: the figure dims and the square all but goes. */
@@ -466,6 +469,18 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* Under the list when it's longer than its first few: a text link's look, the button it is. */
+.more {
+  justify-self: start;
+  padding: 2px 0;
+  border-top: 0;
+  border-right: 0;
+  border-left: 0;
+  background: none;
+  font-size: 13px;
+  cursor: pointer;
 }
 
 /* A row card, as in the nav's menus: the night's colour, its day, its name. */
