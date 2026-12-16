@@ -165,6 +165,10 @@ export interface FieldRenderer {
  * `onRestored` runs when a lost WebGL context comes back, so a still frame can be redrawn.
  */
 export function createFieldRenderer(canvas: HTMLCanvasElement, onRestored: () => void): FieldRenderer {
+  // A canvas handed to a worker once can't be drawn on from the page again, nor handed over twice:
+  // a field made again on it (the page's effects run again, as they do in development) draws on a
+  // fresh twin laid over it instead.
+  if (handedOver.has(canvas)) return onTwin(canvas, (twin) => createFieldRenderer(twin, onRestored))
   const gl = canvas.getContext('webgl2', {
     alpha: false,
     antialias: false,
@@ -184,7 +188,9 @@ export function createFieldRenderer(canvas: HTMLCanvasElement, onRestored: () =>
   // to one, so the page's own thread, and the scroll with it, is never held up by the field.
   if (!gl && canDrawOffThread(canvas)) {
     try {
-      return new CanvasWorkerFieldRenderer(canvas)
+      const renderer = new CanvasWorkerFieldRenderer(canvas)
+      handedOver.add(canvas)
+      return renderer
     } catch (error) {
       console.warn('[dither-field] The field could not be drawn on a worker; drawing it on the page instead.', error)
     }
@@ -201,4 +207,25 @@ export function createFieldRenderer(canvas: HTMLCanvasElement, onRestored: () =>
     twin.remove()
     canvas.style.visibility = ''
   })
+}
+
+/** The canvases handed to a worker (CanvasWorkerFieldRenderer): the page can't draw on them again. */
+const handedOver = new WeakSet<HTMLCanvasElement>()
+
+/**
+ * A renderer made on a twin of `canvas` laid over it, `canvas` hidden under it; when the renderer
+ * goes, the twin goes and `canvas` shows again.
+ */
+function onTwin(canvas: HTMLCanvasElement, make: (twin: HTMLCanvasElement) => FieldRenderer): FieldRenderer {
+  const twin = canvas.cloneNode(false) as HTMLCanvasElement
+  canvas.after(twin)
+  canvas.style.visibility = 'hidden'
+  const renderer = make(twin)
+  const destroy = renderer.destroy.bind(renderer)
+  renderer.destroy = () => {
+    destroy()
+    twin.remove()
+    canvas.style.visibility = ''
+  }
+  return renderer
 }
