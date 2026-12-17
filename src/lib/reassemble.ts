@@ -94,11 +94,11 @@ const VOID = inkIndex('void')
 /**
  * When the planet's cell `col`, `row`, its middle at (`x`, `y`) CSS px on a screen `height` tall,
  * arrives, as the field has it (TAKE's assemble): down from the circle `outer` round the cover's
- * middle (`cx`, `cy`) to the screen's foot.
+ * middle (`cx`, `cy`) to the screen's foot, a little early or late by the cell's own hash
+ * (ASSEMBLE's seed), the very order the field's shader takes it in.
  */
 export function arrivalAt(x: number, y: number, col: number, row: number, cx: number, cy: number, outer: number, height: number) {
-  const rank = (bayerRank(col, row) + 0.5) / 64
-  return landingAt(x, y, cx, cy, outer, height) + ASSEMBLE.jitter * rank
+  return landingAt(x, y, cx, cy, outer, height) + ASSEMBLE.jitter * cellHash(col, row, ASSEMBLE.seed)
 }
 
 /**

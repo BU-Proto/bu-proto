@@ -249,10 +249,11 @@ bool pictureTakes(ivec2 cell, vec2 css) {
   if (mode == ${TAKE.curtain}) return css.y + fringe * uTake.x > (uBendOn > 0.5 ? bendAt(css.x).w : uView.y);
   if (mode == ${TAKE.assemble}) {
     // Arrived: the sweep from the outer circle to the screen's foot (none, so the planet arrives
-    // all at once), each cell a little early or late by its rank, as lib/reassemble's arrivalAt.
+    // all at once), each cell a little early or late by its own hash (not its rank: see ASSEMBLE),
+    // as lib/reassemble's arrivalAt.
     float inner = uTake.y - uView.y;
     float away = clamp((uTake.w - distance(css, uTake.xy)) / max(uTake.w - inner, 1.0), 0.0, 1.0);
-    float arrive = ${glsl(ASSEMBLE.arrive[0])} + ${glsl(ASSEMBLE.sweep)} * away + ${glsl(ASSEMBLE.jitter)} * (fringe + 0.5);
+    float arrive = ${glsl(ASSEMBLE.arrive[0])} + ${glsl(ASSEMBLE.sweep)} * away + ${glsl(ASSEMBLE.jitter)} * cellHash(cell, ${ASSEMBLE.seed});
     return arrive <= uTake.z;
   }
   // The tile: its corners give way first, the farthest first, until it is round; then the planet
