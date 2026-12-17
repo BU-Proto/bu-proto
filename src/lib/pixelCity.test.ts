@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CITY_PLACES, HOME_PLACE } from '../content/places.ts'
-import { BUILDING_FLOATS, cityModel, GROUND, groundAt } from './bostonMap.ts'
+import { BUILDING_FLOATS, cityModel, GROUND, groundAt, MAP, METRO, type GroundLevel } from './bostonMap.ts'
 import { CITY_MARK, CITY_MARK_FLOATS, cityCellsOn, cityImage, cityMarks, HEIGHT, paintCity, windowsFor } from './cityLight.ts'
 import { chipPlaces, project, toVec, viewOf, type ChipsAt } from './pixelGlobe.ts'
 import { CITY_BEATS, CITY_MIX, cityCamera, cityFrame, cityPose, EARTH_KM, fromPlane, HOME_PIN, horizonOf, placesSeen, seeGround, toPlane, type Seen } from './pixelCity.ts'
@@ -79,6 +79,93 @@ test('the Charles runs between MIT and the Boston bank, and the campuses stand o
   assert.equal(groundAt(city, ...toPlane([-71.035, 42.356])), GROUND.water)
   assert.equal(groundAt(city, ...toPlane([-71.066, 42.355])), GROUND.park)
   assert.equal(groundAt(city, ...toPlane([-71.097, 42.3465])), GROUND.field)
+})
+
+/** How lit a texel of a picture of ground light is: its green and blue, as the print reads them toward cyan. */
+const litAt = (level: GroundLevel, half: number, e: number, n: number) => {
+  const i = Math.floor((e + half) / level.texel)
+  const j = Math.floor((half - n) / level.texel)
+  const o = (j * level.size + i) * 3
+  return (level.data[o + 1]! + level.data[o + 2]!) / 255
+}
+
+test('the ground reads as a city: its streets in order, its blocks dark between them, its banks lit', () => {
+  const city = cityModel()
+  const finest = city.levels[0]!
+  // Each class's typical light across the core, the median of its texels'.
+  const lights = new Map<number, number[]>()
+  for (let j = 0; j < finest.size; j += 3)
+    for (let i = 0; i < finest.size; i += 3) {
+      const e = -MAP.half + (i + 0.5) * finest.texel
+      const n = MAP.half - (j + 0.5) * finest.texel
+      if (Math.abs(e) > 3 || Math.abs(n) > 3) continue
+      const cls = city.ground[j * finest.size + i]!
+      if (!lights.has(cls)) lights.set(cls, [])
+      lights.get(cls)!.push(litAt(finest, MAP.half, e, n))
+    }
+  const median = (cls: number) => {
+    const all = (lights.get(cls) ?? []).sort((a, b) => a - b)
+    assert.ok(all.length > 0, `some ground of class ${cls}`)
+    return all[all.length >> 1]!
+  }
+  const order = [GROUND.water, GROUND.land, GROUND.street, GROUND.avenue, GROUND.road, GROUND.bridge].map(median)
+  for (let k = 1; k < order.length; k++) assert.ok(order[k]! > order[k - 1]!, `each class of ground brighter than the last: ${order.map((v) => v.toFixed(2))}`)
+  // The parks are darker than the streets round them, and green: not blocks.
+  assert.ok(median(GROUND.park) < median(GROUND.street))
+  // The Esplanade's edge along the Charles is lit, the river beside it dark.
+  const [ee, en] = toPlane([-71.0745, 42.3565])
+  let bank = 0
+  for (let k = 0; k < 40; k++) {
+    const n = en + k * 0.005
+    if (groundAt(city, ee, n) === GROUND.water) break
+    bank = Math.max(bank, litAt(finest, MAP.half, ee, n))
+  }
+  assert.ok(bank > order[2]!, 'the bank is a brighter line than a side street')
+})
+
+test('a coarser level of the ground keeps its streets as lines, not a blur', () => {
+  const city = cityModel()
+  const fine = city.levels[0]!
+  const coarse = city.levels[3]!
+  // Down Commonwealth Avenue through Back Bay: brighter than the mean of the texels it is drawn from.
+  let kept = 0
+  let mean = 0
+  const [ae, an] = toPlane([-71.0815, 42.3505])
+  for (let k = 0; k < 8; k++) {
+    const e = ae + k * coarse.texel
+    kept = Math.max(kept, litAt(coarse, MAP.half, e, an))
+    let sum = 0
+    for (let dj = 0; dj < 8; dj++) for (let di = 0; di < 8; di++) sum += litAt(fine, MAP.half, e - coarse.texel / 2 + (di + 0.5) * fine.texel, an - coarse.texel / 2 + (dj + 0.5) * fine.texel)
+    mean = Math.max(mean, sum / 64)
+  }
+  assert.ok(kept > mean * 1.1, `a street ${kept.toFixed(2)} over its texels' mean ${mean.toFixed(2)}`)
+})
+
+test("the metro round the city is the map's: Boston its brightest, the sea dark, the highways lit through the country", () => {
+  const { metro } = cityModel()
+  const finest = metro[0]!
+  const around = (e: number, n: number, r: number) => {
+    let sum = 0
+    let count = 0
+    for (let dn = -r; dn <= r; dn += 0.1)
+      for (let de = -r; de <= r; de += 0.1) {
+        sum += litAt(finest, METRO.half, e + de, n + dn)
+        count++
+      }
+    return sum / count
+  }
+  const [de, dn] = toPlane([-71.06, 42.358])
+  const boston = around(de, dn, 2)
+  // Out west in the country between Route 128 and Route 495, and out in Massachusetts Bay.
+  const country = around(...toPlane([-71.36, 42.4]), 2)
+  const bay = around(...toPlane([-70.75, 42.4]), 2)
+  assert.ok(boston > country * 1.3, `Boston ${boston.toFixed(2)} over the country ${country.toFixed(2)}`)
+  assert.ok(bay < country, 'the sea darker than the land')
+  // The Mass Pike runs west through the country as a line of light.
+  const [pe, pn] = toPlane([-71.42, 42.298])
+  let line = 0
+  for (let k = -12; k <= 12; k++) line = Math.max(line, litAt(finest, METRO.half, pe, pn + k * 0.05))
+  assert.ok(line > country * 2, `the highway ${line.toFixed(2)} through the country ${country.toFixed(2)}`)
 })
 
 test('the campuses stand up round their pins, few buildings else, none in the water, the landmarks the tallest', () => {

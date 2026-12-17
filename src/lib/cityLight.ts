@@ -5,11 +5,13 @@
 // The campuses' buildings stand up from their real footprints in the print's royal, their walls
 // going down to dusk at the street and their roofs' near edges a line of cyan, so each campus reads
 // by its own buildings' shapes; the skyline's few towers stand darker behind them, and the rest of
-// the city lies flat: the streets faint lines of royal with the avenues a step brighter, the blocks
-// dark between them, the parks a dark green, the river and the harbor darker than anything, and
-// Fenway's field under its lights. Over that the print sets single cells (cityCellsOn): the windows
-// in rows of white, cyan and a little yellow, the streetlights' gold along the avenues, the glints
-// on the river, and red lights on the towers' roofs.
+// the city lies flat as lib/bostonMap lights it: the streets in order from dusk to royal to the
+// bridges' cyan, the blocks dark between them, the parks a dark green, the river and the harbor
+// darker than anything under their lit banks, and Fenway's field under its lights. Over that the
+// print sets single cells (cityCellsOn): the windows in rows of white, cyan and a little yellow,
+// the streetlights' gold down the streets and in rows along the bridges, the glints on the water
+// under the banks, and red lights on the towers' roofs. Settled, the horizon is air: the city's
+// far edge goes into a haze, and over it the air is lit from under, most over the towns past it.
 //
 // The camera is lib/pixelCity's: the plane wrapped round a sphere and seen as the globe is seen,
 // at first the Earth itself, so while the globe comes down on Boston the city's light can take
@@ -31,13 +33,22 @@
 import { inkIndex, TILT } from '../dither-field/dither.ts'
 import type { LightImage } from '../dither-field/printLayer.ts'
 import { cool, warm } from '../dither-field/shapes.ts'
-import { BUILDING_FLOATS, cityModel, CORE, KIND, MAP, MARK, MARK_FLOATS, METRO, type CityModel, type GroundLevel } from './bostonMap.ts'
+import { BUILDING_FLOATS, cityModel, CORE, KIND, MAP, MARK, MARK_FLOATS, METRO, reachOf, type CityModel, type GroundLevel } from './bostonMap.ts'
 import type { CityCamera } from './pixelCity.ts'
 
 export type { LightImage }
 
 /** How much taller the buildings stand than they are built: enough that their walls show from the camera's height, and no more, so the campuses keep their shapes. */
 export const HEIGHT = 1
+
+/**
+ * The levels of the city's ground (as many halvings of its texel as a sample is wide) over which
+ * the metro's picture takes over from it as the camera draws back: the city's own is the finer
+ * up close, its streets each a line; the metro's is the truer far off, where the city's streets
+ * would only average out, and it has the city's lights as lights, so Boston reads from far off as
+ * the brightest, densest of them. One is the other's light at the same place, so it is a crossfade.
+ */
+const HANDOFF = [1.5, 3] as const
 
 /** The most samples the city's picture takes: a sample a cell on a big laptop's screen. */
 export const CITY_SAMPLES = 640_000
@@ -351,6 +362,43 @@ function sampleAt(image: LightImage, x: number, y: number) {
   return i < 0 || j < 0 || i >= image.width || j >= image.height ? -1 : j * image.width + i
 }
 
+/**
+ * The horizon, settled: the air over it is lit from under (`sky`, blue at the horizon's line with
+ * nothing under it, and `city` more as bright as the metro's ground is just past the horizon
+ * there, and `green` of that again in green), so the glow is brightest over the towns past the
+ * horizon and darkest over the sea; and under it, the ground's last stretch (`deep` times the
+ * glow's height) goes into the air, `veil` of it at the horizon taken over by the air's own light
+ * (`air`), so the far city settles into a haze and not into a smear.
+ */
+const HORIZON = { sky: 0.22, city: 0.55, green: 0.12, deep: 2.2, veil: 0.6, air: { green: 0.02, blue: 0.3 } } as const
+
+/**
+ * How lit the metro is past the horizon, 0 to 1, under a point of the screen (X, Y, in the dome's
+ * radii from its middle, rho the square of how far out) over it: where the sight grazes the dome
+ * in that direction, the metro's light there read coarsely, a kilometre or so a texel.
+ */
+function cityPast(city: CityModel, X: number, Y: number, rho: number, horizon: number) {
+  const toward = (horizon * 0.999) / Math.sqrt(rho)
+  const x = X * toward
+  const y = Y * toward
+  const r2 = x * x + y * y
+  const near = F.near
+  const disc = Math.max(0, 1 - r2 * (1 - near * near))
+  const d = (r2 * near + Math.sqrt(disc)) / (r2 * near * near + 1)
+  const m = 1 - near * d
+  const pu = x * m * F.eU + y * m * F.nU + d * F.fU
+  const pe = x * m * F.eE + y * m * F.nE + d * F.fE
+  const pn = x * m * F.eN + y * m * F.nN + d * F.fN
+  const s = Math.sqrt(pe * pe + pn * pn)
+  const f = s > 1e-12 ? (angle(s, pu) / s) * F.R : F.R
+  groundLight(city.metro, METRO.half, F.pe + pe * f, F.pn + pn * f, PAST_LEVEL)
+  return clamp01((GROUND_LIGHT[2]! + GROUND_LIGHT[1]! - PAST_DARK) / PAST_SPAN)
+}
+/** The metro's level read past the horizon (a texel 0.8 km), and the light there that counts as none of the city's and as all of it. */
+const PAST_LEVEL = 3
+const PAST_DARK = 0.14
+const PAST_SPAN = 0.3
+
 const WHITE = [0.95, 0.96, 0.97] as const
 const CABLE = [0, 0.3, 0.72] as const
 
@@ -434,11 +482,13 @@ export function paintCity(image: LightImage, marks: CityMarks, light: CityLight,
       const rho = X * X + Y * Y
       const disc = 1 - rho * keep
       if (disc < 0) {
-        // Over the horizon: the city's glow, thinning into the night.
+        // Over the horizon: the air lit from under it, thinning into the night, brighter over
+        // the towns past the horizon than over the sea.
         const past = ((Math.sqrt(rho) - horizon) * r) / glow
         if (past < 1 && light.mix >= 1) {
-          coolOn(data, o, 0.3 * (1 - past) * (1 - past))
-          data[o + 3] = 1
+          const lit = HORIZON.sky + HORIZON.city * cityPast(city, X, Y, rho, horizon)
+          const amount = lit * (1 - past) * (1 - past)
+          put(data, o, 0, amount * HORIZON.green, amount)
         } else data[o + 3] = 0
         continue
       }
@@ -460,15 +510,18 @@ export function paintCity(image: LightImage, marks: CityMarks, light: CityLight,
       let lr = 0
       let lg = 0
       let lb = 0
-      // The city's own ground, its light thinning out past the core.
-      if (out < half) {
-        groundLight(city.levels, half, e, n, Math.log2(across / texel) - 0.3)
-        lr = GROUND_LIGHT[0]!
-        lg = GROUND_LIGHT[1]!
-        lb = GROUND_LIGHT[2]!
+      // The city's own ground, its light thinning out past the core, and giving way to the
+      // metro's where a sample is too wide on the ground for its streets (HANDOFF).
+      const level = Math.log2(across / texel) - 0.3
+      const own = out < half ? 1 - smooth(HANDOFF[0], HANDOFF[1], level) : 0
+      if (own > 0) {
+        groundLight(city.levels, half, e, n, level)
+        lr = GROUND_LIGHT[0]! * own
+        lg = GROUND_LIGHT[1]! * own
+        lb = GROUND_LIGHT[2]! * own
       }
-      // The metro round it, coming in where the city's thins out.
-      const metro = 1 - smooth(half - 5.6, half - 0.6, half - out)
+      // The metro round it, coming in as the city's thins out.
+      const metro = 1 - reachOf(e, n) * own
       if (metro > 0 && out < METRO.half) {
         groundLight(city.metro, METRO.half, e, n, Math.log2(across / METRO.texel) - 0.3)
         lr += GROUND_LIGHT[0]! * metro
@@ -532,13 +585,14 @@ export function paintCity(image: LightImage, marks: CityMarks, light: CityLight,
       const o = (j * W + i) * 4
       if (!(data[o + 3]! > 0)) continue
       const X = ((i + 0.5) * scale - camera.cx) / r
-      const below = ((horizon - Math.sqrt(X * X + Y * Y)) * r) / glow
+      const below = ((horizon - Math.sqrt(X * X + Y * Y)) * r) / (glow * HORIZON.deep)
       if (below < 1 && below > 0 && near > 0) {
-        // The far edge of the city settles into the dark, all but its top line.
-        const dim = below < 0.08 ? 0 : (1 - below) * 0.5
-        data[o] = data[o]! * (1 - dim)
-        data[o + 1] = data[o + 1]! * (1 - dim)
-        data[o + 2] = data[o + 2]! * (1 - dim)
+        // The far edge of the city goes into the air over it: its lights' contrast less and less
+        // toward the horizon, laid over with the air's own faint light.
+        const veil = HORIZON.veil * (1 - below) * (1 - below)
+        data[o] = data[o]! * (1 - veil)
+        data[o + 1] = data[o + 1]! * (1 - veil) + HORIZON.air.green * veil
+        data[o + 2] = data[o + 2]! * (1 - veil) + HORIZON.air.blue * veil
       }
       if (foot > 0) {
         data[o] = data[o]! * (1 - foot)
