@@ -143,12 +143,12 @@ interface Answers {
 const NOTHING: Answers = { name: false, email: false, field: false, year: false, track: '', skill: false }
 
 /**
- * Joining, told with the landing's puzzle: you bring a piece. The scene is on the left and the
- * sign-up beside it, plain ruled rows with words to pick. Name, email and year each bring another
- * piece in (the year once the field is picked too), the track or the skill builds the square, the
- * other sets it off with the others' colours running back through it, and sending it drops it into
- * the bigger puzzle: "You're in." School and what you're building are optional and move nothing.
- * Under that, what a member gets. All on the landing's dark ground, in its type.
+ * Joining, told with the landing's picture: you bring a piece. The scene is on the left and the
+ * sign-up beside it, plain ruled rows with words to pick. Name, email and year each cut another
+ * drawing into the record (the year once the field is picked too), the track or the skill builds
+ * it, the other sets it off with a light round its rim, and sending it strikes the hub in its
+ * middle: "You're in." School and what you're building are optional and move nothing. Under
+ * that, what a member gets. All on the landing's dark ground, in its type.
  */
 export function Join() {
   const [answers, setAnswers] = useState<Answers>(NOTHING)
@@ -192,7 +192,7 @@ export function Join() {
   }, [sent])
 
   // Name, email, and field with year each bring a piece in. Of the track and the skill, whichever
-  // comes first builds the square, the whole way, and the second sets it off, ready to send.
+  // comes first builds the record, the whole way, and the second sets it off, ready to send.
   const pieces = Number(answers.name) + Number(answers.email) + Number(answers.field && answers.year)
   const made = Number(answers.track !== '') + Number(answers.skill)
   const built = made > 0 ? 1 : 0

@@ -3,20 +3,20 @@ import type { Win } from '../../shared/api'
 import { WIN_SHOWCASE } from '../content/wins'
 import { accoladeOf, teamParts } from './accolade'
 import { BuMark } from './BuMark'
+import { FitPicture, PrintedName } from './FitPicture'
 import { SampleTag } from './SampleTag'
 import styles from './Accolades.module.css'
 import { winPath } from '../lib/paths'
 
 type Level = 2 | 3
 
-/** The cover, or the trail's glyphs when a win has no photo yet. */
+/**
+ * The cover as it is, whole and centred unless its shape is the frame's (see FitPicture), or the
+ * project's name set as type when a win has no photo yet.
+ */
 function Cover({ win, alt, eager }: { win: Win; alt: string; eager?: boolean }) {
-  if (win.photo) return <img src={win.photo} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" />
-  return (
-    <span className={styles.noPhoto} aria-hidden="true">
-      {'○ > _'}
-    </span>
-  )
+  if (win.photo) return <FitPicture src={win.photo} alt={alt} loading={eager ? 'eager' : 'lazy'} printed={false} />
+  return <PrintedName name={win.project} printed={false} />
 }
 
 /** The prize as the headline, with any placement pulled out of it set on its own line above. */

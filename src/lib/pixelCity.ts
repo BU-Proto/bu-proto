@@ -2,8 +2,10 @@
 // up, scrolling on takes the copy, the pins and the arcs away, drains the weather off the night and
 // turns the globe back west until Boston faces the screen. Then it comes down on the city: the
 // globe grows, evenly, a doubling for every few dozen px of scroll, as the light swings round
-// behind it and the night side comes up, and Boston's lights come up out of that night, first as a
-// web of streets, then as the river, the bridges and the campuses' footprints, until the campuses'
+// behind it and the night side comes up, and the country's lights come up out of that night round
+// Boston: the coast of the continent, its cities and the highways between them, which sharpen frame
+// by frame into New England's coast and towns, Boston's metro and the Route 128 ring, then the
+// city's streets, the river, the bridges and the campuses' footprints, until the campuses'
 // buildings rise out of them. As it settles the ground bends into a little planet of its own, the
 // horizon curving round the top of the screen the way the planet's lit edge curved across the
 // cover, and the four campuses come in one after another, nearest first: Northeastern, Boston
@@ -38,19 +40,25 @@ export const CITY_BEATS = {
   turn: [0.03, 0.3],
   /** The light swings round behind the globe as it turns, and night falls on Boston. */
   dusk: [0.04, 0.26],
+  /**
+   * Out of that night the country's lights come up round Boston, over the globe's own, as the
+   * globe begins to come down on it: the coast, the cities and towns and the roads between them,
+   * which sharpen as it comes, into the metro, the city and its streets.
+   */
+  country: [0.22, 0.32],
+  /** The globe's own towns, scattered by chance, go out as the country's real ones come up. */
+  towns: [0.17, 0.25],
   /** The globe comes down on Boston, evenly in scale. */
   zoom: [0.16, 0.64],
   /** The ground bends into a dome and the view leans out over it toward the horizon. */
   dome: [0.5, 0.78],
   /** The windows come on. */
   lights: [0.6, 0.84],
-  /** The campuses' pins and chips, one after another, the gaps closing as they go. */
-  places: [
-    [0.7, 0.75],
-    [0.745, 0.795],
-    [0.785, 0.835],
-    [0.82, 0.87],
-  ],
+  /**
+   * The campuses' pins and chips, all together: arriving one after another made the reader scroll
+   * on to see each name, so the four come in at once, as one moment.
+   */
+  places: [0.7, 0.75],
 } as const
 
 /** The Earth's radius, km. */
@@ -214,15 +222,15 @@ export type CityPose = {
   drain: number
   /** How far the city's light has taken over from the globe's, 0 to 1. */
   mix: number
-  /** How much of the globe's towns' light is left, 0 to 1. */
+  /** How much of the globe's towns' light is left, 0 to 1: they go as the country's come. */
   towns: number
   /** How far round behind the globe its light has swung, at the least (globeLight's orbit). */
   dusk: number
   /**
-   * How much of Boston's pin is left, 0 to 1. As the story's other pins go, home's stays: through
-   * the dark between the globe's light going and the city's streets coming there is always one
-   * mark on the screen, on the place the camera is coming down on, the same size all the way. It
-   * goes once the streets are big enough to hold the eye, before the campuses' own pins come in.
+   * How much of Boston's pin is left, 0 to 1. As the story's other pins go, home's stays: all the
+   * way down from the globe there is one mark on the screen, on the place the camera is coming
+   * down on, the same size all the way. It goes once the streets are big enough to hold the eye,
+   * before the campuses' own pins come in.
    */
   home: number
   /** How far the windows have come on, 0 to 1. */
@@ -243,69 +251,12 @@ const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const mixed = (a: Vec, p: number, b: Vec, q: number): Vec => [a[0] * p + b[0] * q, a[1] * p + b[1] * q, a[2] * p + b[2] * q]
 
 /**
- * The scale the city's light takes over from the globe's between, CSS px a km: from where the
- * metro round Boston is a few px across to where it is a patch of light a few dozen across.
- */
-export const CITY_MIX = [0.045, 0.32] as const
-/**
- * The scale the globe's own towns go out between, CSS px a km: before a town's few warm texels can
- * grow into blots, and gone by the time the city's lights come up in their place.
- */
-export const CITY_TOWNS = [0.05, 0.3] as const
-
-/**
- * Boston's pin through the dark (CityPose's home): the scale it goes out between, CSS px a km,
+ * Boston's pin on the way down (CityPose's home): the scale it goes out between, CSS px a km,
  * evenly in its log, once the city's streets are a web of light bigger than the pin is.
  */
 export const HOME_PIN = { out: [4, 14] } as const
 /** How far `lk` (a log) is between two scales, 0 to 1. */
 const between = (lk: number, [a, b]: readonly [number, number]) => clamp01((lk - Math.log(a)) / (Math.log(b) - Math.log(a)))
-
-/**
- * How the scale goes on the way down, as shares of the zoom: through the dark between the globe's
- * towns going out and the city's streets coming up, where the screen holds only Boston growing out
- * of the night as a patch of light (CITY_PASS, CSS px a km), it goes faster, in `pass` of the
- * zoom, and spends what that saves on the globe going dark and on the city's streets and blocks.
- */
-export const CITY_PASS = { scale: [0.22, 5], share: [0.27, 0.47] } as const
-
-/**
- * The scale's log at `zoom` (0 to 1) of the way from `from` to `to` (logs too): through the knots
- * CITY_PASS puts, by a monotone cubic, so its speed never jumps and it never turns back.
- */
-function scaleAt(from: number, to: number, zoom: number) {
-  const span = to - from
-  if (!(span > 0)) return from + span * zoom
-  const a = clamp01((Math.log(CITY_PASS.scale[0]) - from) / span)
-  const b = clamp01((Math.log(CITY_PASS.scale[1]) - from) / span)
-  const xs = [0, CITY_PASS.share[0], CITY_PASS.share[1], 1]
-  const ys = [0, Math.min(a, b - 0.01), Math.max(b, a + 0.01), 1]
-  // Fritsch and Carlson's slopes: each knot's the mean of its two sides', none past three times either.
-  const d = [0, 1, 2].map((i) => (ys[i + 1]! - ys[i]!) / (xs[i + 1]! - xs[i]!))
-  const m = [d[0]!, (d[0]! + d[1]!) / 2, (d[1]! + d[2]!) / 2, d[2]!]
-  for (let i = 0; i < 3; i++) {
-    const di = d[i]!
-    if (di === 0) {
-      m[i] = m[i + 1] = 0
-      continue
-    }
-    const al = m[i]! / di
-    const be = m[i + 1]! / di
-    const h = Math.hypot(al, be)
-    if (h > 3) {
-      m[i] = (3 * al * di) / h
-      m[i + 1] = (3 * be * di) / h
-    }
-  }
-  const z = clamp01(zoom)
-  const i = z < xs[1]! ? 0 : z < xs[2]! ? 1 : 2
-  const w = xs[i + 1]! - xs[i]!
-  const t = (z - xs[i]!) / w
-  const t2 = t * t
-  const t3 = t2 * t
-  const y = (2 * t3 - 3 * t2 + 1) * ys[i]! + (t3 - 2 * t2 + t) * w * m[i]! + (-2 * t3 + 3 * t2) * ys[i + 1]! + (t3 - t2) * w * m[i + 1]!
-  return from + span * y
-}
 
 /**
  * The camera `progress` through the city's scroll (0 to 1), from the globe at `rest` looking at
@@ -338,7 +289,9 @@ export function cityCamera(rest: Disc, from: LonLat, frame: CityFrame, progress:
   const flat = viewOf([poleLon, poleLat])
   const U = flat.forward
   const k0 = rest.r / EARTH_KM
-  const k = Math.exp(scaleAt(Math.log(k0), Math.log(frame.k), zoom))
+  // Evenly in its log: every scale, from the globe's to the street's, has its own share of the
+  // way down, the country's coast and lights as much as the city's blocks.
+  const k = Math.exp(Math.log(k0) + (Math.log(frame.k) - Math.log(k0)) * zoom)
   const R = 1 / (1 / EARTH_KM + (1 / frame.R - 1 / EARTH_KM) * dome)
   // Where the pole is on the resting globe now, and where it is pinned.
   const ux = dot(U, view.east)
@@ -369,15 +322,16 @@ export function cityCamera(rest: Disc, from: LonLat, frame: CityFrame, progress:
 export function cityPose(rest: Disc, from: LonLat, frame: CityFrame, progress: number): CityPose {
   const camera = cityCamera(rest, from, frame, progress)
   const lk = Math.log(camera.k)
+  const mix = smooth01(span(progress, CITY_BEATS.country))
   return {
     keep: 1 - smooth01(span(progress, CITY_BEATS.out)),
     drain: smooth01(span(progress, CITY_BEATS.drain)),
-    mix: smooth01(clamp01((lk - Math.log(CITY_MIX[0])) / (Math.log(CITY_MIX[1]) - Math.log(CITY_MIX[0])))),
-    towns: 1 - smooth01(clamp01((lk - Math.log(CITY_TOWNS[0])) / (Math.log(CITY_TOWNS[1]) - Math.log(CITY_TOWNS[0])))),
+    mix,
+    towns: 1 - smooth01(span(progress, CITY_BEATS.towns)),
     dusk: smooth01(span(progress, CITY_BEATS.dusk)),
     home: 1 - smooth01(between(lk, HOME_PIN.out)),
     lights: smooth01(span(progress, CITY_BEATS.lights)),
-    shown: CITY_BEATS.places.map((beat) => smooth01(span(progress, beat))),
+    shown: CITY_PLACES.map(() => smooth01(span(progress, CITY_BEATS.places))),
     camera,
   }
 }

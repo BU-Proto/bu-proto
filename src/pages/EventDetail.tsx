@@ -3,6 +3,7 @@ import { Link, useLoaderData } from 'react-router'
 import type { ProtoEvent } from '../../shared/api'
 import { BuMark } from '../components/BuMark'
 import { DetailGallery, DetailLoadError, DetailNav, OutLink, type Person } from '../components/DetailPage'
+import { FitPicture } from '../components/FitPicture'
 import { RsvpButton, RsvpForm } from '../components/Rsvp'
 import { SampleTag } from '../components/SampleTag'
 import ui from '../components/ui.module.css'
@@ -63,7 +64,8 @@ export function EventDetail() {
           nextLabel={EVENT_DETAIL.next}
           previous={previous && neighbour(previous)}
           next={next && neighbour(next)}
-          all={{ to: '/events', label: EVENT_DETAIL.allEvents }}
+          // Back to the events page with this one in view on its timeline (components/EventTimeline).
+          all={{ to: `/events#event-${event.id}`, label: EVENT_DETAIL.allEvents }}
         />
       </EventPage>
     </>
@@ -231,18 +233,24 @@ function MapLink({ place }: { place: string }) {
   )
 }
 
-/** A portrait or square picture, shown whole, with a soft glow of its own colour behind it. */
+/**
+ * A portrait or square picture, shown whole and printed in the field's inks and grain (see
+ * FitPicture), with a soft glow of those inks behind it.
+ */
 function Flyer({ src, alt, ratio, onLoad }: { src: string; alt: string; ratio: number; onLoad: (image: HTMLImageElement) => void }) {
   return (
     <figure className={styles.flyer} style={ratioVar(ratio)}>
-      <img className={styles.glow} src={src} alt="" aria-hidden="true" />
-      <img className={styles.flyerImage} src={src} alt={alt} fetchPriority="high" onLoad={(event) => onLoad(event.currentTarget)} />
+      <div className={styles.glow} aria-hidden="true" />
+      <div className={styles.flyerFrame}>
+        <FitPicture src={src} alt={alt} loading="eager" onLoad={onLoad} />
+      </div>
     </figure>
   )
 }
 
 /**
- * A wide picture across the column, filling the frame. A default campus `cover` is captioned and
+ * A wide picture across the column, filling the frame, printed in the field's inks and grain (see
+ * FitPicture). A default campus `cover` is captioned and
  * credited; the event's own picture has no caption, and its `ratio` only matters when it is wider
  * than the banner.
  */
@@ -262,7 +270,7 @@ function Banner({
   return (
     <figure className={styles.banner} data-fit={cover ? 'cover' : 'own'} style={ratio ? ratioVar(ratio) : undefined}>
       <div className={styles.frame}>
-        <img className={styles.bannerImage} src={src} alt={alt} fetchPriority="high" onLoad={(event) => onLoad?.(event.currentTarget)} />
+        <FitPicture src={src} alt={alt} loading="eager" onLoad={onLoad} />
       </div>
       {cover && (
         <figcaption className={styles.caption}>
