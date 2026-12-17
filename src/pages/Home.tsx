@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
-import { Link, useLoaderData, useOutletContext } from 'react-router'
+import { Link, useLoaderData } from 'react-router'
 import { newestWins } from '../components/accolade'
-import { JourneyScene } from '../components/JourneyScene'
 import { EventTimeline } from '../components/EventTimeline'
 import { LeadLine } from '../components/LeadLine'
 import { ScrubWords } from '../components/motion/ScrubWords'
 import { LogoBand } from '../components/LogoBand'
+import { NightsScene } from '../components/NightsScene'
 import { PhotoRing } from '../components/PhotoRing'
 import { PixelHero } from '../components/PixelHero'
 import { RevealWords } from '../components/motion/RevealWords'
@@ -18,12 +18,12 @@ import ui from '../components/ui.module.css'
 import { LatestWins } from '../components/WinSheet'
 import { WaysIn } from '../components/WaysIn'
 import { BandSky } from '../components/BandSky'
-import type { LayoutOutlet } from '../components/Layout'
 import {
   HERO_COPY,
   HOME_EMPTY,
   HOME_LEAD,
   JOIN_CTA,
+  NIGHTS,
   NEXT_UP,
   RHYTHM_INTRO,
 } from '../content/home'
@@ -32,7 +32,6 @@ import { WINS_EMPTY } from '../content/wins'
 import type { HomeData } from '../lib/content'
 import { daysUntil, formatDay, isoToday } from '../lib/dates'
 import { RING, ringPhotos } from '../lib/photoRing'
-import { pageScrollTop } from '../lib/smoothScroll'
 import styles from './Home.module.css'
 
 /** How many of the newest wins the gallery shows: two rows of three on a laptop. */
@@ -110,54 +109,6 @@ function useTextureStart(bandRef: RefObject<HTMLElement | null>, recordRef: RefO
  * which takes on soft glows of the field's blues at the latest wins and fills back up with the live
  * field for the ask. Each section has one job: the ways in, the rhythm and its next beat, the record.
  */
-/**
- * The field rises back up for the ask in a shape of its own: dawn, light coming up from the foot
- * of the page. It changes over halfway down the harbor stretch between the hero and the ask, where
- * the field is out of sight, so neither the hero nor the ask ever sees it switch.
- */
-function useClosingShape(harborRef: RefObject<HTMLElement | null>) {
-  const { setFieldShape } = useOutletContext<LayoutOutlet>()
-  useEffect(() => {
-    // Where the harbor's middle is down the page and how tall the screen is, read only when either
-    // may have changed, so a scroll is a sum and not a read of the page's layout mid-frame.
-    const state: { frame: number; closing: boolean | null; mid: number; half: number; stale: boolean } = { frame: 0, closing: null, mid: 0, half: 0, stale: true }
-    const check = () => {
-      state.frame = 0
-      const harbor = harborRef.current
-      if (!harbor) return
-      if (state.stale) {
-        const box = harbor.getBoundingClientRect()
-        state.mid = box.top + window.scrollY + box.height / 2
-        state.half = window.innerHeight / 2
-        state.stale = false
-      }
-      const next = state.mid - pageScrollTop() < state.half
-      if (next === state.closing) return
-      state.closing = next
-      setFieldShape(next ? 'dawn' : null)
-    }
-    const schedule = () => {
-      if (!state.frame) state.frame = requestAnimationFrame(check)
-    }
-    const remeasure = () => {
-      state.stale = true
-      schedule()
-    }
-    const sizes = new ResizeObserver(remeasure)
-    if (harborRef.current) sizes.observe(harborRef.current)
-    check()
-    window.addEventListener('scroll', schedule, { passive: true })
-    window.addEventListener('resize', remeasure)
-    return () => {
-      cancelAnimationFrame(state.frame)
-      sizes.disconnect()
-      window.removeEventListener('scroll', schedule)
-      window.removeEventListener('resize', remeasure)
-      setFieldShape(null)
-    }
-  }, [harborRef, setFieldShape])
-}
-
 export function Home() {
   const { events, hackathons, wins } = useLoaderData<HomeData>()
   const deadlines = hackathons
@@ -166,7 +117,6 @@ export function Home() {
     .slice(0, 3)
   const latest = newestWins(wins, GALLERY_SIZE)
   const revealRef = useReveal<HTMLDivElement>()
-  useClosingShape(revealRef)
   const heroBandRef = useRef<HTMLDivElement>(null)
   const bandRef = useRef<HTMLDivElement>(null)
   const recordRef = useRef<HTMLElement>(null)
@@ -199,12 +149,16 @@ export function Home() {
             <LeadLine lines={HOME_LEAD} />
           </div>
         </div>
-        {/* The three ways in, what's on, and how it goes from showing up to shipping. */}
+        {/* The three ways in, then what's on. */}
         <WaysIn />
         {/* What's on: the next nights on the events page's timeline, its line drawn as it's read. */}
         <EventTimeline events={events} variant="landing" />
-        <JourneyScene />
       </div>
+
+      {/* What you get here: a sum held on the live field, the field turning into a picture for each
+          thing as it's added. Between the two harbor bands, so the field shows; it also turns the
+          field to its dawn for the ask, halfway down the band after it (see NightsScene). */}
+      <NightsScene {...NIGHTS} closingRef={bandRef} askRef={joinRef} />
 
       {/* Harbor still: the rhythm on plain harbor, then the record, where soft glows of the field's
           blues come up in the ground just ahead of the latest wins (see useTextureStart), and the

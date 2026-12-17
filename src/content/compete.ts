@@ -37,8 +37,8 @@ export const COMPETE_SECTIONS = {
     id: 'hackathons',
     to: '/compete/hackathons',
     step: 'Go',
-    title: 'Where we’re headed',
-    text: 'The next hackathons we’re going to, when applications close and how many of us are in.',
+    title: 'Hackathons you can apply to',
+    text: 'Applications still open, the soonest deadline first, and how many of us are going to each.',
     more: 'Every upcoming hackathon',
     hue: 'iris',
   },
@@ -63,12 +63,12 @@ export const COMPETE_SECTIONS = {
 } as const satisfies Record<string, CompeteSection>
 
 export const COMPETE_COPY = {
-  nextUp: 'Next up',
-  startsIn: (days: number) => (days === 0 ? 'Starts today' : `Starts in ${days} ${days === 1 ? 'day' : 'days'}`),
+  daysLeft: (days: number) => (days === 0 ? 'Last day' : days === 1 ? 'day left' : 'days left'),
   applyBy: 'Apply by',
-  going: (count: number) => `${count} of us going so far`,
-  travelCovered: 'Travel covered by the hackathon',
-  noTrips: 'Nothing on the board right now. New trips go up as soon as they’re planned.',
+  going: (count: number) => `${count} of us going`,
+  nobodyYet: 'None of us yet',
+  travelCovered: 'Travel covered',
+  noTrips: 'Nothing open to apply to right now. New hackathons go up as soon as they’re planned.',
   amount: '$50–500',
   offerLine: 'toward getting there, paid before you go. Travel only, for any Proto member.',
   joinList: 'Add your name to the list',

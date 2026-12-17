@@ -5,11 +5,13 @@ import { PageIntro } from '../components/PageIntro'
 import { SampleTag } from '../components/SampleTag'
 import ui from '../components/ui.module.css'
 import { BOARD_CONTACT, BOARD_HEADING, BOARD_INTRO, OPEN_SEAT } from '../content/board'
+import { ROLES_JUMP } from '../content/roles'
 import { PROTO_LINKEDIN } from '../content/site'
 import type { BoardPageData } from '../lib/content'
 import { glyphTexture } from '../lib/glyphArt'
 import { rolePath } from '../lib/paths'
-import { openSeats } from '../lib/roles'
+import { openSeats, roleIsOpen } from '../lib/roles'
+import { OpenRoles } from './Roles'
 import styles from './Board.module.css'
 
 type MemberLink = BoardPerson['links'][number]
@@ -204,7 +206,8 @@ function Vacancy({ seat, texture }: { seat: Role; texture: string }) {
 }
 
 export function Board() {
-  const { seats } = useLoaderData<BoardPageData>()
+  const { seats, roles } = useLoaderData<BoardPageData>()
+  const openRoles = roles.filter(roleIsOpen).length
   const texture = useMemo(() => glyphTexture(EMPTY_INK), [])
   // Everyone in a president or board role, presidents first, as the portal orders them.
   const members: Member[] = seats.flatMap((seat) =>
@@ -221,6 +224,12 @@ export function Board() {
             {BOARD_CONTACT.lead}{' '}
             <a className={ui.textLink} href={`mailto:${BOARD_CONTACT.email}`}>
               {BOARD_CONTACT.email}
+            </a>
+          </p>
+          {/* The roles open now are at the page's foot: said up top, so nobody misses them. */}
+          <p>
+            <a className={ui.textLink} href="#roles">
+              {ROLES_JUMP(openRoles)}
             </a>
           </p>
           {PROTO_LINKEDIN && (
@@ -249,6 +258,8 @@ export function Board() {
           ))}
         </ul>
       </section>
+
+      <OpenRoles roles={roles} />
     </div>
   )
 }

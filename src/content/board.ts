@@ -1,4 +1,4 @@
-// Copy for the board page. Who's on it comes from the roles in the portal: every president and
+// Copy for the board page (the open roles at its foot have theirs in roles.ts). Who's on it comes from the roles in the portal: every president and
 // board role, with whoever holds it, and the open ones (not filled) as seats to apply for. Names
 // and titles are never typed here, so renaming a role or adding someone changes the page.
 

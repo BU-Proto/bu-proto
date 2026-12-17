@@ -105,5 +105,5 @@ export const WHO = {
   /** Before the seats still open, which come from the board page's own list. */
   openLead: 'Seats still open',
   board: { label: 'Meet the board', href: '/board' } satisfies Link,
-  apply: { label: 'Apply for a seat', href: '/roles' } satisfies Link,
+  apply: { label: 'Apply for a seat', href: '/board#roles' } satisfies Link,
 } as const

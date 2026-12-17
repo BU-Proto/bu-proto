@@ -7,7 +7,7 @@ import { ABOUT_INTRO, OFFER, WHAT, WHO, WHY } from '../content/about'
 import { JOIN_CTA, TRACKS } from '../content/home'
 import { BRAND } from '../content/site'
 import { rolePath } from '../lib/paths'
-import type { BoardPageData } from '../lib/content'
+import type { BoardSeatsData } from '../lib/content'
 import { leaders, openSeats } from '../lib/roles'
 import styles from './About.module.css'
 
@@ -19,7 +19,7 @@ import styles from './About.module.css'
 export function About() {
   // Without the board (it couldn't load) there's no telling who runs it or which seats are open,
   // so neither is said.
-  const board = useLoaderData<BoardPageData | null>()
+  const board = useLoaderData<BoardSeatsData | null>()
   const open = board ? openSeats(board.seats.map((seat) => seat.role)) : []
   const lead = board ? leaders(board.seats) : null
   const revealRef = useReveal<HTMLDivElement>()

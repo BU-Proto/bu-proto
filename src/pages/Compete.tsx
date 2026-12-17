@@ -68,46 +68,55 @@ function Preview({ section, index, children }: { section: CompeteSection; index:
   )
 }
 
-/** The next trip large, with when it starts and what we know about going; the few after it in rows. */
-function NextTrips({ hackathons }: { hackathons: readonly Hackathon[] }) {
-  const [next, ...after] = upcomingHackathons(hackathons)
-  if (!next) return <p className={styles.quiet}>{COMPETE_COPY.noTrips}</p>
-  const days = Math.max(0, daysUntil(next.starts))
+/** How many hackathons the list shows before the way to the rest. */
+const OPEN_LIST = 6
+
+/**
+ * The hackathons still open to apply to, the soonest deadline first: the days left large in the
+ * section's colour, then the hackathon, then how many of us are going, so you can see who you'd
+ * be going with.
+ */
+function OpenHackathons({ hackathons }: { hackathons: readonly Hackathon[] }) {
+  const open = upcomingHackathons(hackathons)
+    .filter((hackathon) => daysUntil(hackathon.applyBy) >= 0)
+    .toSorted((a, b) => a.applyBy.localeCompare(b.applyBy) || a.starts.localeCompare(b.starts))
+    .slice(0, OPEN_LIST)
+  if (open.length === 0) return <p className={styles.quiet}>{COMPETE_COPY.noTrips}</p>
 
   return (
-    <div className={styles.trips}>
-      <article className={styles.next}>
-        <p className={styles.kicker}>
-          {COMPETE_COPY.nextUp} · {COMPETE_COPY.startsIn(days)}
-        </p>
-        <h3 className={styles.nextName}>
-          <HackathonName hackathon={next} />
-        </h3>
-        <p className={styles.nextWhen}>
-          {formatRange(next.starts, next.ends)} · {placeOf(next)}
-        </p>
-        <ul className={styles.nextFacts}>
-          <li>
-            {COMPETE_COPY.applyBy} {formatDay(next.applyBy)} <Status status={statusOf(next)} />
+    <ol className={styles.open}>
+      {open.map((hackathon) => {
+        const days = daysUntil(hackathon.applyBy)
+        return (
+          <li key={hackathon.id} className={styles.openRow}>
+            <p className={styles.left}>
+              {days > 0 && <span className={styles.leftDays}>{days}</span>}
+              <span className={styles.leftUnit}>{COMPETE_COPY.daysLeft(days)}</span>
+            </p>
+            <div className={styles.openWhat}>
+              <h3 className={styles.openName}>
+                <HackathonName hackathon={hackathon} />
+              </h3>
+              <p className={styles.openWhen}>
+                {formatRange(hackathon.starts, hackathon.ends)} · {placeOf(hackathon)}
+              </p>
+              <p className={styles.openApply}>
+                {COMPETE_COPY.applyBy} {formatDay(hackathon.applyBy)} <Status status={statusOf(hackathon)} />
+                {hackathon.travelCovered && <span className={styles.covered}>{COMPETE_COPY.travelCovered}</span>}
+              </p>
+            </div>
+            <p className={styles.going} data-none={hackathon.buGoing === 0 || undefined}>
+              {hackathon.buGoing > 0 && (
+                <span className={styles.heads} aria-hidden="true">
+                  {'●'.repeat(Math.min(hackathon.buGoing, 8))}
+                </span>
+              )}
+              {hackathon.buGoing > 0 ? COMPETE_COPY.going(hackathon.buGoing) : COMPETE_COPY.nobodyYet}
+            </p>
           </li>
-          {next.travelCovered && <li>{COMPETE_COPY.travelCovered}</li>}
-          {next.buGoing > 0 && <li>{COMPETE_COPY.going(next.buGoing)}</li>}
-        </ul>
-      </article>
-
-      {after.length > 0 && (
-        <ol className={styles.later}>
-          {after.slice(0, 3).map((hackathon) => (
-            <li key={hackathon.id} className={styles.laterRow}>
-              <span className={styles.laterWhen}>{formatRange(hackathon.starts, hackathon.ends)}</span>
-              <HackathonName hackathon={hackathon} className={styles.laterName} />
-              <span className={styles.laterWhere}>{placeOf(hackathon)}</span>
-              <Status status={statusOf(hackathon)} className={styles.laterStatus} />
-            </li>
-          ))}
-        </ol>
-      )}
-    </div>
+        )
+      })}
+    </ol>
   )
 }
 
@@ -171,7 +180,7 @@ export function Compete() {
       </ul>
 
       <Preview section={COMPETE_SECTIONS.hackathons} index={0}>
-        <NextTrips hackathons={hackathons} />
+        <OpenHackathons hackathons={hackathons} />
       </Preview>
       <Preview section={COMPETE_SECTIONS.fund} index={1}>
         <FundTaste />

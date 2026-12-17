@@ -18,7 +18,7 @@
 // every line cut into the record, its rim, the ring and the sparks are single cells, a cell wide,
 // laid on the field's lattice, so they stay sharp however small. Nothing is printed at all while
 // nothing moves, and the ring's light is printed again only when it has moved a cell.
-// Pure drawing: JourneyScene.tsx and JoinPiece.tsx run it.
+// Pure drawing: JoinPiece.tsx runs it.
 
 import { BLUE_STEPS, blueShare, cellHash, inkIndex } from '../dither-field/dither.ts'
 import { createPrintLayer, ORDERED_CLEAR, printCellUnder, type FieldDensity, type LightImage, type PrintGeometry } from '../dither-field/printLayer.ts'

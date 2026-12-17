@@ -83,17 +83,23 @@ export async function fetchRolePage(param: string | undefined, signal?: AbortSig
   return { role: findByName(roles, param, (role) => role.title), roles }
 }
 
-export interface BoardPageData {
+export interface BoardSeatsData {
   /** President and board roles, presidents first, each with whoever holds it. */
   seats: BoardSeat[]
 }
 
+/** The board page: who's on the board, then every role open now at its foot. */
+export interface BoardPageData extends BoardSeatsData {
+  roles: Role[]
+}
+
 export async function fetchBoardPage(signal?: AbortSignal): Promise<BoardPageData> {
-  const { seats } = await api<BoardData>('/board', { signal })
-  return { seats }
+  const [{ seats }, roles] = await Promise.all([api<BoardData>('/board', { signal }), fetchContent('roles', signal)])
+  return { seats, roles }
 }
 
 /** The About page: the open seats it lists and who runs Proto, both from the board's roles. */
-export async function fetchAbout(signal?: AbortSignal): Promise<BoardPageData> {
-  return fetchBoardPage(signal)
+export async function fetchAbout(signal?: AbortSignal): Promise<BoardSeatsData> {
+  const { seats } = await api<BoardData>('/board', { signal })
+  return { seats }
 }
