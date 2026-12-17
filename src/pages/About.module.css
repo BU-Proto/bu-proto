@@ -1,379 +1,606 @@
 /*
- * The about page, on the reading ground: the statement on the field, everything after it on
- * harbor. What, why and who are set as rows, their name small on the left and the words large on
- * the right, so they read as one sheet. The offers break out of that as a directory of the site,
- * the page's one big moment: each offer's name, what it is, and the page it lives on.
+ * The about page: a short pitch told as the page scrolls, in the landing's own print. A first
+ * screen on the field (the planet's edge along the foot, the headline in the night sky over it).
+ * A harbor band, as wide as the screen and with the landing's measure: what the name means
+ * (ProtoDefinition's), the idea, held on screen and lit a word at a time by the scroll, and one
+ * line whose ending the scroll keeps changing. The field again for what you get here (the scene
+ * is NightsScene's). A second harbor band for the way to get involved (RoleCall). Then the field
+ * fills back in, as its dawn, for the ask. Flat inks only, and everything that moves stands still
+ * under reduced motion. Only what stands on the field marks text for it to step back from.
  */
 
-.page {
-  gap: 0;
-  /* Only the title and lede stand on the field, so only they clear it and carry its shadow. */
-  padding-bottom: clamp(48px, 8vh, 96px);
+/* ---- The first screen, on the field ---------------------------------------------------------- */
+
+/* A screen of its own, up under the top bar and out to the screen's edges (the shell pads all
+   three). The planet's edge starts about seven tenths of the way down (dither-field's limb), so the
+   words are centred in the sky over it: the bar's clearance above them, the planet's share of the
+   screen below. svh, so a phone's toolbar coming and going doesn't move them. */
+.first {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: clamp(18px, 2.6vh, 28px);
+  min-height: max(560px, 100vh);
+  min-height: max(560px, 100svh);
+  margin-top: calc(-1 * (var(--bar-top) + var(--bar-h)));
+  margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
+  margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+  padding: var(--bar-clear) var(--edge) 34vh;
+  padding-bottom: 34svh;
+  text-align: center;
 }
 
-/* The landing's title and lede, so the two pages read as one voice. */
-.title {
+/* The page's heading, set as the landing's line is: the print's headline face, upright and close. */
+.headline {
+  max-width: 17ch;
   margin: 0;
-  font-size: clamp(40px, 6.4vw, 84px);
-  font-weight: 300;
-  letter-spacing: -0.035em;
-  line-height: 0.98;
+  font-family: var(--font-print);
+  font-size: clamp(38px, min(6.2vw, 10.5svh), 112px);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 0.99;
   text-wrap: balance;
 }
 
-.lede {
-  max-width: 46ch;
+.firstLede {
+  max-width: 30ch;
   margin: 0;
-  color: var(--ink-soft, rgb(246 251 255 / 0.78));
-  font-size: 17px;
-  line-height: 1.55;
-  text-wrap: pretty;
-}
-
-/* ---- On the field ---------------------------------------------------------------------------- */
-
-.intro {
-  display: grid;
-  gap: 22px;
-  max-width: 980px;
-  /* Room for the field to drain away under it before harbor starts. */
-  padding-bottom: clamp(72px, 14vh, 150px);
-}
-
-.intro .title {
-  max-width: 16ch;
-  text-shadow: 0 2px 30px rgb(var(--harbor-rgb, 0 0 0) / 0.4);
-}
-
-.intro .lede {
-  color: var(--ink, #f6fbff);
+  color: var(--ink-soft);
+  font-size: clamp(18px, 1.5vw, 26px);
+  line-height: 1.4;
+  text-wrap: balance;
   text-shadow: var(--on-field-shadow);
 }
 
-/* ---- What, why and who: a name on the left, the words on the right --------------------------- */
-
-/* The directory's own three columns, so a row's words start where an offer's line does. */
-.row {
+/* There's more below: a word, and under it a rule a single cell falls down, a cell at a time. */
+.cue {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 5fr) minmax(120px, 2fr);
-  gap: 20px clamp(20px, 3vw, 48px);
-  padding: clamp(40px, 7vh, 72px) 0;
-  border-top: 1px solid var(--rule, rgb(246 251 255 / 0.16));
+  justify-items: center;
+  gap: 10px;
+  margin: clamp(4px, 1.4vh, 16px) 0 0;
+  color: var(--ink-dim);
+  font-size: 12px;
+  letter-spacing: 0.04em;
 }
 
-.rowTitle {
-  margin: 0;
-  /* On the statement's first line, not floating above it. */
-  padding-top: 0.32em;
-  color: var(--ink-soft, rgb(246 251 255 / 0.78));
-  font-size: 17px;
-  font-weight: 500;
-  letter-spacing: -0.005em;
-}
-
-.rowBody {
-  grid-column: 2 / -1;
-  display: grid;
-  justify-items: start;
-  gap: 20px;
-}
-
-.statement {
-  max-width: 30ch;
-  margin: 0;
-  font-size: clamp(24px, 2.6vw, 34px);
-  font-weight: 300;
-  letter-spacing: -0.022em;
-  line-height: 1.24;
-  text-wrap: pretty;
-}
-
-.note {
-  max-width: 46ch;
-  margin: 12px 0 0;
-  color: var(--ink-soft, rgb(246 251 255 / 0.78));
-  font-size: 17px;
-  line-height: 1.55;
-  text-wrap: pretty;
-}
-
-/* The tracks in order, each with the glyph it carries on the landing. */
-.tracks {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px clamp(20px, 3vw, 40px);
-  justify-self: stretch;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.track {
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  padding-top: 16px;
-  border-top: 1px solid var(--rule-strong, rgb(246 251 255 / 0.32));
-}
-
-/* Each track in its own light, as on the landing's stair: Start sky, Build iris, Launch rose. */
-.glyph {
-  color: var(--hue, var(--accent, #fbf989));
-  font-size: 22px;
-  line-height: 1;
-}
-
-.trackName {
-  margin-top: 8px;
-  font-size: clamp(26px, 2.4vw, 32px);
-  font-weight: 300;
-  letter-spacing: -0.03em;
-  line-height: 1.05;
-}
-
-.trackWho {
-  color: var(--ink-soft, rgb(246 251 255 / 0.78));
-  font-size: 15px;
-  line-height: 1.45;
-}
-
-/* ---- What we offer: the directory ------------------------------------------------------------ */
-
-.offer {
-  display: grid;
-  gap: clamp(36px, 6vh, 64px);
-  /* No room below: the next row's rule closes the directory. */
-  padding: clamp(72px, 12vh, 140px) 0 0;
-  border-top: 1px solid var(--rule, rgb(246 251 255 / 0.16));
-  scroll-margin-top: 24px;
-}
-
-.offerHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: 16px 48px;
-}
-
-.offerLede {
-  max-width: 34ch;
-  margin: 0;
-  color: var(--ink-soft, rgb(246 251 255 / 0.78));
-  font-size: 17px;
-  line-height: 1.55;
-  text-wrap: pretty;
-}
-
-.directory {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* One offer: its name large, what it is beside it, and the page it lives on at the far edge. */
-.entry {
+.cueRule {
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 5fr) minmax(120px, 2fr);
-  align-items: baseline;
-  gap: 8px clamp(20px, 3vw, 48px);
-  padding: clamp(22px, 3.6vh, 32px) 0;
-  border-top: 1px solid var(--rule, rgb(246 251 255 / 0.16));
+  width: 1px;
+  height: 40px;
+  background: rgb(var(--frost-rgb) / 0.2);
 }
 
-/* The rhythm's beats carry their colour as a short length of their rule, like the landing's
-   score: build night sky, the trip and the fireside iris, demo night rose. */
-.entry[data-hue]::before {
+.cueRule::after {
   content: '';
   position: absolute;
-  top: -1px;
-  left: 0;
-  width: 56px;
-  height: 2px;
-  background: var(--hue, transparent);
+  top: 0;
+  left: -2px;
+  width: 5px;
+  height: 5px;
+  background: var(--frost);
 }
 
-.entryName {
-  margin: 0;
-  font-size: clamp(26px, 2.8vw, 40px);
+@media (prefers-reduced-motion: no-preference) {
+  .cueRule::after {
+    animation: cue-fall 1.9s steps(7, end) infinite;
+  }
+}
+
+@keyframes cue-fall {
+  from {
+    transform: translateY(0);
+  }
+
+  70%,
+  to {
+    transform: translateY(35px);
+  }
+
+  90%,
+  to {
+    opacity: 0;
+  }
+}
+
+/* ---- Harbor ---------------------------------------------------------------------------------- */
+
+/* The landing's measure and rhythm (Home.module.css's .landing): the page's column on a laptop,
+   growing with the screen past it, one size for every section's title and lede, one space between
+   sections and one gap under a heading. */
+.about {
+  --maxw: clamp(1176px, 80vw, 2240px);
+  --title-size: clamp(44px, 5.4vw, 120px);
+  --lede-size: clamp(16px, 1.1vw, 22px);
+  /* Kept close: the held screens between them are the page's breathing room. */
+  --section-y: clamp(56px, 8vh, 104px);
+  --head-gap: clamp(28px, 4.4vh, 52px);
+}
+
+/* Edge to edge, by undoing the shell's padding rather than sizing to 100vw. */
+.bleed {
+  position: relative;
+  margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
+  margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+}
+
+/* Plain harbor, the field's own base colour, so where the field goes out nothing changes. */
+.ink {
+  --foot-h: clamp(140px, 20vh, 220px);
+  isolation: isolate;
+  /* Room below for the whole fade (.bandFoot), so it is done before the ask's screen starts. */
+  margin-bottom: var(--foot-h);
+  background-color: var(--harbor);
+  color: var(--ink);
+}
+
+/* The band's two ends: the harbor fading in under the planet's night side, and out again onto the
+   dawn, eased so there's no line where either starts or ends. Both hang off the band, outside its
+   box, so the field doesn't take them for a cover and draws as it shows through them. */
+.bandHead,
+.bandFoot {
+  position: absolute;
+  right: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.bandHead {
+  bottom: 100%;
+  height: clamp(100px, 16vh, 180px);
+  margin-bottom: -1px;
+  background: linear-gradient(
+    rgb(var(--harbor-rgb) / 0) 0%,
+    rgb(var(--harbor-rgb) / 0.2) 26%,
+    rgb(var(--harbor-rgb) / 0.5) 52%,
+    rgb(var(--harbor-rgb) / 0.82) 78%,
+    rgb(var(--harbor-rgb)) 100%
+  );
+}
+
+.bandFoot {
+  top: 100%;
+  height: var(--foot-h);
+  margin-top: -1px;
+  background: linear-gradient(
+    rgb(var(--harbor-rgb)) 0%,
+    rgb(var(--harbor-rgb) / 0.82) 22%,
+    rgb(var(--harbor-rgb) / 0.5) 48%,
+    rgb(var(--harbor-rgb) / 0.2) 74%,
+    rgb(var(--harbor-rgb) / 0) 100%
+  );
+}
+
+/* Where the band fills back up with the field, the field's light rises into the harbor first, as
+   on the landing: the colours waiting below. Nothing at the foot itself. */
+.ink::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: auto 0 0;
+  height: min(clamp(420px, 70vh, 720px), 100%);
+  background:
+    radial-gradient(46% 70% at 30% 70%, rgb(var(--iris-deep-rgb) / 0.18), transparent 72%),
+    radial-gradient(46% 70% at 74% 72%, rgb(var(--lagoon-rgb) / 0.16), transparent 72%);
+  -webkit-mask-image: linear-gradient(transparent, #000 50%, transparent);
+  mask-image: linear-gradient(transparent, #000 50%, transparent);
+  pointer-events: none;
+}
+
+/* A section: the page's column, a heading's gap between its parts, a section's room under it. */
+.section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--head-gap);
+  width: min(var(--maxw), 100% - 2 * var(--gutter));
+  margin-inline: auto;
+  padding-bottom: var(--section-y);
+  scroll-margin-top: var(--bar-clear);
+}
+
+/* ---- The idea -------------------------------------------------------------------------------- */
+
+/* Four lines, as large as the screen will hold them all. Set plainly here; held and lit by the
+   scroll below, where the browser can. */
+.manifesto {
+  width: min(var(--maxw), 100% - 2 * var(--gutter));
+  margin-inline: auto;
+  padding: var(--section-y) 0;
+}
+
+.manifestoPin {
+  display: grid;
+  align-content: center;
+  gap: clamp(28px, 5vh, 60px);
+}
+
+.lines {
+  display: grid;
+  gap: 0.3em;
+  font-size: clamp(32px, min(6vw, 9.6svh), 116px);
   font-weight: 300;
-  letter-spacing: -0.03em;
-  line-height: 1.08;
+  letter-spacing: -0.04em;
+  line-height: 1.02;
+}
+
+.line {
+  max-width: 19ch;
+  margin: 0;
   text-wrap: balance;
 }
 
-.entryText {
-  max-width: 42ch;
-  margin: 0;
-  color: var(--ink-soft, rgb(246 251 255 / 0.78));
-  font-size: 16px;
-  line-height: 1.5;
-  text-wrap: pretty;
+/* A word: its own box, so it can rise as it lights. The words a line turns on take their colour. */
+.lit {
+  display: inline-block;
 }
 
-.where {
-  justify-self: end;
-  color: var(--ink-soft, rgb(246 251 255 / 0.78));
-  font-size: 15px;
-  font-weight: 500;
-  white-space: nowrap;
-  border-bottom: 1px solid transparent;
+.lit[data-hue] {
+  color: var(--hue);
 }
 
-/* Not running yet: the name steps back, and the "not yet" colour says so first. */
-.entry[data-soon] .entryName {
-  color: var(--ink-soft, rgb(246 251 255 / 0.78));
-}
-
-.soon {
-  color: var(--amber, #ffb066);
-  font-weight: 500;
-}
-
-/* Each offer is one link: its name, stretched over the row. */
-.stretch::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-}
-
-.stretch:focus-visible {
-  outline: none;
-}
-
-.entry:has(.stretch:focus-visible) {
-  outline: 2px solid var(--frost, #f6fbff);
-  outline-offset: 4px;
-  border-radius: 6px;
-}
-
-.entry:has(.stretch:hover) .entryName a {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 6px;
-}
-
-/* The page it lives on, underlined like a link once the row is pointed at. */
-.entry:has(.stretch:hover) .where,
-.entry:has(.stretch:focus-visible) .where {
-  color: var(--ink, #f6fbff);
-  border-bottom-color: currentColor;
-}
-
-/* ---- Who runs it ------------------------------------------------------------------------------ */
-
-.seats {
-  display: grid;
-  gap: 10px;
-  margin-top: 8px;
-}
-
-.seatsLead {
-  margin: 0;
-  color: var(--accent, #fbf989);
-  font-size: 15px;
-  font-weight: 500;
-}
-
-.seatList {
+/* What it asks of you: nothing, three ways, each after a cell of ink. */
+.facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 28px;
+  gap: 10px clamp(20px, 2.6vw, 44px);
   margin: 0;
   padding: 0;
-  font-size: 17px;
+  color: var(--ink-soft);
+  font-size: clamp(17px, 1.5vw, 28px);
+  font-weight: 300;
   list-style: none;
 }
 
-.links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 28px;
-  margin: 10px 0 0;
+.fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7em;
+}
+
+.fact::before {
+  content: '';
+  width: 0.5em;
+  height: 0.5em;
+  background: var(--iris);
+}
+
+/* Held: the section is two screens of scroll, its lines pinned to the screen for all
+   of it. Each word lights in its turn (--i of --n) over the first three quarters of the hold, the
+   facts after them, and the last of it is held lit. `contain` is the stretch the section covers
+   the whole screen, which is exactly the hold. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .manifesto {
+      height: 210vh;
+      height: 210svh;
+      padding: 0;
+      view-timeline-name: --manifesto;
+      view-timeline-axis: block;
+    }
+
+    .manifestoPin {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      height: 100svh;
+    }
+
+    .lit {
+      animation: lit-up linear both;
+      animation-timeline: --manifesto;
+      animation-range: contain calc(var(--i) / var(--n) * 74%) contain calc(var(--i) / var(--n) * 74% + 9%);
+    }
+
+    .fact {
+      animation: fact-in linear both;
+      animation-timeline: --manifesto;
+      animation-range: contain calc(82% + var(--k) * 3.5%) contain calc(88% + var(--k) * 3.5%);
+    }
+  }
+}
+
+@keyframes lit-up {
+  from {
+    opacity: 0.1;
+    filter: blur(7px);
+    transform: translateY(0.14em);
+  }
+
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: none;
+  }
+}
+
+@keyframes fact-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---- It doesn't have to be an app -------------------------------------------------------------- */
+
+/* One line set as large as the screen will take: "Bring" on the left, and on the right a column
+   of the things that finish it. The word sticks at the middle of the screen while the column
+   scrolls past it, so whichever thing is level with it reads as the line. No rules, no panels:
+   only the type. The word is as tall as one thing, and the column starts and ends level with it,
+   so it holds from the moment the first thing is level until the last one is. */
+.bring {
+  --thing: clamp(38px, min(9vw, 15svh), 168px);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: 0.28em;
+  font-size: var(--thing);
+  font-weight: 300;
+  letter-spacing: -0.045em;
+  line-height: 1.12;
+}
+
+.bringLead {
+  position: sticky;
+  top: calc(50vh - 0.56em);
+  top: calc(50svh - 0.56em);
+  margin: 0;
+}
+
+.things {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thing {
+  white-space: nowrap;
+}
+
+/* The reader's own: what the line ends on. */
+.yours {
+  color: var(--ink);
+}
+
+.bringJoin {
+  margin: 0;
   font-size: 15px;
 }
 
-/* ---- The ask ---------------------------------------------------------------------------------- */
+/* Where the browser can tie an animation to the scroll, a thing is faint and soft until it comes
+   level with the word, takes its colour there, and goes faint again as it leaves: its own way up
+   the screen is the timeline, and the middle of that is the middle of the screen. The last one
+   comes up the same way and stays. Elsewhere, and under reduced motion, they're all simply set. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .thing {
+      animation: thing-pass linear both;
+      animation-timeline: view();
+      /* Narrow enough that one thing is lit at a time: its neighbours are a line away, faint. */
+      animation-range: cover 31% cover 69%;
+    }
 
-.join {
-  display: grid;
-  justify-items: start;
-  gap: 22px;
-  padding: clamp(64px, 11vh, 120px) 0 0;
-  border-top: 1px solid var(--rule, rgb(246 251 255 / 0.16));
+    .yours {
+      animation-name: thing-land;
+      animation-range: cover 31% cover 48%;
+    }
+
+    /* A narrow screen's lines are much closer together for its height, so the stretch a thing
+       is lit over is that much shorter. */
+    @media (max-width: 720px) {
+      .thing {
+        animation-range: cover 43% cover 57%;
+      }
+
+      .yours {
+        animation-range: cover 43% cover 50%;
+      }
+    }
+  }
 }
 
-.joinButton {
-  margin-top: 8px;
+@keyframes thing-pass {
+  0%,
+  100% {
+    opacity: 0.13;
+    filter: blur(3px);
+    color: var(--ink);
+  }
+
+  44%,
+  56% {
+    opacity: 1;
+    filter: blur(0);
+    color: var(--hue, var(--ink));
+  }
+}
+
+@keyframes thing-land {
+  from {
+    opacity: 0.13;
+    filter: blur(3px);
+  }
+
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+/* ---- Get involved ----------------------------------------------------------------------------- */
+
+/* The second harbor band: taller than the screen whatever it holds, so the field can change to its
+   dawn behind it unseen, with what it holds set in the middle of that room. */
+.closing {
+  display: grid;
+  align-content: center;
+  min-height: 112vh;
+  min-height: 112svh;
+  padding-top: var(--section-y);
+}
+
+.involved {
+  gap: clamp(28px, 5vh, 56px);
+  padding-bottom: calc(var(--section-y) * 0.7);
+}
+
+/* The lead, in two voices, kept to a readable line. */
+.lead {
+  max-width: 26em;
+}
+
+.noRoles {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: clamp(18px, 1.5vw, 28px);
+  font-weight: 300;
+  line-height: 1.35;
+}
+
+/* Who runs it now, quietly, over a rule: a line and the way to the board. */
+.who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px 40px;
+  margin: 0;
+  padding-top: clamp(20px, 3vh, 32px);
+  border-top: 1px solid var(--rule);
+  color: var(--ink-soft);
+  font-size: var(--lede-size);
+  line-height: 1.5;
+}
+
+.who a {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+/* The ask's button, in the size the landing gives it. */
+.bigButton {
   padding: 15px 26px;
   font-size: 15px;
 }
 
-/* ---- Narrow screens --------------------------------------------------------------------------- */
+/* ---- The ask, back on the field -------------------------------------------------------------- */
 
-@media (max-width: 900px) {
-  .entry {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .entryText {
-    grid-column: 1;
-  }
-
-  .where {
-    grid-column: 2;
-    grid-row: 1;
-  }
+/* A screen of its own, as on the landing: with it in place nothing of the band above shows, and
+   the field's dawn rises from its foot. The words stand in the middle of the room under the bar. */
+.join {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 22px;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: var(--bar-clear) 0 16px;
+  text-align: center;
 }
 
-@media (max-width: 720px) {
-  .row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-  }
+/* The night lifting behind the ask: a haze of the field's deep blue over the dawn's dusk, gone
+   again toward the foot so the dawn's colours come through untouched. */
+.join::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 -20%;
+  background: radial-gradient(closest-side at 50% 52%, rgb(var(--iris-deep-rgb) / 0.34), rgb(var(--iris-deep-rgb) / 0.14) 60%, rgb(var(--iris-deep-rgb) / 0));
+  -webkit-mask-image: linear-gradient(#000 55%, transparent 80%);
+  mask-image: linear-gradient(#000 55%, transparent 80%);
+  pointer-events: none;
+}
 
-  .rowBody {
-    grid-column: 1;
-  }
+.joinTitle {
+  max-width: 14ch;
+  margin: 0;
+  font-size: clamp(56px, 11vw, 168px);
+  font-weight: 300;
+  letter-spacing: -0.05em;
+  line-height: 0.9;
+  text-wrap: balance;
+  text-shadow: 0 2px 30px rgb(var(--harbor-rgb) / 0.35);
+}
 
-  .rowTitle {
-    padding-top: 0;
-  }
+.joinLede {
+  max-width: 44ch;
+  margin: 0;
+  font-size: 17px;
+  text-wrap: balance;
+  text-shadow: var(--on-field-shadow);
+}
 
-  .tracks {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
+/* What the landing says beside its ask, here over it: three short lines, one under another, each
+   lit as it comes up. */
+.joinAside {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 clamp(4px, 1.4vh, 16px);
+  font-size: clamp(18px, 1.7vw, 32px);
+  font-weight: 300;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  text-shadow: var(--on-field-shadow);
+}
 
-  /* Stacked, each track a line: glyph, name, then who it's for. */
-  .track {
-    grid-template-columns: 28px minmax(0, 1fr);
-    gap: 4px 12px;
-    padding: 14px 0;
-  }
+.joinAsideLine {
+  display: block;
+}
 
-  .glyph {
-    grid-row: span 2;
-    padding-top: 4px;
-  }
+/* The next night anyone can come to, over the ask, on one line that wraps where it must: what it
+   is, its name, when, and how long until it starts, counted down. A real night to say yes to. It
+   stands in the calm of the sky, over a rule; the dawn's light is at the foot. */
+.next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px clamp(14px, 1.6vw, 28px);
+  max-width: min(100%, 72em);
+  margin-bottom: clamp(8px, 2.4vh, 28px);
+  padding-bottom: clamp(12px, 2vh, 20px);
+  border-bottom: 1px solid var(--rule-strong);
+  text-shadow: var(--on-field-shadow);
+}
 
-  .trackName {
-    margin-top: 0;
-  }
+.nextLabel,
+.nextWhen {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 15px;
+}
 
-  /* The page it lives on drops under what it is, so the name keeps the full width. */
-  .entry {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.nextName {
+  margin: 0;
+  font-size: clamp(19px, 1.5vw, 28px);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+}
 
-  .where {
-    grid-column: 1;
-    grid-row: auto;
-    justify-self: start;
-    margin-top: 4px;
-    color: var(--ink, #f6fbff);
-    border-bottom-color: rgb(var(--frost-rgb, 246 251 255) / 0.4);
+.nextLink {
+  border-bottom: 1px solid rgb(var(--frost-rgb) / 0.5);
+  transition: border-color 0.3s ease;
+}
+
+.nextLink:hover {
+  border-bottom-color: var(--frost);
+}
+
+.nextLink:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
+/* ---- Narrow screens -------------------------------------------------------------------------- */
+
+@media (max-width: 640px) {
+  .closing {
+    min-height: 108vh;
+    min-height: 108svh;
   }
 }

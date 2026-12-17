@@ -93,7 +93,15 @@ export async function fetchBoardPage(signal?: AbortSignal): Promise<BoardPageDat
   return { seats }
 }
 
-/** The About page: the open seats it lists and who runs Proto, both from the board's roles. */
-export async function fetchAbout(signal?: AbortSignal): Promise<BoardPageData> {
-  return fetchBoardPage(signal)
+export interface AboutData extends BoardPageData {
+  /** Every published role, in display order, for how many are open now. */
+  roles: Role[]
+  /** Every published event, for the next one anyone can come to, under the ask. */
+  events: ProtoEvent[]
+}
+
+/** The About page: who runs Proto, from the board's roles, the roles open on the team, and the events. */
+export async function fetchAbout(signal?: AbortSignal): Promise<AboutData> {
+  const [board, roles, events] = await Promise.all([fetchBoardPage(signal), fetchContent('roles', signal), fetchContent('events', signal)])
+  return { ...board, roles, events }
 }

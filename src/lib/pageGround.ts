@@ -25,7 +25,7 @@ export const GROUND = {
  */
 export const HOME_TALL = { query: '(max-aspect-ratio: 1/1)', span: [0.42, 0.92] as const } as const
 
-export type GroundName = 'home' | 'events' | 'hackathons' | 'record' | 'reading' | 'membership' | 'fund' | 'legal' | 'circle'
+export type GroundName = 'home' | 'about' | 'events' | 'hackathons' | 'record' | 'reading' | 'membership' | 'fund' | 'legal' | 'circle'
 
 export interface PageGround {
   name: GroundName
@@ -51,6 +51,15 @@ export const GROUNDS: Record<GroundName, PageGround> = {
   home: {
     name: 'home',
     field: field({ shape: 'swell', drift: 1, push: 0.25, pushBlur: 8, cut: 1 }),
+    reach: 'full',
+  },
+  // About: the print itself, a planet's edge from low orbit, under an empty night sky the page's
+  // headline stands in. Like the landing it runs behind the whole page, which draws its own harbor
+  // and ends back on the field (its dawn) for the ask, and the cursor cuts and carries the print
+  // as it does there.
+  about: {
+    name: 'about',
+    field: field({ shape: 'limb', drift: 1, push: 0.25, pushBlur: 8, cut: 1 }),
     reach: 'full',
   },
   // Events: rings rolling out from the corner, in slightly bigger cells.
@@ -109,6 +118,7 @@ export const GROUNDS: Record<GroundName, PageGround> = {
 /** Path prefixes to grounds, first match wins. The landing gets the home field; anything else
     unlisted (the 404) gets the reading ground, so its links stand on harbor. */
 const ROUTES: readonly [prefix: string, ground: GroundName][] = [
+  ['/about', 'about'],
   ['/events', 'events'],
   ['/compete', 'hackathons'],
   ['/wins', 'record'],

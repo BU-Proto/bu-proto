@@ -59,7 +59,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     inPill: true,
     feature: { eyebrow: 'Hi, we’re Proto', label: 'About us', to: '/about', image: '/nav/about.webp' },
     children: [
-      { label: 'What we offer', to: '/about#offer', line: 'Build nights, hackathon trips and firesides' },
+      { label: 'About Proto', to: '/about', line: 'What we do, who we are and how to help run it' },
       { label: 'The board', to: '/board', line: 'Who runs Proto, and the open seats' },
       { label: 'Roles', to: '/roles', line: 'The roles open now, and how to apply' },
       { label: 'Founders Circle', to: '/founders', line: 'By application, for founders already building' },

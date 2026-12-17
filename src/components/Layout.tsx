@@ -75,6 +75,9 @@ export function Layout() {
   const field = useMemo(() => {
     const base = shape ? { ...ground.field, shape } : ground.field
     if (shown === 'home') return tall ? { ...base, span: base.shape === 'dawn' ? DAWN_TALL_SPAN : TALL_SPAN } : base
+    // The about page's copy stands in the empty sky over its picture, so it keeps its light too,
+    // and its ask ends on the same dawn.
+    if (shown === 'about') return tall && base.shape === 'dawn' ? { ...base, span: DAWN_TALL_SPAN } : base
     return narrow ? { ...base, light: base.light * NARROW_LIGHT } : base
   }, [ground.field, shape, narrow, tall, shown])
   const outlet = useMemo<LayoutOutlet>(

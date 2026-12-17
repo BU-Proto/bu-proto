@@ -6,7 +6,7 @@ import { NAV_ITEMS } from '../content/site'
 import styles from './NotFound.module.css'
 
 // Every page once: grouped pages (About's) are listed in place of their group, and in-page
-// anchors (#offer) are left out, since they aren't pages of their own.
+// anchors (#boston-wide) are left out, since they aren't pages of their own.
 type Page = { label: string; to: string }
 const PAGES = NAV_ITEMS.flatMap((item): readonly Page[] => item.children ?? [item]).filter((item) => !item.to.includes('#'))
 

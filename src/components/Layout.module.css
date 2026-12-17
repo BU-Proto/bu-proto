@@ -135,8 +135,10 @@
 }
 
 /* The landing keeps to the field's own colours, header and footer too: no yellow. What's acted on
-   (a link's rule, a button as it's pressed, a focus ring, the loading line) is iris there. */
-.shell[data-ground='home'] {
+   (a link's rule, a button as it's pressed, a focus ring, the loading line) is iris there. The
+   about page is laid out as the landing is, and keeps to the same. */
+.shell[data-ground='home'],
+.shell[data-ground='about'] {
   --act: var(--iris);
   --act-rgb: var(--iris-rgb);
   --accent: var(--iris);
