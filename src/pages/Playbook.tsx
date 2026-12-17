@@ -1,6 +1,5 @@
 import { Link } from 'react-router'
 import { Byline } from '../components/Byline'
-import { GroupTabs } from '../components/GroupTabs'
 import { PageIntro } from '../components/PageIntro'
 import ui from '../components/ui.module.css'
 import { CONTENTS_LABEL, GUIDE_PAGE, GUIDES, guidePath, PLAYBOOK_HREF, PLAYBOOK_INTRO, type Guide } from '../content/resources'
@@ -51,7 +50,6 @@ function Featured({ guide }: { guide: Written }) {
 export function Playbook() {
   return (
     <div className={ui.page}>
-      <GroupTabs slug="engineering" />
       <PageIntro intro={PLAYBOOK_INTRO} />
 
       {FEATURED && <Featured guide={FEATURED} />}

@@ -1,5 +1,4 @@
 import { Link } from 'react-router'
-import { GroupTabs } from '../components/GroupTabs'
 import { PageIntro } from '../components/PageIntro'
 import ui from '../components/ui.module.css'
 import { COMPETITIONS, COMPETITIONS_INTRO, COMPETITIONS_PAGE, type Competition } from '../content/competitions'
@@ -68,7 +67,6 @@ export function PitchCompetitions() {
   const schools = byDeadline(COMPETITIONS.filter((item) => !item.open))
   return (
     <div className={ui.page}>
-      <GroupTabs slug="business" />
       <PageIntro intro={COMPETITIONS_INTRO} />
 
       <Section id="open-to-anyone" {...COMPETITIONS_PAGE.open} items={open} />

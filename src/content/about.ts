@@ -64,9 +64,9 @@ export const OFFER = {
       hue: 'rose',
     },
     {
-      name: 'Engineering and Business',
-      text: 'Two groups with nights of their own: code and hardware, or customers, pitching and money. Everyone is welcome at both.',
-      where: { label: 'The groups', href: '/engineering' },
+      name: 'Pitch nights',
+      text: 'Practise a pitch in front of people who build, then take it to a competition. Our business playbook covers customers, pitching and money.',
+      where: { label: 'Business playbook', href: '/business/playbook' },
     },
     {
       name: 'The playbook',

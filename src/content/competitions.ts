@@ -38,7 +38,7 @@ export const COMPETITIONS_PAGE = {
   official: 'Official page',
   /** "21 days left", "Closes today". */
   left: (days: number) => (days === 0 ? 'Closes today' : days === 1 ? '1 day left' : `${days} days left`),
-  outro: { text: "Going to one? Tell the Business group and we'll help you practise your pitch.", link: { label: 'The Business group', href: '/business' } },
+  outro: { text: "Going to one? Come to a pitch night and we'll help you practise.", link: { label: 'Events', href: '/events' } },
 } as const
 
 export const COMPETITIONS: readonly Competition[] = [

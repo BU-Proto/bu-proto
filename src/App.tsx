@@ -13,7 +13,6 @@ import { Founders } from './pages/Founders'
 import { FoundersApply } from './pages/FoundersApply'
 import { Grants } from './pages/Grants'
 import { BusinessGuide, BusinessPlaybook } from './pages/BusinessPlaybook'
-import { BusinessGroup, EngineeringGroup } from './pages/GroupPage'
 import { Hackathons } from './pages/Hackathons'
 import { Home } from './pages/Home'
 import { Join } from './pages/Join'
@@ -59,9 +58,9 @@ const router = createBrowserRouter([
       // links land on the list instead of a 404.
       { path: 'hackathons/:id', loader: () => redirect('/hackathons'), HydrateFallback: PageLoading },
       { path: 'grants', Component: Grants },
-      // The groups' pages list their own next nights, so they read the calendar too.
-      { path: 'engineering', Component: EngineeringGroup, loader: ({ request }) => fetchContent('events', request.signal), ...dataRoute },
-      { path: 'business', Component: BusinessGroup, loader: ({ request }) => fetchContent('events', request.signal), ...dataRoute },
+      // There were Engineering and Business group pages once; their links land on the calendar.
+      { path: 'engineering', loader: () => redirect('/events'), HydrateFallback: PageLoading },
+      { path: 'business', loader: () => redirect('/events'), HydrateFallback: PageLoading },
       { path: 'pitch-competitions', Component: PitchCompetitions },
       { path: 'business/playbook', Component: BusinessPlaybook },
       { path: 'business/playbook/:slug', Component: BusinessGuide },

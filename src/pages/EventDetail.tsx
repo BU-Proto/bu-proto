@@ -3,7 +3,6 @@ import { Link, useLoaderData } from 'react-router'
 import type { ProtoEvent } from '../../shared/api'
 import { BuMark } from '../components/BuMark'
 import { DetailGallery, DetailLoadError, DetailNav, OutLink, type Person } from '../components/DetailPage'
-import { GroupLine } from '../components/GroupLine'
 import { RsvpButton, RsvpForm } from '../components/Rsvp'
 import { SampleTag } from '../components/SampleTag'
 import ui from '../components/ui.module.css'
@@ -140,7 +139,6 @@ function Head({ event, past, rsvp, shape }: { event: ProtoEvent; past: boolean; 
         {event.title}
         <SampleTag show={event.placeholder} />
       </h1>
-      <GroupLine event={event} className={styles.group} />
       {/* An invite-only night says who it's for and how to get in. */}
       {event.inviteOnly && (
         <p className={styles.inviteLine} data-fog-clear>

@@ -1,7 +1,6 @@
 // Copy for the wins page. The wins themselves live in D1 and are edited in the portal at /admin.
 
 import type { WinKind } from '../../shared/constants.ts'
-import type { GroupSlug } from './groups.ts'
 import type { Logo } from './trackRecord.ts'
 import type { PageIntro } from './types.ts'
 
@@ -14,22 +13,19 @@ export const WINS_INTRO: PageIntro = {
 export const WINS_EMPTY = 'No wins posted yet. The first ones go up after the next hackathon.'
 
 /**
- * The kinds of win the wins page can be filtered to, by `?kind=`. `group` is the group whose tabs
- * show above a filtered page; bare /wins belongs to neither.
+ * The kinds of win the wins page can be filtered to, by `?kind=`.
  */
 export const WIN_FILTERS: readonly {
   label: string
   param: 'hackathons' | 'startups' | null
   kinds: readonly WinKind[] | null
-  group: GroupSlug | null
 }[] = [
-  { label: 'All wins', param: null, kinds: null, group: null },
-  { label: 'Hackathon prizes', param: 'hackathons', kinds: ['Hackathon'], group: 'engineering' },
+  { label: 'All wins', param: null, kinds: null },
+  { label: 'Hackathon prizes', param: 'hackathons', kinds: ['Hackathon'] },
   {
     label: 'Pitches, launches and funding',
     param: 'startups',
     kinds: ['Pitch competition', 'Launch', 'First customers', 'Funding'],
-    group: 'business',
   },
 ]
 

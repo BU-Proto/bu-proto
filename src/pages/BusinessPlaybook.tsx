@@ -1,6 +1,5 @@
 import { Fragment } from 'react'
 import { Link, useParams } from 'react-router'
-import { GroupTabs } from '../components/GroupTabs'
 import { PageIntro } from '../components/PageIntro'
 import ui from '../components/ui.module.css'
 import { BUSINESS_GUIDES, BUSINESS_PLAYBOOK, BUSINESS_PLAYBOOK_HREF, businessGuidePath, type GuideBlock } from '../content/businessGuides'
@@ -15,7 +14,6 @@ import styles from './BusinessPlaybook.module.css'
 export function BusinessPlaybook() {
   return (
     <div className={ui.page}>
-      <GroupTabs slug="business" />
       <PageIntro intro={BUSINESS_PLAYBOOK.intro} />
 
       <ol className={styles.guides}>
@@ -60,7 +58,6 @@ export function BusinessGuide() {
   return (
     <div className={ui.page}>
       <title>{`${guide.title} · ${BRAND.fullName}`}</title>
-      <GroupTabs slug="business" />
 
       <article className={styles.article}>
         <Link className={styles.back} to={BUSINESS_PLAYBOOK_HREF}>

@@ -2,7 +2,6 @@ import { useLoaderData, useSearchParams } from 'react-router'
 import type { Win } from '../../shared/api'
 import { showcaseOrder } from '../components/accolade'
 import { AccoladeFeatures, AccoladePlates } from '../components/Accolades'
-import { GroupTabs } from '../components/GroupTabs'
 import { PageIntro } from '../components/PageIntro'
 import { WinTally } from '../components/WinTally'
 import { WonAtBand } from '../components/WonAtBand'
@@ -15,17 +14,14 @@ import styles from './Wins.module.css'
 /** The record, the schools it was won at, then the most recent win across the window's width, then every other prize. */
 export function Wins() {
   const all = useLoaderData<Win[]>()
-  // A group's tabs link here filtered by kind, so a filtered page shows the group it came from.
-  // An unknown kind, like an old ?group= link, shows every win.
+  // A link can open the page filtered by kind; an unknown kind, like an old ?group= link, shows every win.
   const param = useSearchParams()[0].get('kind')
   const filter = WIN_FILTERS.find((entry) => entry.param !== null && entry.param === param) ?? WIN_FILTERS[0]
   const wins = filterWins(all, filter.param)
   const { featured, rest } = showcaseOrder(wins)
-  const group = filter.group
 
   return (
     <div className={ui.page}>
-      {group && <GroupTabs slug={group} />}
       <PageIntro intro={WINS_INTRO} />
       <WinTally wins={all} />
       <WonAtBand wins={all} />

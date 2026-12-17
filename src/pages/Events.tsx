@@ -2,7 +2,6 @@ import { Link, useLoaderData } from 'react-router'
 import type { ProtoEvent } from '../../shared/api'
 import { EventCalendar } from '../components/EventCalendar'
 import { Firesides } from '../components/Firesides'
-import { GroupLine } from '../components/GroupLine'
 import { PageIntro } from '../components/PageIntro'
 import { RsvpButton, RsvpForm } from '../components/Rsvp'
 import { SampleTag } from '../components/SampleTag'
@@ -133,7 +132,6 @@ function NextEvent({ event }: { event: ProtoEvent }) {
           <span>{event.time}</span>
           <span className={styles.place}>{event.place}</span>
         </p>
-        <GroupLine event={event} className={styles.group} />
         <InviteLine event={event} />
         {event.text && <p className={styles.leadText}>{event.text}</p>}
 

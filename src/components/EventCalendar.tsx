@@ -22,7 +22,6 @@ import { kindAddsInfo } from '../lib/events'
 import { eventPath } from '../lib/paths'
 import { scrollPageTo } from '../lib/smoothScroll'
 import { useRsvp } from '../lib/useRsvp'
-import { GroupLine } from './GroupLine'
 import { RsvpButton, RsvpForm } from './Rsvp'
 import { SampleTag } from './SampleTag'
 import ui from './ui.module.css'
@@ -360,7 +359,6 @@ function DayCard({ event, past }: { event: ProtoEvent; past: boolean }) {
           {kindAddsInfo(event.kind, event.title) && <span className={styles.kind}>{event.kind}</span>}
           <span>{event.place}</span>
         </p>
-        <GroupLine event={event} className={styles.group} />
         {event.inviteOnly && <p className={styles.invite}>{INVITE_ONLY.text}</p>}
         {event.text && <p className={styles.text}>{event.text}</p>}
         {past && <p className={styles.group}>{EVENT_DETAIL.past}</p>}

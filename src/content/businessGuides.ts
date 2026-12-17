@@ -121,9 +121,9 @@ export const BUSINESS_GUIDES: readonly BusinessGuide[] = [
       },
     ],
     atProto: {
-      text: 'Practise at a Business group pitch night, in front of people who build, then take it to a competition.',
+      text: 'Practise at a Proto pitch night, in front of people who build, then take it to a competition.',
       links: [
-        { label: 'Pitch nights', href: '/business' },
+        { label: 'Pitch nights', href: '/events' },
         { label: 'Pitch competitions', href: '/pitch-competitions' },
       ],
     },
@@ -321,10 +321,10 @@ export const BUSINESS_GUIDES: readonly BusinessGuide[] = [
       },
     ],
     atProto: {
-      text: "Build night and the Engineering group's nights are where Proto's engineers and business people meet.",
+      text: "Build nights and hack nights are where Proto's engineers and business people meet.",
       links: [
         { label: 'Events', href: '/events' },
-        { label: 'The Engineering group', href: '/engineering' },
+        { label: 'Hackathons', href: '/hackathons' },
       ],
     },
   },
