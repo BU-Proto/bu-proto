@@ -2,6 +2,7 @@
 // /admin; the kinds of event (shared/constants.ts) are from the concept.
 
 import type { EventKind } from '../../shared/constants.ts'
+import type { TimelineTag } from '../lib/timeline.ts'
 import type { Hue, PageIntro } from './types.ts'
 
 export const EVENTS_INTRO: PageIntro = {
@@ -18,17 +19,16 @@ export const BUILD_NIGHT = {
 } as const
 
 /**
- * Firesides on the events page: a founder or investor and an hour of questions. The ones in the
- * calendar so far may be filed as panels with "Fireside" in the title, and count too.
+ * Firesides, beside the timeline: a founder or investor and an hour of questions. The ones in the
+ * calendar so far may be filed as panels with "Fireside" in the title, and count too. Other pages
+ * link here by its id.
  */
 export const FIRESIDES = {
   id: 'firesides',
   title: 'Firesides',
   lede: 'A founder or investor talks about how companies get built, then takes questions. Ask one or just listen. You don’t need to be building anything yet.',
-  upcoming: 'Coming up',
-  past: 'Past',
-  empty: 'The next fireside is being booked now. Join Proto and we’ll email you when it is.',
-  join: { label: 'Join Proto', href: '/join' },
+  next: 'The next one is',
+  empty: 'The next fireside is being booked now.',
 } as const
 
 /** The next event, set large at the top of the page. */
@@ -43,38 +43,32 @@ export const NEXT_EVENT = {
 } as const
 
 /**
- * The calendar under the next event: a month at a time, each day's events beside it, and every
- * event coming up listed under it.
+ * The timeline on the events page (components/EventTimeline): everything coming up by month, then
+ * what's already happened, down one line that lights as it's read.
  */
-export const EVENTS_CALENDAR = {
-  title: 'Calendar',
-  previous: 'Previous month',
-  next: 'Next month',
-  /**
-   * What the squares mean. A day with an event takes its colour by the night's size, in the words
-   * the home page's rhythm uses for them: sky weekly, iris monthly, rose each semester.
-   */
-  legend: {
-    label: 'Key',
-    selected: 'Selected',
+export const EVENT_TIMELINE = {
+  /** The small line at the top of the page, beside the printed mark the line starts from. */
+  mark: '~/proto/events',
+  upcoming: 'Coming up',
+  past: 'Already happened',
+  /** The one word of state beside an event's name (lib/timeline's timelineTag). */
+  tags: {
     today: 'Today',
-    hues: { sky: 'Weekly', iris: 'Monthly', rose: 'Each semester' } satisfies Record<Hue, string>,
-  },
-  /** How many events a day has, after its date, for a screen reader. */
-  count: (n: number) => (n === 0 ? 'no events' : n === 1 ? '1 event' : `${n} events`),
+    next: 'Next',
+    inviteOnly: 'Invite only',
+    thisWeek: 'This week',
+    photos: 'Photos',
+  } satisfies Record<TimelineTag, string>,
   details: 'Details',
-  /** Under the calendar: the whole list, each one a way to its day. */
-  all: 'Everything coming up',
-  /** The list shows the first few; these open and close the rest. */
-  allOf: (n: number) => `Show all ${n}`,
-  fewer: 'Show fewer',
-  /** A day with nothing on: what's next after it, or that nothing is planned yet. */
-  empty: {
-    title: (date: string) => `Nothing on ${date}`,
-    next: (title: string, date: string) => `The next event is ${title}, on ${date}.`,
-    go: (date: string) => `Go to ${date}`,
-    none: 'Nothing after this is planned yet. Join Proto and we’ll email you before the next one.',
-    join: { label: 'Join Proto', href: '/join' },
+  /** The nights beside the timeline that come round again, for a screen reader. */
+  beats: 'Nights that come round again',
+  /** Past events show the latest few; this opens the rest. */
+  earlier: (n: number) => (n === 1 ? 'Show 1 more' : `Show ${n} more`),
+  /** The way to every event in your own calendar: the feed at /api/events.ics, kept up to date. */
+  subscribe: {
+    label: 'Subscribe in your calendar',
+    google: 'Google Calendar',
+    feed: '/api/events.ics',
   },
 } as const
 

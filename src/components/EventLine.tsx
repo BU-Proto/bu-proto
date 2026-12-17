@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import type { ProtoEvent } from '../../shared/api'
 import { EVENT_LINE, KIND_HUE, NEXT_EVENT } from '../content/events'
 import { dateParts, daysUntil, startsAt } from '../lib/dates'
-import { kindAddsInfo } from '../lib/events'
+import { coverUrl, kindAddsInfo } from '../lib/events'
 import { eventPath } from '../lib/paths'
 import { reducedMotion } from '../lib/useInView'
 import { useRsvp } from '../lib/useRsvp'
@@ -24,13 +24,8 @@ const HUE_GLYPH = { sky: '○', iris: '>', rose: '_' } as const
  */
 const LINE_HUES = ['sky', 'iris', 'rose'] as const
 
-const LUMA_UPLOADS = 'https://images.lumacdn.com/uploads/'
-
-/** Imported covers stay on Luma's servers; its CDN sends them at the size they're shown. */
-function coverUrl(photo: string) {
-  if (!photo.startsWith(LUMA_UPLOADS)) return photo
-  return `https://images.lumacdn.com/cdn-cgi/image/format=auto,width=900,quality=80/uploads/${photo.slice(LUMA_UPLOADS.length)}`
-}
+/** How wide the next night's cover is fetched: its column at its widest, on a sharp screen. */
+const COVER_WIDTH = 900
 
 const byDate = (a: ProtoEvent, b: ProtoEvent) => a.date.localeCompare(b.date) || a.id - b.id
 
@@ -170,7 +165,7 @@ function Night({ night, next, place }: { night: ProtoEvent; next: boolean; place
       </div>
       {next && night.photo && !broken && (
         <div className={styles.photo}>
-          <FitPicture src={coverUrl(night.photo)} alt="" onError={() => setBroken(true)} />
+          <FitPicture src={coverUrl(night.photo, COVER_WIDTH)} alt="" onError={() => setBroken(true)} />
         </div>
       )}
     </li>
