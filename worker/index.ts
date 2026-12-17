@@ -19,6 +19,7 @@ import { mcpRoutes } from './routes/mcp'
 import imports from './routes/imports'
 import pages from './routes/pages'
 import people from './routes/people'
+import pictures from './routes/pictures'
 import pipeline from './routes/pipeline'
 import publicForms from './routes/public'
 import relationships from './routes/relationships'
@@ -52,6 +53,7 @@ app.route('/', imports) //      /api/admin/hackathon-imports/*
 app.route('/', devpost) //      /api/admin/devpost/* (projects → win drafts)
 app.route('/', eventImport) //  /api/admin/event-import/* (Luma, Eventbrite pages → event drafts)
 app.route('/', uploads) //      /api/admin/uploads (portal), /api/uploads/:name (the pictures)
+app.route('/', pictures) //     /api/picture (Devpost's and Luma's covers, passed through so the page can print them)
 app.route('/', asks) //         /api/admin/asks/*, /api/admin/contacts, /api/admin/facts
 app.route('/', inbox) //        /api/inbound/resend (Resend's webhook), /api/admin/inbox/*
 app.route('/', relationships) // /api/admin/people*, /api/admin/orgs* (the CRM: shared/crm.ts)

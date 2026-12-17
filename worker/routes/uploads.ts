@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { UPLOAD_MAX_BYTES } from '../../shared/constants'
 import { ApiError, bodyFields } from '../lib/http'
+import { sniffPicture } from '../lib/pictures'
 import type { AppEnv } from '../types'
 
 // Pictures uploaded from the portal: board portraits, event covers, win photos. The portal
@@ -9,6 +10,7 @@ import type { AppEnv } from '../types'
 
 const app = new Hono<AppEnv>()
 
+/** The kinds kept: the ones the portal's shrinking makes. */
 const TYPES = {
   jpg: 'image/jpeg',
   png: 'image/png',
@@ -18,15 +20,6 @@ type Extension = keyof typeof TYPES
 
 const TOO_BIG = `That picture is over ${UPLOAD_MAX_BYTES / 1024 / 1024} MB, even after shrinking. Try a smaller one.`
 const NOT_A_PICTURE = 'That isn’t a JPEG, PNG or WebP picture.'
-
-/** What the file is by its first bytes, never by its name or the type it claims. */
-function sniff(bytes: Uint8Array): Extension | null {
-  const at = (offset: number, ...values: number[]) => values.every((value, index) => bytes[offset + index] === value)
-  if (at(0, 0xff, 0xd8, 0xff)) return 'jpg'
-  if (at(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return 'png'
-  if (at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50)) return 'webp'
-  return null
-}
 
 /** A random key for the address: 16 bytes as hex. */
 function newKey(): string {
@@ -46,7 +39,8 @@ app.post('/api/admin/uploads', async (c) => {
   if (file.size > UPLOAD_MAX_BYTES) throw new ApiError(413, TOO_BIG, { file: TOO_BIG })
 
   const buffer = await file.arrayBuffer()
-  const extension = sniff(new Uint8Array(buffer, 0, Math.min(16, buffer.byteLength)))
+  const kind = sniffPicture(new Uint8Array(buffer, 0, Math.min(16, buffer.byteLength)))
+  const extension = kind && kind in TYPES ? (kind as Extension) : null
   if (!extension) throw new ApiError(415, NOT_A_PICTURE, { file: NOT_A_PICTURE })
 
   const key = newKey()

@@ -3,20 +3,21 @@ import type { Win } from '../../shared/api'
 import { WIN_SHOWCASE } from '../content/wins'
 import { accoladeOf, teamParts } from './accolade'
 import { BuMark } from './BuMark'
+import { FitPicture, PrintedName } from './FitPicture'
 import { SampleTag } from './SampleTag'
 import styles from './Accolades.module.css'
 import { winPath } from '../lib/paths'
 
 type Level = 2 | 3
 
-/** The cover, or the trail's glyphs when a win has no photo yet. */
+/**
+ * The cover printed in the field's inks and grain, or the project's name printed the same way when
+ * a win has no photo yet (see FitPicture). The accolade carries data-print-reveal, so hovering it
+ * or reaching its link from the keyboard shows the cover's true colours.
+ */
 function Cover({ win, alt, eager }: { win: Win; alt: string; eager?: boolean }) {
-  if (win.photo) return <img src={win.photo} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" />
-  return (
-    <span className={styles.noPhoto} aria-hidden="true">
-      {'○ > _'}
-    </span>
-  )
+  if (win.photo) return <FitPicture src={win.photo} alt={alt} loading={eager ? 'eager' : 'lazy'} />
+  return <PrintedName name={win.project} />
 }
 
 /** The prize as the headline, with any placement pulled out of it set on its own line above. */
@@ -81,7 +82,7 @@ export function AccoladeFeature({
 }) {
   const { note, hackathon } = accoladeOf(win)
   return (
-    <article className={styles.feature} data-side={side}>
+    <article className={styles.feature} data-side={side} data-print-reveal>
       <Overlay win={win} />
       <div className={styles.featurePhoto}>
         <Cover win={win} alt={`${win.project} at ${hackathon}`} eager={eager} />
@@ -123,7 +124,7 @@ function Overlay({ win }: { win: Win }) {
 export function AccoladePlate({ win, level = 3 }: { win: Win; level?: Level }) {
   const { note, hackathon } = accoladeOf(win)
   return (
-    <article className={styles.plate}>
+    <article className={styles.plate} data-print-reveal>
       <Overlay win={win} />
       <div className={styles.platePhoto}>
         <Cover win={win} alt={`${win.project} at ${hackathon}`} />

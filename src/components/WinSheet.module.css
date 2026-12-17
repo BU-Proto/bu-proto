@@ -16,44 +16,6 @@
   font-size: 16px;
 }
 
-/* ---- The covers' canvas ---- */
-
-/* It's fixed to the screen, so the sheet's clip is what keeps it on the sheet. */
-.sheet[data-gl] {
-  clip-path: inset(0);
-  isolation: isolate;
-}
-
-.stage {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  width: 100vw;
-  height: 100vh;
-  pointer-events: none;
-}
-
-.sheet:not([data-gl]) .stage {
-  display: none;
-}
-
-.sheet[data-gl] .head,
-.sheet[data-gl] .grid,
-.sheet[data-gl] .allRow {
-  position: relative;
-  z-index: 1;
-}
-
-/* A drawn cover keeps its box still, for measuring, and its DOM picture out of sight. */
-.media[data-gl] {
-  transform: none !important;
-  transition: none !important;
-}
-
-.media[data-gl] .clip {
-  opacity: 0;
-}
-
 /* ---- Heading ---- */
 
 .head {
@@ -158,12 +120,6 @@
   place-items: center;
   background: var(--navy);
   transform: scale(1.026);
-}
-
-/* The art's grid is 156 cells across at 0.6em each. */
-.ascii {
-  --figure-size: calc(100cqw / 93.6);
-  color: var(--hue, var(--rose));
 }
 
 /* Where, what and who: sentence case in the dim ink, the parts set apart by space alone. */
