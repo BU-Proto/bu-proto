@@ -1,6 +1,6 @@
 /*
  * The join page, in the landing's look: its dark ground from the top bar down, its type and
- * hairlines, and its puzzle (JoinPiece) on the left with the sign-up beside it. Nothing is boxed:
+ * hairlines, and its picture (JoinPiece) on the left with the sign-up beside it. Nothing is boxed:
  * the form is ruled rows, an answer large on each, and choices are words along the row.
  */
 
@@ -35,7 +35,7 @@
   height: 0;
 }
 
-/* ---- The stage: the puzzle on the left, the sign-up on the right ----------------------------- */
+/* ---- The stage: the picture on the left, the sign-up on the right ----------------------------- */
 
 .stage {
   padding-top: clamp(12px, 3.4vh, 56px);
@@ -59,7 +59,7 @@
   outline: none;
 }
 
-/* The puzzle holds the screen while the rows beside it scroll, on a screen too short for them. */
+/* The picture holds the screen while the rows beside it scroll, on a screen too short for them. */
 .picture {
   position: sticky;
   top: var(--bar-clear);
@@ -77,7 +77,7 @@
 
 .title {
   margin: 0;
-  /* One line beside the puzzle at any width that sets them side by side. */
+  /* One line beside the picture at any width that sets them side by side. */
   font-size: clamp(36px, min(3.8vw, 7.6vh), 92px);
   font-weight: 300;
   letter-spacing: -0.04em;
@@ -93,7 +93,7 @@
   text-wrap: pretty;
 }
 
-/* ---- Sent: "You're in." beside the puzzle, large ---------------------------------------------- */
+/* ---- Sent: "You're in." beside the picture, large ---------------------------------------------- */
 
 .inner[data-sent] .head {
   grid-row: 1 / span 2;
@@ -320,7 +320,7 @@
   text-wrap: pretty;
 }
 
-/* ---- Narrow screens: the heading, the puzzle, then the rows ----------------------------------- */
+/* ---- Narrow screens: the heading, the picture, then the rows ----------------------------------- */
 
 @media (max-width: 860px) {
   .inner {

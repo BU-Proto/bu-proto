@@ -129,7 +129,7 @@ export interface Beat {
 export const JOURNEY = {
   /** The section's heading for screen readers; on screen the four steps are the heading. */
   title: 'Show up. Team up. Build. Ship.',
-  /** Each step, what happens, and under the picture what it shows: a square of light, one piece each. */
+  /** Each step, what happens, and under the picture what it shows: a record, one drawing each. */
   steps: [
     {
       name: 'Show up',
