@@ -141,7 +141,7 @@ function RollingTitle({ text }: { text: string }) {
  * there's no photo yet.
  */
 function Art({ win, alt, eager }: { win: Win; alt: string; eager: boolean }) {
-  if (win.photo) return <FitPicture src={win.photo} alt={alt} loading={eager ? 'eager' : 'lazy'} />
+  if (win.photo) return <FitPicture src={win.photo} alt={alt} loading={eager ? 'eager' : 'lazy'} printed={false} />
   return <PrintedName name={win.project} />
 }
 

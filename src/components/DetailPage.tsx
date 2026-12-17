@@ -28,11 +28,14 @@ export function DetailOpener({
   photo,
   alt,
   hugeName = true,
+  printed = true,
   children,
 }: {
   photo: string | null | undefined
   alt: string
   hugeName?: boolean
+  /** Whether the cover is printed in the site's inks (FitPicture's printed); a win's is shown as it is. */
+  printed?: boolean
   children: ReactNode
 }) {
   const kind = photo ? styles.withPhoto : `${styles.typeOnly} ${hugeName ? styles.hugeName : ''}`
@@ -40,7 +43,7 @@ export function DetailOpener({
     <header className={`${styles.opener} ${kind}`}>
       {photo && (
         <div className={styles.cover}>
-          <FitPicture src={photo} alt={alt} loading="eager" />
+          <FitPicture src={photo} alt={alt} loading="eager" printed={printed} />
         </div>
       )}
       <div className={styles.openerText}>{children}</div>

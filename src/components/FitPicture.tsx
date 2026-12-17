@@ -22,6 +22,7 @@ export function FitPicture({
   src,
   alt,
   loading = 'lazy',
+  printed = true,
   onLoad,
   onError,
 }: {
@@ -29,6 +30,8 @@ export function FitPicture({
   alt: string
   /** Eager for a picture on the first screen, which is then fetched first too. */
   loading?: 'lazy' | 'eager'
+  /** Printed in the site's inks (the default), or shown as it is: the wins' covers are shown as they are. */
+  printed?: boolean
   /** Once the picture is in, with its own size known. */
   onLoad?: (picture: HTMLImageElement) => void
   onError?: () => void
@@ -40,8 +43,8 @@ export function FitPicture({
   // A picture on Devpost's server is read through this site (shared/pictures.ts), so the print can
   // read it from the same download; if that fails, the picture is fetched from its own server and
   // shown plain.
-  const readable = readablePicture(src)
-  const [direct, setDirect] = useState(false)
+  const readable = printed ? readablePicture(src) : src
+  const [direct, setDirect] = useState(!printed)
   const shown = direct ? src : readable
   const source = useMemo(() => (direct ? null : { url: readable }), [direct, readable])
   usePrint(frameRef, canvasRef, direct ? null : readable, source, loaded)

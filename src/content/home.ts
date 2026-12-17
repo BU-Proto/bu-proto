@@ -190,7 +190,7 @@ export const NEXT_UP = {
   lastDay: 'Today',
 } as const
 
-export const WINS_TITLE = 'Latest wins'
+export const WINS_TITLE = 'Wins'
 
 export const HOME_EMPTY = {
   deadlines: 'No open deadlines right now.',

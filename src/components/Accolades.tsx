@@ -16,7 +16,7 @@ type Level = 2 | 3
  * or reaching its link from the keyboard shows the cover's true colours.
  */
 function Cover({ win, alt, eager }: { win: Win; alt: string; eager?: boolean }) {
-  if (win.photo) return <FitPicture src={win.photo} alt={alt} loading={eager ? 'eager' : 'lazy'} />
+  if (win.photo) return <FitPicture src={win.photo} alt={alt} loading={eager ? 'eager' : 'lazy'} printed={false} />
   return <PrintedName name={win.project} />
 }
 
