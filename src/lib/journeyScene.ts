@@ -18,7 +18,7 @@
 // takes the knock and settles, a light runs from the middle along the piece's cuts and round its
 // outline, and the seams it closed throw a few sparks. With the last one in, the light runs along
 // every cut and round the whole square at once. Nothing spreads out in a ring.
-// Pure drawing: JourneyScene.tsx runs it.
+// Pure drawing: JoinPiece.tsx runs it.
 
 import { hash } from './glyphArt'
 import { FROST, GLYPH_HUES, drawAtlas, drawSprite, glyphOf, noise, type Atlas } from './glyphAtlas'
