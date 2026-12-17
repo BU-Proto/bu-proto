@@ -43,6 +43,7 @@ import { HeroPaintClient } from '../lib/heroPaintClient'
 import { HOME_TALL } from '../lib/pageGround'
 import { scrollPageTo } from '../lib/smoothScroll'
 import { lightImage, paintTile, tilePicture, type TileState } from '../lib/travellerLight'
+import { LET_GO, letGoOf, nightImage, paintNight, placeLeft } from '../lib/letGo'
 import { assemblyCells, assemblyFront, type Assembly } from '../lib/reassemble'
 import { Assembler } from '../lib/reassembleClient'
 import { reducedMotion } from '../lib/useInView'
@@ -245,8 +246,9 @@ function whenIdle(step: (budget: number) => boolean) {
  * four campuses' pins and chips come in one after another, nearest first: Northeastern, Boston
  * University, MIT across the river and Harvard up it. The copy comes up in the sky over it a line
  * at a time. Then the city lives, slowly, a few windows going off and on, the towers' lights
- * blinking, the river glinting, and the page lets go, and under the screen the night thins out
- * cell by cell into the page's own ground.
+ * blinking, the river glinting, and the page lets go: the campuses' names and pins go the way they
+ * came in, backwards, and the night climbs the city from its foot, its dimmest light going first
+ * (lib/letGo), while under the screen the night thins out cell by cell into the page's own ground.
  *
  * The geometry and timing are all in lib/pixelHero, lib/pixelGlobe and lib/pixelCity; this
  * measures, reads the scroll, paints and prints, and tells the field how much of itself to draw and
@@ -431,6 +433,12 @@ export function PixelHero() {
        * its canvas was last printed for.
        */
       city: { width: 0, height: 0, frame: null as CityFrame | null, at: { x: 0, y: 0 }, bare: true },
+      /**
+       * How far the page has let go of the held screen, 0 to 1 (lib/letGo), and the night printed
+       * over the city as it goes.
+       */
+      letGo: 0,
+      night: null as LightImage | null,
       cityLight: { camera: null as unknown as CityLight['camera'], width: 0, height: 0, grain: 1.5, mix: 0, globe: null, windows: [0.02, 0.02], fade: 0 } as CityLight,
       cityImage: null as LightImage | null,
       cityMarks: cityMarks(),
@@ -637,7 +645,10 @@ export function PixelHero() {
       run.city.width = width
       run.city.height = height
       // Under the top bar, with room for the horizon's glow; over the foot, with room for a label.
-      const barFoot = ((bar?.getBoundingClientRect().bottom ?? 0) - box.top) / scale
+      // The bar is where it is on the screen, and the city's top is where it is when the city is
+      // seen, at the screen's top, wherever the page is now: measured with the held screen scrolled
+      // away (the fonts or a resize coming in late), the city was framed under where the bar would be.
+      const barFoot = (bar?.getBoundingClientRect().bottom ?? 0) / scale
       const foot = Math.max(56, height * 0.1)
       run.city.frame = cityFrame(width, Math.min(height * 0.45, Math.max(0, barFoot) + 40), height - foot)
       const frame = run.city.frame
@@ -647,6 +658,7 @@ export function PixelHero() {
       light.grain = run.grain
       light.windows = windowsFor(frame.k / (1 - frame.near * Math.cos(frame.lean)), frame.lean, run.grain)
       light.fade = Math.max(24, height * 0.07)
+      run.night = nightImage(width, height, run.grain)
       run.cityChipSizes = cityChips.map((chip) => ({ w: chip.offsetWidth, h: chip.offsetHeight }))
       run.cityKey.reset()
       run.cityLife.reset()
@@ -1090,14 +1102,18 @@ export function PixelHero() {
     /**
      * The city printed on its canvas: its light as painted for `pose`, its cells as they are this
      * beat, and the campuses' pins over them with their chips beside them. Done again each time
-     * its lights move on, from what was painted, without painting it again.
+     * its lights move on, from what was painted, without painting it again. As the page lets go
+     * the pins go, the last in first, and the night climbs the city from its foot (lib/letGo),
+     * printed over all of it.
      */
     const printCity = (pose: CityPose, force = false) => {
       const shown = run.cityShown
       const geometry = cityPrint.geometry
       if (!shown || !geometry || !run.city.frame) return
       const beat = still ? 0 : Math.floor((run.beat * CITY_FPS) / DRIFT_FPS)
-      if (!run.cityLife.begin().add(beat).add(shown.lights).add(geometry.originX).add(geometry.originY).changed() && !force) return
+      // Past the end of the night's climb the city is all night, however much further the page goes.
+      const letGo = Math.min(run.letGo, LET_GO.night[1])
+      if (!run.cityLife.begin().add(beat).add(shown.lights).add(geometry.originX).add(geometry.originY).add(letGo).changed() && !force) return
       const { width, height } = run.city
       const grain = run.grain
       const seconds = beat / CITY_FPS
@@ -1118,7 +1134,7 @@ export function PixelHero() {
         pin.x = seen[i]!.x
         pin.y = seen[i]!.y
         pin.seen = seen[i]!.seen
-        pin.shown = pose.shown[i] ?? 0
+        pin.shown = (pose.shown[i] ?? 0) * placeLeft(letGo, i, seen.length)
         run.cityChipIn[i] = pin.shown >= 0.5 ? 1 : 0
       }
       // After them, Boston's, carried on from the globe's (drawGlobe) until the streets are up.
@@ -1144,12 +1160,19 @@ export function PixelHero() {
       marks.leaders = leaders
       run.cityPins ??= roomFor(ROUTE_SAMPLES / 4, grain)
       paintRoute(run.cityPins, marks)
+      // The night over it, picked by the matrix, so the city's dimmest light goes first.
+      const night = run.night
+      const dark = night && letGo > 0 ? paintNight(night, letGo, { width, height, grain }) : 'none'
       cityPrint.begin({ time: seconds })
-      // Laid on as the painter printed it, where it did for this canvas as it is; else printed here.
-      const printed = shown.painted?.cityCells
-      if (!(printed && shown.printedFor && cityPrint.stamp(printed, shown.printedFor))) cityPrint.print(shown.light)
-      if (cells > 0) cityPrint.cells(run.cityCells, cells)
-      if (run.cityPins.width > 0) cityPrint.print(run.cityPins)
+      // Under the night all of it, nothing of the city shows, and none of it is printed.
+      if (dark !== 'all') {
+        // Laid on as the painter printed it, where it did for this canvas as it is; else printed here.
+        const printed = shown.painted?.cityCells
+        if (!(printed && shown.printedFor && cityPrint.stamp(printed, shown.printedFor))) cityPrint.print(shown.light)
+        if (cells > 0) cityPrint.cells(run.cityCells, cells)
+        if (run.cityPins.width > 0) cityPrint.print(run.cityPins)
+      }
+      if (night && dark !== 'none') cityPrint.print(night, { seed: ORDERED_CLEAR })
       cityPrint.end(cityInk)
       cityBareAs(false)
       showCityChips(places)
@@ -1347,7 +1370,9 @@ export function PixelHero() {
         cityLight.camera = pose.camera
         cityLight.mix = pose.mix
         cityLight.grain = grain
-      } else cityBare()
+        // Held still, the city is a screen of its own (drawCityStill), not the globe's to take away:
+        // emptied here, it was printed again only to be emptied again, and its screen stood bare.
+      } else if (!still) cityBare()
 
       if (away) {
         // Painted on the painter's thread, and printed when it comes back.
@@ -1543,6 +1568,7 @@ export function PixelHero() {
       }
       // The city's canvas moving (the page letting go) prints its cells again on the lattice.
       const cityMoved = follow(cityPrint, cityCanvas, run.city.width, run.city.height, run.city.at)
+      run.letGo = still ? 0 : letGoOf(run.city.at.y, run.city.height)
       const seamMoved = run.seamVisible && follow(seamPrint, seam, run.globe.width, run.seamDepth)
       // The morph, the story after it, and the city after that, each 0 to 1 through its own scroll.
       const t = still ? 1 : clamp01(whole / MORPH_SHARE)
@@ -1579,7 +1605,8 @@ export function PixelHero() {
         } else drawGlobe(later, city)
       }
       if (still && run.visible) drawCityStill()
-      if (cityMoved && run.cityShown && run.cityPose) printCity(run.cityPose, true)
+      // Printed again for the move only if it wasn't already this frame: where it is is in its key.
+      if (cityMoved && run.cityShown && run.cityPose) printCity(run.cityPose)
       applyReveal()
       // The line at the foot types in with the field and goes a letter at a time as the morph begins.
       setVar(caption, '--in', Math.round(open.typed * captionLetters), run.captionVars)
