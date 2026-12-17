@@ -5,11 +5,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CITY_PLACES, HOME_PLACE } from '../content/places.ts'
-import { BUILDING_FLOATS, cityModel, GROUND, groundAt, inside, KIND, MAP, METRO, type GroundLevel } from './bostonMap.ts'
+import { BUILDING_FLOATS, cityModel, COUNTRY, GROUND, groundAt, inside, KIND, MAP, METRO, type GroundLevel } from './bostonMap.ts'
 import { INK_NAMES, inkIndex } from '../dither-field/dither.ts'
 import { CITY_MARK, CITY_MARK_FLOATS, cityCellsOn, cityImage, cityMarks, HEIGHT, paintCity, windowsFor } from './cityLight.ts'
 import { chipPlaces, project, toVec, viewOf, type ChipsAt } from './pixelGlobe.ts'
-import { CITY_BEATS, CITY_MIX, cityCamera, cityFrame, cityPose, EARTH_KM, fromPlane, HOME_PIN, horizonOf, placesSeen, seeGround, toPlane, type Seen } from './pixelCity.ts'
+import { CITY_BEATS, cityCamera, cityFrame, cityPose, EARTH_KM, fromPlane, HOME_PIN, horizonOf, placesSeen, seeGround, toPlane, type Seen } from './pixelCity.ts'
 
 const place = (name: string) => {
   const found = CITY_PLACES.find((p) => p.name.startsWith(name))
@@ -282,10 +282,9 @@ test('the city takes over from the globe on its night side, in the stretch\'s mi
     if (pose.mix > 0) assert.ok(pose.dusk > 0.9, `the city comes at ${k / 1000} on a dark globe`)
   }
   assert.ok(from > CITY_BEATS.zoom[0] && to < CITY_BEATS.dome[0], `${from} to ${to}`)
-  assert.ok(CITY_MIX[0] < CITY_MIX[1])
 })
 
-test("Boston's pin holds on Boston through the dark, the same pin all the way, until its streets are up", () => {
+test("Boston's pin holds on Boston all the way down, the same pin all the way, until its streets are up", () => {
   const [e, n] = toPlane(HOME_PLACE.at)
   const seen: Seen = { x: 0, y: 0, depth: 0, seen: false }
   for (const { width, height, top, bottom } of SCREENS) {
@@ -449,4 +448,107 @@ test("the settled city's buildings are cells of their own, each a whole ink, and
   let full = 0
   for (let k = 0; k < image.width * image.height; k++) if (image.data[k * 4 + 2]! > 0.99 && image.data[k * 4 + 1]! < 0.01) full++
   assert.ok(full < 50, `${full} samples of roof left in the ground`)
+})
+
+/** The mean light (green and blue) of a picture's finest level over a square `reach` km either side of a point of the plane. */
+function lightAround(level: GroundLevel, half: number, e: number, n: number, reach: number) {
+  const i0 = Math.max(0, Math.floor((e - reach + half) / level.texel))
+  const i1 = Math.min(level.size - 1, Math.floor((e + reach + half) / level.texel))
+  const j0 = Math.max(0, Math.floor((half - n - reach) / level.texel))
+  const j1 = Math.min(level.size - 1, Math.floor((half - n + reach) / level.texel))
+  let sum = 0
+  let count = 0
+  for (let j = j0; j <= j1; j++)
+    for (let i = i0; i <= i1; i++) {
+      const o = (j * level.size + i) * 3
+      sum += level.data[o + 1]! + level.data[o + 2]!
+      count++
+    }
+  return sum / count / 255
+}
+
+test('the country round the metro is its coast, its cities and its roads, each picture four times the last', () => {
+  const city = cityModel()
+  assert.equal(city.country.length, COUNTRY.length)
+  let last: { half: number; texel: number } = { half: METRO.half, texel: METRO.texel }
+  COUNTRY.forEach((picture, p) => {
+    assert.equal(picture.texel, last.texel * 4)
+    assert.ok(picture.half >= last.half * 4)
+    last = picture
+    const level = city.country[p]![0]!
+    assert.equal(level.size, Math.round((2 * picture.half) / picture.texel))
+    const reach = picture.texel * 6
+    // Boston is lit, more than the woods of New Hampshire; the open sea out past the Cape is darkest.
+    const boston = lightAround(level, picture.half, 0, 0, reach)
+    const woods = lightAround(level, picture.half, -60, 120, reach)
+    const sea = lightAround(level, picture.half, 150, -60, reach)
+    assert.ok(boston > woods * 1.3, `picture ${p}: Boston ${boston.toFixed(2)} against the woods' ${woods.toFixed(2)}`)
+    assert.ok(sea < woods, `picture ${p}: the sea ${sea.toFixed(2)} under the land's ${woods.toFixed(2)}`)
+    // New York is brighter than the country round it, where the picture reaches it.
+    if (picture.half > 300) assert.ok(lightAround(level, picture.half, -244, -178, reach) > woods * 1.3, `picture ${p}: New York`)
+  })
+})
+
+test('coming down from the globe, the scale grows evenly in its log, and no frame of the city is empty', () => {
+  const { width, height, top, bottom } = SCREENS[0]
+  const frame = cityFrame(width, top, bottom)
+  const rest = restOf(width, height)
+  // Evenly: the log of the scale is a straight line in the zoom's eased share.
+  const smoother = (t: number) => t * t * t * (t * (t * 6 - 15) + 10)
+  const [from, to] = CITY_BEATS.zoom
+  const k0 = Math.log(cityCamera(rest, [40, 58], frame, 0).k)
+  for (let q = from; q <= to; q += 0.01) {
+    const share = smoother((q - from) / (to - from))
+    const k = Math.log(cityCamera(rest, [40, 58], frame, q).k)
+    assert.ok(Math.abs(k - (k0 + (Math.log(frame.k) - k0) * share)) < 1e-9, `the scale at ${q.toFixed(2)}`)
+  }
+  // From when the country's light has come over the globe's to the settled city, every frame holds
+  // lights all over the ground: never a flat field with one blot of light. (Early on the globe's
+  // limb is still on the screen, past the ground.)
+  const image = cityImage(width, height)
+  const marks = cityMarks()
+  for (let q = CITY_BEATS.country[1]; q <= CITY_BEATS.dome[0]; q += 0.03) {
+    const pose = cityPose(rest, [40, 58], frame, q)
+    paintCity(image, marks, { camera: pose.camera, width, height, grain: 1.5, mix: pose.mix, windows: windowsFor(frame.k, frame.lean, 1.5), fade: 0 })
+    const across = image.width
+    let lit = 0
+    let covered = 0
+    const quarters = [0, 0, 0, 0]
+    for (let j = 0; j < image.height; j++)
+      for (let i = 0; i < across; i++) {
+        const o = (j * across + i) * 4
+        if (!(image.data[o + 3]! > 0)) continue
+        covered++
+        if (image.data[o + 1]! + image.data[o + 2]! > 0.6) {
+          lit++
+          quarters[(i < across / 2 ? 0 : 1) + (j < image.height / 2 ? 0 : 2)]!++
+        }
+      }
+    assert.ok(covered > image.width * image.height * 0.6, `${q.toFixed(2)}: the ground covers the screen`)
+    assert.ok(lit > covered * 0.01, `${q.toFixed(2)}: ${lit} lit of ${covered}`)
+    for (const quarter of quarters) assert.ok(quarter > 0, `${q.toFixed(2)}: lights in every quarter of the screen (${quarters})`)
+  }
+})
+
+test('the settled horizon is a crisp line of light along the curve of the ground', () => {
+  for (const { width, height, top, bottom } of SCREENS) {
+    const frame = cityFrame(width, top, bottom)
+    const camera = cityCamera(restOf(width, height), [40, 58], frame, 1)
+    const image = cityImage(width, height)
+    paintCity(image, cityMarks(), { camera, width, height, grain: 1.5, mix: 1, windows: windowsFor(frame.k, frame.lean, 1.5), fade: 40 })
+    // Down each column across the middle of the screen, the air over the horizon holds no green: the
+    // first green is the rim's, solid cyan.
+    let rim = 0
+    let columns = 0
+    for (let i = Math.floor(image.width * 0.3); i < image.width * 0.7; i += 7) {
+      columns++
+      for (let j = 0; j < image.height; j++) {
+        const o = (j * image.width + i) * 4
+        if (!(image.data[o + 3]! > 0) || image.data[o + 1]! < 0.3) continue
+        if (image.data[o + 1]! > 0.99 && image.data[o + 2]! > 0.99) rim++
+        break
+      }
+    }
+    assert.ok(rim > columns * 0.9, `${width}: the rim in ${rim} of ${columns} columns`)
+  }
 })
