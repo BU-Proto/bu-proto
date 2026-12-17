@@ -1,63 +1,76 @@
-// Copy for the Compete landing: a short intro, then a way into each of its pages. The hackathons
-// and wins themselves live in D1 and are edited in the portal at /admin.
+// Copy for the Compete landing: a few words on hackathons, then a taste of each of Compete's pages
+// with the way in. The hackathons and wins themselves live in D1 and are edited in the portal.
 
 import type { Hue, Link, PageIntro } from './types'
 
 export const COMPETE_INTRO: PageIntro = {
   path: '~/proto/compete',
   title: 'Compete',
-  lede: 'Proto goes to hackathons together. Pick one, we’ll help you get there, and what your team wins goes on the record.',
+  lede: 'A hackathon is a weekend sprint: a team, a problem and a day or two to build something real enough to demo. Proto goes together, about once a month, and you don’t have to code to come.',
 }
 
-/** A few lines under the intro on how the three fit together. */
-export const COMPETE_ABOUT = [
-  'About once a month a group of us goes to a hackathon, with team matching on the way and someone who’s been before for your first one. You don’t have to code: every team needs someone to own the pitch, the users and the design.',
-  'Hackathons for now. Pitch competitions and other ways to compete join them here as they come.',
+/** What a hackathon is, in three numbers. General to hackathons, not promises about any one. */
+export const HACKATHON_FACTS = [
+  { figure: '24–36', unit: 'hours', text: 'Most run a weekend, start to demo.' },
+  { figure: '2–4', unit: 'people', text: 'A team: someone to build, and someone to own the pitch, the users and the design.' },
+  { figure: '1', unit: 'demo', text: 'It ends with every team showing what they made, and judges handing out prizes.' },
 ] as const
 
 /** Above the title on each of Compete's pages, back to the landing. */
 export const COMPETE_CRUMB: Link = { label: 'Compete', href: '/compete' }
 
-export interface CompetePart {
-  to: '/compete/hackathons' | '/compete/travel-fund' | '/compete/wins'
-  /** The verb, set small above the name. */
+export interface CompeteSection {
+  id: 'hackathons' | 'travel-fund' | 'wins'
+  to: string
+  /** The verb, set small by the number. */
   step: string
-  name: string
+  title: string
   text: string
+  /** The way into its page. */
+  more: string
   /** Iris for the trips, sky for the everyday help, rose for the peak. */
   hue: Hue
 }
 
-/** Compete's three pages, in the order you'd live them. */
-export const COMPETE_PARTS = [
-  {
+export const COMPETE_SECTIONS = {
+  hackathons: {
+    id: 'hackathons',
     to: '/compete/hackathons',
     step: 'Go',
-    name: 'Upcoming hackathons',
-    text: 'Where we’re headed next, when applications close and how many of us are going.',
+    title: 'Hackathons you can apply to',
+    text: 'Applications still open, the soonest deadline first, and how many of us are going to each.',
+    more: 'Every upcoming hackathon',
     hue: 'iris',
   },
-  {
+  fund: {
+    id: 'travel-fund',
     to: '/compete/travel-fund',
     step: 'Get there',
-    name: 'Travel fund',
-    text: 'Small, fast travel grants, so the cost of getting there is never the reason you skip one.',
+    title: 'A travel fund, coming soon',
+    text: 'So the bus, the train or the gas is never the reason you skip one.',
+    more: 'How the fund will work',
     hue: 'sky',
   },
-  {
+  wins: {
+    id: 'wins',
     to: '/compete/wins',
     step: 'Win',
-    name: 'Wins',
-    text: 'The prizes Proto teams have brought home, and the schools we’ve won at.',
+    title: 'What we’ve won',
+    text: 'Every prize a Proto team has brought home goes on the record.',
+    more: 'Every win',
     hue: 'rose',
   },
-] as const satisfies readonly CompetePart[]
+} as const satisfies Record<string, CompeteSection>
 
-/** One line on each card saying where it stands right now. */
-export const COMPETE_NOW = {
-  label: 'Compete’s pages',
-  next: (name: string, when: string) => `Next: ${name}, ${when}`,
-  noTrips: 'Nothing on the board yet',
-  fund: 'Coming soon: join the interest list',
-  wins: (count: number) => (count === 0 ? 'The first ones go up soon' : `${count} ${count === 1 ? 'win' : 'wins'} so far`),
+export const COMPETE_COPY = {
+  daysLeft: (days: number) => (days === 0 ? 'Last day' : days === 1 ? 'day left' : 'days left'),
+  applyBy: 'Apply by',
+  going: (count: number) => `${count} of us going`,
+  nobodyYet: 'None of us yet',
+  travelCovered: 'Travel covered',
+  noTrips: 'Nothing open to apply to right now. New hackathons go up as soon as they’re planned.',
+  amount: '$50–500',
+  offerLine: 'toward getting there, paid before you go. Travel only, for any Proto member.',
+  joinList: 'Add your name to the list',
+  noWins: 'No wins posted yet. The first ones go up after the next hackathon.',
 } as const

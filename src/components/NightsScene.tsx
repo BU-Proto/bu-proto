@@ -1,19 +1,17 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { Link, useOutletContext } from 'react-router'
-import type { Night } from '../content/about'
-import { pageScrollTop } from '../lib/smoothScroll'
-import { reducedMotion } from '../lib/useInView'
+import type { Night } from '../content/home'
+import { pageScrollTop, scrollPageTo } from '../lib/smoothScroll'
 import type { LayoutOutlet } from './Layout'
 import styles from './NightsScene.module.css'
 
 /** Screens of scroll each line of the sum holds the screen for. */
 const HOLD = 0.55
+/** Where the scene is laid out whole and not held: when motion is to be reduced, and on a screen too short to hold it. */
+const STILL = '(prefers-reduced-motion: reduce), (max-height: 500px)'
 /** Where the field's picture comes up from and drains back to, as shares of the screen: the upper
     right, where the inner pages' pictures have their light. */
 const SOURCE = { x: 0.86, y: 0.12 } as const
-/** How far ahead of the scene the field takes the first picture, in screens: well inside the
-    stretch the harbor before it covers the whole screen, so the change is never seen. */
-const AHEAD = 2.2
 /** The share of a line's hold its picture takes to come up, and the share from which it drains. */
 const RISE = 0.28
 const FALL = 0.8
@@ -22,6 +20,10 @@ const SHOW = 0.45
 /** The dawn at the page's end: where it comes up from, and how much of the ask is up the screen by the time it's whole. */
 const DAWN_SOURCE = { x: 0.5, y: 1 } as const
 const DAWN_RISE = 0.8
+/** The first screen's picture drains as the band after it comes up: from when the band's top is
+    this far down the screen (a share of its height), to gone when it is this far down. */
+const DRAIN_FROM = 0.85
+const DRAINED = 0.25
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
 const smooth = (from: number, to: number, v: number) => {
@@ -41,6 +43,8 @@ interface NightsSceneProps {
   start: string
   total: string
   nights: readonly Night[]
+  /** The harbor band before the scene: as it comes up the screen the page's own picture drains away, and once it's gone the field takes the first thing's picture. Left out where the page drains its own picture (the landing's hero does): the scene then leaves the field alone until it's a screen away. */
+  openingRef?: RefObject<HTMLElement | null>
   /** The harbor band after the scene: halfway down it, out of sight, the field turns to its dawn for the ask. */
   closingRef: RefObject<HTMLElement | null>
   /** The ask at the page's end: as it comes up the screen, the dawn comes up from the screen's foot. */
@@ -54,16 +58,24 @@ interface NightsSceneProps {
  * and the field behind the whole page turns into that thing's picture: it comes up from the upper
  * right as the line arrives, drains back to empty sky as it goes, and the next comes up in its
  * place. For the total the field is the page's own picture again, the planet's edge along the
- * foot, under the finished sum. All of it is the scroll's doing, so it runs backward too. After
+ * foot, under the finished sum. All of it is the scroll's doing, so it runs backward too. Before
+ * the scene, the page's own picture drains toward the foot of the screen as the harbor band between
+ * them comes up, so the change of picture is never seen however short that band is. After
  * the scene the field is left there until the harbor below covers the screen, where it turns to
  * its dawn (as the landing's does), and the dawn then comes up from the foot of the screen as the
  * ask at the page's end arrives. Under reduced motion nothing is held and the field is left
  * alone: the sum is simply set, whole, on harbor, each thing with what it is under it.
  */
-export function NightsScene({ title, start, total, nights, closingRef, askRef }: NightsSceneProps) {
+export function NightsScene({ title, start, total, nights, openingRef, closingRef, askRef }: NightsSceneProps) {
   const { setFieldShape, setFieldReveal } = useOutletContext<LayoutOutlet>()
   const ref = useRef<HTMLElement>(null)
-  const [still] = useState(() => typeof window === 'undefined' || reducedMotion())
+  const [still, setStill] = useState(() => typeof window === 'undefined' || window.matchMedia(STILL).matches)
+  useEffect(() => {
+    const query = window.matchMedia(STILL)
+    const sync = () => setStill(query.matches)
+    query.addEventListener('change', sync)
+    return () => query.removeEventListener('change', sync)
+  }, [])
   /** The line the screen is on (the things in turn, then the total), and whether it has been added. */
   const [at, setAt] = useState({ line: 0, added: false })
   /** One hold for each thing, and one for the total. */
@@ -72,8 +84,8 @@ export function NightsScene({ title, start, total, nights, closingRef, askRef }:
   useEffect(() => {
     // Where the scene and the closing band's middle are down the page and how big the screen is,
     // read only when they may have changed, so a scroll is a sum and not a read of the layout.
-    const page = { top: 0, closing: Infinity, ask: Infinity, vw: 0, vh: 0, stale: true, frame: 0 }
-    const last: { picture: Picture | undefined; line: number; added: boolean } = { picture: undefined, line: 0, added: false }
+    const page = { top: 0, hold: 0, opening: -Infinity, closing: Infinity, ask: Infinity, vw: 0, vh: 0, stale: true, frame: 0 }
+    const last: { picture: Picture | undefined; reveal: string; line: number; added: boolean } = { picture: undefined, reveal: '', line: 0, added: false }
 
     const run = () => {
       page.frame = 0
@@ -81,8 +93,14 @@ export function NightsScene({ title, start, total, nights, closingRef, askRef }:
       if (!scene) return
       if (page.stale) {
         page.top = scene.getBoundingClientRect().top + window.scrollY
+        // A line's hold, from the track the stylesheet gives the scene (its height less the held
+        // screen's), so the two always agree and a phone's toolbar coming and going can't change it.
+        const stage = scene.firstElementChild as HTMLElement | null
+        page.hold = stage ? (scene.offsetHeight - stage.offsetHeight) / lines : 0
         page.vw = window.innerWidth
         page.vh = window.innerHeight
+        const opening = openingRef?.current?.getBoundingClientRect()
+        page.opening = opening ? opening.top + window.scrollY : -Infinity
         const closing = closingRef.current?.getBoundingClientRect()
         page.closing = closing ? closing.top + window.scrollY + closing.height / 2 : Infinity
         const ask = askRef.current?.getBoundingClientRect()
@@ -100,7 +118,19 @@ export function NightsScene({ title, start, total, nights, closingRef, askRef }:
         return
       }
 
-      const hold = HOLD * page.vh
+      // With no opening band, nothing is the scene's until it's within a screen of coming up: the
+      // page above has the field, so hand it back once on the way up and touch nothing more.
+      if (!openingRef && y < -page.vh && !dawn) {
+        if (last.picture !== undefined || last.reveal) {
+          setFieldShape(null)
+          setFieldReveal(null)
+          last.picture = undefined
+          last.reveal = ''
+        }
+        return
+      }
+
+      const hold = page.hold || HOLD * page.vh
       let picture: Picture = null
       let level = 1
       let line = last.line
@@ -115,7 +145,14 @@ export function NightsScene({ title, start, total, nights, closingRef, askRef }:
         // all of it by the time the ask has most of the screen.
         level = smooth(0, DAWN_RISE, (scroll + page.vh - page.ask) / page.vh)
         source = DAWN_SOURCE
-      } else if (y >= -AHEAD * page.vh) {
+      } else if ((page.opening - scroll) / page.vh > DRAINED) {
+        // The page's own picture, the planet's edge, going out toward the foot of the screen as
+        // the first harbor band comes up it: whole with the band still under the screen, gone
+        // well before the band reaches the top.
+        level = smooth(DRAINED, DRAIN_FROM, (page.opening - scroll) / page.vh)
+        source = DAWN_SOURCE
+      } else {
+        // The first picture is gone: from here on the field is the scene's.
         line = Math.min(lines - 1, Math.max(0, Math.floor(y / hold)))
         const t = clamp01((y - line * hold) / hold)
         // The first comes up as the scene comes up the screen; the last stays up as it leaves.
@@ -124,11 +161,18 @@ export function NightsScene({ title, start, total, nights, closingRef, askRef }:
         level = rise * fall
         // The total stands on the page's own picture.
         picture = line < nights.length ? nights[line]!.shape : null
-        added = level > SHOW && y > -0.4 * page.vh
+        // By the rise alone: a line stays in once its picture has come up, also while it drains.
+        added = rise > SHOW && y > -0.4 * page.vh
       }
 
       if (picture !== last.picture) setFieldShape((last.picture = picture))
-      setFieldReveal(level >= 0.999 ? null : { level, x: page.vw * source.x, y: page.vh * source.y })
+      // Only when it changes, so the field isn't asked to redraw for a scroll that changed nothing.
+      const reveal = level >= 0.999 ? null : { level, x: page.vw * source.x, y: page.vh * source.y }
+      const key = reveal ? `${reveal.level.toFixed(4)},${Math.round(reveal.x)},${Math.round(reveal.y)}` : ''
+      if (key !== last.reveal) {
+        last.reveal = key
+        setFieldReveal(reveal)
+      }
       if (line !== last.line || added !== last.added) {
         last.line = line
         last.added = added
@@ -145,6 +189,7 @@ export function NightsScene({ title, start, total, nights, closingRef, askRef }:
     }
     const sizes = new ResizeObserver(remeasure)
     if (ref.current) sizes.observe(ref.current)
+    if (openingRef?.current) sizes.observe(openingRef.current)
     if (closingRef.current) sizes.observe(closingRef.current)
     if (askRef.current) sizes.observe(askRef.current)
     // The page above can grow (fonts, data) without either of them changing size.
@@ -160,13 +205,21 @@ export function NightsScene({ title, start, total, nights, closingRef, askRef }:
       setFieldShape(null)
       setFieldReveal(null)
     }
-  }, [still, nights, lines, closingRef, askRef, setFieldShape, setFieldReveal])
+  }, [still, nights, lines, openingRef, closingRef, askRef, setFieldShape, setFieldReveal])
 
   /** How many of the sum's lines are in (the reader's own always is), and whether it's whole. */
   const inSum = still ? lines : at.line + (at.added ? 1 : 0)
   const whole = inSum >= lines
   /** The thing being added now, whose note shows: none once the sum is whole. */
   const now = !still && at.added && at.line < nights.length ? at.line : null
+  /** Takes the page to the middle of a thing's hold: what focusing its note does, so a keyboard reaches every one. */
+  const toHold = (index: number) => {
+    const scene = ref.current
+    const stage = scene?.firstElementChild as HTMLElement | null | undefined
+    if (!scene || !stage || still || now === index) return
+    const hold = (scene.offsetHeight - stage.offsetHeight) / lines
+    scrollPageTo(scene.getBoundingClientRect().top + window.scrollY + (index + 0.5) * hold, { instant: true })
+  }
 
   return (
     <section
@@ -213,10 +266,10 @@ export function NightsScene({ title, start, total, nights, closingRef, askRef }:
           {nights.map((night, index) => {
             const on = still || now === index
             return (
-              <li key={night.what} className={styles.note} data-hue={night.hue} data-on={on || undefined} inert={!on}>
+              <li key={night.what} className={styles.note} data-hue={night.hue} data-on={on || undefined} onFocus={(event) => event.relatedTarget && toHold(index)}>
                 <h3 className={styles.noteName}>{night.what}</h3>
                 <p className={styles.when}>{night.when}</p>
-                <p className={styles.line} data-fog-clear>
+                <p className={styles.line} data-fog-clear={on ? '' : undefined}>
                   {night.line}
                 </p>
                 <Link className={styles.where} to={night.where.href}>

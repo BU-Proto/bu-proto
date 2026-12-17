@@ -209,3 +209,67 @@ export const JOIN_RING = {
   /** How to turn it from the keyboard, read out once a photo has focus. */
   keys: 'Left and right arrow keys bring the next photo to the front. Each opens the night it’s from.',
 } as const
+
+export interface Night {
+  /** When it happens, small over the name. */
+  when: string
+  what: string
+  line: string
+  /** The page it lives on, and what the way there says. */
+  where: Link
+  /** A colour of its own, in the order the print's inks warm: sky, iris, rose. */
+  hue: Hue
+  /** The picture the field behind the page turns into while this holds the screen (dither-field's shapes). */
+  shape: 'trails' | 'eclipse' | 'ripple' | 'rays'
+}
+
+/**
+ * What you get here, as a sum that adds up as the page scrolls: your idea, plus four things Proto
+ * gives you, equals your first version. Each thing holds the screen in turn while it's added, the
+ * field behind turning into a picture of its own for it: light climbing for somewhere to start, a
+ * ring of light for people to build with, rings going out for the people who come to speak, shafts
+ * of light for the night it's shown. For the total the field is the page's own picture again, the
+ * planet's edge coming up along the foot. On the landing it sits after what's on, before the rhythm,
+ * and the total stands on the landing's own picture, the swell.
+ */
+export const NIGHTS: { title: string; start: string; total: string; nights: readonly Night[] } = {
+  title: 'What you get here',
+  /** What the reader brings: the sum's first line. */
+  start: 'Your idea',
+  /** What it all adds up to: the sum's last line. */
+  total: 'your first version.',
+  nights: [
+    {
+      when: 'Every week, at build night',
+      what: 'A place to start',
+      line: 'A room, food and workshops that take you from an idea to a first version. Come with nothing yet.',
+      where: { label: 'See what’s on', href: '/events' },
+      hue: 'sky',
+      shape: 'trails',
+    },
+    {
+      when: 'Whenever you need them',
+      what: 'People to build with',
+      line: 'Team matching, and builders who help when you’re stuck. Whatever you’re good at, someone needs it.',
+      where: { label: 'Join Proto', href: '/join' },
+      hue: 'iris',
+      shape: 'eclipse',
+    },
+    {
+      when: 'Every two weeks',
+      what: 'People who’ve done it',
+      line: 'We bring founders and investors to BU. They talk, then you ask.',
+      where: { label: 'See the firesides', href: '/events#firesides' },
+      hue: 'iris',
+      shape: 'ripple',
+    },
+    {
+      when: 'Each semester, at demo night',
+      what: 'A night to show it',
+      line: 'Anyone can show anything, finished or not.',
+      where: { label: 'See what’s on', href: '/events' },
+      hue: 'rose',
+      shape: 'rays',
+    },
+  ],
+}
