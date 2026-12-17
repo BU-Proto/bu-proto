@@ -800,6 +800,11 @@ export type ChipsAt = {
    */
   top?: number
   bottom?: number
+  /**
+   * Boxes of the screen no chip may cover, four numbers each, left, top, right and bottom, CSS px:
+   * a landmark the name would hide (the city's, pixelCity's landmarksSeen). None if left out.
+   */
+  clear?: readonly number[] | null
 }
 
 /**
@@ -833,6 +838,9 @@ let blocked = new Float64Array(64)
 let blockedCount = 0
 /** The first box that is a chip's: those before it are pins and the traveller's ring. */
 let firstChip = 0
+/** The boxes kept clear (ChipsAt's clear): from this one to the first chip's; and whether free passes over them. */
+let firstClear = 0
+let overClear = false
 /** The screen the chips are placed on, and the band of it they keep to. */
 let screenW = 0
 let screenTop = 0
@@ -852,6 +860,7 @@ function block(left: number, top: number, right: number, bottom: number) {
 function free(x: number, y: number, w: number, h: number) {
   if (x < CHIPS.margin || y < screenTop + CHIPS.margin || x + w > screenW - CHIPS.margin || y + h > screenBottom - CHIPS.margin) return false
   for (let k = 0; k < blockedCount; k++) {
+    if (overClear && k >= firstClear && k < firstChip) continue
     const pad = k >= firstChip ? CHIPS.apart : 0
     const o = k * 4
     if (x < blocked[o + 2]! + pad && blocked[o]! - pad < x + w && y < blocked[o + 3]! + pad && blocked[o + 1]! - pad < y + h) return false
@@ -861,9 +870,10 @@ function free(x: number, y: number, w: number, h: number) {
 
 /**
  * Where each chip goes, home first. A chip sits beside its pin, to the right if it fits, else the
- * left, else above or below; never over a pin, the traveller's ring or another chip, and always in
- * its band of the screen, as its pin must be. With no room beside its pin it is pushed straight out
- * from the globe's middle, past the pin, as far as it must, and a leader joins it back to the pin.
+ * left, else above or below; never over a pin, the traveller's ring, a box kept clear or another
+ * chip, and always in its band of the screen, as its pin must be. With no room beside its pin it is
+ * pushed straight out from the globe's middle, past the pin, as far as it must, and a leader joins
+ * it back to the pin.
  * `out` is filled and returned.
  */
 export function chipPlaces(at: ChipsAt, out: ChipPlace[] = []): ChipPlace[] {
@@ -871,7 +881,8 @@ export function chipPlaces(at: ChipsAt, out: ChipPlace[] = []): ChipPlace[] {
   const count = pins.length
   while (out.length < count) out.push({ x: 0, y: 0, w: 0, h: 0, on: false, leader: false, fromX: 0, fromY: 0, toX: 0, toY: 0 })
   out.length = count
-  if (blocked.length < (count * 2 + 2) * 4) blocked = new Float64Array((count * 2 + 2) * 4)
+  const clear = at.clear ?? []
+  if (blocked.length < (count * 2 + 2) * 4 + clear.length) blocked = new Float64Array((count * 2 + 2) * 4 + clear.length)
   screenW = at.width
   screenTop = Math.max(0, at.top ?? 0)
   screenBottom = Math.min(at.height, at.bottom ?? at.height)
@@ -883,9 +894,11 @@ export function chipPlaces(at: ChipsAt, out: ChipPlace[] = []): ChipPlace[] {
     if (pin.seen && (shown[i] ?? 0) > 0) block(pin.x - pinReach, pin.y - pinReach, pin.x + pinReach, pin.y + pinReach)
   }
   if (traveller) {
-    const clear = grain * (2 + CHIPS.ring)
-    block(traveller.x - clear, traveller.y - clear, traveller.x + traveller.size + clear, traveller.y + traveller.size + clear)
+    const room = grain * (2 + CHIPS.ring)
+    block(traveller.x - room, traveller.y - room, traveller.x + traveller.size + room, traveller.y + traveller.size + room)
   }
+  firstClear = blockedCount
+  for (let k = 0; k + 3 < clear.length; k += 4) block(clear[k]!, clear[k + 1]!, clear[k + 2]!, clear[k + 3]!)
   firstChip = blockedCount
   for (let i = 0; i < count; i++) {
     const chip = out[i]!
@@ -912,17 +925,23 @@ export function chipPlaces(at: ChipsAt, out: ChipPlace[] = []): ChipPlace[] {
     const highX = screenW - CHIPS.margin - w
     const lowY = screenTop + CHIPS.margin
     const highY = screenBottom - CHIPS.margin - h
-    for (let k = 0; k < 8 && !chip.on; k += 2) {
-      let x = TRIES[k]!
-      let y = TRIES[k + 1]!
-      if (k < 4) y = y < lowY ? lowY : y > highY ? highY : y
-      else x = x < lowX ? lowX : x > highX ? highX : x
-      if (free(x, y, w, h)) {
-        chip.x = x
-        chip.y = y
-        chip.on = true
+    // Clear of the boxes kept clear if it can be; if not, beside its pin over them rather than
+    // out on a leader.
+    for (let pass = 0; pass < 2 && !chip.on; pass++) {
+      overClear = pass === 1
+      for (let k = 0; k < 8 && !chip.on; k += 2) {
+        let x = TRIES[k]!
+        let y = TRIES[k + 1]!
+        if (k < 4) y = y < lowY ? lowY : y > highY ? highY : y
+        else x = x < lowX ? lowX : x > highX ? highX : x
+        if (free(x, y, w, h)) {
+          chip.x = x
+          chip.y = y
+          chip.on = true
+        }
       }
     }
+    overClear = false
     if (!chip.on) {
       // Out from the globe's middle, through the pin, a step at a time until there is room.
       let dx = pin.x - disc.cx

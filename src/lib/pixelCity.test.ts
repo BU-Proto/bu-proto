@@ -9,7 +9,7 @@ import { BUILDING_FLOATS, cityModel, COUNTRY, GROUND, groundAt, inside, KIND, MA
 import { INK_NAMES, inkIndex } from '../dither-field/dither.ts'
 import { CITY_MARK, CITY_MARK_FLOATS, cityCellsOn, cityImage, cityMarks, HEIGHT, paintCity, windowsFor } from './cityLight.ts'
 import { chipPlaces, project, toVec, viewOf, type ChipsAt } from './pixelGlobe.ts'
-import { CITY_BEATS, cityCamera, cityFrame, cityPose, EARTH_KM, fromPlane, HOME_PIN, horizonOf, placesSeen, seeGround, toPlane, type Seen } from './pixelCity.ts'
+import { CITY_BEATS, CITY_LANDMARKS, cityCamera, cityFrame, cityPose, EARTH_KM, fromPlane, HOME_PIN, horizonOf, landmarksSeen, placesSeen, seeGround, toPlane, type Seen } from './pixelCity.ts'
 
 const place = (name: string) => {
   const found = CITY_PLACES.find((p) => p.name.startsWith(name))
@@ -310,7 +310,7 @@ test("Boston's pin holds on Boston all the way down, the same pin all the way, u
   }
 })
 
-test("the campuses' chips keep clear of each other and of the copy, on a laptop and a phone", () => {
+test("the campuses' chips keep clear of each other, of the copy and of the landmarks, on a laptop and a phone", () => {
   for (const { width, height, top, bottom } of SCREENS) {
     const frame = cityFrame(width, top, bottom)
     const camera = cityCamera(restOf(width, height), [40, 58], frame, 1)
@@ -322,7 +322,9 @@ test("the campuses' chips keep clear of each other and of the copy, on a laptop 
       return narrow && w > 250 ? { w: 250, h: 46 } : { w, h: 28 }
     })
     const copyFoot = top - 28
-    const at: ChipsAt = { width, height, disc: camera, cell: 12, grain: 1.5, pins, shown: [1, 1, 1, 1], sizes, top: copyFoot + 8, bottom: height - 8 }
+    const clear = landmarksSeen(camera, [], HEIGHT)
+    assert.equal(clear.length, CITY_LANDMARKS.length * 4, `${width}: every landmark in sight`)
+    const at: ChipsAt = { width, height, disc: camera, cell: 12, grain: 1.5, pins, shown: [1, 1, 1, 1], sizes, top: copyFoot + 8, bottom: height - 8, clear }
     const places = chipPlaces(at)
     for (let i = 0; i < places.length; i++) {
       const a = places[i]!
@@ -337,6 +339,12 @@ test("the campuses' chips keep clear of each other and of the copy, on a laptop 
         const over = pin.x > a.x && pin.x < a.x + a.w && pin.y > a.y && pin.y < a.y + a.h
         assert.ok(!over, `${width}: ${CITY_PLACES[i]!.name}'s chip off the pins`)
       }
+      // Off the landmarks, where a screen is wide enough to have room beside the pin for it.
+      if (!narrow)
+        for (let k = 0; k < clear.length; k += 4) {
+          const apart = a.x + a.w <= clear[k]! || clear[k + 2]! <= a.x || a.y + a.h <= clear[k + 1]! || clear[k + 3]! <= a.y
+          assert.ok(apart, `${width}: ${CITY_PLACES[i]!.name}'s chip off the landmarks`)
+        }
     }
   }
 })
@@ -406,8 +414,13 @@ test("each campus's landmarks stand where they are: the Great Dome, the steeples
     const o = b * BUILDING_FLOATS
     const host = city.buildings[o + 13]! - 1
     if (host < 0) continue
-    towers.push({ host, base: city.buildings[o + 12]!, kind: city.buildings[o + 4]!, ink: city.buildings[o + 14]! })
-    assert.ok(Math.abs(city.buildings[o + 12]! - city.buildings[host * BUILDING_FLOATS + 2]!) < 1e-6, 'a tower stands on its roof')
+    // Each stands on the roof of what it is on: a tower on its building, a part on the part under it.
+    const roof = city.buildings[host * BUILDING_FLOATS + 12]! + city.buildings[host * BUILDING_FLOATS + 2]!
+    assert.ok(city.buildings[o + 12]! >= roof - 1e-6, 'it stands on its roof')
+    const kind = city.buildings[o + 4]!
+    if (kind !== KIND.spire && kind !== KIND.cupola) continue
+    towers.push({ host, base: city.buildings[o + 12]!, kind, ink: city.buildings[o + 14]! })
+    assert.ok(Math.abs(city.buildings[o + 12]! - roof) < 1e-6, 'a tower stands on its roof')
     assert.equal(city.buildings[host * BUILDING_FLOATS + 11], 4, "a tower on one of Harvard's roofs")
   }
   assert.ok(towers.length >= 5, `${towers.length} towers`)
@@ -415,6 +428,46 @@ test("each campus's landmarks stand where they are: the Great Dome, the steeples
   assert.deepEqual(cupolas.sort(), ['cyan', 'red', 'white'])
   // Lowell House, Dunster House and Memorial Hall are among Harvard's buildings.
   for (const at of [[-71.11835, 42.37053], [-71.11586, 42.36835], [-71.11491, 42.37594]] as const) assert.ok(buildingAt(city, at) >= 0, `a building at ${at}`)
+})
+
+test("Boston University's skyline stands as built: the Center for Computing and Data Sciences' stacked boxes, Warren Towers' three towers", () => {
+  const city = cityModel()
+  /** Every building whose outline holds a place, as its foot and top, m. */
+  const standing = (at: readonly [number, number]) => {
+    const [e, n] = toPlane(at)
+    const found: { b: number; foot: number; top: number }[] = []
+    for (let b = 0; b < city.count; b++) {
+      const o = b * BUILDING_FLOATS
+      let within = false
+      for (let r = city.buildings[o + 6]!; r < city.buildings[o + 7]!; r++) {
+        const ring: [number, number][] = []
+        for (let p = city.rings[r]!; p < city.rings[r + 1]!; p++) ring.push([city.points[p * 2]!, city.points[p * 2 + 1]!])
+        if (inside(ring, e, n)) within = !within
+      }
+      if (within) found.push({ b, foot: city.buildings[o + 12]! * 1000, top: (city.buildings[o + 12]! + city.buildings[o + 2]!) * 1000 })
+    }
+    return found.sort((a, b) => a.foot - b.foot)
+  }
+  // The Center for Computing and Data Sciences: a stack of boxes from the street to its roof at
+  // 93 m, each standing on the one under it, the tallest thing on the campus, lit through its glass.
+  const cds = standing([-71.10308, 42.35006])
+  assert.ok(cds.length >= 6, `${cds.length} boxes`)
+  assert.equal(cds[0]!.foot, 0)
+  assert.ok(Math.abs(cds[cds.length - 1]!.top - 93) < 1, `its roof at ${cds[cds.length - 1]!.top.toFixed(0)} m`)
+  for (let k = 1; k < cds.length; k++) assert.ok(Math.abs(cds[k]!.foot - cds[k - 1]!.top) < 1, `box ${k} on the one under it`)
+  assert.ok(cds.some(({ b }) => city.buildings[b * BUILDING_FLOATS + 4] === KIND.lantern), 'lit through its glass')
+  // Its boxes step out and back: they are not one outline stood up nine times.
+  const middles = cds.map(({ b }) => city.buildings[b * BUILDING_FLOATS]!)
+  assert.ok(Math.max(...middles) - Math.min(...middles) > 0.005, 'the boxes offset')
+  // Warren Towers: three towers of 18 floors over a base of four, not one block as tall as the towers.
+  const towers = [[-71.10447, 42.34935], [-71.10392, 42.34929], [-71.10337, 42.34922]] as const
+  for (const at of towers) {
+    const here = standing(at)
+    assert.equal(here.length, 1, `one building at ${at}`)
+    assert.ok(Math.abs(here[0]!.top - 62) < 1, `a tower at ${at}`)
+  }
+  const base = standing([-71.10414, 42.34932])
+  assert.ok(base.length === 1 && base[0]!.top < 20, 'the base between the towers is low')
 })
 
 test('the campuses keep their lawns: Killian Court, Harvard Yard, Centennial Common', () => {
@@ -530,25 +583,37 @@ test('coming down from the globe, the scale grows evenly in its log, and no fram
   }
 })
 
-test('the settled horizon is a crisp line of light along the curve of the ground', () => {
+test('the settled horizon is the city\'s light going up into the night through the dither, not a line', () => {
   for (const { width, height, top, bottom } of SCREENS) {
     const frame = cityFrame(width, top, bottom)
     const camera = cityCamera(restOf(width, height), [40, 58], frame, 1)
     const image = cityImage(width, height)
     paintCity(image, cityMarks(), { camera, width, height, grain: 1.5, mix: 1, windows: windowsFor(frame.k, frame.lean, 1.5), fade: 40 })
-    // Down each column across the middle of the screen, the air over the horizon holds no green: the
-    // first green is the rim's, solid cyan.
-    let rim = 0
+    // Up each column across the middle of the screen, from the ground into the air over it: no
+    // sample is a solid line (both green and blue whole, or blue whole alone), the air's light
+    // falls away as it goes up, and by a few dozen px over the ground it is all but gone.
     let columns = 0
     for (let i = Math.floor(image.width * 0.3); i < image.width * 0.7; i += 7) {
-      columns++
-      for (let j = 0; j < image.height; j++) {
+      const x = (i + 0.5) * image.scale
+      const X = (x - camera.cx) / camera.r
+      const rim = camera.cy - camera.r * Math.sqrt(horizonOf(camera.near) ** 2 - X * X)
+      const first = Math.floor(rim / image.scale)
+      let last = Infinity
+      for (let j = first; j >= 0; j--) {
         const o = (j * image.width + i) * 4
-        if (!(image.data[o + 3]! > 0) || image.data[o + 1]! < 0.3) continue
-        if (image.data[o + 1]! > 0.99 && image.data[o + 2]! > 0.99) rim++
-        break
+        if (!(image.data[o + 3]! > 0)) break
+        const green = image.data[o + 1]!
+        const blue = image.data[o + 2]!
+        assert.ok(blue < 0.9 && green < 0.5, `${width}: the air ${(rim - (j + 0.5) * image.scale).toFixed(0)} px over the ground (${green.toFixed(2)}, ${blue.toFixed(2)})`)
+        const up = rim - (j + 0.5) * image.scale
+        if (up > 2) {
+          assert.ok(blue <= last + 1e-6, `${width}: the air dims going up (${blue.toFixed(3)} over ${last.toFixed(3)})`)
+          last = blue
+        }
+        if (up > 60) assert.ok(blue < 0.08, `${width}: the air ${up.toFixed(0)} px up is near the night (${blue.toFixed(3)})`)
       }
+      columns++
     }
-    assert.ok(rim > columns * 0.9, `${width}: the rim in ${rim} of ${columns} columns`)
+    assert.ok(columns > 10)
   }
 })

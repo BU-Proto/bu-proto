@@ -380,3 +380,50 @@ export function placesSeen(camera: CityCamera, places: readonly CityPlace[] = CI
   return out
 }
 
+/**
+ * The landmarks a campus's name must not hide, as the map has them: where each stands, how tall
+ * (km, as built) and how far round its middle it reaches (km). Boston University's pin is on Marsh
+ * Plaza, and its name, to the right of the pin, fell across the Center for Computing and Data
+ * Sciences, the tallest thing on the campus; kept clear, the name goes to the pin's other side.
+ */
+export const CITY_LANDMARKS: readonly { at: LonLat; tall: number; reach: number }[] = [{ at: [-71.10305, 42.35004], tall: 0.093, reach: 0.035 }]
+
+/** How far round a landmark a name keeps clear, CSS px: the night's shadow under the name (PixelHero's .chip) reaches this far. */
+export const LANDMARK_CLEAR = 14
+
+/**
+ * Each landmark's box on the screen, CSS px, `height` as tall as it stands (cityLight's HEIGHT),
+ * with LANDMARK_CLEAR round it, into `out` (ChipsAt's clear: left, top, right, bottom each); a
+ * landmark out of sight has none. `out` is filled and returned.
+ */
+export function landmarksSeen(camera: CityCamera, out: number[] = [], height = 1, landmarks = CITY_LANDMARKS): number[] {
+  out.length = 0
+  const seen: Seen = { x: 0, y: 0, depth: 0, seen: false }
+  for (const { at, tall, reach } of landmarks) {
+    const [e, n] = toPlane(at)
+    let left = Infinity
+    let top = Infinity
+    let right = -Infinity
+    let bottom = -Infinity
+    let inSight = true
+    for (const [de, dn, h] of [
+      [-reach, 0, 0],
+      [reach, 0, 0],
+      [0, -reach, 0],
+      [0, reach, 0],
+      [-reach, 0, tall * height],
+      [reach, 0, tall * height],
+      [0, -reach, tall * height],
+      [0, reach, tall * height],
+    ] as const) {
+      seeGround(camera, e + de, n + dn, h, seen)
+      inSight &&= seen.seen
+      left = Math.min(left, seen.x)
+      right = Math.max(right, seen.x)
+      top = Math.min(top, seen.y)
+      bottom = Math.max(bottom, seen.y)
+    }
+    if (inSight) out.push(left - LANDMARK_CLEAR, top - LANDMARK_CLEAR, right + LANDMARK_CLEAR, bottom + LANDMARK_CLEAR)
+  }
+  return out
+}

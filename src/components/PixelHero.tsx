@@ -81,7 +81,7 @@ import {
   type Lines,
   type MorphPose,
 } from '../lib/pixelGlobe'
-import { CITY_SCREENS, cityFrame, cityPose, placesSeen, seeGround, toPlane, type CityFrame, type CityPose, type Seen } from '../lib/pixelCity'
+import { CITY_SCREENS, cityFrame, cityPose, landmarksSeen, placesSeen, seeGround, toPlane, type CityFrame, type CityPose, type Seen } from '../lib/pixelCity'
 import { ARRIVED_MS, clamp01, DRIFT_FPS, driftAt, emptyOpening, opening } from '../lib/pixelHero'
 import type { LayoutOutlet } from './Layout'
 import styles from './PixelHero.module.css'
@@ -458,6 +458,8 @@ export function PixelHero() {
       cityChipSizes: [] as { w: number; h: number }[],
       cityChipIn: CITY_PLACES.map(() => 0),
       cityChipPlaces: [] as ChipPlace[],
+      /** The landmarks' boxes the campuses' names keep clear of (landmarksSeen). */
+      cityClear: [] as number[],
       cityChipsAt: { width: 0, height: 0, disc: { cx: 0, cy: 0, r: 0 }, cell: GLOBE_CELL, grain: 1.5, pins: [], shown: [], sizes: [], traveller: null, only: null } as ChipsAt,
       cityLeaders: [] as Leader[],
       cityChipShown: cityChips.map(() => -1),
@@ -1151,6 +1153,8 @@ export function PixelHero() {
       chipsAt.sizes = run.cityChipSizes
       chipsAt.traveller = null
       chipsAt.only = null
+      // Clear of the landmarks a name would hide.
+      chipsAt.clear = landmarksSeen(pose.camera, run.cityClear, HEIGHT)
       // Under the top bar, as the page lets go and the city goes up under it too.
       chipsAt.top = run.barAt.bottom - run.city.at.y + 8
       chipsAt.bottom = height - 8

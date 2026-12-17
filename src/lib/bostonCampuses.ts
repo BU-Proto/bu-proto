@@ -22,6 +22,26 @@ export const CAMPUS_BUILDINGS = {
 } as const
 
 /**
+ * Buildings the map draws in parts, each standing from its own foot to its own top, where one
+ * prism of the building's whole outline at its greatest height would hide its shape: Boston
+ * University's Center for Computing and Data Sciences, the stack of offset boxes over Commonwealth
+ * Avenue that is the tallest building on its campus (its building:parts, with their heights, as
+ * the map has them: a glass ground floor and podium under eight boxes stepping out and back up to
+ * the nineteenth floor and the roof at 93 m), and Warren Towers, its three towers over the
+ * four-storey base between them (the map has the parts but only the towers' 18 floors and the
+ * base's 4, so their heights are taken at 3.45 m a floor, as the whole building's 62 m is in
+ * CAMPUS_BUILDINGS). Read from the Overpass API in December 2026, in the same code as
+ * CAMPUS_BUILDINGS, by campus: for each part its top and its foot (m above the ground), how many
+ * rings its outline has, then each ring's length and its points, metres east and north on the
+ * city's plane, each after the first as a step from the last, outer rings anticlockwise. A part
+ * stands in for the campus building its outline's middle is inside, whose outline still lies on
+ * the ground (lib/bostonMap).
+ */
+export const CAMPUS_PARTS: Partial<Record<keyof typeof CAMPUS_BUILDINGS, string>> = {
+  bu: "{B?AGfl@nu@KeAf@EJdA {B?AGli@|u@KcAf@GHdA {B?AG`o@`u@IeAd@EJdA [?AGhr@hr@JbAkALKeA [?AGbm@bs@r@GHdAq@F [?AGhj@ps@p@GJdAs@F [?AGli@|u@_@DKeA^C I?Ai@pg@ln@H?j@G@JLC@BFl@A@k@D@HgBP?IG?A?CW?AHAAEl@GZCBA i@IAc@jj@xo@@NM@i@DM@OBiAJK@Gk@LAl@GZCBAC[H?j@GJALA {@i@ASxg@~m@v@GLC@LHv@M@y@H?GCSC[ s@i@A[tg@ho@H?BRO@M@@DABy@FCAAS@Cn@GAAZC wA{@AShg@`n@NAv@G@JHv@y@HM@AGASE[ iBwAAYzg@ln@j@GJAHv@@Ni@DM@OBAOAGASE[DA cCiBAWlj@hp@M@i@DM@CM?GCSC[j@GJALAHv@ uCcCAS~i@rm@@LHv@M@y@H?GCSC[AMv@G oDuCASpi@vm@@JHv@y@HM@AGASE[AMNA yDoDAG|h@tn@B^SBEa@",
+}
+
+/**
  * The campuses' lawns and quads, as the map has them inside the universities' outlines (grass,
  * gardens, commons and small parks over 100 m², not the playing fields): Killian Court, Harvard
  * Yard's lawns between its paths and those round the river houses, the BU Beach, Centennial Common,

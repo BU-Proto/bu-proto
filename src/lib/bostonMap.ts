@@ -13,8 +13,10 @@
 // Drive on its Cambridge one. The campuses are what stand up: Northeastern round Centennial Common
 // on Huntington Avenue, Boston University strung along Commonwealth Avenue by the river, MIT's
 // main group round the Great Dome and Killian Court, and Harvard Yard with the river houses below
-// it, each building its real footprint and height, their landmarks crowned (CROWNS) and their
-// lawns and quads green among them. The rest of the city lies flat, and is drawn as a city is
+// it, each building its real footprint and height, a few in the parts they are built in (the
+// Center for Computing and Data Sciences' stacked boxes, Warren Towers' three towers over their
+// base: lib/bostonCampuses' CAMPUS_PARTS), their landmarks crowned (CROWNS) and their lawns and
+// quads green among them. The rest of the city lies flat, and is drawn as a city is
 // seen at night: its streets in a clear order of light, side streets to highways to the bridges;
 // its blocks dark between them, lighter along their street fronts and the more built up the
 // neighbourhood; its parks a darker green; its water darkest, with its banks a lit line; and lamps
@@ -30,7 +32,7 @@
 
 import { inkIndex, type InkName } from '../dither-field/dither.ts'
 import { cool } from '../dither-field/shapes.ts'
-import { CAMPUS_BUILDINGS, CAMPUS_LAWNS } from './bostonCampuses.ts'
+import { CAMPUS_BUILDINGS, CAMPUS_LAWNS, CAMPUS_PARTS } from './bostonCampuses.ts'
 import { COAST_RINGS } from './bostonCoast.ts'
 import { METRO_PLACES, METRO_ROADS, METRO_UNIT } from './bostonMetro.ts'
 import { REGION_LAKES, REGION_LAND, REGION_PLACES, REGION_ROADS, REGION_UNIT, REGION_URBAN } from './bostonRegion.ts'
@@ -77,6 +79,8 @@ export const KIND = {
   glass: 5,
   /** A lantern on a tower: a few cells of its own ink, a point over them. Harvard's bell towers. */
   cupola: 6,
+  /** Glass lit from inside, floor over floor: the Center for Computing and Data Sciences' boxes. */
+  lantern: 7,
 } as const
 
 /**
@@ -208,10 +212,17 @@ const CROWNS: readonly Crown[] = [
   { at: [42.35066, -71.10643], kind: KIND.spire, size: 0.02 },
   // The red lights on the tallest towers.
   { at: [42.36797, -71.11518], kind: KIND.tower, size: 0 },
-  { at: [42.34997, -71.1029], kind: KIND.tower, size: 0 },
+  { at: [42.35005, -71.1031], kind: KIND.tower, size: 0 },
   { at: [42.35325, -71.1178], kind: KIND.tower, size: 0 },
   { at: [42.35106, -71.10717], kind: KIND.tower, size: 0 },
 ]
+
+/**
+ * The buildings drawn in parts (lib/bostonCampuses' CAMPUS_PARTS) whose parts are glass lit from
+ * inside over their ground floor (KIND.lantern), by a place in each: the Center for Computing and
+ * Data Sciences, whose boxes are the brightest walls on Boston University's skyline at night.
+ */
+const LANTERNS: readonly LL[] = [[42.35003, -71.10295]]
 
 /** The campuses' buildings, in CITY_PLACES' order: their keys in lib/bostonCampuses. */
 const CAMPUS_KEYS = ['northeastern', 'bu', 'mit', 'harvard'] as const
@@ -249,6 +260,47 @@ const LANDMARKS: readonly Landmark[] = [
   // The Seaport's towers.
   { at: [42.3505, -71.0445], size: [0.05, 0.04], angle: 30, tall: 0.1, kind: KIND.tower, tone: 0.8 },
 ]
+
+/**
+ * A footprint's rings from the campuses' code (lib/bostonCampuses), read from `at` on: how many,
+ * then each one's length and its points, metres, each after the first a step from the last, all
+ * of a building's rings one walk; on the plane, km.
+ */
+function ringsOf(ints: readonly number[], at: number): [number, number][][] {
+  const ringCount = ints[at++]!
+  const rings: [number, number][][] = []
+  let x = 0
+  let y = 0
+  for (let r = 0; r < ringCount; r++) {
+    const length = ints[at++]!
+    const ring: [number, number][] = []
+    for (let p = 0; p < length; p++) {
+      x += ints[at++]!
+      y += ints[at++]!
+      ring.push([x / 1000, y / 1000])
+    }
+    rings.push(ring)
+  }
+  return rings
+}
+
+/** A part of a building drawn in parts (lib/bostonCampuses' CAMPUS_PARTS): its rings, its top and its foot (km), its outline's middle, and whether a building has taken it. */
+type Part = { rings: [number, number][][]; top: number; foot: number; middle: [number, number]; used: boolean }
+
+/** A campus's parts, lowest foot first, as lib/bostonCampuses has them. */
+function partsOf(code: string | undefined): Part[] {
+  if (!code) return []
+  return code
+    .split(' ')
+    .map((one) => {
+      const ints = decode(one)
+      const rings = ringsOf(ints, 2)
+      const outer = rings[0]!
+      const middle: [number, number] = [outer.reduce((sum, [e]) => sum + e, 0) / outer.length, outer.reduce((sum, [, n]) => sum + n, 0) / outer.length]
+      return { rings, top: ints[0]! / 1000, foot: ints[1]! / 1000, middle, used: false }
+    })
+    .sort((a, b) => a.foot - b.foot)
+}
 
 /** Lines and outlines in lib/bostonStreets' and lib/bostonCampuses' code, to whole numbers. */
 function decode(code: string): number[] {
@@ -1575,38 +1627,53 @@ function buildCity(): CityModel {
   // The buildings: the campuses' from the map, then the skyline's towers.
   const builder = new Builder()
   CAMPUS_KEYS.forEach((key, c) => {
+    const parts = partsOf(CAMPUS_PARTS[key])
     for (const one of CAMPUS_BUILDINGS[key].split(' ')) {
       const ints = decode(one)
       const tall = ints[0]! / 1000
-      const ringCount = ints[1]!
-      const rings: [number, number][][] = []
-      let at = 2
-      let x = 0
-      let y = 0
-      for (let r = 0; r < ringCount; r++) {
-        const length = ints[at++]!
-        const ring: [number, number][] = []
-        for (let p = 0; p < length; p++) {
-          x += ints[at++]!
-          y += ints[at++]!
-          ring.push([x / 1000, y / 1000])
-        }
-        rings.push(ring)
-      }
+      const rings = ringsOf(ints, 1)
       const seed = hash3(builder.count, 1, 77)
       // Their tone from their height, a little each way: the taller lighter, as they catch more of the city's light.
       const tone = Math.min(1, 0.45 + tall * 4 + 0.2 * (hash3(builder.count, 2, 77) - 0.5))
-      builder.add(rings, tall, tone, KIND.plain, seed, c + 1)
       stamp(grid, rings, tone, GROUND.campus)
+      // A building drawn in parts (CAMPUS_PARTS) stands as its parts, from the lowest up, each on
+      // the part it stands on, so a part stands up just after the one under it (lib/cityLight)
+      // and its walls and roof go over that one's: its outline is kept on the ground only.
+      const mine = parts.filter((part) => !part.used && rings.some((ring) => inside(ring, part.middle[0], part.middle[1])))
+      if (mine.length === 0) {
+        builder.add(rings, tall, tone, KIND.plain, seed, c + 1)
+        continue
+      }
+      const added: { part: Part; index: number }[] = []
+      const lit = LANTERNS.some((at) => {
+        const [e, n] = P(at)
+        return rings.some((ring) => inside(ring, e, n))
+      })
+      for (const part of mine) {
+        part.used = true
+        // What it stands on: the highest part already up whose top is its foot (or under it) and
+        // whose outline holds its middle.
+        let host = 0
+        let hostTop = 0
+        for (const { part: under, index } of added)
+          if (under.top <= part.foot + 0.0015 && under.top > hostTop && under.rings.some((ring) => inside(ring, part.middle[0], part.middle[1]))) {
+            host = index + 1
+            hostTop = under.top
+          }
+        builder.add(part.rings, part.top - part.foot, tone, lit && part.foot > 0 ? KIND.lantern : KIND.plain, hash3(builder.count, 1, 77), c + 1, part.foot, host)
+        added.push({ part, index: builder.count - 1 })
+      }
     }
   })
   // What stands on their roofs, on the building it stands in: a dome or a spire on its roof, or a
   // tower of its own stood on the roof and crowned.
+  // Where a building stands in parts, what crowns it goes on its highest part over the place.
   const hosts = builder.count
   for (const crown of CROWNS) {
     const [e, n] = P(crown.at)
-    for (let b = 0; b < hosts; b++) {
-      const o = b * BUILDING_FLOATS
+    let b = -1
+    for (let k = 0; k < hosts; k++) {
+      const o = k * BUILDING_FLOATS
       let within = false
       for (let r = builder.data[o + 6]!; r < builder.data[o + 7]!; r++) {
         const from = builder.rings[r]!
@@ -1615,19 +1682,20 @@ function buildCity(): CityModel {
         for (let p = from; p < to; p++) ring.push([builder.points[p * 2]!, builder.points[p * 2 + 1]!])
         if (inside(ring, e, n)) within = !within
       }
-      if (!within) continue
-      let c = o
-      if (crown.tower) {
-        const { side, tall } = crown.tower
-        builder.add([corners(e, n, crown.tower.angle ?? 0, side / 2, side / 2)], tall, 1, crown.kind, hash3(b, 3, 77), builder.data[o + 11]!, builder.data[o + 2]!, b + 1)
-        c = (builder.count - 1) * BUILDING_FLOATS
-      } else builder.data[c + 4] = crown.kind
-      builder.data[c + 8] = e
-      builder.data[c + 9] = n
-      builder.data[c + 10] = crown.size
-      builder.data[c + 14] = inkIndex(crown.ink ?? 'white')
-      break
+      if (within && (b < 0 || builder.data[o + 12]! + builder.data[o + 2]! > builder.data[b * BUILDING_FLOATS + 12]! + builder.data[b * BUILDING_FLOATS + 2]!)) b = k
     }
+    if (b < 0) continue
+    const o = b * BUILDING_FLOATS
+    let c = o
+    if (crown.tower) {
+      const { side, tall } = crown.tower
+      builder.add([corners(e, n, crown.tower.angle ?? 0, side / 2, side / 2)], tall, 1, crown.kind, hash3(b, 3, 77), builder.data[o + 11]!, builder.data[o + 12]! + builder.data[o + 2]!, b + 1)
+      c = (builder.count - 1) * BUILDING_FLOATS
+    } else builder.data[c + 4] = crown.kind
+    builder.data[c + 8] = e
+    builder.data[c + 9] = n
+    builder.data[c + 10] = crown.size
+    builder.data[c + 14] = inkIndex(crown.ink ?? 'white')
   }
   LANDMARKS.forEach((landmark, index) => {
     const [e, n] = P(landmark.at)

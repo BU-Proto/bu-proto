@@ -7,8 +7,10 @@
 // step darker and darker still toward the street, lit, side-lit or in shadow by which way they
 // face, a lip of cyan where a roof's edge catches the light over a wall and a line of night round
 // the rest, so each building reads as its own shape; the Great Dome white over Killian Court, the
-// steeples white, Harvard's bell towers capped in their own colours. The skyline's few towers stand
-// darker behind them, and the rest of the city lies flat as lib/bostonMap lights it: the streets in
+// steeples white, Harvard's bell towers capped in their own colours; the campuses' towers show
+// their floors (STOREYS), and the Center for Computing and Data Sciences stands as its stack of
+// boxes, lit floor over floor through its glass (LANTERN). The skyline's few towers stand darker
+// behind them, and the rest of the city lies flat as lib/bostonMap lights it: the streets in
 // order from dusk to royal to the bridges' cyan, the blocks dark between them, the parks a dark
 // green, the campuses' lawns a weave of green, the river and the harbor darker than anything under
 // their lit banks, and Fenway's field under its lights. Over that the print sets single cells
@@ -16,8 +18,9 @@
 // streetlights' gold down the streets and in rows along the bridges, the glints on the water under
 // the banks, and red lights on the towers' roofs. Settled, the horizon is the curve of a small
 // planet: under it the far ground is read further out than the dome is wide (FAR_GROUND), so the
-// country's towns, roads and coast crowd into a band of haze along it, and over it a crisp line
-// of cyan and a thin band of lit air, brightest over the towns past it.
+// country's towns, roads and coast crowd into a band of haze along it, and over it that light goes
+// up into the air and thins out through the dither into the night, brightest over the towns past
+// it, with no line drawn round the ground (HORIZON).
 //
 // The camera is lib/pixelCity's: the plane wrapped round a sphere and seen as the globe is seen, at
 // first the Earth itself, so while the globe comes down on Boston the city's light can take over
@@ -135,6 +138,24 @@ type Shade = (typeof SHADE)['campus' | 'skyline']
  * one, from `light` of the way round; a cupola `cupola` cells wide.
  */
 const CROWN_DRAW = { lip: [1.5, 2], step: 0.9, light: 0.15, cupola: 2 } as const
+
+/**
+ * A campus tower's floors (`from` km tall and up): its walls in bands `band` cells apart, the lower
+ * `lit` of each its rows of windows, `lift` lighter than the wall's own blue, and the rest the slab
+ * between, `drop` darker, so a tower reads as floors over floors and not as a dark slab against the
+ * low blocks round it.
+ */
+const STOREYS = { from: 0.035, band: 2, lit: 0.5, lift: 0.22, drop: 0.08 } as const
+
+/**
+ * A building of glass lit from inside, floor over floor (bostonMap's KIND.lantern: the Center for
+ * Computing and Data Sciences): its walls in bands `band` cells apart, running on from one of its
+ * boxes to the next, the lower `lit` of each the light of its floors through the glass (`light`,
+ * green and blue: cyan, a cell in a few royal) and the rest the dark of the slab between (`slab`,
+ * dusk), so it reads from across the river as the one lit tower on the campus, its boxes stepping
+ * out and back; and `floors` of its floors with their windows on, white over the cyan.
+ */
+const LANTERN = { band: 2, lit: 0.5, light: [0.85, 1], slab: [0, 0.55], floors: 0.3 } as const
 
 /** The single cells the city holds, CITY_MARK_FLOATS each: where on the screen (x, y, CSS px), what (CITY_MARK), and a hash. */
 export const CITY_MARK_FLOATS = 4
@@ -456,26 +477,31 @@ function sampleAt(image: LightImage, x: number, y: number) {
 }
 
 /**
- * The horizon, settled. Over it the air is lit from under, brightest over the towns past it and
- * darkest over the sea (cityPast, as much as `city` more than `sky` with nothing under it): a crisp
- * line of cyan along the curve of the ground, a cell high (`rim`, its cells, green and blue, whole
- * so it prints solid), then a thin band of the air's own blue (`band`, its cells, its blue at its
- * brightest, and the least share of that it keeps over the sea), then a faint haze thinning into
- * the night over the glow's height (`haze`, its blue at its brightest), with no green in either, so
- * the air over the horizon is a clean edge and not a scatter of cyan cells. Under it, the ground's
- * last stretch (`deep` times the glow's height) goes into the air, `veil` of it at the horizon
- * taken over by the air's own light (`air`), so the far country settles into a haze rather than
- * ending in a smear.
+ * The horizon, settled: no line, but the city's light going up into the air and out into the
+ * night through the dither, as the planet's air does over its crest (lib/globeLight). Over the
+ * ground the air is lit from under, brightest over the towns past it and darkest over the sea
+ * (cityPast, as much as `city` more than `sky` with nothing under it). Its blue is `blue` of that
+ * at the curve of the ground and falls away from it as it goes up, to a share e⁻¹ every `height`
+ * of the glow's height, out to `reach` glows, so at the ground it is an even weave of night and
+ * dusk with a little royal over the towns, and over that it thins out cell by cell, the print's
+ * scattered lowest ranks last (dither's TAIL_RANKS), into sparse cells in the night; and over the
+ * brightest towns a few cells catch green (`green`, falling away `greenHeight` as fast), the far
+ * city's light seen through the haze, never so many that they read as a line or a scatter. Under
+ * the horizon the ground's last stretch (`deep` times the glow's height) goes into the same air,
+ * `veil` of it at the horizon taken over by the air's own light there, as bright as that ground
+ * is lit, so the ground and the air meet at one tone: the curve of the ground is where the haze is
+ * thickest, not an edge drawn round it.
  */
 const HORIZON = {
   sky: 0.45,
   city: 0.55,
-  rim: { cells: 1.1, green: 1, blue: 1 },
-  band: { cells: 3.5, blue: 1, least: 0.7 },
-  haze: 0.16,
+  blue: 0.78,
+  height: 0.5,
+  reach: 2,
+  green: 0.07,
+  greenHeight: 0.3,
   deep: 2.2,
-  veil: 0.3,
-  air: { green: 0.02, blue: 0.3 },
+  veil: 0.62,
 } as const
 
 /**
@@ -756,17 +782,11 @@ export function paintCity(image: LightImage, marks: CityMarks, light: CityLight,
       if (disc < 0) {
         // Over the horizon: the air lit from under it, thinning into the night, brighter over
         // the towns past the horizon than over the sea.
-        const above = (Math.sqrt(rho) - horizon) * r
-        if (above < glow && light.mix >= 1) {
-          const lit = HORIZON.sky + HORIZON.city * cityPast(pictures, X, Y, rho, horizon)
-          const cells = above / grain
-          const { rim, band } = HORIZON
-          if (cells < rim.cells) put(data, o, 0, rim.green, rim.blue)
-          else if (cells < band.cells) put(data, o, 0, 0, band.blue * (band.least + (1 - band.least) * lit) * (1 - (0.6 * (cells - rim.cells)) / (band.cells - rim.cells)))
-          else {
-            const fade = 1 - (above - band.cells * grain) / (glow - band.cells * grain)
-            put(data, o, 0, 0, HORIZON.haze * lit * fade * fade)
-          }
+        const above = ((Math.sqrt(rho) - horizon) * r) / glow
+        if (above < HORIZON.reach && light.mix >= 1) {
+          const past = cityPast(pictures, X, Y, rho, horizon)
+          const lit = HORIZON.sky + HORIZON.city * past
+          put(data, o, 0, HORIZON.green * past * Math.exp(-above / HORIZON.greenHeight), HORIZON.blue * lit * Math.exp(-above / HORIZON.height))
         } else data[o + 3] = 0
         continue
       }
@@ -894,11 +914,14 @@ export function paintCity(image: LightImage, marks: CityMarks, light: CityLight,
       const below = ((horizon - Math.sqrt(X * X + Y * Y)) * r) / (glow * HORIZON.deep)
       if (below < 1 && below > 0 && near > 0) {
         // The far edge of the city goes into the air over it: its lights' contrast less and less
-        // toward the horizon, laid over with the air's own faint light.
+        // toward the horizon, laid over with the air's own light, which is as bright as the
+        // ground under it is lit, as the air over the horizon is (cityPast), so the two meet at
+        // one tone.
         const veil = HORIZON.veil * (1 - below) * (1 - below)
+        const air = HORIZON.blue * (HORIZON.sky + HORIZON.city * clamp01((data[o + 1]! + data[o + 2]! - PAST_DARK) / PAST_SPAN))
         data[o] = data[o]! * (1 - veil)
-        data[o + 1] = data[o + 1]! * (1 - veil) + HORIZON.air.green * veil
-        data[o + 2] = data[o + 2]! * (1 - veil) + HORIZON.air.blue * veil
+        data[o + 1] = data[o + 1]! * (1 - veil)
+        data[o + 2] = data[o + 2]! * (1 - veil) + air * veil
       }
       if (foot > 0) {
         data[o] = data[o]! * (1 - foot)
@@ -1081,13 +1104,23 @@ function standUp(image: LightImage, marks: CityMarks, light: CityLight, city: Ci
   let shade: Shade = SHADE.campus
   let fade = 1
   let glassy = false
+  let lantern = false
+  let storeys = false
   let wallTall = 0
+  let wallUnder = 0
   let foot = 0
   let top = 0
   const shadeWall = (o: number, _s: number, t: number) => {
     // Darker toward the street; glass in bands a floor or so apart.
-    if (glassy) coolOn(data, o, (0.3 + 0.16 * (((t * wallTall) / (grain * 2)) % 1 < 0.5 ? 1 : 0)) * fade)
-    else put(data, o, 0, 0, (foot + (top - foot) * t) * fade)
+    if (lantern) {
+      const lit = ((wallUnder + t * wallTall) / (grain * LANTERN.band)) % 1 < LANTERN.lit
+      put(data, o, 0, (lit ? LANTERN.light[0] : LANTERN.slab[0]) * fade, (lit ? LANTERN.light[1] : LANTERN.slab[1]) * fade)
+    } else if (glassy) coolOn(data, o, (0.3 + 0.16 * (((t * wallTall) / (grain * 2)) % 1 < 0.5 ? 1 : 0)) * fade)
+    else if (storeys) {
+      // A tower's floors: its rows of windows a step lighter than the slabs between them.
+      const lit = ((wallUnder + t * wallTall) / (grain * STOREYS.band)) % 1 < STOREYS.lit
+      put(data, o, 0, 0, (foot + (top - foot) * t + (lit ? STOREYS.lift : -STOREYS.drop)) * fade)
+    } else put(data, o, 0, 0, (foot + (top - foot) * t) * fade)
   }
   let roofGreen = 0
   const shadeRoof = (o: number) => {
@@ -1108,6 +1141,8 @@ function standUp(image: LightImage, marks: CityMarks, light: CityLight, city: Ci
     const owner = b + 1
     shade = buildings[o + 11]! > 0 ? SHADE.campus : SHADE.skyline
     glassy = kind === KIND.glass
+    lantern = kind === KIND.lantern
+    storeys = shade.outline && buildings[o + 2]! + buildings[o + 12]! >= STOREYS.from
     fade = Math.max(shade.fade, layer(nearness[b]!, near))
     roofGreen = buildings[o + 2]! > SHADE.tall ? shade.tallGreen : 0
 
@@ -1172,6 +1207,9 @@ function standUp(image: LightImage, marks: CityMarks, light: CityLight, city: Ci
       foot = side[0]
       top = side[1]
       wallTall = Math.hypot(tx, ty)
+      // How tall the wall would be on the screen from the ground to its foot, so a lantern's bands
+      // run on from one of its boxes to the next as its floors do.
+      wallUnder = tall > 0 ? (wallTall * base) / tall : 0
       fill(image, x0, y0, pointsSeen[g * 5]! - x0, pointsSeen[g * 5 + 1]! - y0, tx, ty, p + 1, shadeWall)
     }
     fillRoof(image, city, ringFrom, ringTo, -owner, shadeRoof)
@@ -1180,7 +1218,7 @@ function standUp(image: LightImage, marks: CityMarks, light: CityLight, city: Ci
     // rest a line of night that parts it from whatever is behind. Not on a roof too thin to hold a
     // line and a roof inside it (its area over half its outline is about how thick it is on the
     // screen), which would be all edge.
-    if (shade.outline && Math.abs(roofArea) / (roofEdge || 1) >= grain * CROWN_DRAW.lip[1])
+    if (shade.outline && !lantern && Math.abs(roofArea) / (roofEdge || 1) >= grain * CROWN_DRAW.lip[1])
       for (let r = ringFrom; r < ringTo; r++) {
         const start = rings[r]!
         const end = rings[r + 1]!
@@ -1276,7 +1314,7 @@ function standUp(image: LightImage, marks: CityMarks, light: CityLight, city: Ci
         if (cols < 1 || rows < 1) continue
         for (let row = 0; row < rows; row++) {
           const floor = hash(b, row, seed * 1e6)
-          if (floor > (glassy ? 0.3 : shade.floors)) continue
+          if (floor > (lantern ? LANTERN.floors : glassy ? 0.3 : shade.floors)) continue
           const t = (row + 0.8) / (rows + 0.6)
           for (let col = 0; col < cols; col++) {
             const gap = hash(b, p * 4096 + row * 64 + col, seed * 1e6 + 1)
