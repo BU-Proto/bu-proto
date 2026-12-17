@@ -2,6 +2,7 @@ import { Link, useLoaderData } from 'react-router'
 import type { ProtoEvent } from '../../shared/api'
 import { EventCalendar } from '../components/EventCalendar'
 import { Firesides } from '../components/Firesides'
+import { FitPicture } from '../components/FitPicture'
 import { GroupLine } from '../components/GroupLine'
 import { PageIntro } from '../components/PageIntro'
 import { RsvpButton, RsvpForm } from '../components/Rsvp'
@@ -83,11 +84,16 @@ function BuildNight({ next }: { next: ProtoEvent | undefined }) {
   )
 }
 
-/** A campus photo for the lead, credited when it's one of the stock covers. */
+/**
+ * A photo for the lead, printed in the field's inks and grain (see FitPicture), credited when it's
+ * one of the stock campus covers.
+ */
 function Cover({ src, alt, credit }: { src: string; alt: string; credit?: CoverPhoto }) {
   return (
     <figure className={styles.cover}>
-      <img src={src} alt={alt} decoding="async" fetchPriority="high" />
+      <div className={styles.coverPicture}>
+        <FitPicture src={src} alt={alt} loading="eager" />
+      </div>
       {credit && (
         <figcaption className={styles.credit}>
           Photo by {credit.author},{' '}

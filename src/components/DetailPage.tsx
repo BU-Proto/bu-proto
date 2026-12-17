@@ -8,6 +8,7 @@ import { BRAND } from '../content/site'
 import { ApiError } from '../lib/api'
 import { parseEventProse, type ProseBlock } from '../lib/eventProse'
 import { BuMark } from './BuMark'
+import { FitPicture } from './FitPicture'
 import { Gallery } from './Gallery'
 import { LoadError } from './RouteStates'
 import { SampleTag } from './SampleTag'
@@ -19,8 +20,8 @@ export function DetailPage({ children }: { children: ReactNode }) {
 }
 
 /**
- * The first screen: the cover photo edge to edge, or the name set huge on the field when there's
- * none. `hugeName: false` keeps the photo-size title without a photo, for names that run to a
+ * The first screen: the cover photo edge to edge, printed in the field's inks and grain (see
+ * FitPicture), or the name set huge on the field when there's none. `hugeName: false` keeps the photo-size title without a photo, for names that run to a
  * sentence (event titles), where the huge setting would fill the screen on its own.
  */
 export function DetailOpener({
@@ -39,7 +40,7 @@ export function DetailOpener({
     <header className={`${styles.opener} ${kind}`}>
       {photo && (
         <div className={styles.cover}>
-          <img src={photo} alt={alt} fetchPriority="high" />
+          <FitPicture src={photo} alt={alt} loading="eager" />
         </div>
       )}
       <div className={styles.openerText}>{children}</div>

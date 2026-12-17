@@ -1,12 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router'
 import type { Win } from '../../shared/api'
 import { WIN_SHEET, WINS_EMPTY } from '../content/wins'
-import { reducedMotion } from '../lib/useInView'
 import { RevealWords } from './motion/RevealWords'
 import ui from './ui.module.css'
 import { WinTile } from './WinTile'
-import { mountWinStage } from './winStage'
 import styles from './WinSheet.module.css'
 
 /** Staggers the parts of a block as it settles in (see motion/useReveal). */
@@ -78,24 +76,14 @@ export function WinGrid({ wins, details = false }: { wins: readonly Win[]; detai
 }
 
 /**
- * The sheet, its covers drawn in WebGL behind the words. Only for a mouse: a touch scroll runs
- * ahead of the page's frames, so a drawn cover would trail its own words. It has no fill of its
- * own: it's the landing's harbor, the navy covers standing on it.
+ * The sheet. It has no fill of its own: it's the landing's harbor, the navy covers standing on it.
+ * Its covers are printed in the field's inks and grain (FitPicture), each on its own canvas at the
+ * screen's own pixels, so they are drawn in the page and not on one canvas behind it, where
+ * stretching and bending them would smear the grain.
  */
-function Sheet({ wins, className, children }: { wins: readonly Win[]; className?: string; children: ReactNode }) {
-  const sheet = useRef<HTMLDivElement>(null)
-  const stage = useRef<HTMLCanvasElement>(null)
-  const tiles = wins.map((win) => win.id).join()
-
-  useEffect(() => {
-    if (!sheet.current || !stage.current || reducedMotion()) return
-    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return
-    return mountWinStage(sheet.current, stage.current)
-  }, [tiles])
-
+function Sheet({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <div ref={sheet} className={className ? `${styles.sheet} ${className}` : styles.sheet} data-hue="rose">
-      {wins.length > 0 && <canvas key={tiles} ref={stage} className={styles.stage} aria-hidden="true" />}
+    <div className={className ? `${styles.sheet} ${className}` : styles.sheet} data-hue="rose">
       {children}
     </div>
   )
@@ -104,7 +92,7 @@ function Sheet({ wins, className, children }: { wins: readonly Win[]; className?
 /** The landing's latest wins: a short row of the newest, in the page column, and the way to the rest. */
 export function LatestWins({ wins, id }: { wins: readonly Win[]; id: string }) {
   return (
-    <Sheet wins={wins} className={styles.latest}>
+    <Sheet className={styles.latest}>
       <Head id={id} allWins={wins.length > 0} />
       {wins.length === 0 ? <p className={styles.empty}>{WINS_EMPTY}</p> : <WinGrid wins={wins} />}
     </Sheet>
@@ -114,7 +102,7 @@ export function LatestWins({ wins, id }: { wins: readonly Win[]; id: string }) {
 /** Every win on the same sheet, for /wins, where the page's own intro does the heading's job. */
 export function WinSheet({ wins }: { wins: readonly Win[] }) {
   return (
-    <Sheet wins={wins}>
+    <Sheet>
       <WinGrid wins={wins} details />
     </Sheet>
   )
