@@ -473,7 +473,7 @@ export interface HubCard {
 export const PLAYBOOK_CARD: HubCard = {
   kicker: 'Ours',
   title: 'Our playbooks',
-  line: 'What we’ve learned building things, written down: hackathons, and the business side.',
+  line: 'What we’ve learned building things, written down: hackathons, and starting a company.',
   href: PLAYBOOKS_HREF,
 }
 

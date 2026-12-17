@@ -1,5 +1,5 @@
 // The playbooks shelf, /playbooks: one page that leads to each playbook. A playbook's own guides
-// live with it (hackathons in `./resources.ts` and `./guides`, business in `./businessGuides.ts`).
+// live with it (hackathons in `./resources.ts` and `./guides`, startups in `./businessGuides.ts`).
 
 import type { Link, PageIntro } from './types'
 
@@ -21,13 +21,12 @@ export const PLAYBOOKS_COPY = {
     line: 'How to win, your first one, teams, and the projects that won.',
     open: 'Open the hackathon playbook',
   },
-  business: {
-    title: 'Business',
+  startups: {
+    title: 'Startups',
     line: 'The company side of building: pitching, first customers, finding a co-founder and early money. Written for people starting from zero.',
-    open: 'Open the business playbook',
+    open: 'Open the startup playbook',
   },
-  number: (n: number) => `Playbook ${String(n).padStart(2, '0')}`,
-  guides: (n: number) => `${n} ${n === 1 ? 'guide' : 'guides'}`,
-  soon: (n: number) => `${n} more on the way`,
+  /** Beside a playbook's button, for the guides its section doesn't list; `growing` while more are being written. */
+  more: (n: number, growing: boolean) => `and ${n}${growing ? '+' : ''} more`,
   contents: 'In this playbook',
 } as const

@@ -78,8 +78,8 @@ export const OFFER = {
   rest: [
     {
       name: 'Pitch nights',
-      text: 'Practice a pitch in front of people who build, then take it to a competition. Our business playbook covers customers, pitching and money.',
-      where: { label: 'Business playbook', href: '/playbooks/business' },
+      text: 'Practice a pitch in front of people who build, then take it to a competition. Our startup playbook covers customers, pitching and money.',
+      where: { label: 'Startup playbook', href: '/playbooks/startups' },
     },
     {
       name: 'The playbook',

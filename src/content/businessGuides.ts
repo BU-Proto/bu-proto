@@ -1,4 +1,5 @@
-// The business playbook: short guides for the company side of building, beside the hackathon
+// The startup playbook (it was the business playbook, and the names in the code still say so):
+// short guides for the company side of building, beside the hackathon
 // playbook (src/content/guides/) on the playbooks shelf. Each guide is plain sections of paragraphs
 // and lists, with a BU photo to lead it; the pages are src/pages/BusinessPlaybook.tsx.
 
@@ -48,13 +49,13 @@ export const BUSINESS_PLAYBOOK: {
   viaCommons: string
 } = {
   intro: {
-    path: '~/proto/playbooks/business',
-    title: 'The business playbook',
+    path: '~/proto/playbooks/startups',
+    title: 'The startup playbook',
     lede: 'Short guides for the company side of building: pitching, finding customers, finding a co-founder and raising money. Written for people starting from zero, with or without a business background.',
   },
   byline: 'Written by Proto',
   minutes: (minutes: number) => `${minutes} min read`,
-  back: 'The business playbook',
+  back: 'The startup playbook',
   atProto: 'At Proto',
   previous: 'Previous',
   next: 'Next',
@@ -65,7 +66,7 @@ export const BUSINESS_PLAYBOOK: {
   viaCommons: 'via Wikimedia Commons',
 }
 
-export const BUSINESS_PLAYBOOK_HREF = '/playbooks/business'
+export const BUSINESS_PLAYBOOK_HREF = '/playbooks/startups'
 export const businessGuidePath = (guide: Pick<BusinessGuide, 'slug'>) => `${BUSINESS_PLAYBOOK_HREF}/${guide.slug}`
 
 export const BUSINESS_GUIDES: readonly BusinessGuide[] = [

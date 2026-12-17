@@ -111,8 +111,11 @@ const router = createBrowserRouter([
         lazy: { Component: async () => (await import('./pages/Guide')).Guide },
         HydrateFallback: PageLoading,
       },
-      { path: 'playbooks/business', Component: BusinessPlaybook },
-      { path: 'playbooks/business/:slug', Component: BusinessGuide },
+      { path: 'playbooks/startups', Component: BusinessPlaybook },
+      { path: 'playbooks/startups/:slug', Component: BusinessGuide },
+      // It was the business playbook first.
+      { path: 'playbooks/business', loader: () => redirect(BUSINESS_PLAYBOOK_HREF), HydrateFallback: PageLoading },
+      { path: 'playbooks/business/:slug', loader: ({ params }) => redirect(`${BUSINESS_PLAYBOOK_HREF}/${params.slug ?? ''}`), HydrateFallback: PageLoading },
       // The hub: BU's programs for builders, and a way to the playbooks.
       { path: 'resources', Component: Resources },
       // The hackathon playbook lived under the hub; old links follow it to the shelf.

@@ -9,7 +9,7 @@ import { NotFound } from './NotFound'
 import styles from './BusinessPlaybook.module.css'
 
 /**
- * The business playbook, /playbooks/business: a short intro, then each guide as a ruled row with
+ * The startup playbook, /playbooks/startups: a short intro, then each guide as a ruled row with
  * its title, its line and its reading time.
  */
 export function BusinessPlaybook() {
@@ -44,7 +44,7 @@ function Block({ block }: { block: GuideBlock }) {
 }
 
 /**
- * One guide, /playbooks/business/:slug: its title, line and reading time, then its sections at a
+ * One guide, /playbooks/startups/:slug: its title, line and reading time, then its sections at a
  * reading width, where to take it at Proto, and the guides either side. An unknown slug is a 404.
  */
 export function BusinessGuide() {
