@@ -2,11 +2,10 @@ import type { CSSProperties } from 'react'
 import { Field, Form } from '../components/Form'
 import { inputClass } from '../components/formFields'
 import { AsciiFigure } from '../components/motion/AsciiFigure'
-import { PageIntro } from '../components/PageIntro'
 import { PrivacyNote } from '../components/PrivacyNote'
 import { Select } from '../components/Select'
 import ui from '../components/ui.module.css'
-import { GRANTS_INTRO, INTEREST, PLAN, ROUTE, STATUS } from '../content/grants'
+import { INTEREST, PLAN, ROUTE } from '../content/grants'
 import { api } from '../lib/api'
 import { asciiDrawing, hash } from '../lib/glyphArt'
 import { FUND_AMOUNTS, YEARS } from '../../shared/constants'
@@ -76,29 +75,19 @@ const RAIL = Array.from({ length: 200 }, (_, i) => {
 const CODE = Array.from({ length: 56 }, (_, i) => (hash(i, 9) > 0.42 ? '|' : ' ')).join('')
 
 /**
- * The fund's coming-soon page, on plain harbor like the other inner pages. The plan is printed as
- * the thing it pays for, a ticket; then the way it'll work as a row of signs in the field's
- * characters; then the interest list.
+ * The travel fund, the Compete page's second chapter. The plan is printed as the thing it pays
+ * for, a ticket; then the way it'll work as a row of signs in the field's characters; then the
+ * interest list.
  */
-export function Grants() {
+export function TravelFund() {
   const { fields } = INTEREST
 
   return (
-    <div className={styles.page}>
-      <PageIntro intro={GRANTS_INTRO}>
-        {/* Said once, before anything else: there is no money yet. */}
-        <p className={styles.status} data-fog-clear>
-          <strong className={styles.statusWord}>{STATUS.word}</strong> {STATUS.text}{' '}
-          <a className={ui.textLink} href="#interest">
-            {STATUS.link}
-          </a>
-        </p>
-      </PageIntro>
-
+    <div className={styles.fund}>
       <section className={styles.ticket} aria-labelledby="plan">
-        <h2 id="plan" className={ui.srOnly}>
+        <h3 id="plan" className={ui.srOnly}>
           {PLAN.title}
-        </h2>
+        </h3>
         <div className={styles.ticketBody}>
           <p className={styles.leg}>
             <span>{PLAN.from}</span>
@@ -112,7 +101,7 @@ export function Grants() {
           <ul className={styles.facts}>
             {PLAN.facts.map((fact) => (
               <li key={fact.title} className={styles.fact}>
-                <h3 className={styles.factTitle}>{fact.title}</h3>
+                <h4 className={styles.factTitle}>{fact.title}</h4>
                 <p className={styles.factText}>{fact.text}</p>
               </li>
             ))}
@@ -135,9 +124,9 @@ export function Grants() {
 
       <section className={styles.route} aria-labelledby="route">
         <div className={styles.head}>
-          <h2 id="route" className={styles.subtitle}>
+          <h3 id="route" className={styles.subtitle}>
             {ROUTE.title}
-          </h2>
+          </h3>
           <p className={styles.lede}>{ROUTE.lede}</p>
         </div>
 
@@ -146,7 +135,7 @@ export function Grants() {
           {ROUTE.stops.map((stop, index) => (
             <li key={stop.title} className={styles.stop} style={{ '--col': index } as CSSProperties}>
               <AsciiFigure lines={sign(STOP_SIGNS[index]!)} delay={index * SIGN_DELAY} className={styles.sign} />
-              <h3 className={styles.stopTitle}>{stop.title}</h3>
+              <h4 className={styles.stopTitle}>{stop.title}</h4>
               <p className={styles.stopText}>{stop.text}</p>
             </li>
           ))}
@@ -155,9 +144,9 @@ export function Grants() {
 
       <section id="interest" className={`${styles.section} ${styles.interest}`} aria-labelledby="interest-title">
         <div className={styles.head}>
-          <h2 id="interest-title" className={styles.subtitle}>
+          <h3 id="interest-title" className={styles.subtitle}>
             {INTEREST.title}
-          </h2>
+          </h3>
           <p className={styles.lede}>{INTEREST.lede}</p>
         </div>
 

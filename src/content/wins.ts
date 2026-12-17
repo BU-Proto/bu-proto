@@ -1,41 +1,8 @@
-// Copy for the wins page. The wins themselves live in D1 and are edited in the portal at /admin.
+// Copy for the wins on the Compete page. The wins themselves live in D1 and are edited in the portal at /admin.
 
-import type { WinKind } from '../../shared/constants.ts'
 import type { Logo } from './trackRecord.ts'
-import type { PageIntro } from './types.ts'
-
-export const WINS_INTRO: PageIntro = {
-  path: '~/proto/wins',
-  title: 'Wins',
-  lede: 'What members built and where it went: hackathon prizes, pitch competition wins, launches, first customers and money raised.',
-}
 
 export const WINS_EMPTY = 'No wins posted yet. The first ones go up after the next hackathon.'
-
-/**
- * The kinds of win the wins page can be filtered to, by `?kind=`.
- */
-export const WIN_FILTERS: readonly {
-  label: string
-  param: 'hackathons' | 'startups' | null
-  kinds: readonly WinKind[] | null
-}[] = [
-  { label: 'All wins', param: null, kinds: null },
-  { label: 'Hackathon prizes', param: 'hackathons', kinds: ['Hackathon'] },
-  {
-    label: 'Pitches, launches and funding',
-    param: 'startups',
-    kinds: ['Pitch competition', 'Launch', 'First customers', 'Funding'],
-  },
-]
-
-/** Shown when a filter has no wins yet. */
-export const WINS_EMPTY_KIND = {
-  hackathons: 'No hackathon prizes posted yet. The first ones go up after the next hackathon.',
-  startups: 'No pitch wins, launches or funding posted yet. Won something? Tell us and it goes up here.',
-} as const
-
-export const WINS_FILTER_LABEL = 'Show wins of'
 
 /** Copy for a win's own page, /wins/:id. */
 export const WIN_DETAIL = {
@@ -54,7 +21,7 @@ export const WIN_DETAIL = {
 
 export const WIN_NOT_FOUND = {
   title: 'That win isn’t here',
-  text: 'It may have been taken down, or the link is off by a digit. Every win we’ve posted is on the wins page.',
+  text: 'It may have been taken down, or the link is off by a digit. Every win we’ve posted is on the Compete page.',
   back: 'See all wins',
 } as const
 

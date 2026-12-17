@@ -7,7 +7,7 @@ import { SampleTag } from './SampleTag'
 import styles from './Accolades.module.css'
 import { winPath } from '../lib/paths'
 
-type Level = 2 | 3
+type Level = 2 | 3 | 4
 
 /** The cover, or the trail's glyphs when a win has no photo yet. */
 function Cover({ win, alt, eager }: { win: Win; alt: string; eager?: boolean }) {
@@ -22,7 +22,7 @@ function Cover({ win, alt, eager }: { win: Win; alt: string; eager?: boolean }) 
 /** The prize as the headline, with any placement pulled out of it set on its own line above. */
 function Prize({ win, level, className }: { win: Win; level: Level; className: string }) {
   const { prize, rank } = accoladeOf(win)
-  const Heading = level === 2 ? 'h2' : 'h3'
+  const Heading = `h${level}` as const
   return (
     <Heading className={className} data-fog-clear>
       {rank && <span className={styles.rank}>{rank}, </span>}

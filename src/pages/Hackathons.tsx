@@ -1,14 +1,12 @@
 import { useMemo, useState, type CSSProperties } from 'react'
-import { useLoaderData } from 'react-router'
 import type { Hackathon } from '../../shared/api'
-import { PageIntro } from '../components/PageIntro'
 import { SampleTag } from '../components/SampleTag'
 import { Status } from '../components/Status'
 import ui from '../components/ui.module.css'
-import { CARD, HACKATHONS_EMPTY, HACKATHONS_INTRO, MODE_LABEL, TRAVEL_NOTE } from '../content/hackathons'
-import { daysUntil, formatDay, formatMonth, formatRange } from '../lib/dates'
+import { CARD, HACKATHONS_EMPTY, MODE_LABEL, TRAVEL_NOTE } from '../content/hackathons'
+import { formatDay, formatMonth, formatRange } from '../lib/dates'
 import { glyphTexture, hash } from '../lib/glyphArt'
-import { statusOf } from '../lib/hackathons'
+import { statusOf, upcomingHackathons } from '../lib/hackathons'
 import styles from './Hackathons.module.css'
 
 /** Frost, a little brighter than the page texture, so a card without a photo still has a ground. */
@@ -77,7 +75,7 @@ function HackathonCard({ hackathon, texture }: { hackathon: Hackathon; texture: 
       </div>
 
       <div className={styles.body}>
-        <h3 className={styles.name}>
+        <h4 className={styles.name}>
           {host ? (
             // Stretched over the card: a click anywhere opens the hackathon's own site.
             <a className={styles.cardLink} href={hackathon.href} target="_blank" rel="noopener noreferrer">
@@ -88,7 +86,7 @@ function HackathonCard({ hackathon, texture }: { hackathon: Hackathon; texture: 
             hackathon.name
           )}
           <SampleTag show={hackathon.placeholder} />
-        </h3>
+        </h4>
         <p className={styles.when}>{formatRange(hackathon.starts, hackathon.ends)}</p>
         <p className={styles.where}>
           <span>{place}</span>
@@ -116,23 +114,17 @@ function HackathonCard({ hackathon, texture }: { hackathon: Hackathon; texture: 
   )
 }
 
-/** Upcoming hackathons as cards, grouped by the month they start in. */
-export function Hackathons() {
-  const hackathons = useLoaderData<Hackathon[]>()
+/** Upcoming hackathons as cards, grouped by the month they start in: the Compete page's first chapter. */
+export function HackathonList({ hackathons }: { hackathons: readonly Hackathon[] }) {
   const texture = useMemo(() => glyphTexture(FALLBACK_INK), [])
   const months = new Map<string, Hackathon[]>()
-  for (const hackathon of hackathons
-    .filter((item) => daysUntil(item.ends) >= 0)
-    .toSorted((a, b) => a.starts.localeCompare(b.starts) || a.id - b.id)) {
+  for (const hackathon of upcomingHackathons(hackathons)) {
     const month = formatMonth(hackathon.starts)
     months.set(month, [...(months.get(month) ?? []), hackathon])
   }
 
   return (
-    // The trips are the month's beat, so the page is in iris (see the palette in index.css).
-    <div className={ui.page} data-hue="iris">
-      <PageIntro intro={HACKATHONS_INTRO} />
-
+    <>
       {months.size === 0 && (
         <p className={ui.panel} data-fog-clear>
           {HACKATHONS_EMPTY}
@@ -141,9 +133,9 @@ export function Hackathons() {
 
       {[...months].map(([month, items]) => (
         <section key={month} className={styles.month} aria-label={month}>
-          <h2 className={styles.monthName} data-fog-clear>
+          <h3 className={styles.monthName} data-fog-clear>
             {month}
-          </h2>
+          </h3>
           <ul className={styles.grid}>
             {items.map((hackathon) => (
               <HackathonCard key={hackathon.id} hackathon={hackathon} texture={texture} />
@@ -155,6 +147,6 @@ export function Hackathons() {
       <p className={styles.footnote} data-fog-clear>
         {TRAVEL_NOTE}
       </p>
-    </div>
+    </>
   )
 }

@@ -50,7 +50,7 @@ export function WinTally({ wins, showLink = false }: { wins: readonly Win[]; sho
         {showLink && (
           <>
             {' '}
-            <Link className={ui.textLink} to="/wins">
+            <Link className={ui.textLink} to="/compete#wins">
               {WIN_TALLY.link}
             </Link>
           </>

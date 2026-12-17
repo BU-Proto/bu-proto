@@ -1,62 +1,40 @@
-import { useLoaderData, useSearchParams } from 'react-router'
 import type { Win } from '../../shared/api'
 import { showcaseOrder } from '../components/accolade'
 import { AccoladeFeatures, AccoladePlates } from '../components/Accolades'
-import { PageIntro } from '../components/PageIntro'
 import { WinTally } from '../components/WinTally'
 import { WonAtBand } from '../components/WonAtBand'
 import ui from '../components/ui.module.css'
-import { WIN_FILTERS, WIN_SHOWCASE, WINS_EMPTY, WINS_EMPTY_KIND, WINS_FILTER_LABEL, WINS_INTRO } from '../content/wins'
-import { filterWins } from '../lib/winFilter'
-import { Link } from 'react-router'
+import { WIN_SHOWCASE, WINS_EMPTY } from '../content/wins'
 import styles from './Wins.module.css'
 
-/** The record, the schools it was won at, then the most recent win across the window's width, then every other prize. */
-export function Wins() {
-  const all = useLoaderData<Win[]>()
-  // A link can open the page filtered by kind; an unknown kind, like an old ?group= link, shows every win.
-  const param = useSearchParams()[0].get('kind')
-  const filter = WIN_FILTERS.find((entry) => entry.param !== null && entry.param === param) ?? WIN_FILTERS[0]
-  const wins = filterWins(all, filter.param)
+/**
+ * The record, the Compete page's third chapter: the tally, the schools it was won at, then the
+ * most recent win across the window's width, then every other prize.
+ */
+export function WinsRecord({ wins }: { wins: readonly Win[] }) {
   const { featured, rest } = showcaseOrder(wins)
 
   return (
-    <div className={ui.page}>
-      <PageIntro intro={WINS_INTRO} />
-      <WinTally wins={all} />
-      <WonAtBand wins={all} />
-      <nav className={styles.filters} aria-label={WINS_FILTER_LABEL} data-fog-clear="box">
-        <ul className={styles.filterList}>
-          {WIN_FILTERS.map((entry) => (
-            <li key={entry.label}>
-              <Link
-                to={entry.param ? `/wins?kind=${entry.param}` : '/wins'}
-                className={styles.filter}
-                aria-current={entry === filter ? 'page' : undefined}
-              >
-                {entry.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+    <>
+      <WinTally wins={wins} />
+      <WonAtBand wins={wins} />
       {wins.length === 0 ? (
         <p className={ui.panel} data-fog-clear>
-          {filter.param ? WINS_EMPTY_KIND[filter.param] : WINS_EMPTY}
+          {WINS_EMPTY}
         </p>
       ) : (
         <div className={styles.showcase}>
-          <AccoladeFeatures wins={featured} eagerFirst />
+          <AccoladeFeatures wins={featured} level={3} eagerFirst />
           {rest.length > 0 && (
             <section className={styles.more} aria-labelledby="more-prizes">
-              <h2 id="more-prizes" className={styles.moreTitle} data-fog-clear>
+              <h3 id="more-prizes" className={styles.moreTitle} data-fog-clear>
                 {WIN_SHOWCASE.moreTitle}
-              </h2>
-              <AccoladePlates wins={rest} />
+              </h3>
+              <AccoladePlates wins={rest} level={4} />
             </section>
           )}
         </div>
       )}
-    </div>
+    </>
   )
 }

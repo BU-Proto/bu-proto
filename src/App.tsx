@@ -7,13 +7,12 @@ import { ORGS } from './content/resourcesHub'
 import { fetchAbout, fetchBoardPage, fetchContent, fetchEventPage, fetchHome, fetchRolePage, fetchWinPage } from './lib/content'
 import { eventPath, rolePath, winPath } from './lib/paths'
 import { Board } from './pages/Board'
+import { Compete } from './pages/Compete'
 import { EventDetail, EventLoadError } from './pages/EventDetail'
 import { Events } from './pages/Events'
 import { Founders } from './pages/Founders'
 import { FoundersApply } from './pages/FoundersApply'
-import { Grants } from './pages/Grants'
 import { BusinessGuide, BusinessPlaybook } from './pages/BusinessPlaybook'
-import { Hackathons } from './pages/Hackathons'
 import { Home } from './pages/Home'
 import { Join } from './pages/Join'
 import { NotFound } from './pages/NotFound'
@@ -27,7 +26,6 @@ import { Roles } from './pages/Roles'
 import { Terms } from './pages/Terms'
 import { TrackRecord } from './pages/TrackRecord'
 import { WinDetail, WinLoadError } from './pages/WinDetail'
-import { Wins } from './pages/Wins'
 
 // Pages that read from the API. Layout has no loader, so on first load it (and the field) renders
 // at once and only the page shows its fallback; the field never remounts when the data lands.
@@ -48,16 +46,24 @@ const router = createBrowserRouter([
     Component: Layout,
     children: [
       { index: true, Component: Home, loader: ({ request }) => fetchHome(request.signal), ...dataRoute },
+      // Hackathons, the travel fund and the wins are one page now, in three chapters.
       {
-        path: 'hackathons',
-        Component: Hackathons,
-        loader: ({ request }) => fetchContent('hackathons', request.signal),
+        path: 'compete',
+        Component: Compete,
+        loader: async ({ request }) => {
+          const [hackathons, wins] = await Promise.all([
+            fetchContent('hackathons', request.signal),
+            fetchContent('wins', request.signal),
+          ])
+          return { hackathons, wins }
+        },
         ...dataRoute,
       },
-      // Hackathons had their own pages once; each card now opens the hackathon's site, so old
-      // links land on the list instead of a 404.
-      { path: 'hackathons/:id', loader: () => redirect('/hackathons'), HydrateFallback: PageLoading },
-      { path: 'grants', Component: Grants },
+      // Each had a page of its own once; old links land on its chapter. Hackathons had detail
+      // pages before that, and each card now opens the hackathon's own site.
+      { path: 'hackathons', loader: () => redirect('/compete#hackathons'), HydrateFallback: PageLoading },
+      { path: 'hackathons/:id', loader: () => redirect('/compete#hackathons'), HydrateFallback: PageLoading },
+      { path: 'grants', loader: () => redirect('/compete#travel-fund'), HydrateFallback: PageLoading },
       // There were Engineering and Business group pages once; their links land on the calendar.
       { path: 'engineering', loader: () => redirect('/events'), HydrateFallback: PageLoading },
       { path: 'business', loader: () => redirect('/events'), HydrateFallback: PageLoading },
@@ -66,7 +72,7 @@ const router = createBrowserRouter([
       { path: 'business/playbook/:slug', Component: BusinessGuide },
       { path: 'founders', Component: Founders },
       { path: 'founders/apply', Component: FoundersApply },
-      { path: 'wins', Component: Wins, loader: ({ request }) => fetchContent('wins', request.signal), ...dataRoute },
+      { path: 'wins', loader: () => redirect('/compete#wins'), HydrateFallback: PageLoading },
       {
         path: 'wins/:slug',
         Component: WinDetail,

@@ -125,7 +125,7 @@ export const AFTER: GuideDoc = {
           label: 'A travel fund, coming soon',
           callout: [
             'We’re working on small travel grants, $50 to $500, so the cost of getting there is never the reason someone skips a hackathon. The fund isn’t open yet and nobody can apply, but ',
-            { label: 'the grants page', href: '/grants' },
+            { label: 'the travel fund', href: '/compete#travel-fund' },
             ' explains the plan and lets you tell us you’d use it.',
           ],
         },

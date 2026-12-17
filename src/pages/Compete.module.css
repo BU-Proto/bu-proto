@@ -1,0 +1,147 @@
+/*
+ * One page in three chapters: go, get there, win. A contents row under the intro, each step on a
+ * line in its colour with where it stands now; then each chapter opens the same way, a numbered
+ * step in its colour over a big title, so the three read as one sequence and not three pages.
+ */
+
+/* ---- The contents row ------------------------------------------------------------------------- */
+
+.contents {
+  margin-top: clamp(8px, 2vh, 20px);
+}
+
+.contentsList {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contentsLink {
+  display: grid;
+  gap: 8px;
+  height: 100%;
+  padding: 16px 0 4px;
+  border-top: 2px solid rgb(var(--hue-rgb) / 0.55);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color 0.2s ease;
+}
+
+.contentsLink:hover {
+  border-top-color: var(--hue);
+}
+
+.contentsLink:focus-visible {
+  outline: 2px solid var(--hue);
+  outline-offset: 4px;
+}
+
+.contentsStep {
+  font-size: clamp(22px, 2.4vw, 30px);
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  text-shadow: var(--on-field-shadow);
+}
+
+.contentsNow {
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.45;
+  text-shadow: var(--on-field-shadow);
+}
+
+.number {
+  color: var(--hue);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- A chapter -------------------------------------------------------------------------------- */
+
+.chapter {
+  display: grid;
+  gap: clamp(32px, 5vh, 52px);
+  /* Room between chapters, and a hairline in the chapter's colour where one ends. */
+  margin-top: clamp(72px, 12vh, 136px);
+  padding-top: clamp(28px, 4vh, 44px);
+  border-top: 1px solid rgb(var(--hue-rgb) / 0.35);
+  scroll-margin-top: var(--bar-clear);
+}
+
+.head {
+  display: grid;
+  gap: 14px;
+  max-width: 760px;
+}
+
+.step {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-shadow: var(--on-field-shadow);
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(34px, 4.6vw, 60px);
+  font-weight: 300;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+  text-wrap: balance;
+  text-shadow: var(--on-field-shadow);
+}
+
+.lede {
+  max-width: 58ch;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 16px;
+  line-height: 1.55;
+  text-wrap: pretty;
+  text-shadow: var(--on-field-shadow);
+}
+
+.status {
+  max-width: 62ch;
+  margin: 4px 0 0;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.55;
+  text-shadow: var(--on-field-shadow);
+}
+
+/* Amber, the site's colour for "not yet". */
+.statusWord {
+  color: var(--amber);
+  font-weight: 500;
+}
+
+/* What the chapter holds, paced like an inner page's own column. */
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+}
+
+@media (max-width: 720px) {
+  .contentsList {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .contentsLink {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: 14px;
+    padding: 12px 0;
+  }
+
+  .contentsStep {
+    font-size: 20px;
+  }
+}

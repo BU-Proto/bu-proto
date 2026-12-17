@@ -247,7 +247,7 @@ export function Home() {
               <RevealWords text={NEXT_UP.applyBy} />
             </h2>
             <div className={styles.applyAll} data-reveal="rise" style={after(220)}>
-              <Link className={ui.textLink} to="/hackathons">
+              <Link className={ui.textLink} to="/compete#hackathons">
                 {NEXT_UP.allHackathons}
               </Link>
             </div>
@@ -285,7 +285,7 @@ export function Home() {
                           {hackathon.name}
                         </a>
                       ) : (
-                        <Link className={styles.stretch} to="/hackathons">
+                        <Link className={styles.stretch} to="/compete#hackathons">
                           {hackathon.name}
                         </Link>
                       )}

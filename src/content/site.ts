@@ -65,9 +65,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
       { label: 'Founders Circle', to: '/founders', line: 'By application, for founders already building' },
     ],
   },
-  { label: 'Hackathons', to: '/hackathons', inPill: true },
-  { label: 'Grants', to: '/grants', inPill: true },
-  { label: 'Wins', to: '/wins', inPill: true },
+  { label: 'Compete', to: '/compete', inPill: true },
   {
     label: 'Resources',
     to: '/resources',
@@ -143,13 +141,12 @@ export const FOOTER = {
       links: [
         { label: 'About Proto', to: '/about' },
         { label: 'Events', to: '/events' },
-        { label: 'Hackathons', to: '/hackathons' },
+        { label: 'Compete', to: '/compete' },
       ],
     },
     {
       title: 'Our record',
       links: [
-        { label: 'Wins', to: '/wins' },
         { label: 'Track record', to: '/track-record' },
       ],
     },
@@ -158,7 +155,6 @@ export const FOOTER = {
       links: [
         { label: 'Join Proto', to: '/join' },
         { label: 'Roles', to: '/roles' },
-        { label: 'Grants', to: '/grants' },
         { label: 'Founders Circle', to: '/founders' },
       ],
     },
