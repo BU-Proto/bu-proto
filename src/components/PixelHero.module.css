@@ -106,9 +106,9 @@
 }
 
 /*
- * A place's name beside its pin: Boston, and by turns what it is, home; a city, with its country. A
- * label in the print's own inks: white on the night's ground, in a square edge of the pins' white,
- * the way the pins are cut.
+ * A place's name beside its pin: Boston, and by turns what it is, home; a city, with its country.
+ * No box: just the name in the night's white over the globe, with a shadow of the night under it so
+ * it reads over the lit land, the routes and the city's streets alike.
  */
 .chip {
   position: absolute;
@@ -117,37 +117,27 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 10px;
-  border: 1.5px solid var(--frost);
-  background: var(--harbor);
+  padding: 2px 4px;
   color: var(--frost);
   font-family: var(--font-ui);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 16px;
-  white-space: nowrap;
-  opacity: 0;
-  will-change: transform, opacity;
-}
-
-/*
- * A campus's name beside its marker: no box, just the name in the night's white over the city, a
- * shadow of the night under it so it reads over lit streets. On a phone it may take two lines.
- */
-.cityChip {
-  max-width: min(14em, calc(100vw - 48px));
-  padding: 2px 4px;
-  border: 0;
-  background: none;
   font-size: 14px;
   font-weight: 600;
   letter-spacing: -0.01em;
-  white-space: normal;
-  text-wrap: balance;
+  line-height: 16px;
+  white-space: nowrap;
   text-shadow:
     0 0 2px var(--harbor),
     0 0 8px var(--harbor),
     0 0 16px var(--harbor);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+/* A campus's name beside its marker: on a phone it may take two lines. */
+.cityChip {
+  max-width: min(14em, calc(100vw - 48px));
+  white-space: normal;
+  text-wrap: balance;
 }
 
 /* Home's two names in one cell, so the chip is as wide as the longer and never changes size. */
