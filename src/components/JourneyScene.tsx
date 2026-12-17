@@ -38,7 +38,7 @@ function storyAt(q: number): number {
  * and told; on the right, the picture of it printed in the field's cells (see lib/journeyScene): a
  * blank record over the Earth's edge, like the one the Voyagers carry, the others' drawings cut
  * into it as a gold ring sweeps round it, the pulsar map cut week by week as it turns to face us,
- * and the hub in its middle struck. Under the picture, a line saying what it shows. Clicking
+ * and the hub in its middle struck. Clicking
  * the picture goes on to the next step. Screen readers get the steps.
  */
 export function JourneyScene() {
@@ -263,20 +263,13 @@ export function JourneyScene() {
             </ol>
           </div>
 
-          {/* The picture and its line are the steps told again in light, so screen readers, which
-              have the steps, skip the whole of it. */}
+          {/* The picture is the steps told again in light, so screen readers, which have the
+              steps, skip it. */}
           <div ref={sceneRef} className={styles.scene} data-moving={moving || undefined} aria-hidden="true">
             <figure className={styles.frame}>
               <div className={styles.art}>
                 <canvas ref={canvasRef} className={styles.canvas} />
               </div>
-              <figcaption className={styles.caption}>
-                {JOURNEY.steps.map((step, index) => (
-                  <span key={step.name} data-on={index === active || undefined}>
-                    {step.scene}
-                  </span>
-                ))}
-              </figcaption>
             </figure>
           </div>
         </div>

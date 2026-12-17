@@ -41,10 +41,6 @@
 }
 
 .stage {
-  /* The picture's caption: its size, and the room it and the gap over it take under the picture. */
-  --caption-size: clamp(13px, 0.8vw, 17px);
-  --caption-room: calc(var(--caption-size) * 1.5 + clamp(12px, 1.6vh, 20px));
-
   position: sticky;
   top: 0;
   display: grid;
@@ -250,8 +246,7 @@
 
 /* ---- The picture ------------------------------------------------------------------------------- */
 
-/* The picture's cell, measured, so the picture can be the largest square it holds over its
-   caption. */
+/* The picture's cell, measured, so the picture can be the largest square it holds. */
 .scene {
   container-type: size;
   display: flex;
@@ -270,7 +265,7 @@
 }
 
 .frame {
-  width: min(100cqw, 100cqh - var(--caption-room));
+  width: min(100cqw, 100cqh);
   margin: 0;
 }
 
@@ -287,32 +282,6 @@
   pointer-events: none;
 }
 
-/* What the picture shows, a line under it, changing over with the steps (stacked, so the line
-   never moves). */
-.caption {
-  display: grid;
-  margin-top: clamp(12px, 1.6vh, 20px);
-  color: var(--ink-dim);
-  font-family: var(--font-print);
-  font-size: var(--caption-size);
-  letter-spacing: -0.005em;
-  line-height: 1.5;
-  text-align: center;
-  text-wrap: balance;
-  pointer-events: none;
-}
-
-.caption span {
-  grid-area: 1 / 1;
-  opacity: 0;
-  transition: opacity 0.4s ease;
-}
-
-.caption span[data-on] {
-  opacity: 1;
-  transition: opacity 0.6s ease 0.2s;
-}
-
 /* ---- Stacked: the picture, then the steps under it -------------------------------------------- */
 @media (max-width: 559px), (max-width: 1100px) and (orientation: portrait) {
   .stage {
@@ -321,11 +290,6 @@
     align-items: stretch;
     row-gap: 10px;
     padding-bottom: 16px;
-  }
-
-  /* The picture's line can take two lines on a narrow screen: room is kept for both. */
-  .stage {
-    --caption-room: calc(var(--caption-size) * 3 + 12px);
   }
 
   .scene {
@@ -382,9 +346,7 @@
   .jump,
   .number,
   .more,
-  .step[data-on] .more,
-  .caption span,
-  .caption span[data-on] {
+  .step[data-on] .more {
     transition: none;
   }
 }
