@@ -66,12 +66,12 @@ export const OFFER = {
     {
       name: 'Pitch nights',
       text: 'Practise a pitch in front of people who build, then take it to a competition. Our business playbook covers customers, pitching and money.',
-      where: { label: 'Business playbook', href: '/business/playbook' },
+      where: { label: 'Business playbook', href: '/playbooks/business' },
     },
     {
       name: 'The playbook',
       text: 'Everything we wish we’d known before our first hackathon, written down.',
-      where: { label: 'The playbook', href: '/resources/playbook' },
+      where: { label: 'Hackathon playbook', href: '/playbooks/hackathons' },
     },
     {
       name: 'Wins and track record',
