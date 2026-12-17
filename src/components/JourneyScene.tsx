@@ -14,7 +14,7 @@ const HUES = ['sky', 'iris', 'rose', 'frost'] as const
  * Left alone on the section, how long the story rests on each step before moving on by itself (ms):
  * Team up long enough for the others' drawings to be cut; Build for the record to turn and the
  * pulsar map to be cut week by week and the light to cross it; Ship longer, for the light to run in,
- * the mark to be struck, the sun to come up and the light to cross the record once.
+ * the hub to be struck, the sun to come up and the light to cross the record once.
  */
 const AUTO_MS = [4200, 4500, 4700, 7000] as const
 
@@ -38,7 +38,7 @@ function storyAt(q: number): number {
  * and told; on the right, the picture of it printed in the field's cells (see lib/journeyScene): a
  * blank record over the Earth's edge, like the one the Voyagers carry, the others' drawings cut
  * into it as a gold ring sweeps round it, the pulsar map cut week by week as it turns to face us,
- * and the Proto mark struck in its middle. Under the picture, a line saying what it shows. Clicking
+ * and the hub in its middle struck. Under the picture, a line saying what it shows. Clicking
  * the picture goes on to the next step. Screen readers get the steps.
  */
 export function JourneyScene() {

@@ -18,7 +18,7 @@
 // Every drawing is a list of strokes, laid down in order, and the strokes are cut into points a
 // little apart: what the scene sets single cells on. Each point knows its drawing, and how far
 // through the drawing it comes (0–1), so a drawing can be etched in from its first stroke to its
-// last. The middle of the disc is left clear, for the Proto mark (MARK_BOX).
+// last. The middle of the disc is left clear round its hub (MIDDLE_BOX).
 
 /** The drawings, as the scene etches them in: the three others' and then each line of the pulsar map. */
 export const DRAWING = {
@@ -31,10 +31,8 @@ export const DRAWING = {
 export const PULSAR_LINES = 15
 export const DRAWINGS = DRAWING.firstPulsar + PULSAR_LINES
 
-/** The square in the middle of the disc kept clear of the drawings: the mark is set in it. Half its side. */
-export const MARK_BOX = 0.31
-/** Half the Proto mark's longer side, in the disc's radii. */
-export const MARK_SPAN = 0.29
+/** The square in the middle of the disc kept clear of the drawings, round its hub. Half its side. */
+export const MIDDLE_BOX = 0.31
 /**
  * The drawings are laid out below on a disc a little smaller than the record, and set out on it
  * this much bigger, so they reach out toward its rim as they do on the cover.
@@ -249,103 +247,4 @@ function cut(list: readonly Stroke[], lengths: ArrayLike<number>, step: number):
 /** The cover's drawings as points `step` apart on the disc (in its own units, its radius 1). */
 export function engrave(step: number): Engraving {
   return cut(strokes, LENGTHS, step)
-}
-
-/**
- * The Proto mark, read off its own file (an SVG of straight-edged outlines, filled even-odd): its
- * outlines as points `step` apart, set MARK_SPAN of the disc across in the disc's middle, each
- * point's place round all the outlines (0–1); and how much of the mark covers each place of a
- * `grid` × `grid` grid over its square, for its fill.
- */
-export interface Mark {
-  outline: Engraving
-  grid: number
-  solid: Float32Array
-}
-
-/** The outlines in an SVG's first path of straight lines (M, L, Z), in the units of its viewBox, and the viewBox. */
-export function markOutlines(svg: string): { outlines: number[][]; view: number[] } | null {
-  const view = /viewBox="([^"]+)"/.exec(svg)?.[1]?.trim().split(/[\s,]+/).map(Number) ?? []
-  const shape = /\sd="([^"]+)"/.exec(svg)?.[1]
-  // Only absolute straight lines are read: anything else (a curve, a relative move) can't be.
-  if (!shape || /[^MLZz\d\s.,eE+-]/.test(shape) || view.length !== 4 || !view[2] || !view[3]) return null
-  const outlines: number[][] = []
-  let current: number[] = []
-  for (const [, command, args] of shape.matchAll(/([MLZz])([^MLZz]*)/g)) {
-    const numbers = (args ?? '').trim().split(/[\s,]+/).filter(Boolean).map(Number)
-    if (command === 'M') {
-      if (current.length) outlines.push(current)
-      current = numbers.slice(0, 2)
-    } else if (command === 'L') current.push(...numbers)
-    else {
-      if (current.length >= 2) current.push(current[0]!, current[1]!)
-      outlines.push(current)
-      current = []
-    }
-  }
-  if (current.length) outlines.push(current)
-  return outlines.length ? { outlines, view } : null
-}
-
-/** The mark set on the disc from its SVG's text; null if it can't be read. */
-export function readMark(svg: string, step: number, grid = 96): Mark | null {
-  const read = markOutlines(svg)
-  if (!read) return null
-  // Its own extent, so it is set by what is drawn, not by its viewBox's margin.
-  let [u0, v0, u1, v1] = [Infinity, Infinity, -Infinity, -Infinity]
-  for (const outline of read.outlines) {
-    for (let k = 0; k < outline.length; k += 2) {
-      u0 = Math.min(u0, outline[k]!)
-      u1 = Math.max(u1, outline[k]!)
-      v0 = Math.min(v0, outline[k + 1]!)
-      v1 = Math.max(v1, outline[k + 1]!)
-    }
-  }
-  const scale = (MARK_SPAN * 2) / Math.max(u1 - u0, v1 - v0)
-  const midU = (u0 + u1) / 2
-  const midV = (v0 + v1) / 2
-  const placed: Stroke[] = read.outlines.map((outline) => ({ drawing: 0, points: outline.map((value, k) => (value - (k % 2 ? midV : midU)) * scale) }))
-  let length = 0
-  for (const { points } of placed) for (let k = 2; k < points.length; k += 2) length += Math.hypot(points[k]! - points[k - 2]!, points[k + 1]! - points[k - 1]!)
-  const outline = cut(placed, [length], step)
-
-  // The fill: each place of the grid, over the mark's square (MARK_SPAN each way from the middle),
-  // inside the outlines or not, read along each row by where the outlines cross it, even-odd.
-  const solid = new Float32Array(grid * grid)
-  const crossings: number[] = []
-  for (let j = 0; j < grid; j++) {
-    const v = ((j + 0.5) / grid - 0.5) * MARK_SPAN * 2
-    crossings.length = 0
-    for (const { points } of placed) {
-      for (let k = 2; k < points.length; k += 2) {
-        const [ua, va, ub, vb] = [points[k - 2]!, points[k - 1]!, points[k]!, points[k + 1]!]
-        if (va <= v === vb <= v) continue
-        crossings.push(ua + ((v - va) / (vb - va)) * (ub - ua))
-      }
-    }
-    crossings.sort((a, b) => a - b)
-    for (let i = 0; i < grid; i++) {
-      const u = ((i + 0.5) / grid - 0.5) * MARK_SPAN * 2
-      let inside = false
-      for (const x of crossings) if (x < u) inside = !inside
-      solid[j * grid + i] = inside ? 1 : 0
-    }
-  }
-  return { outline, grid, solid }
-}
-
-/** How much of the mark covers (u, v) on the disc, 0–1, read smoothly between the places of its grid. */
-export function markAt(mark: Mark, u: number, v: number): number {
-  const { grid, solid } = mark
-  const x = (u / (MARK_SPAN * 2) + 0.5) * grid - 0.5
-  const y = (v / (MARK_SPAN * 2) + 0.5) * grid - 0.5
-  if (x < -1 || y < -1 || x > grid || y > grid) return 0
-  const i = Math.floor(x)
-  const j = Math.floor(y)
-  const fx = x - i
-  const fy = y - j
-  const at = (a: number, b: number) => (a < 0 || b < 0 || a >= grid || b >= grid ? 0 : solid[b * grid + a]!)
-  const top = at(i, j) + (at(i + 1, j) - at(i, j)) * fx
-  const bottom = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * fx
-  return top + (bottom - top) * fy
 }

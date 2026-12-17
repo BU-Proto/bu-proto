@@ -146,8 +146,8 @@ const NOTHING: Answers = { name: false, email: false, field: false, year: false,
  * Joining, told with the landing's picture: you bring a piece. The scene is on the left and the
  * sign-up beside it, plain ruled rows with words to pick. Name, email and year each cut another
  * drawing into the record (the year once the field is picked too), the track or the skill builds
- * it, the other sets it off with a light round its rim, and sending it strikes the Proto mark in
- * its middle: "You're in." School and what you're building are optional and move nothing. Under
+ * it, the other sets it off with a light round its rim, and sending it strikes the hub in its
+ * middle: "You're in." School and what you're building are optional and move nothing. Under
  * that, what a member gets. All on the landing's dark ground, in its type.
  */
 export function Join() {

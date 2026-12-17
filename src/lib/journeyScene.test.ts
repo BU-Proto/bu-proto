@@ -1,12 +1,11 @@
 // npm test: the journey's record. The pulsar map is cut out from the Sun a week at a time, resting
 // between weeks, and is whole when Build's weeks are done; the cover's drawings all lie on the
-// record, clear of its rim and of the middle, where the Proto mark is struck; the mark, read off its
-// own file, fits that middle; and the ring goes round the record inside the art.
+// record, clear of its rim and of the middle round its hub; and the ring goes round the record
+// inside the art.
 
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { DRAWING, DRAWINGS, engrave, MARK_BOX, markAt, PULSAR_LINES, readMark } from './goldenRecord.ts'
+import { DRAWING, DRAWINGS, engrave, MIDDLE_BOX, PULSAR_LINES } from './goldenRecord.ts'
 import { BUILD_END, BUILD_START, LAYOUT, pulsarCut } from './journeyScene.ts'
 
 test('the pulsar map is cut only once Build has begun, never goes back, and is whole at the end of Build', () => {
@@ -31,7 +30,7 @@ test('the pulsar map rests between weeks: for a while in each, no line is being 
   assert.ok(pulsarCut(BUILD_START + 0.3, 0) > pulsarCut(BUILD_START + 0.3, PULSAR_LINES - 1))
 })
 
-test('every drawing lies on the record, clear of its rim and of the middle kept for the mark', () => {
+test('every drawing lies on the record, clear of its rim and of the middle kept round its hub', () => {
   const lines = engrave(0.004)
   const seen = new Set<number>()
   for (let k = 0; k < lines.count; k++) {
@@ -39,7 +38,7 @@ test('every drawing lies on the record, clear of its rim and of the middle kept 
     const v = lines.v[k]!
     seen.add(lines.drawing[k]!)
     assert.ok(Math.hypot(u, v) < 0.95, `a line at (${u.toFixed(2)}, ${v.toFixed(2)}) runs into the rim`)
-    assert.ok(Math.abs(u) > MARK_BOX || Math.abs(v) > MARK_BOX, `a line at (${u.toFixed(2)}, ${v.toFixed(2)}) is where the mark goes`)
+    assert.ok(Math.abs(u) > MIDDLE_BOX || Math.abs(v) > MIDDLE_BOX, `a line at (${u.toFixed(2)}, ${v.toFixed(2)}) is in the middle kept clear`)
     assert.ok(lines.through[k]! >= 0 && lines.through[k]! <= 1 + 1e-6)
   }
   assert.equal(seen.size, DRAWINGS, 'a drawing has no lines')
@@ -61,21 +60,6 @@ test('each drawing is cut from its start to its end', () => {
   }
   // Finer cuts have more points: the scene cuts them for the record's size on the screen.
   assert.ok(engrave(0.002).count > lines.count * 1.8)
-})
-
-test('the Proto mark, read off its own file, fits the middle of the record and is solid inside its outline', () => {
-  const svg = readFileSync(new URL('../../public/proto-seal.svg', import.meta.url), 'utf8')
-  const mark = readMark(svg, 0.004)
-  assert.ok(mark, 'the mark could not be read')
-  for (let k = 0; k < mark.outline.count; k++) {
-    assert.ok(Math.abs(mark.outline.u[k]!) <= MARK_BOX && Math.abs(mark.outline.v[k]!) <= MARK_BOX, 'the mark spills out of the middle')
-  }
-  let solid = 0
-  for (const value of mark.solid) solid += value
-  const share = solid / mark.solid.length
-  assert.ok(share > 0.25 && share < 0.75, `the mark covers ${share.toFixed(2)} of its square`)
-  assert.equal(markAt(mark, 0.9, 0.9), 0)
-  assert.equal(readMark('<svg viewBox="0 0 10 10"><path d="M0 0C1 1 2 2 3 3Z"/></svg>', 0.004), null, 'curves are not read as straight lines')
 })
 
 test('the ring goes round the record, and both fit the art', () => {

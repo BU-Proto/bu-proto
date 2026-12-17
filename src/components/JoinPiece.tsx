@@ -12,7 +12,7 @@ import styles from './JoinPiece.module.css'
  * fill()): your piece, the blank record, is there from the start; each of `pieces` (0–3) is another
  * drawing cut into it; `built` (0–1) lets Build run, the record turning and the pulsar map cut;
  * `ready`, with every answer in, sets the finished record off (a light runs round its rim and it
- * sparks) and leaves it waiting; and once `sent`, the Proto mark is struck in its middle. Under it,
+ * sparks) and leaves it waiting; and once `sent`, the hub in its middle is struck. Under it,
  * the landing's own line for where it's got to, and one of this page's for when it's ready. A
  * picture of what's being answered beside it, so screen readers skip it.
  */

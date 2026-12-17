@@ -8,9 +8,9 @@
 // cover (lib/goldenRecord): how to play it, how to make pictures of it, the hydrogen clock. Build: it
 // turns to face us, and week by week the pulsar map is cut, a few lines at a time, out from the Sun;
 // when it's done a light crosses it. Ship: light runs in from every drawing to the record's middle,
-// the ring swings level round it, and the Proto mark (read off its own file) is struck there: it
-// flashes white and settles gold, a ring of light runs out over the cut lines, the ring's light runs
-// once round, fast, and the sun comes up over the Earth's edge. Build and Ship are played on the clock once the story reaches them, so
+// the ring swings level round it, and its hub is struck: it flashes white and settles gold, a ring
+// of light runs out over the cut lines, the ring's light runs once round, fast, and the sun comes up
+// over the Earth's edge. Build and Ship are played on the clock once the story reaches them, so
 // they are seen whole however fast the page was scrolled. The ring goes round all the while, a light
 // riding it.
 //
@@ -20,11 +20,10 @@
 // nothing moves, and the ring's light is printed again only when it has moved a cell.
 // Pure drawing: JourneyScene.tsx and JoinPiece.tsx run it.
 
-import { BRAND } from '../content/site.ts'
 import { BLUE_STEPS, blueShare, cellHash, inkIndex } from '../dither-field/dither.ts'
 import { createPrintLayer, ORDERED_CLEAR, printCellUnder, type FieldDensity, type LightImage, type PrintGeometry } from '../dither-field/printLayer.ts'
 import { cool, warm } from '../dither-field/shapes.ts'
-import { DRAWING, DRAWINGS, engrave, MARK_SPAN, markAt, PULSAR_LINES, PULSAR_SUN, readMark, type Engraving, type Mark } from './goldenRecord.ts'
+import { DRAWING, DRAWINGS, engrave, PULSAR_LINES, PULSAR_SUN, type Engraving } from './goldenRecord.ts'
 import { lightImage } from './travellerLight.ts'
 
 export interface JourneyOptions {
@@ -87,7 +86,7 @@ export const LAYOUT = {
  * the screen's plane (roll, clockwise), and turned about its upright (yaw). The record arrives from
  * nearly edge on and a little lower (`rise`, of the art), rests tipped back, comes round a little as
  * the team gathers, and faces us once it's built. The ring rests steeply tipped and turned; Ship
- * swings it level, round the mark.
+ * swings it level, round the hub.
  */
 const POSE = {
   arriving: { pitch: 80, roll: -24, yaw: 0, rise: 0.09 },
@@ -141,11 +140,10 @@ const BUILD_FULL = BUILD_END + BUILD_SHEEN
 
 /**
  * Ship's timing, in seconds from when the story gets to it: light runs in from the drawings to the
- * middle over `gather`; the ring swings level over `swing`; the mark's outline is cut from `cut`,
- * and it's struck at `strike`: it flashes and settles over `settle`, when it has landed. Going
- * back, it runs out three times as fast.
+ * middle over `gather`; the ring swings level over `swing`; the hub is struck at `strike`: it
+ * flashes and settles over `settle`, when it has landed. Going back, it runs out three times as fast.
  */
-const SHIP = { gather: 0.75, swing: 1.3, cut: 0.4, strike: 0.85, settle: 0.7 } as const
+const SHIP = { gather: 0.75, swing: 1.3, strike: 0.85, settle: 0.7 } as const
 const SHIP_LAND = SHIP.strike + SHIP.settle
 
 /**
@@ -182,9 +180,9 @@ const ORBIT_CPU_STRIDE = 2
 /**
  * The lines cut in the record: how much of its drawing a cut's white-hot front is (yellow behind
  * its first part, white), how near the pointer (in the record's radii) the lines catch its light,
- * and the radius of the small circle in the record's middle.
+ * and the radii of the hub's circles in the record's middle: its hole and the ring round it.
  */
-const LINES = { hot: 0.035, glint: 0.22, hole: 0.035 } as const
+const LINES = { hot: 0.035, glint: 0.22, hub: [0.035, 0.13] } as const
 /** A press's ring of light: how fast it runs out (art per s), how wide it is (of the art), and how long it lasts (s). */
 const RIPPLE = { speed: 0.65, width: 0.05, life: 1.1 } as const
 
@@ -199,7 +197,7 @@ const SET_AGAIN_S = 2.8
 /**
  * The record's light, on the cool ramp: its glass at `base`, lifted by up to `sheen` where the light
  * catches it (round `highlight`, in its own u, v, as far as `spread`), and toward its rim by up to
- * `rim`; the Earth's light shows through it at `through` of its strength; and as the mark is
+ * `rim`; the Earth's light shows through it at `through` of its strength; and as the hub is
  * struck, a pulse of up to `pulse` goes out through it from the middle.
  */
 const DISC = { base: 0.12, sheen: 0.3, highlight: [-0.45, -0.55], spread: 0.55, rim: 0.1, through: 0.8, pulse: 0.45 } as const
@@ -217,13 +215,8 @@ const EARTH = { spread: 0.33, edge: 0.92, edgeFade: 0.008, glow: 0.42, glowFade:
  * edge either way, and how high that stands; all in shares of the art; and how strong it is.
  */
 const SUN = { at: -0.33, core: 0.03, coreHeight: 0.022, flare: 0.2, flareHeight: 0.007, flareShare: 0.55, strength: 1 } as const
-/**
- * The mark: its red and green (full, so it prints gold, yellow or white, never red), how far it's
- * lifted to white as it's struck, and how much blue it takes at its foot and where it catches the
- * light toward its top left: yellow, whitening toward the light, like the site's own white mark,
- * over the gold lines round it.
- */
-const MARK = { gold: [1, 1] as const, flash: 0.85, blue: [0.42, 0.95] as const } as const
+/** How far the struck hub's flash lifts the glass's pulse at its height. */
+const STRIKE = { flash: 0.85 } as const
 
 /**
  * How strong the sun's light is `along` the Earth's edge from it and `above` the edge (shares of
@@ -241,7 +234,6 @@ const STEPS = 96
 const rampTable = (ramp: (amount: number) => readonly number[]) => Float32Array.from({ length: STEPS * 3 }, (_, k) => ramp(Math.floor(k / 3) / (STEPS - 1))[k % 3]!)
 const COOL = rampTable(cool)
 const WARM = rampTable(warm)
-const WHITE = [0.985, 0.91, 0.95] as const
 
 /** The inks single cells are set in. */
 const INK = {
@@ -394,18 +386,17 @@ interface CellList {
 }
 /**
  * How many numbers the record's lines and rim are set from: how far each drawing is cut, then its
- * pose and place, how far it has arrived, the mark, the crossing light and the pointer (see render).
+ * pose and place, how far it has arrived, the crossing light, the strike's flash and the pointer (see render).
  */
-const ETCHED_KEY = DRAWINGS + 14
+const ETCHED_KEY = DRAWINGS + 12
 
-/** What the record shows this frame: its glass is painted again only when its cover or the mark changes. */
+/** What the record shows this frame: its glass is painted again only when its cover or the strike's flash changes. */
 interface DiscLook {
   /** How much of it is printed, 0–1 (an even dither as it arrives). */
   cover: number
   /** The crossing light, on its lines and rim: where its middle is across the record, in its radii (far off when there's none). */
   sheen: number
-  /** How much of the mark is lit, 0–1, and how far it's lifted to white. */
-  mark: number
+  /** How bright the struck hub's flash is, 0–1. */
   flash: number
 }
 
@@ -424,27 +415,11 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
   /** The cover's drawings, cut into points for the record's size (made again when it changes), and the step they were cut at. */
   let lines: Engraving | null = null
   let linesFor = 0
-  /**
-   * The Proto mark's file once it's fetched; the mark read off it, its outline cut into points
-   * (null until then, or if it can't be read); and the step it was cut at.
-   */
-  let markText: string | null = null
-  let mark: Mark | null = null
-  let markFor = Number.NaN
-  void fetch(BRAND.seal)
-    .then((response) => (response.ok ? response.text() : null))
-    .then((text) => {
-      markText = text
-      markFor = Number.NaN
-      state.dirty = true
-      if (still) render()
-    })
-    .catch(() => undefined)
 
   const earth = { image: lightImage(SAMPLING.earth * SAMPLING.earth), key: new Float64Array(3).fill(Number.NaN) }
-  const disc = { image: lightImage(SAMPLING.disc * SAMPLING.disc), key: new Float64Array(10).fill(Number.NaN) }
+  const disc = { image: lightImage(SAMPLING.disc * SAMPLING.disc), key: new Float64Array(9).fill(Number.NaN) }
   /** What the record would be painted with this frame, against what it was (disc.key). */
-  const discKey = new Float64Array(10)
+  const discKey = new Float64Array(9)
   // Single cells, in three lists: the Earth's edge and the record's lines and rim are kept from
   // frame to frame and set again only when what they show changes (keyed by what they're set
   // from); the ring and the sparks are set afresh each frame.
@@ -458,7 +433,7 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
   /** Where the record's middle is on the canvas this frame, and how far each of its drawings is cut, 0–1. */
   const place = { x: 0, y: 0 }
   const cut = new Float32Array(DRAWINGS)
-  const look: DiscLook = { cover: 1, sheen: -9, mark: 0, flash: 0 }
+  const look: DiscLook = { cover: 1, sheen: -9, flash: 0 }
 
   const state = {
     target: 0,
@@ -491,7 +466,7 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     /** How far through Ship's telling it is, in seconds (see SHIP), and when it landed, or -1 before. */
     shipT: 0,
     landAt: -1,
-    /** Whether Ship's light has been sent in from the drawings, and the mark struck. */
+    /** Whether Ship's light has been sent in from the drawings, and the hub struck. */
     gathered: false,
     struck: false,
     /** Where the ring's light was last printed, in cells round the ring, so it prints again only once it has moved one. */
@@ -552,16 +527,12 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     render()
   }
 
-  /** The drawings and the mark cut into points a little under a cell apart on the record as big as it is now. */
+  /** The drawings cut into points a little under a cell apart on the record as big as it is now. */
   function cutLines() {
     const step = (size.grain * SAMPLING.line) / Math.max(1, layout.r)
     if (!lines || linesFor !== step) {
       lines = engrave(step)
       linesFor = step
-    }
-    if (markText && markFor !== step) {
-      mark = readMark(markText, step)
-      markFor = step
     }
   }
 
@@ -610,7 +581,7 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
 
   /**
    * Paints the record: its glass, catching the light toward the top and its rim, with the Earth's
-   * light through it; and the mark in its middle, struck white and settling yellow, whitening toward the light.
+   * light through it, and a pulse of light out through it as its hub is struck.
    */
   function paintDisc() {
     const { image } = disc
@@ -624,7 +595,6 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     const det = ax * by - bx * ay
     const [hu, hv] = DISC.highlight
     const spread = DISC.spread * DISC.spread
-    const marked = mark && look.mark > 0 ? mark : null
     for (let j = 0; j < height; j++) {
       const y = image.y + (j + 0.5) * scale
       const dy = (y - place.y) / r
@@ -640,22 +610,11 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
           continue
         }
         const glance = Math.exp(-((u - hu) * (u - hu) + (v - hv) * (v - hv)) / spread)
-        // As the mark is struck, a pulse of light goes out through the glass from the middle.
+        // As the hub is struck, a pulse of light goes out through the glass from the middle.
         const pulse = look.flash * DISC.pulse * Math.exp(-out * 2.5)
         rampAt(COOL, DISC.base + DISC.sheen * glance + DISC.rim * out * out + pulse, data, o)
         readImage(earth.image, x, y, shade)
         litInto(data, o, shade[0]! * DISC.through, shade[1]! * DISC.through, shade[2]! * DISC.through)
-        if (marked) {
-          const solid = markAt(marked, u, v) * look.mark
-          if (solid > 0) {
-            // Over the glass, its own light: red and green full, and its blue rising toward the light.
-            const shine = clamp01(0.5 - (u + v) / (MARK_SPAN * 4))
-            data[o] = mix(data[o]!, MARK.gold[0], solid)
-            data[o + 1] = mix(data[o + 1]!, MARK.gold[1], solid)
-            data[o + 2] = mix(data[o + 2]!, mix(MARK.blue[0], MARK.blue[1], shine), solid)
-            if (look.flash > 0) for (let c = 0; c < 3; c++) data[o + c] = mix(data[o + c]!, WHITE[c]!, solid * look.flash)
-          }
-        }
         data[o + 3] = look.cover
       }
     }
@@ -733,7 +692,7 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     layer.begin()
 
     // Where the story is: the record arriving, the team (the ring and the others' drawings), the
-    // build (the turn and the pulsar map), and the ship (the gathering, the ring's swing, the mark).
+    // build (the turn and the pulsar map), and the ship (the gathering, the ring's swing, the strike).
     const arrive = still ? (state.begun ? 1 : 0) : state.begun ? ease((t - state.beganAt) / ARRIVE_S) : 0
     const team = state.team
     const fill = state.fill
@@ -747,7 +706,6 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     const turn = ease(buildT / TURN_S)
     const shipT = state.shipT
     const swing = ease(shipT / SHIP.swing)
-    const markCut = clamp01((shipT - SHIP.cut) / (SHIP.strike - SHIP.cut))
     const settle = clamp01((shipT - SHIP.strike) / SHIP.settle)
     const landed = still ? (shipT >= SHIP_LAND ? SHEEN_AT + SHEEN_S : -1) : state.landAt < 0 ? -1 : t - state.landAt
     const sun = landed < 0 ? 0 : still ? 1 : ease(landed / SUNRISE_S)
@@ -789,8 +747,7 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
           ? ((sinceSheen % SHEEN_EVERY) / SHEEN_S) * 3 - 1.5
           : -9
     look.cover = Math.round(arrive * 32) / 32
-    look.mark = mark ? (still ? (shipT >= SHIP_LAND ? 1 : 0) : Math.round(ease(settle * 3) * 16) / 16) : 0
-    look.flash = still ? 0 : Math.round(clamp01(1 - settle) * (settle > 0 ? MARK.flash : 0) * 16) / 16
+    look.flash = still ? 0 : Math.round(clamp01(1 - settle) * (settle > 0 ? STRIKE.flash : 0) * 16) / 16
     const next = discKey
     next[0] = r
     next[1] = pose.ax
@@ -799,9 +756,8 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     next[4] = pose.by
     next[5] = place.y
     next[6] = look.cover
-    next[7] = look.mark
-    next[8] = look.flash
-    next[9] = size.grain
+    next[7] = look.flash
+    next[8] = size.grain
     let same = true
     for (let k = 0; k < next.length && same; k++) same = Math.abs(disc.key[k]! - next[k]!) < 1e-4
     if (!same) {
@@ -810,7 +766,7 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     }
     if (arrive > 0) layer.print(disc.image, { seed: look.cover < 1 ? ORDERED_CLEAR : undefined })
 
-    // Over it: its rim, its lines and the mark's outline, set again only when they've changed (or
+    // Over it: its rim, its lines and its hub, set again only when they've changed (or
     // while a light runs over them); then the ring and the sparks.
     if (arrive > 0) {
       const key = etched.next
@@ -822,17 +778,15 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       key[DRAWINGS + 4] = place.x
       key[DRAWINGS + 5] = place.y
       key[DRAWINGS + 6] = arrive
-      key[DRAWINGS + 7] = markCut
-      key[DRAWINGS + 8] = look.sheen
-      key[DRAWINGS + 9] = look.flash
-      key[DRAWINGS + 10] = lines?.count ?? 0
-      key[DRAWINGS + 11] = mark?.outline.count ?? 0
-      key[DRAWINGS + 12] = state.pointer?.x ?? -9
-      key[DRAWINGS + 13] = state.pointer?.y ?? -9
+      key[DRAWINGS + 7] = look.sheen
+      key[DRAWINGS + 8] = look.flash
+      key[DRAWINGS + 9] = lines?.count ?? 0
+      key[DRAWINGS + 10] = state.pointer?.x ?? -9
+      key[DRAWINGS + 11] = state.pointer?.y ?? -9
       const lit = t - state.rippleAt < RIPPLE.life || (t - state.rimAt) / RIM_S < 1.4
       if (stale(etched, lit)) {
         rim(arrive, t)
-        engraving(arrive, markCut, t)
+        engraving(arrive, t)
       }
       if (etched.count > 0) layer.cells(etched.data, etched.count)
     }
@@ -926,10 +880,10 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
 
   /**
    * The lines cut into the record: each drawing as far as it's cut, white-hot at the cut's front;
-   * the crossing light, a press's ring of light and the pointer catch them; and the mark's outline,
-   * cut at Ship.
+   * the crossing light, a press's ring of light and the pointer catch them; and the hub in the
+   * record's middle, flashing white as it's struck at Ship.
    */
-  function engraving(arrive: number, markCut: number, t: number) {
+  function engraving(arrive: number, t: number) {
     if (!lines) return
     const { r } = layout
     const { ax, ay, bx, by } = pose
@@ -959,22 +913,14 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       else if (pointer && (u - pointer.x) ** 2 + (v - pointer.y) ** 2 < glint * glint * cellHash(k, 5, 23)) ink = INK.yellow
       cell(x, y, ink, etched)
     }
-    // The record's middle: a small circle, until the mark is struck over it.
-    if (markCut < 1) {
-      const steps = Math.ceil((Math.PI * 2 * r * LINES.hole) / (size.grain * SAMPLING.line))
+    // The record's middle: its hub, a small circle in a ring, white while it's struck.
+    const hub = look.flash > 0.3 ? INK.white : INK.gold
+    for (const radius of LINES.hub) {
+      const steps = Math.ceil((Math.PI * 2 * r * radius) / (size.grain * SAMPLING.line))
       for (let k = 0; k < steps; k++) {
         if (arrive < 1 && cellHash(k, 6, 23) > arrive) continue
-        project(Math.cos((k / steps) * Math.PI * 2) * LINES.hole, Math.sin((k / steps) * Math.PI * 2) * LINES.hole)
-        cell(onScreen.x, onScreen.y, INK.gold, etched)
-      }
-    }
-    const outline = mark?.outline
-    if (outline && markCut > 0) {
-      for (let k = 0; k < outline.count; k++) {
-        const through = outline.through[k]!
-        if (through > markCut) continue
-        project(outline.u[k]!, outline.v[k]!)
-        cell(onScreen.x, onScreen.y, markCut < 1 && markCut - through < hot ? INK.white : look.flash > 0.3 ? INK.white : INK.yellow, etched)
+        project(Math.cos((k / steps) * Math.PI * 2) * radius, Math.sin((k / steps) * Math.PI * 2) * radius)
+        cell(onScreen.x, onScreen.y, hub, etched)
       }
     }
   }
@@ -982,8 +928,8 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
   /**
    * The ring: a circle round the record, tipped and turned, a line of gold cells, a light riding it
    * with a trail behind; where it passes behind the record it shows faintly through the glass. It
-   * sweeps in round from the light, from wider; at Ship it swings level round the mark, and its
-   * light runs once round it, fast, as the mark is struck (`lap`, 0–1).
+   * sweeps in round from the light, from wider; at Ship it swings level round the hub, and its
+   * light runs once round it, fast, as the hub is struck (`lap`, 0–1).
    */
   function ring(sweep: number, swing: number, lap: number, t: number) {
     const { r } = layout
@@ -1060,7 +1006,7 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     }
   }
 
-  /** The mark struck: sparks out from it, and a ring of light out over the lines. */
+  /** The hub struck: sparks out from it, and a ring of light out over the lines. */
   function strike() {
     for (let i = 0; i < 40; i++) throwSparks(place.x, place.y, 1, layout.r * 0.7)
     state.rippleAt = state.t
