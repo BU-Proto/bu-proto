@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { LIGHTBOX } from '../content/site'
+import { reducedMotion } from '../lib/useInView'
 import { CloseIcon } from './icons'
 import styles from './Gallery.module.css'
 
@@ -38,27 +39,14 @@ export function Gallery({ images, label }: { images: readonly string[]; label: s
     observer.observe(node)
     // Photos change the strip's width as they load.
     node.querySelectorAll('img').forEach((img) => img.addEventListener('load', measure))
-
-    // A mouse wheel only scrolls up and down, so over the strip it scrolls sideways instead, until
-    // the strip runs out; then the page takes over again. Needs a non-passive listener to do that.
-    const onWheel = (event: WheelEvent) => {
-      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
-      const atStart = node.scrollLeft <= 0 && event.deltaY < 0
-      const atEnd = node.scrollLeft + node.clientWidth >= node.scrollWidth - 1 && event.deltaY > 0
-      if (atStart || atEnd) return
-      event.preventDefault()
-      node.scrollLeft += event.deltaY
-    }
-    node.addEventListener('wheel', onWheel, { passive: false })
     return () => {
       node.removeEventListener('scroll', measure)
-      node.removeEventListener('wheel', onWheel)
       observer.disconnect()
     }
   }, [images])
   const scrollStrip = (direction: 1 | -1) => {
     const node = track.current
-    if (node) node.scrollBy({ left: direction * node.clientWidth * 0.8, behavior: 'smooth' })
+    if (node) node.scrollBy({ left: direction * node.clientWidth * 0.8, behavior: reducedMotion() ? 'auto' : 'smooth' })
   }
 
   const show = (index: number) => {

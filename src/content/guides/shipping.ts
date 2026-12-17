@@ -8,7 +8,7 @@ import { ECOAPI, FLOWCAST, HEAR_ME_OUT, NEMO, SUPER_ARTIFICIAL_BROS, winImage } 
 export const SHIPPING: GuideDoc = {
   slug: SLUGS.shipping,
   standfirst:
-    'The teams that win don’t write the most code. They have something running end to end and deployed by Saturday morning, they fake everything that isn’t the point, and they spend the last hours on the demo instead of a feature nobody will see. This is how we ship in a weekend.',
+    'We try to have something running end to end and deployed by Saturday morning. We fake everything that isn’t the point, and spend the last hours on the demo instead of a feature nobody will see.',
   sections: [
     {
       id: 'before',
@@ -32,7 +32,7 @@ export const SHIPPING: GuideDoc = {
       title: 'Use the stack you already know',
       body: [
         'A hackathon is a bad place to learn a framework and a good place to learn one API. Build on what the team already knows, and spend your one new thing on the part that wins the prize: the sponsor’s SDK, the model, the hardware.',
-        'Our wins mostly ran on very ordinary stacks. Seven of the ten had a React front end. The interesting part was always somewhere else.',
+        'Our wins mostly ran on very ordinary stacks. Seven of the ten in this playbook had a React front end. The interesting part was always somewhere else.',
         {
           facts: [
             { term: 'The interface', detail: 'React or Next.js with TypeScript, plus Tailwind or plain CSS. Fast to build, and every AI tool knows it well.' },
@@ -54,7 +54,7 @@ export const SHIPPING: GuideDoc = {
       title: 'Deploy before dinner',
       body: [
         'Get the skeleton deployed in the first few hours: one ugly page, one API call, one row in the database, all on the real host. Then deploy every time something works. The judges will see the deployed version, so it should be the one you test.',
-        { callout: 'If it only works on your laptop, it doesn’t work yet.' },
+        { callout: 'Working on your laptop doesn’t count. Test it on the real host.' },
         {
           list: [
             'Keep the main branch deployable. Whatever is on it should be safe to show a judge at any moment.',

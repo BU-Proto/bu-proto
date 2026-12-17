@@ -1,66 +1,59 @@
-import { useLoaderData, useSearchParams } from 'react-router'
+import { useLoaderData } from 'react-router'
 import type { Win } from '../../shared/api'
-import { showcaseOrder } from '../components/accolade'
-import { AccoladeFeatures, AccoladePlates } from '../components/Accolades'
-import { GroupTabs } from '../components/GroupTabs'
+import { newestWins } from '../components/accolade'
+import { Mark } from '../components/LogoBand'
 import { PageIntro } from '../components/PageIntro'
+import { WinRow } from '../components/WinPrints'
 import { WinTally } from '../components/WinTally'
-import { WonAtBand } from '../components/WonAtBand'
 import ui from '../components/ui.module.css'
-import { WIN_FILTERS, WIN_SHOWCASE, WINS_EMPTY, WINS_EMPTY_KIND, WINS_FILTER_LABEL, WINS_INTRO } from '../content/wins'
-import { filterWins } from '../lib/winFilter'
-import { Link } from 'react-router'
+import { COMPETE_CRUMB } from '../content/compete'
+import { WINS_EMPTY, WINS_INTRO, WON_AT } from '../content/wins'
+import { wallRows } from '../lib/wins'
 import styles from './Wins.module.css'
 
-/** The record, the schools it was won at, then the most recent win across the window's width, then every other prize. */
+/**
+ * The schools whose hackathons we've won at. Counted from the wins themselves: a school appears
+ * only if a real, published win was at one of its hackathons.
+ */
+function WonAt({ wins }: { wins: readonly Win[] }) {
+  const real = wins.filter((win) => win.published && !win.placeholder)
+  const schools = WON_AT.schools.filter((school) => real.some((win) => school.events.test(win.event)))
+  if (schools.length === 0) return null
+  return (
+    <section className={styles.schools} aria-labelledby="won-at">
+      <h2 id="won-at" className={ui.sectionTitle}>
+        {WON_AT.title}
+      </h2>
+      <ul className={styles.marks} role="list">
+        {schools.map((school) => (
+          <li key={school.name}>
+            <Mark logo={school} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** The record in a sentence, then every win on one wall, newest first, then the schools. Part of Compete. */
 export function Wins() {
-  const all = useLoaderData<Win[]>()
-  // A group's tabs link here filtered by kind, so a filtered page shows the group it came from.
-  // An unknown kind, like an old ?group= link, shows every win.
-  const param = useSearchParams()[0].get('kind')
-  const filter = WIN_FILTERS.find((entry) => entry.param !== null && entry.param === param) ?? WIN_FILTERS[0]
-  const wins = filterWins(all, filter.param)
-  const { featured, rest } = showcaseOrder(wins)
-  const group = filter.group
+  const wins = useLoaderData<Win[]>()
 
   return (
-    <div className={ui.page}>
-      {group && <GroupTabs slug={group} />}
-      <PageIntro intro={WINS_INTRO} />
-      <WinTally wins={all} />
-      <WonAtBand wins={all} />
-      <nav className={styles.filters} aria-label={WINS_FILTER_LABEL} data-fog-clear="box">
-        <ul className={styles.filterList}>
-          {WIN_FILTERS.map((entry) => (
-            <li key={entry.label}>
-              <Link
-                to={entry.param ? `/wins?kind=${entry.param}` : '/wins'}
-                className={styles.filter}
-                aria-current={entry === filter ? 'page' : undefined}
-              >
-                {entry.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+    <div className={`${ui.page} ${ui.column} ${styles.page}`} data-hue="rose">
+      <PageIntro intro={WINS_INTRO} crumb={COMPETE_CRUMB}>
+        <WinTally wins={wins} />
+      </PageIntro>
       {wins.length === 0 ? (
-        <p className={ui.panel} data-fog-clear>
-          {filter.param ? WINS_EMPTY_KIND[filter.param] : WINS_EMPTY}
-        </p>
+        <p className={styles.empty}>{WINS_EMPTY}</p>
       ) : (
-        <div className={styles.showcase}>
-          <AccoladeFeatures wins={featured} eagerFirst />
-          {rest.length > 0 && (
-            <section className={styles.more} aria-labelledby="more-prizes">
-              <h2 id="more-prizes" className={styles.moreTitle} data-fog-clear>
-                {WIN_SHOWCASE.moreTitle}
-              </h2>
-              <AccoladePlates wins={rest} />
-            </section>
-          )}
+        <div className={styles.wall}>
+          {wallRows(newestWins(wins, wins.length)).map((row) => (
+            <WinRow key={row[0]!.id} wins={row} team />
+          ))}
         </div>
       )}
+      <WonAt wins={wins} />
     </div>
   )
 }

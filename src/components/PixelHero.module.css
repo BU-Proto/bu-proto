@@ -1,0 +1,385 @@
+/*
+ * The landing's first screen and its story: a stage some screens tall, and inside it one screen
+ * that holds still while the stage scrolls past it. The scroll across the stage turns the first
+ * screen's swell into the planet, flies the route, draws the globe back and comes down on the city,
+ * every mark of it printed in the field's own cells, in the field itself or on the canvases here
+ * (see PixelHero); the heading's comings and goings and the copy's are here. Type over the print
+ * comes and goes a whole letter or line at a time, never in a fade: each is either there or not,
+ * as the print's cells are.
+ */
+
+.stage {
+  /* CSS px a side of a pin on the globe, read by PixelHero: it sizes the pins, the traveller (two
+     pins across) and the gap between a pin and its chip. */
+  --globe-cell: 12;
+  /* Screens of scroll held for the morph, the globe's story and the city; PixelHero sets all three. */
+  --hold: 1;
+  --story: 2.8;
+  --city: 2;
+  --screen: max(640px, 100vh);
+  --screen: max(640px, 100svh);
+  position: relative;
+  /* Over the first band below. */
+  z-index: 1;
+  /* Up under the top bar and out to the screen's edges: the shell pads all three. */
+  margin-top: calc(-1 * (var(--bar-top) + var(--bar-h)));
+  margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
+  margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+}
+
+/* The site's field is the first screen's ground, seen straight through the stage: its swell, and
+   through the morph the planet the swell turns into. Held still, the field stands still behind the
+   first screen, and the globe's screen under it prints its own night. */
+
+/* The screen held while the page scrolls past it: one screen, then the morph's hold, the story's and the city's. */
+.track {
+  height: calc((1 + var(--hold) + var(--story) + var(--city)) * var(--screen));
+}
+
+/* svh, not dvh: a phone's toolbar coming and going would resize the screen, and rebuild it. */
+.sticky {
+  /* Set by PixelHero, a whole number: the copy's lines up. */
+  --copy: 0;
+  position: sticky;
+  top: 0;
+  height: var(--screen);
+  overflow: hidden;
+}
+
+/* Nothing held under reduced motion: the first screen, then the finished globe, then the finished
+   city, a screen each. */
+.stage[data-still] .track {
+  height: auto;
+}
+
+.stage[data-still] .sticky {
+  position: relative;
+  height: calc(3 * var(--screen));
+}
+
+/* The globe's screen: its night, the globe, the route and the traveller, printed, and the chips
+   beside the pins, all under the heading. Empty through the morph, which the field prints. */
+.ball {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.stage[data-still] .ball {
+  top: var(--screen);
+  bottom: var(--screen);
+  background: var(--harbor);
+}
+
+/* The city at the end, over the globe's screen: its canvas and the campuses' names beside their
+   markers. Held still, it is a screen of its own after the globe's. */
+.city {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.stage[data-still] .city {
+  top: calc(2 * var(--screen));
+  background: var(--harbor);
+}
+
+.globe {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.chips {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+/*
+ * A place's name beside its pin: Boston, and by turns what it is, home; a city, with its country.
+ * No box: just the name in the night's white over the globe, with a shadow of the night under it so
+ * it reads over the lit land, the routes and the city's streets alike.
+ */
+.chip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px;
+  color: var(--frost);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 16px;
+  white-space: nowrap;
+  text-shadow:
+    0 0 2px var(--harbor),
+    0 0 8px var(--harbor),
+    0 0 16px var(--harbor);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+/* A campus's name beside its marker: on a phone it may take two lines. */
+.cityChip {
+  max-width: min(14em, calc(100vw - 48px));
+  white-space: normal;
+  text-wrap: balance;
+}
+
+/* Home's two names in one cell, so the chip is as wide as the longer and never changes size. */
+.chipLabel {
+  display: inline-grid;
+  overflow: hidden;
+}
+
+.chipLabel > span {
+  grid-area: 1 / 1;
+}
+
+.chipLabel > span + span {
+  visibility: hidden;
+}
+
+/* Where the globe may come up to: under the top bar. Measured by PixelHero. */
+.orbit {
+  position: absolute;
+  top: var(--bar-clear);
+  left: 0;
+  width: 0;
+  height: 0;
+}
+
+.stage[data-still] .orbit {
+  top: calc(var(--screen) + 32px);
+}
+
+/*
+ * Under the globe, on the night, from margin to margin: the title hard against the left one, and the
+ * way on hard against the right one under the bar's own button, with the line beside it. One row, all
+ * standing on one line, so it stays low and the globe gets the height. They
+ * come up a line at a time as the globe draws back, the title, the line, then the way on, and go
+ * the other way round (PixelHero sets --copy, 0 to 3).
+ */
+.story {
+  position: absolute;
+  right: 0;
+  bottom: clamp(28px, 8vh, 72px);
+  left: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto;
+  gap: 24px clamp(32px, 6vw, 120px);
+  align-items: end;
+  justify-content: space-between;
+  padding: 0 var(--edge);
+  color: var(--frost);
+  pointer-events: none;
+}
+
+.story[data-up],
+.stage[data-still] .story {
+  pointer-events: auto;
+}
+
+.stage[data-still] .story {
+  --copy: 3;
+  /* On the globe's screen, the second of the three. */
+  bottom: calc(var(--screen) + clamp(28px, 8vh, 72px));
+}
+
+.storyTitle {
+  opacity: clamp(0, var(--copy), 1);
+}
+
+.storyBody {
+  opacity: clamp(0, calc(var(--copy) - 1), 1);
+}
+
+.storyTitle {
+  font-family: var(--font-print);
+  max-width: 14em;
+  margin: 0;
+  font-size: clamp(32px, 3.4vw, 64px);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1;
+  text-wrap: balance;
+}
+
+.storyAside {
+  display: grid;
+  grid-template-columns: minmax(0, 21em) auto;
+  gap: clamp(28px, 3.4vw, 72px);
+  align-items: end;
+  font-size: clamp(16px, 1.15vw, 20px);
+}
+
+.storyBody {
+  margin: 0;
+  font-family: var(--font-print);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.storyLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: var(--frost);
+  color: var(--harbor);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+  opacity: clamp(0, calc(var(--copy) - 2), 1);
+  transition: scale 100ms ease-out;
+}
+
+.storyLink:hover {
+  scale: 1.015;
+}
+
+.storyLink:active {
+  scale: 0.97;
+}
+
+.storyLink:focus-visible {
+  outline: 2px solid var(--frost);
+  outline-offset: 3px;
+}
+
+/* Under the held screen, its night thins out cell by cell into the page's own harbor as the page
+   lets go: the cells are printed over the harbor itself. */
+.seamGround {
+  background: var(--harbor);
+}
+
+.seam {
+  display: block;
+  width: 100%;
+  image-rendering: pixelated;
+}
+
+/* The page's heading, the print's line along the foot of the first screen, in its headline's face,
+   centred, as far in from the foot as the print's type is from its edges. It types in a letter at a
+   time as the field comes up, and goes a letter at a time from its first as the morph begins:
+   PixelHero sets how many letters are in (--in) and how many gone (--out), whole numbers. */
+.caption {
+  position: absolute;
+  right: var(--edge);
+  /* A little up from the foot: 8% of the screen's height over the margin. */
+  bottom: calc(clamp(24px, 4vw, 64px) + env(safe-area-inset-bottom, 0px) + 8svh);
+  left: var(--edge);
+  z-index: 2;
+  margin: 0;
+  font-family: var(--font-print);
+  /* One line a little under half the screen's width; on a phone, two balanced lines. */
+  font-size: calc(clamp(30px, min(4vw, 7.5svh), 76px) * 1.15);
+  font-weight: 400;
+  line-height: 0.99;
+  letter-spacing: -0.015em;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--frost);
+  pointer-events: none;
+  --in: 0;
+  --out: 0;
+}
+
+/* Held still, the first screen, the globe's and the city's are a screen each: the line stays at the foot of the first. */
+.stage[data-still] .caption {
+  bottom: calc(2 * var(--screen) + clamp(24px, 4vw, 64px) + 8svh);
+}
+
+.letter {
+  opacity: clamp(0, min(var(--in) - var(--k), var(--k) + 1 - var(--out)), 1);
+}
+
+/* Too narrow for all three in a row: the way on goes under the line, still against the right margin. */
+@media (max-width: 1179.98px) {
+  .storyAside {
+    grid-template-columns: minmax(0, 20em);
+    justify-items: start;
+    gap: 20px;
+  }
+}
+
+/* A phone: finer pins, and the copy in one column. */
+@media (max-width: 809.98px) {
+  .stage {
+    --globe-cell: 10;
+  }
+
+  .story {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    bottom: 24px;
+  }
+
+  .storyTitle {
+    font-size: clamp(28px, 8vw, 40px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Home's two names take turns, every three seconds, the one swapped for the other whole. */
+  .chipLabel > span:not(:only-child) {
+    animation: chip-name 6s step-end infinite;
+  }
+
+  .chipLabel > span:not(:only-child) + span {
+    visibility: visible;
+    animation-name: chip-alt;
+  }
+}
+
+@keyframes chip-name {
+  0%,
+  45% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  50%,
+  95% {
+    opacity: 0;
+    translate: 0 -110%;
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes chip-alt {
+  0%,
+  45% {
+    opacity: 0;
+    translate: 0 110%;
+  }
+  50%,
+  95% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 110%;
+  }
+}

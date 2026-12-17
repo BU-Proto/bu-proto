@@ -45,6 +45,9 @@ export function dateParts(iso: string) {
 /** "November 2026", for grouping a list by month. */
 export const formatMonth = (iso: string) => monthYear.format(parse(iso))
 
+/** Today in the visitor's time zone, as an ISO day like the content's own dates. */
+export const isoToday = () => new Date(today()).toISOString().slice(0, 10)
+
 /** Whole days from today until the date: 0 today, negative once it's past. */
 export const daysUntil = (iso: string) => Math.round((parse(iso).getTime() - today()) / DAY_MS)
 

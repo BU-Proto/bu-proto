@@ -28,7 +28,7 @@ export interface Competition {
 export const COMPETITIONS_INTRO: PageIntro = {
   path: '~/proto/pitch-competitions',
   title: 'Pitch competitions',
-  lede: "Contests where founders pitch an idea or a company to judges, often for prize money. The Business group goes to these together and practises the pitch first, and you don't need to have pitched before.",
+  lede: "Contests where founders pitch an idea or a company to judges, often for prize money. We practice the pitch together first, and you don't need to have pitched before.",
 }
 
 export const COMPETITIONS_PAGE = {
@@ -36,9 +36,9 @@ export const COMPETITIONS_PAGE = {
   open: { title: 'Open to anyone', lede: 'No school needed: any founder in Boston can enter these.' },
   schools: { title: 'For students at a school', lede: "Run by a school for its own students. If you're at one, it's worth a look." },
   official: 'Official page',
-  /** "21 days left", "Closes today". */
-  left: (days: number) => (days === 0 ? 'Closes today' : days === 1 ? '1 day left' : `${days} days left`),
-  outro: { text: "Going to one? Tell the Business group and we'll help you practise your pitch.", link: { label: 'The Business group', href: '/business' } },
+  /** "Closes in 21 days", "Closes today": true before applications open, too. */
+  left: (days: number) => (days === 0 ? 'Closes today' : days === 1 ? 'Closes tomorrow' : `Closes in ${days} days`),
+  outro: { text: "Going to one? Come to a pitch night and we'll help you practice.", link: { label: 'Events', href: '/events' } },
 } as const
 
 export const COMPETITIONS: readonly Competition[] = [
@@ -131,7 +131,7 @@ export const COMPETITIONS: readonly Competition[] = [
     open: false,
     offer: "Boston College's university-wide business plan competition, with equity-free prize money for student founders.",
     dates: 'Dates not out yet.',
-    href: 'https://www.bc.edu/bc-web/schools/carroll-school/sites/shea-center/competitions.html',
+    href: 'https://www.bc.edu/bc-web/schools/carroll-school/sites/shea-center/flagship-events.html',
     checked: '2026-11-23',
   },
 ]

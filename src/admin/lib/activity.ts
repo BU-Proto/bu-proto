@@ -126,7 +126,7 @@ export function useOwners(): { owners: Owner[]; me: string; labelFor: (email: st
 
 // ---- Deals ------------------------------------------------------------------------------------
 
-/** Each deal type's dot (a .state tone): sponsorships amber (money), partnerships sky, speakers and visits mint. */
+/** Each deal type's dot (a .state tone): sponsorships amber (money), partnerships sky, speakers and visits yellow. */
 export const DEAL_TYPE_TONES: Record<DealType, string> = { sponsor: 'sample', partner: 'filled', visit: 'live' }
 
 /**

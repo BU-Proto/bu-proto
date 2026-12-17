@@ -1,13 +1,16 @@
-import { useEffect, useRef } from 'react'
-import { Link, NavLink, useLocation } from 'react-router'
+import { useEffect, useRef, type CSSProperties } from 'react'
+import { Link, useLocation } from 'react-router'
 import { BRAND, NAV_ITEMS } from '../content/site'
 import { IconButton } from './IconButton'
 import { CloseIcon, MenuIcon } from './icons'
+import ui from './ui.module.css'
 import styles from './MenuSheet.module.css'
 
 /**
- * The menu button and the sheet it opens, listing every page. A modal <dialog>, so focus,
- * Escape and the inert background come from the browser.
+ * The menu button and the sheet it opens over the whole screen, listing every page: the main ones
+ * large, the pages under each smaller with it. The name and the button that closes it stand exactly
+ * where the bar's do. A modal <dialog>, so focus, Escape and the inert page behind come from the
+ * browser.
  */
 export function MenuSheet() {
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -25,79 +28,40 @@ export function MenuSheet() {
         <MenuIcon />
       </IconButton>
 
-      <dialog
-        ref={dialogRef}
-        className={styles.sheet}
-        aria-label="All pages"
-        data-fog-ignore
-        onClick={(event) => {
-          // A click on the backdrop lands on the dialog itself.
-          if (event.target === event.currentTarget) event.currentTarget.close()
-        }}
-      >
-        <div className={styles.inner}>
-          <div className={styles.head}>
-            <span className={styles.title}>
-              <img src={BRAND.seal} alt="" width={20} height={20} />
-              {BRAND.name}
-            </span>
-            <IconButton label="Close menu" onClick={close}>
-              <CloseIcon />
-            </IconButton>
-          </div>
-
-          <nav aria-label="All pages">
-            <ol className={styles.list}>
-              {NAV_ITEMS.map((item) =>
-                item.children ? (
-                  // A group: its name (a link to its own page), then its pages set smaller under it.
-                  <li key={item.to} className={styles.group}>
-                    <Link
-                      id={`group-${item.label}`}
-                      to={item.to}
-                      className={styles.groupName}
-                      aria-current={pathname === item.to ? 'page' : undefined}
-                      onClick={close}
-                    >
-                      {item.label}
-                    </Link>
-                    <ul className={styles.children} aria-labelledby={`group-${item.label}`}>
-                      {item.children.map((child) => {
-                        const [path, anchor] = child.to.split('#')
-                        // A section isn't the page itself, so only the plain path is current.
-                        const here = !anchor && path === pathname
-                        return (
-                          <li key={child.to}>
-                            <Link
-                              to={child.to}
-                              className={`${styles.link} ${styles.child}`}
-                              aria-current={here ? 'page' : undefined}
-                              onClick={close}
-                            >
-                              <span className={styles.label}>{child.label}</span>
-                              <span className={styles.route} aria-hidden="true">
-                                {child.to}
-                              </span>
-                            </Link>
-                          </li>
-                        )
-                      })}
-                    </ul>
-                  </li>
-                ) : (
-                  <li key={item.to}>
-                    <NavLink to={item.to} end={item.to === '/'} className={styles.link} onClick={close}>
-                      <span className={styles.label}>{item.label}</span>
-                      <span className={styles.route} aria-hidden="true">
-                        {item.to}
-                      </span>
-                    </NavLink>
-                  </li>
-                ),
-              )}
-            </ol>
-          </nav>
+      <dialog ref={dialogRef} className={styles.sheet} aria-label="All pages" data-fog-ignore data-lenis-prevent>
+        <div className={styles.head}>
+          <Link className={styles.logo} to="/" onClick={close}>
+            <span className={styles.seal} style={{ '--seal': `url(${BRAND.seal})` } as CSSProperties} aria-hidden="true" />
+            {BRAND.name}
+          </Link>
+          <IconButton label="Close menu" onClick={close}>
+            <CloseIcon />
+          </IconButton>
         </div>
+
+        <nav aria-label="All pages">
+          <ul className={styles.list}>
+            {NAV_ITEMS.map((item) => (
+              <li key={item.to} className={styles.row}>
+                <Link to={item.to} className={`${ui.name} ${styles.link}`} aria-current={pathname === item.to ? 'page' : undefined} onClick={close}>
+                  {item.label}
+                </Link>
+                {item.children && (
+                  <ul className={styles.under} aria-label={item.label}>
+                    {item.children.map((child) => (
+                      <li key={child.to}>
+                        {/* A section (#offer) isn't the page itself, so only a plain path is current. */}
+                        <Link to={child.to} className={styles.link} aria-current={child.to === pathname ? 'page' : undefined} onClick={close}>
+                          {child.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
+        </nav>
       </dialog>
     </>
   )

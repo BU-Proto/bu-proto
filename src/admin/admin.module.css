@@ -263,7 +263,7 @@
   inset: auto 0 0;
   height: 2px;
   border-radius: 2px 2px 0 0;
-  background: var(--mint);
+  background: var(--sun);
 }
 
 .sectionTab:focus-visible {
@@ -506,8 +506,8 @@
 }
 
 .link:hover {
-  border-bottom-color: var(--mint);
-  color: var(--mint);
+  border-bottom-color: var(--sun);
+  color: var(--sun);
 }
 
 /* ---- Fields ------------------------------------------------------------------------------ */
@@ -677,8 +677,8 @@ input[type='date'].input {
 }
 
 .switch:checked {
-  border-color: var(--mint);
-  background: var(--mint);
+  border-color: var(--sun);
+  background: var(--sun);
 }
 
 .switch:checked::after {
@@ -789,7 +789,7 @@ tr:has(> .rowGo) a.rowTitle:focus-visible::after {
 }
 
 a.rowTitle:hover {
-  color: var(--mint);
+  color: var(--sun);
 }
 
 tr:has(> .rowGo) a.rowTitle:hover {
@@ -965,7 +965,7 @@ tr:has(> .rowGo) a.rowTitle:hover {
 }
 
 .state[data-tone='live'] {
-  --tone: var(--mint);
+  --tone: var(--sun);
 }
 
 /* Not out yet: a ring, not a dot. */

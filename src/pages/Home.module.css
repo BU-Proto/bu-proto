@@ -16,15 +16,9 @@
 
 /* The landing's measure: the page's column on a laptop, growing with the screen past it, so a big
    screen gets bigger sections rather than one narrow column with empty sides. Everything on the
-   landing that keeps to --maxw keeps to this. */
+   landing that keeps to --maxw keeps to this. Its type and space are every page's (index.css). */
 .landing {
   --maxw: clamp(1176px, 80vw, 2240px);
-  /* One size for every section's title, one for its lede, one space between sections and one
-     gap under a heading, so the sections read as one page rather than a stack of parts. */
-  --title-size: clamp(44px, 5.4vw, 120px);
-  --lede-size: clamp(16px, 1.1vw, 22px);
-  --section-y: clamp(96px, 13vh, 168px);
-  --head-gap: clamp(36px, 5.5vh, 64px);
 }
 
 /* The page column, inside a full-bleed band. */
@@ -34,13 +28,13 @@
 }
 
 .title {
+  font-family: var(--font-print);
   margin: 0;
   font-size: clamp(40px, 6.4vw, 128px);
-  font-weight: 300;
-  letter-spacing: -0.035em;
+  font-weight: 400;
+  letter-spacing: -0.015em;
   line-height: 0.98;
 }
-
 
 /* ---- Harbor --------------------------------------------------------------------------------- */
 
@@ -50,11 +44,9 @@
   color: var(--ink);
 }
 
-/* The first harbor band. The drain strip hangs above it, partly under the hero's last lines (the
-   hero paints over it), so the field is already thinning by the time the copy ends. */
+/* The first harbor band, straight under the opening, whose light has already drained to harbor. */
 .afterHero {
   isolation: isolate;
-  margin-top: 170px;
 }
 
 /* A heading inside a section: the next beat, the latest wins. */
@@ -155,14 +147,15 @@
 }
 
 .countdown {
+  font-family: var(--font-print);
   display: inline-flex;
   align-items: baseline;
   gap: 0.12em;
   margin-bottom: clamp(10px, 1.6vh, 18px);
   color: var(--hue);
   font-size: clamp(64px, 5.6vw, 128px);
-  font-weight: 300;
-  letter-spacing: -0.045em;
+  font-weight: 400;
+  letter-spacing: -0.015em;
   line-height: 0.9;
   font-variant-numeric: tabular-nums;
 }
@@ -221,42 +214,82 @@
 /* ---- Harbor, plain then textured: the rhythm, the record and the names we build with -------- */
 
 .inkTextured {
-  /* Just tall enough for the light to rise through, so the ask comes straight after it. */
-  --dawn-h: clamp(280px, 40vh, 440px);
+  /* How far the harbor takes to fade out onto the field under the band (.bandFoot). */
+  --foot-h: clamp(220px, 32vh, 320px);
   isolation: isolate;
-  /* Room below for the dawn, where the field comes back in (DawnEdge). */
-  margin-bottom: var(--dawn-h);
+  /* Room below for the whole fade, so it is done before the ask's screen starts: with the ask in
+     place, nothing of the band shows. */
+  margin-bottom: var(--foot-h);
   padding-bottom: clamp(40px, 6vh, 72px);
 }
 
-/* The frozen field texture. Not under the rhythm, which stands on plain harbor: it eases in over
-   the end of the orbit, whole by the latest wins' heading, so it never starts on a line, and runs
-   on to the foot of the band. Home measures the two marks (useTextureStart): --texture-full, where
-   it is whole, and --texture-floor, the top of the record, above which it never starts. Until they
-   land the layer has no height, so nothing shows behind the rhythm first. Behind the content (the
-   band isolates it), above the ink. Its glyphs are cut from the field's own sweep, so the field
-   freezes with its colour still in it, faint enough that copy reads over any of it. */
+/* The band's head: the harbor coming in over the field above, the mirror of its foot, so the
+   sum's last picture goes down into the dark and is not cut off on a line. It hangs off the band's
+   top, outside the band's own box, so the field doesn't take it for a cover. */
+.bandHead {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: clamp(160px, 34vh, 360px);
+  margin-bottom: -1px;
+  background: linear-gradient(
+    rgb(var(--harbor-rgb) / 0) 0%,
+    rgb(var(--harbor-rgb) / 0.2) 26%,
+    rgb(var(--harbor-rgb) / 0.5) 52%,
+    rgb(var(--harbor-rgb) / 0.82) 78%,
+    rgb(var(--harbor-rgb)) 100%
+  );
+  pointer-events: none;
+}
+
+/* The band's foot: the harbor fading out onto the field below, eased so there's no line where it
+   starts or ends. It hangs off the band's bottom (top: 100%), so it is outside the band's box and
+   the field doesn't take it for a cover, and it draws as the field shows through it. */
+.bandFoot {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: var(--foot-h);
+  margin-top: -1px;
+  background: linear-gradient(
+    rgb(var(--harbor-rgb)) 0%,
+    rgb(var(--harbor-rgb) / 0.82) 22%,
+    rgb(var(--harbor-rgb) / 0.5) 48%,
+    rgb(var(--harbor-rgb) / 0.2) 74%,
+    rgb(var(--harbor-rgb) / 0) 100%
+  );
+  pointer-events: none;
+}
+
+/* The record's ground: plain harbor with a few soft glows of the field's blues, placed, not strewn.
+   The widest and deepest rises behind the latest wins' cards; two fainter ones sit low at either
+   side under the deadlines. The cards carry the colour. (A frozen dither of the field used to lie
+   here: behind cards that are dithered themselves it read as static.) Not under the rhythm, which
+   stands on plain harbor: it eases in over the end of the orbit, whole by the latest wins' heading,
+   so it never starts on a line, and runs on to the foot of the band. Home measures the two marks
+   (useTextureStart): --texture-full, where it is whole, and --texture-floor, the top of the record,
+   above which it never starts. Until they land the layer has no height, so nothing shows behind
+   the rhythm first. Behind the content (the band isolates it), above the ink. */
 .inkTextured::before {
   --fade: clamp(300px, 48vh, 480px);
   content: '';
   position: absolute;
   inset: max(var(--texture-floor, 100%), var(--texture-full, 100%) - var(--fade)) 0 0;
   z-index: -1;
-  background: var(--field-sweep);
-  opacity: 0.3;
-  -webkit-mask-image: var(--texture-mask), linear-gradient(transparent, #000 var(--fade));
-  mask-image: var(--texture-mask), linear-gradient(transparent, #000 var(--fade));
-  -webkit-mask-size: 595px 400px, 100% 100%;
-  mask-size: 595px 400px, 100% 100%;
-  -webkit-mask-repeat: repeat, no-repeat;
-  mask-repeat: repeat, no-repeat;
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
+  background:
+    radial-gradient(55% 38% at 50% 26%, rgb(var(--iris-deep-rgb) / 0.2), transparent 72%),
+    radial-gradient(40% 32% at 88% 62%, rgb(var(--sky-rgb) / 0.07), transparent 72%),
+    radial-gradient(40% 32% at 12% 70%, rgb(var(--iris-rgb) / 0.07), transparent 72%);
+  /* It eases out again over the band's foot, so the fade under it starts from plain harbor. */
+  -webkit-mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - 220px), transparent);
+  mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - 220px), transparent);
   pointer-events: none;
 }
 
 /* Where the band fills back up with the field, the field's light rises into the harbor first:
-   teal and iris, the colours waiting below. Nothing at the seam itself, so the strip still starts
+   teal and iris, the colours waiting below. Nothing at the foot itself, so the fade still starts
    from plain harbor. */
 .inkTextured::after {
   content: '';
@@ -286,50 +319,114 @@
 
 /* ---- Join, back on the field ---------------------------------------------------------------- */
 
+/* The ask is a screen of its own: at least the screen's height, so with it in place nothing of the
+   band above shows, and the field's dawn (painted to the screen, shapes.ts) rises from its foot.
+   The words stand in the middle of the screen: the same room above and below them, the top bar's
+   clearance at each end, so they never run under the bar and their middle is the screen's own.
+   svh, so a phone's toolbar coming and going doesn't move them. */
 .join {
   position: relative;
   isolation: isolate;
   display: grid;
+  align-content: center;
   justify-items: center;
   gap: 22px;
-  /* Close under the dawn: the field it rises into is the ask's ground, not a gap before it. */
-  padding: clamp(16px, 3vh, 48px) 0 clamp(64px, 12vh, 120px);
+  /* A screen of its own, less the room the footer takes under it at the page's end (Home's
+     useFooterRoom), so scrolled to the end the words sit centred in what's left above the footer.
+     The top bar floats over its top, so the words are centred in the room under the bar: the bar's
+     clearance on top, only its 16px of air at the foot. */
+  min-height: 100vh;
+  min-height: calc(100svh - var(--footer-room, 0px));
+  padding: var(--bar-clear) 0 16px;
   text-align: center;
 }
 
-/* The hero's pool of harbor again, under the ask, so it reads over the brightest part of the field. */
+/* The night lifting behind the ask: a haze of the field's deep blue over the dawn's dusk (the
+   field's light comes up from the foot and the lower sides, shapes.ts), so the words stand on blue
+   and not bare ground, gone again toward the foot so the dawn's colours come through untouched. */
 .join::before {
   content: '';
   position: absolute;
   z-index: -1;
-  inset: 6% -10% 0;
-  background: radial-gradient(52% 56% at 50% 54%, rgb(var(--harbor-rgb) / 0.6), rgb(var(--harbor-rgb) / 0) 100%);
+  inset: 0 -20%;
+  background: radial-gradient(closest-side at 50% 52%, rgb(var(--iris-deep-rgb) / 0.34), rgb(var(--iris-deep-rgb) / 0.14) 60%, rgb(var(--iris-deep-rgb) / 0));
+  -webkit-mask-image: linear-gradient(#000 55%, transparent 80%);
+  mask-image: linear-gradient(#000 55%, transparent 80%);
   pointer-events: none;
 }
 
+/* In the hero tagline's face ("Anyone can build anything", PixelHero's .caption): the print's
+   Helvetica at its regular weight, set as tight as the tagline is, so the page opens and closes in
+   the same voice. */
 .joinTitle {
-  max-width: 14ch;
+  max-width: none;
   margin: 0;
-  font-size: clamp(56px, 11vw, 168px);
-  font-weight: 300;
-  letter-spacing: -0.05em;
-  line-height: 0.9;
+  font-family: var(--font-print);
+  font-size: clamp(43px, 8.47vw, 129px);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 0.99;
   text-wrap: balance;
-  text-shadow: 0 4px 60px rgb(var(--harbor-rgb) / 0.5);
-}
-
-.joinLede {
-  max-width: 44ch;
-  margin: 0;
-  font-size: 17px;
-  text-wrap: balance;
-  text-shadow: var(--on-field-shadow);
+  text-shadow: 0 2px 30px rgb(var(--harbor-rgb) / 0.35);
 }
 
 .joinButton {
   margin-top: 10px;
   padding: 15px 26px;
   font-size: 15px;
+}
+
+/* Two lines at every size: "Come build" over "with us". The break follows the second word
+   (ScrubWords' spans, one a word), so the words still light one by one. */
+.joinTitle > span[aria-hidden] > span:nth-child(2)::after {
+  content: '\A';
+  white-space: pre;
+}
+
+/* The idea typed on the way down, in the sun as it was there, on lines of its own under "Come
+   build": the longer it is the smaller it's set, so it keeps to two or three and to the middle. */
+.joinIdea {
+  display: block;
+  max-width: min(17em, 88vw);
+  margin: 0.06em auto 0;
+  color: var(--sun);
+  overflow-wrap: anywhere;
+}
+
+.joinIdea[data-length='middling'] {
+  font-size: max(0.66em, 30px);
+  line-height: 1.04;
+}
+
+.joinIdea[data-length='long'] {
+  font-size: max(0.5em, 27px);
+  line-height: 1.08;
+}
+
+/* With photos from past nights to show, the ask stands in the middle of their ring (see PhotoRing),
+   the screen the ask already fills, and never shorter than the ring needs on a low screen. The
+   ring's photos stack in with the words: the far half under the haze (16) and the words (20), the
+   near half over the words (21 up), and the button over everything, so a photo coming round never
+   covers the way in. */
+.join[data-ring] {
+  min-height: max(560px, calc(100svh - var(--footer-room, 0px)));
+}
+
+.join[data-ring]::before {
+  z-index: 16;
+}
+
+/* The words let a press through to the ring under them, so it can be turned from anywhere round
+   the ask, not just between the photos. */
+.join[data-ring] > .joinTitle {
+  position: relative;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.join[data-ring] > .joinButton {
+  position: relative;
+  z-index: 40;
 }
 
 /* ---- Narrow screens ------------------------------------------------------------------------- */

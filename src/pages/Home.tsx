@@ -1,58 +1,62 @@
-import { useEffect, useMemo, useRef, type CSSProperties, type RefObject } from 'react'
-import { Link, useLoaderData, useOutletContext } from 'react-router'
-import { newestWins } from '../components/accolade'
-import { DawnEdge } from '../components/DawnEdge'
-import { GlyphEdge } from '../components/GlyphEdge'
-import { JourneyScene } from '../components/JourneyScene'
-import { EventLine } from '../components/EventLine'
-import { Hero } from '../components/Hero'
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { Link, useLoaderData } from 'react-router'
+import { NightPosters } from '../components/NightPosters'
 import { ScrubWords } from '../components/motion/ScrubWords'
-import { LogoBand } from '../components/LogoBand'
-import { RevealWords } from '../components/motion/RevealWords'
+import { NightsScene } from '../components/NightsScene'
+import { PhotoRing } from '../components/PhotoRing'
+import { PixelHero } from '../components/PixelHero'
+import { Semester } from '../components/Semester'
+import { WinPrints } from '../components/WinPrints'
 import motion from '../components/motion/motion.module.css'
 import { useReveal } from '../components/motion/useReveal'
-import { RhythmScore } from '../components/RhythmScore'
-import { SampleTag } from '../components/SampleTag'
-import lui from '../components/landing.module.css'
 import ui from '../components/ui.module.css'
-import { LatestWins } from '../components/WinSheet'
-import { WaysIn } from '../components/WaysIn'
-import type { LayoutOutlet } from '../components/Layout'
-import {
-  HERO_COPY,
-  HOME_EMPTY,
-  HOME_LEAD,
-  JOIN_CTA,
-  NEXT_UP,
-  RHYTHM_INTRO,
-} from '../content/home'
+import { HERO_COPY, IDEA, JOIN_CTA, NIGHTS } from '../content/home'
 import { BRAND } from '../content/site'
-import { WINS_EMPTY } from '../content/wins'
 import type { HomeData } from '../lib/content'
-import { daysUntil, formatDay } from '../lib/dates'
-import { useWheelEasing } from '../lib/smoothScroll'
-import { glyphTexture } from '../lib/glyphArt'
-import { GROUND } from '../lib/pageGround'
+import { isoToday } from '../lib/dates'
+import { ideaAsThing, ideaState } from '../lib/idea'
+import { RING, ringPhotos } from '../lib/photoRing'
 import styles from './Home.module.css'
 
-/** How many of the newest wins the gallery shows: two rows of three on a laptop. */
-const GALLERY_SIZE = 6
-
-/** Staggers the parts of a block as it settles in. */
-const after = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
-
-/** Each deadline's colour, in turn across the row, as the events take them down their line. */
-const DEADLINE_HUES = ['sky', 'iris', 'rose'] as const
-
-/** The latest wins' heading: it names the record, and the band's texture is whole by the time it starts. */
+/** The latest wins' heading: it names the record, and the band's glows are whole by the time it starts. */
 const LATEST_WINS_ID = 'latest-wins'
 
 /**
- * Where the last band's frozen texture comes in. The rhythm stands on plain harbor; the texture
- * eases in over the end of the orbit and is whole by the latest wins' heading, or with no wins yet
- * by the end of the record. Both marks are measured down the band and handed to the stylesheet,
- * which draws no texture until they land and never lets it start above the record (see
- * .inkTextured::before). Kept in step as the page above grows: pictures, fonts, a resize.
+ * The room the footer takes under the ask at the very end of the page, handed to the stylesheet as
+ * --footer-room, so the ask and the footer together are one screen when the page is scrolled to its
+ * end and the words are centred in what the footer leaves (see .join). Where the footer would take
+ * more than FOOTER_ROOM_MAX of the screen (a phone, where it stacks tall), it's 0: the ask is a whole
+ * screen of its own and the footer scrolls in after it. Kept in step as the footer or screen resizes.
+ */
+const FOOTER_ROOM_MAX = 0.4
+
+function useFooterRoom(sectionRef: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const section = sectionRef.current
+    const footer = document.querySelector('footer')
+    if (!section || !footer) return
+    const measure = () => {
+      const below = document.documentElement.scrollHeight - (footer.getBoundingClientRect().top + window.scrollY)
+      const room = below > 0 && below <= window.innerHeight * FOOTER_ROOM_MAX ? below : 0
+      section.style.setProperty('--footer-room', `${Math.round(room)}px`)
+    }
+    measure()
+    const sizes = new ResizeObserver(measure)
+    sizes.observe(footer)
+    window.addEventListener('resize', measure)
+    return () => {
+      sizes.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [sectionRef])
+}
+
+/**
+ * Where the band's glows come in. What's on stands on plain harbor; the glows ease in under it
+ * and are whole by the wins' heading, or with no wins yet by the end of the record. Both marks are
+ * measured down the band and handed to the stylesheet, which draws nothing until they land and
+ * never lets the glows start above the record (see .inkTextured::before). Kept in step as the page
+ * above grows: pictures, fonts, a resize.
  */
 function useTextureStart(bandRef: RefObject<HTMLElement | null>, recordRef: RefObject<HTMLElement | null>) {
   useEffect(() => {
@@ -76,207 +80,84 @@ function useTextureStart(bandRef: RefObject<HTMLElement | null>, recordRef: RefO
 }
 
 /**
- * The landing. The hero keeps the field; below it the field drains into one long harbor ground,
- * which takes on a frozen texture of the field at the latest wins and fills back up with the live
- * field for the ask. Each section has one job: the ways in, the rhythm and its next beat, the record.
+ * The landing, five parts with one job each: where this is (the hero), what you want to build and
+ * what you get here (the question and the sum its answer heads, on the live field), what's on next
+ * and what it has come to (both on harbor, set as the sum is), and the ask, back on the field at its dawn. An idea typed under the question is the page's
+ * thread: kept here, it heads the sum, is what the ask says to come and build, and goes along to
+ * the join form.
  */
-/**
- * The field rises back up for the ask in a shape of its own: dawn, light coming up from the foot
- * of the page. It changes over halfway down the harbor stretch between the hero and the ask, where
- * the field is out of sight, so neither the hero nor the ask ever sees it switch.
- */
-function useClosingShape(harborRef: RefObject<HTMLElement | null>) {
-  const { setFieldShape } = useOutletContext<LayoutOutlet>()
-  useEffect(() => {
-    const state: { frame: number; closing: boolean | null } = { frame: 0, closing: null }
-    const check = () => {
-      state.frame = 0
-      const harbor = harborRef.current
-      if (!harbor) return
-      const box = harbor.getBoundingClientRect()
-      const next = box.top + box.height / 2 < window.innerHeight / 2
-      if (next === state.closing) return
-      state.closing = next
-      setFieldShape(next ? 'dawn' : null)
-    }
-    const schedule = () => {
-      if (!state.frame) state.frame = requestAnimationFrame(check)
-    }
-    check()
-    window.addEventListener('scroll', schedule, { passive: true })
-    window.addEventListener('resize', schedule)
-    return () => {
-      cancelAnimationFrame(state.frame)
-      window.removeEventListener('scroll', schedule)
-      window.removeEventListener('resize', schedule)
-      setFieldShape(null)
-    }
-  }, [harborRef, setFieldShape])
-}
-
 export function Home() {
   const { events, hackathons, wins } = useLoaderData<HomeData>()
-  // The next event anyone can come to: invite-only nights stay on the calendar, not up top.
-  const nextEvent = events
-    .filter((event) => daysUntil(event.date) >= 0 && !event.inviteOnly)
-    .sort((a, b) => a.date.localeCompare(b.date))[0]
-  const deadlines = hackathons
-    .filter((hackathon) => daysUntil(hackathon.applyBy) >= 0)
-    .sort((a, b) => a.applyBy.localeCompare(b.applyBy))
-    .slice(0, 3)
-  const latest = newestWins(wins, GALLERY_SIZE)
-  const texture = useMemo(() => glyphTexture(GROUND.texture), [])
-  const textureMask = useMemo(() => glyphTexture(GROUND.textureMask), [])
   const revealRef = useReveal<HTMLDivElement>()
-  useWheelEasing()
-  useClosingShape(revealRef)
   const bandRef = useRef<HTMLDivElement>(null)
-  const recordRef = useRef<HTMLElement>(null)
+  const recordRef = useRef<HTMLDivElement>(null)
+  const joinRef = useRef<HTMLElement>(null)
+  useFooterRoom(joinRef)
   useTextureStart(bandRef, recordRef)
+  // The nights people have already had, in a ring round the ask, once there are enough of them.
+  const photos = useMemo(() => ringPhotos(events, isoToday()), [events])
+  const [ringGone, setRingGone] = useState(false)
+  const dropRing = useCallback(() => setRingGone(true), [])
+  const [idea, setIdea] = useState('')
+  const thing = ideaAsThing(idea)
+  const ring = photos.length >= RING.min && !ringGone
 
   return (
     <>
       <title>{`${BRAND.fullName} · ${HERO_COPY.tab}`}</title>
-      <Hero />
+      <PixelHero />
 
       {/* Everything below the hero settles in as it comes up the screen (see motion/useReveal). */}
       <div ref={revealRef} className={`${motion.reveal} ${styles.landing}`}>
-      {/* Harbor: the field drains into it, and the three ways in stand on it. */}
-      <div className={`${styles.bleed} ${styles.ink} ${styles.afterHero}`}>
-        <GlyphEdge color={GROUND.harbor} mode="drain" rows={44} cell={10} />
-        {/* The opening lead: who Proto is for, in two voices, the first sentence in full ink. */}
-        <div className={lui.tight}>
-          <div className={lui.wrap}>
-            <p className={lui.lead} data-reveal="rise">
-              {HOME_LEAD.open} <em>{HOME_LEAD.rest}</em>
-            </p>
-          </div>
+      {/* What do you want to build, then what you get here: a sum held on the live field, one building
+          going up in it as each thing is added. Straight under the hero, whose own picture has
+          drained to night by then; it also turns the field to its dawn for the ask, halfway down the band after it
+          (see NightsScene). */}
+      <NightsScene {...NIGHTS} ask={IDEA} idea={idea} onIdea={setIdea} closingRef={bandRef} askRef={joinRef} />
+
+      {/* Harbor, opaque and as wide as the screen, so the field behind rests while it fills the
+          screen (dither-field's data-field-cover). On it, set as the sum is (LandingLines): what's
+          on next, then the wins, where soft glows of the field's blues come up in the ground
+          (see useTextureStart). */}
+      <div ref={bandRef} className={`${styles.bleed} ${styles.ink} ${styles.inkTextured}`} data-field-cover>
+        {/* The harbor comes in over the foot of the sum's last screen, so its picture isn't cut on a line. */}
+        <div className={styles.bandHead} aria-hidden="true" />
+        <NightPosters events={events} />
+        <Semester />
+        <div ref={recordRef}>
+          <WinPrints wins={wins} hackathons={hackathons} />
         </div>
-        {/* The three ways in, what's on, and how it goes from showing up to shipping. */}
-        <WaysIn />
-        {/* What's on: the nights coming up, on one line down the page, lit as it's read. */}
-        <EventLine events={events} nextId={nextEvent?.id} />
-        <JourneyScene />
-      </div>
-
-      {/* Harbor still: the rhythm on plain harbor, then the record, where the field freezes into the
-          ground just ahead of the latest wins (see useTextureStart), and the deadlines to apply by.
-          The field comes back by degrees: plain harbor, its texture, then the field. */}
-      <div
-        ref={bandRef}
-        className={`${styles.bleed} ${styles.ink} ${styles.inkTextured}`}
-        style={
-          {
-            '--texture': texture ? `url(${texture})` : 'none',
-            '--texture-mask': textureMask ? `url(${textureMask})` : 'none',
-          } as CSSProperties
-        }
-      >
-        <section className={`${styles.column} ${styles.rhythm}`} aria-labelledby="rhythm">
-          <header className={lui.sectionHead}>
-            <h2 id="rhythm" className={lui.sectionTitle} data-reveal="words">
-              <RevealWords text={RHYTHM_INTRO.title} />
-            </h2>
-            <div className={lui.sectionAside} data-reveal="rise" style={after(220)}>
-              <p className={lui.sectionLede}>{RHYTHM_INTRO.lede}</p>
-            </div>
-          </header>
-
-          <RhythmScore />
-        </section>
-
-        {/* The record: the newest wins as a gallery of tiles (the running tally is on /wins). */}
-        <section ref={recordRef} className={styles.wins} data-hue="rose" aria-labelledby={LATEST_WINS_ID}>
-          {latest.length === 0 ? (
-            <div className={styles.tally}>
-              <p className={`${lui.wrap} ${lui.body}`}>{WINS_EMPTY}</p>
-            </div>
-          ) : (
-            <LatestWins wins={latest} id={LATEST_WINS_ID} />
-          )}
-        </section>
-
-        {/* Under the wins, the next ones to go for: the hackathons' deadlines, a section of its own
-            with the page's heading so nobody scrolls past it, each deadline in its own colour. */}
-        <section className={`${styles.applyBy} ${styles.applyRow}`} aria-labelledby="apply-by">
-          {/* The way to every hackathon top right, across from the title, as "All wins" sits above. */}
-          <header className={`${lui.sectionHead} ${styles.applyHead}`}>
-            <h2 id="apply-by" className={lui.sectionTitle} data-reveal="words">
-              <RevealWords text={NEXT_UP.applyBy} />
-            </h2>
-            <div className={styles.applyAll} data-reveal="rise" style={after(220)}>
-              <Link className={ui.textLink} to="/hackathons">
-                {NEXT_UP.allHackathons}
-              </Link>
-            </div>
-          </header>
-          {deadlines.length === 0 ? (
-            <p className={styles.quiet} data-reveal="rise">
-              {HOME_EMPTY.deadlines}
-            </p>
-          ) : (
-            <ol className={styles.deadlineList}>
-              {deadlines.map((hackathon, index) => {
-                const days = daysUntil(hackathon.applyBy)
-                return (
-                  <li
-                    key={hackathon.id}
-                    className={styles.deadline}
-                    data-hue={DEADLINE_HUES[index % DEADLINE_HUES.length]}
-                    data-reveal="rise"
-                    style={{ '--d': `${index * 90}ms` } as CSSProperties}
-                  >
-                    <span className={styles.countdown} data-today={days === 0 || undefined}>
-                      {days === 0 ? (
-                        NEXT_UP.lastDay
-                      ) : (
-                        <>
-                          {days}
-                          <small>{days === 1 ? 'day' : 'days'}</small>
-                        </>
-                      )}
-                    </span>
-                    <span className={styles.deadlineName}>
-                      {/* Hackathons have no page of their own: straight to its site, else the list. */}
-                      {hackathon.href ? (
-                        <a className={styles.stretch} href={hackathon.href} target="_blank" rel="noopener noreferrer">
-                          {hackathon.name}
-                        </a>
-                      ) : (
-                        <Link className={styles.stretch} to="/hackathons">
-                          {hackathon.name}
-                        </Link>
-                      )}
-                      <SampleTag show={hackathon.placeholder} />
-                    </span>
-                    <span className={styles.deadlineDate}>
-                      {NEXT_UP.closes} {formatDay(hackathon.applyBy)}
-                    </span>
-                  </li>
-                )
-              })}
-            </ol>
-          )}
-        </section>
-
-        <LogoBand />
-        {/* The dark gives way to the field for the last word: dawn, rising as the page comes down. */}
-        <DawnEdge />
+        {/* The dark gives way to the field for the last word: the harbor fades out under the band
+            onto the field's dawn below. It hangs off the band's foot, outside the band's own box,
+            so the field never counts it as covering (data-field-cover) where it shows through. */}
+        <div className={styles.bandFoot} aria-hidden="true" />
       </div>
       </div>
 
       <div className={styles.column}>
-        {/* The ask, back on the field, lit word by word as it rises up the screen. */}
-        <section className={styles.join} aria-labelledby="join-cta">
-          <h2 id="join-cta" className={styles.joinTitle} data-fog-clear>
-            <ScrubWords text={JOIN_CTA.title} />
+        {/* The ask, back on the field, lit word by word as it rises up the screen, in the middle of
+            a ring of photos from past nights when there are enough of them (see PhotoRing). The
+            ring comes after the button, so Tab reaches the button first. None of it is marked for
+            the field to step back from (data-fog-clear): the field's dawn (shapes.ts) comes up from
+            the foot and the lower sides and leaves the words in calm blue, so there's nothing to dim
+            behind them, and dimming there only cut dark boxes into the light. */}
+        <section ref={joinRef} className={styles.join} data-ring={ring || undefined} aria-labelledby="join-cta">
+          <h2 id="join-cta" className={styles.joinTitle}>
+            {thing ? (
+              <>
+                <ScrubWords text={JOIN_CTA.withIdea} />{' '}
+                <span className={styles.joinIdea} data-length={thing.length > 34 ? 'long' : thing.length > 15 ? 'middling' : undefined}>
+                  <ScrubWords text={thing} />
+                </span>
+              </>
+            ) : (
+              <ScrubWords text={JOIN_CTA.title} />
+            )}
           </h2>
-          <p className={styles.joinLede} data-fog-clear>
-            {JOIN_CTA.lede}
-          </p>
-          <Link className={`${ui.primary} ${styles.joinButton}`} to={JOIN_CTA.cta.href} data-fog-clear="box">
+          <Link className={`${ui.primary} ${styles.joinButton}`} to={JOIN_CTA.cta.href} state={ideaState(idea)}>
             {JOIN_CTA.cta.label}
           </Link>
+          {ring && <PhotoRing photos={photos} onEmpty={dropRing} />}
         </section>
       </div>
     </>

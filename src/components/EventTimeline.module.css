@@ -1,0 +1,428 @@
+/*
+ * The events page's timeline (EventTimeline.tsx): a rail of small square cells, every event hanging
+ * off its own node with its day large to the rail's left and its picture beside its words. As the
+ * page is read, a line of lit cells draws down the rail and each node lights as the line reaches it.
+ */
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.timeline {
+  /* Where things sit across the column, from its left edge, which the day keeps: the rail's centre,
+     and where the words start. */
+  --rail-x: calc(var(--name-size) * 2 + 12px);
+  --content-x: calc(var(--rail-x) + clamp(20px, 2.4vw, 44px));
+  /* An event's picture, a square where its words used to start, and where the words start now. */
+  --shot: clamp(128px, 15vw, 208px);
+  --words-x: calc(var(--content-x) + var(--shot) + clamp(18px, 2.4vw, 40px));
+  --cell-ink: rgb(var(--frost-rgb) / 0.24);
+  /* A name's first line, which its node and its day are centred on. */
+  --name-line: calc(var(--name-size) * 1.1);
+
+  position: relative;
+  min-width: 0;
+}
+
+/* ---- The rail, and the line that draws down it ---- */
+
+/* Square cells two pixels across, one every seven, from the first month to the foot. */
+.track {
+  position: absolute;
+  inset-block: 0.5em 0;
+  left: calc(var(--rail-x) - 3px);
+  width: 6px;
+  overflow: clip;
+  background: linear-gradient(to bottom, var(--cell-ink) 2px, transparent 2px) center top / 2px 7px repeat-y;
+  pointer-events: none;
+}
+
+/* The read part of the track: slid down over it as far as the page has been read (the script sets
+   its transform), with the lit cells inside slid back up by as much, so they stay where they are. */
+.travel {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  transform: translate3d(0, -100%, 0);
+  will-change: transform;
+}
+
+/* Lit cells, closer together than the rail's so the read part reads as a line. */
+.lit {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, var(--sky) 2px, transparent 2px) center top / 2px 4px repeat-y;
+  transform: translate3d(0, 100%, 0);
+  will-change: transform;
+}
+
+/* The line's leading cell, wherever the reading has got to. */
+.head {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 6px;
+  height: 6px;
+  background: var(--frost);
+  opacity: 0;
+  transition: opacity 200ms var(--ease-out);
+}
+
+.travel[data-started] .head {
+  opacity: 1;
+}
+
+/* ---- Months, and the part for what's already happened ---- */
+
+.month + .month {
+  margin-top: var(--head-gap);
+}
+
+.monthTitle,
+.partTitle {
+  position: relative;
+  padding-left: var(--content-x);
+}
+
+.monthTitle {
+  margin-bottom: clamp(14px, 2.2vh, 24px);
+}
+
+/* A month's mark on the rail: one filled square, a little larger than the rail's cells. */
+.monthMark {
+  position: absolute;
+  top: 0.5em;
+  left: calc(var(--rail-x) - 3px);
+  width: 6px;
+  height: 6px;
+  background: rgb(var(--frost-rgb) / 0.4);
+  transition: background-color 200ms var(--ease-out);
+}
+
+.monthMark[data-lit] {
+  background: var(--frost);
+}
+
+/* What's already happened starts well down the line, under its own heading, and is quieter. */
+.past {
+  margin-top: var(--section-y);
+}
+
+.past .month {
+  margin-top: var(--head-gap);
+}
+
+.past .monthTitle {
+  color: var(--ink-soft);
+  font-size: var(--name-size);
+}
+
+.past .monthMark {
+  top: calc(0.55em - 3px);
+}
+
+.more {
+  margin: 8px 0 0 var(--content-x);
+}
+
+/* ---- One event ---- */
+
+.events {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  --pad: clamp(18px, 2.8vh, 28px);
+
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  /* A short event is as tall as its picture: its words stay together at the top. */
+  align-content: start;
+  gap: 4px 24px;
+  padding: var(--pad) 0 var(--pad) var(--content-x);
+  /* A hairline over the words, clear of the rail. */
+  background: linear-gradient(var(--rule), var(--rule)) var(--content-x) 0 / 100% 1px no-repeat;
+  /* Landing here from an event's own page: the top bar doesn't cover its name. */
+  scroll-margin-top: calc(var(--bar-clear) + 24px);
+}
+
+.entry[data-repeat] {
+  --pad: clamp(12px, 1.8vh, 20px);
+}
+
+.entry > * {
+  grid-column: 1;
+}
+
+/* The node, the day and the picture stand outside the columns, so they're placed from the entry's own edge. */
+.entry > .node,
+.entry > .day,
+.entry > .shot {
+  grid-column: auto;
+}
+
+/* Its picture, a square between the rail and its words. The words of a repeat line up with the
+   words over them, with no picture of their own. */
+.shot {
+  position: absolute;
+  top: var(--pad);
+  left: var(--content-x);
+  width: var(--shot);
+}
+
+@media (min-width: 641px) {
+  .events > .entry {
+    padding-left: var(--words-x);
+  }
+
+  .events > .entry:not([data-repeat]) {
+    min-height: calc(var(--shot) + var(--pad) * 2);
+  }
+}
+
+/* Its node: a square ring of cells round one square, on the rail level with the name's first
+   line. Bigger the bigger the night (weekly, monthly, each semester), lit in the night's colour. */
+.node {
+  --size: 11px;
+  --node: rgb(var(--frost-rgb) / 0.34);
+
+  position: absolute;
+  top: calc(var(--pad) + var(--name-line) / 2);
+  left: var(--rail-x);
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+  border: 2px solid var(--node);
+  /* The ground behind it, so the rail's cells don't show through the ring. */
+  background:
+    linear-gradient(var(--node), var(--node)) center / 3px 3px no-repeat,
+    var(--harbor);
+  transition: border-color 220ms var(--ease-out);
+}
+
+.entry[data-hue='iris'] > .node {
+  --size: 13px;
+}
+
+.entry[data-hue='rose'] > .node {
+  --size: 15px;
+}
+
+.entry[data-repeat] > .node {
+  --size: 9px;
+}
+
+.node[data-lit] {
+  --node: var(--hue);
+}
+
+/* Its day at the left margin, level with the name's first line, lit with its node. */
+.day {
+  position: absolute;
+  top: var(--pad);
+  left: 0;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  transition: color 220ms var(--ease-out);
+}
+
+.node[data-lit] + .day {
+  color: var(--ink);
+}
+
+.name {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+/* The name's link covers its row; the RSVP and its form stand over it. */
+.stretch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.stretch:focus-visible {
+  outline: none;
+}
+
+.entry:has(.stretch:focus-visible) {
+  outline: 2px solid var(--frost);
+  outline-offset: 2px;
+}
+
+.entry:hover .stretch {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.16em;
+}
+
+/* The one word of state after the name. */
+.tag {
+  margin-left: 0.9em;
+  color: var(--hue);
+  font-family: var(--font-ui);
+  font-size: var(--small-size);
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+/* Its parts set apart by space and tone rather than separators. */
+.when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.2em;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--text-size);
+  line-height: 1.5;
+}
+
+.when time {
+  color: var(--ink);
+}
+
+.kind {
+  color: var(--hue);
+}
+
+.text,
+.place {
+  max-width: 58ch;
+  margin: 8px 0 0;
+  font-size: var(--text-size);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.text {
+  color: var(--ink-soft);
+}
+
+.entry:not([data-empty]) > .text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.past .name,
+.past .when time {
+  color: var(--ink-soft);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  margin-top: 16px;
+}
+
+/* ---- The way in ---- */
+
+.entry > .rsvp {
+  position: relative;
+  z-index: 1;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: start;
+}
+
+/* The next night's is the page's one white button; the rest are words, as easy to press. */
+.entry > .quiet {
+  align-self: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--act-rgb, var(--iris-rgb)) / 0.62);
+  text-underline-offset: 6px;
+}
+
+.entry > .quiet:hover {
+  text-decoration-color: var(--act, var(--iris));
+}
+
+/* The RSVP form opens under its event, the width of the words. */
+.entry > .form {
+  position: relative;
+  z-index: 1;
+  grid-column: 1 / -1;
+  max-width: 520px;
+  margin-top: 18px;
+}
+
+/* ---- Who took the campus photos, and the next night's picture on a phone ---- */
+
+.credits {
+  display: grid;
+  gap: 4px;
+  margin: var(--head-gap) 0 0 var(--content-x);
+}
+
+.nextPhoto {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .shot,
+  .credits {
+    display: none;
+  }
+
+  .entry > .nextPhoto {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-column: 1 / -1;
+    gap: 8px;
+    margin: 16px 0 0;
+  }
+
+  .nextPhoto img {
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    object-fit: cover;
+    border-radius: var(--radius-media);
+    background: var(--navy);
+  }
+}
+
+/* A phone: under an event given in full, the way in comes after its words. */
+@media (max-width: 640px) {
+  .timeline {
+    --rail-x: calc(var(--name-size) * 1.6 + 6px);
+  }
+
+  /* A long way in ("Register on Luma") wraps before it squeezes the name. */
+  .entry {
+    grid-template-columns: minmax(66%, 1fr) auto;
+  }
+
+  .entry > .quiet {
+    white-space: normal;
+  }
+
+  .entry:not([data-repeat]) > .rsvp {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    justify-self: start;
+    margin-top: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .head,
+  .node,
+  .day,
+  .monthMark {
+    transition: none;
+  }
+}

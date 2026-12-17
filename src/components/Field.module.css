@@ -1,5 +1,5 @@
 /*
- * The flat field: frost dots on harbor running to the horizon, and the Circle as a ring of mint
+ * The flat field: frost dots on harbor running to the horizon, and the Circle as a ring of yellow
  * dots lifted off them.
  */
 .field {
@@ -31,11 +31,11 @@
 
 .ring,
 .markRing {
-  fill: var(--mint);
+  fill: var(--sun);
 }
 
 .ring {
-  filter: drop-shadow(0 0 6px rgb(var(--mint-rgb) / 0.6));
+  filter: drop-shadow(0 0 6px rgb(var(--sun-rgb) / 0.6));
 }
 
 @media (prefers-reduced-motion: no-preference) {

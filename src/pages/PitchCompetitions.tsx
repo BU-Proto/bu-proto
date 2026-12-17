@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
-import { GroupTabs } from '../components/GroupTabs'
+import motion from '../components/motion/motion.module.css'
+import { useReveal } from '../components/motion/useReveal'
 import { PageIntro } from '../components/PageIntro'
 import ui from '../components/ui.module.css'
 import { COMPETITIONS, COMPETITIONS_INTRO, COMPETITIONS_PAGE, type Competition } from '../content/competitions'
@@ -19,38 +20,47 @@ function byDeadline(list: readonly Competition[]): Competition[] {
   })
 }
 
-/** One competition as a ruled row: its name, who can enter, what it is, the dates, the way out. */
+/**
+ * One competition as a ruled row: its name with whose it is and who can enter, what it is, and the
+ * dates against the right margin. The whole row opens its official page.
+ */
 function Entry({ item }: { item: Competition }) {
   const days = item.deadline ? daysUntil(item.deadline) : -1
   return (
-    <li className={styles.entry} data-fog-clear="box">
-      <h3 className={styles.name}>{item.name}</h3>
-      <p className={styles.who}>
-        {item.host}. {item.who}.
-      </p>
+    <li className={styles.entry} data-reveal="rise">
+      <div className={styles.who}>
+        <h3 className={ui.name}>
+          <a className={styles.out} href={item.href} target="_blank" rel="noopener noreferrer">
+            {item.name}
+            <span className={ui.srOnly}> (opens in a new tab)</span>
+          </a>
+        </h3>
+        <p className={ui.small}>
+          {item.host}. {item.who}.
+        </p>
+      </div>
       <p className={styles.offer}>{item.offer}</p>
-      <p className={styles.dates}>
-        {item.dates}
-        {days >= 0 && ` ${COMPETITIONS_PAGE.left(days)}.`}
-      </p>
-      <a className={ui.textLink} href={item.href} target="_blank" rel="noopener noreferrer">
-        {COMPETITIONS_PAGE.official}
-        <span className={ui.srOnly}> for {item.name} (opens in a new tab)</span>
-      </a>
+      <div className={styles.dates}>
+        {days >= 0 && <p className={ui.name}>{COMPETITIONS_PAGE.left(days)}</p>}
+        <p className={ui.small}>{item.dates}</p>
+        <p className={styles.official} aria-hidden="true">
+          {COMPETITIONS_PAGE.official} ↗
+        </p>
+      </div>
     </li>
   )
 }
 
 function Section({ id, title, lede, items }: { id: string; title: string; lede: string; items: Competition[] }) {
   return (
-    <section aria-labelledby={id}>
-      <h2 id={id} className={`${ui.sectionTitle} ${styles.heading}`} data-fog-clear>
-        {title}
-      </h2>
-      <p className={styles.lede} data-fog-clear>
-        {lede}
-      </p>
-      <ul className={styles.list}>
+    <section className={styles.section} aria-labelledby={id}>
+      <header className={ui.sectionHead} data-reveal="rise">
+        <h2 id={id} className={ui.sectionTitle}>
+          {title}
+        </h2>
+        <p className={ui.sectionLede}>{lede}</p>
+      </header>
+      <ul className={ui.rows}>
         {items.map((item) => (
           <Entry key={item.name} item={item} />
         ))}
@@ -66,23 +76,23 @@ function Section({ id, title, lede, items }: { id: string; title: string; lede: 
 export function PitchCompetitions() {
   const open = byDeadline(COMPETITIONS.filter((item) => item.open))
   const schools = byDeadline(COMPETITIONS.filter((item) => !item.open))
+  const revealRef = useReveal<HTMLDivElement>()
   return (
-    <div className={ui.page}>
-      <GroupTabs slug="business" />
+    <div ref={revealRef} className={`${motion.reveal} ${ui.page} ${styles.page}`}>
       <PageIntro intro={COMPETITIONS_INTRO} />
 
       <Section id="open-to-anyone" {...COMPETITIONS_PAGE.open} items={open} />
       <Section id="at-a-school" {...COMPETITIONS_PAGE.schools} items={schools} />
 
-      <p className={styles.note} data-fog-clear>
-        {COMPETITIONS_PAGE.note}
-      </p>
-      <p className={styles.note} data-fog-clear>
-        {COMPETITIONS_PAGE.outro.text}{' '}
-        <Link className={ui.textLink} to={COMPETITIONS_PAGE.outro.link.href}>
-          {COMPETITIONS_PAGE.outro.link.label}
-        </Link>
-      </p>
+      <div className={styles.notes}>
+        <p>{COMPETITIONS_PAGE.note}</p>
+        <p>
+          {COMPETITIONS_PAGE.outro.text}{' '}
+          <Link className={ui.textLink} to={COMPETITIONS_PAGE.outro.link.href}>
+            {COMPETITIONS_PAGE.outro.link.label}
+          </Link>
+        </p>
+      </div>
     </div>
   )
 }

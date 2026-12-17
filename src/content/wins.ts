@@ -1,45 +1,15 @@
-// Copy for the wins page. The wins themselves live in D1 and are edited in the portal at /admin.
+// Copy for the wins page, part of Compete. The wins themselves live in D1 and are edited in the portal at /admin.
 
-import type { WinKind } from '../../shared/constants.ts'
-import type { GroupSlug } from './groups.ts'
 import type { Logo } from './trackRecord.ts'
 import type { PageIntro } from './types.ts'
 
 export const WINS_INTRO: PageIntro = {
-  path: '~/proto/wins',
+  path: '~/proto/compete/wins',
   title: 'Wins',
-  lede: 'What members built and where it went: hackathon prizes, pitch competition wins, launches, first customers and money raised.',
+  lede: 'Prizes Proto teams have brought home from hackathons, newest first.',
 }
 
 export const WINS_EMPTY = 'No wins posted yet. The first ones go up after the next hackathon.'
-
-/**
- * The kinds of win the wins page can be filtered to, by `?kind=`. `group` is the group whose tabs
- * show above a filtered page; bare /wins belongs to neither.
- */
-export const WIN_FILTERS: readonly {
-  label: string
-  param: 'hackathons' | 'startups' | null
-  kinds: readonly WinKind[] | null
-  group: GroupSlug | null
-}[] = [
-  { label: 'All wins', param: null, kinds: null, group: null },
-  { label: 'Hackathon prizes', param: 'hackathons', kinds: ['Hackathon'], group: 'engineering' },
-  {
-    label: 'Pitches, launches and funding',
-    param: 'startups',
-    kinds: ['Pitch competition', 'Launch', 'First customers', 'Funding'],
-    group: 'business',
-  },
-]
-
-/** Shown when a filter has no wins yet. */
-export const WINS_EMPTY_KIND = {
-  hackathons: 'No hackathon prizes posted yet. The first ones go up after the next hackathon.',
-  startups: 'No pitch wins, launches or funding posted yet. Won something? Tell us and it goes up here.',
-} as const
-
-export const WINS_FILTER_LABEL = 'Show wins of'
 
 /** Copy for a win's own page, /wins/:id. */
 export const WIN_DETAIL = {
@@ -66,20 +36,17 @@ export const WIN_NOT_FOUND = {
 export const WIN_TALLY = {
   label: 'Our record so far',
   note: 'Counted from every win on this site, and it goes up as we add them.',
-  link: 'See every win',
 } as const
 
 /** Copy for the showcase on /wins, the home page and each hackathon's page. */
 export const WIN_SHOWCASE = {
   at: 'at',
   builtBy: 'Built by',
-  /** Over the projects that follow the lead win on /wins. */
-  moreTitle: 'More projects that won',
 } as const
 
 /** The sheet the landing's latest wins sit on. */
 export const WIN_SHEET = {
-  title: 'Latest wins',
+  title: 'Wins',
   allWins: 'All wins',
   separator: ' • ',
   teamOf: (size: number) => `Team of ${size}`,
@@ -96,14 +63,11 @@ export interface WonAtSchool extends Logo {
  * its line added here. `src` is the school's logo under public/schools/: the school's own mark
  * (from Wikimedia Commons), redrawn white on clear so it sits in the site's one voice. Without a
  * `src` the name stands in as a wordmark. `size` is the file's own width and height, which the
- * band needs to hold each logo's place before it loads. These are the schools' trademarks: the band says only
+ * row needs to hold each logo's place before it loads. These are the schools' trademarks: the band says only
  * where the hackathons were held, and nothing here should read as a school backing Proto.
  */
 export const WON_AT = {
-  label: 'Schools whose hackathons we’ve won at',
   title: 'Schools we’ve won at',
-  /** Names each row of the band for screen readers, since the two rows hold different schools. */
-  rowLabel: (row: number, of: number) => (of > 1 ? `Schools we’ve won at, row ${row} of ${of}` : 'Schools we’ve won at'),
   schools: [
     { name: 'Harvard University', src: '/schools/harvard.png', size: [635, 160], events: /hackharvard/i },
     { name: 'MIT', src: '/schools/mit.png', size: [198, 160], events: /hackmit/i },

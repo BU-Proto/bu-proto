@@ -1,6 +1,50 @@
-/* What only a win's page has; the shared layout is in components/DetailPage.module.css. */
+/* What only a win's page has; the cover is components/CoverOpener, the rest components/DetailPage. */
 
-/* A plain list in two columns: reads like a colophon, not a row of badges. */
+.opener {
+  display: grid;
+  justify-items: start;
+  gap: clamp(12px, 1.2vw, 20px);
+}
+
+.opener h1 {
+  max-width: 16ch;
+}
+
+/* The prize over the name, and what it was for a size down under it. */
+.prize {
+  color: var(--hue);
+}
+
+.prize span {
+  display: block;
+  margin-top: 8px;
+  color: var(--ink-soft);
+  font-family: var(--font-ui);
+  font-size: var(--lede-size);
+  letter-spacing: 0;
+  line-height: 1.45;
+}
+
+/* Over a photo, so in full ink. */
+.blurb {
+  color: var(--ink);
+}
+
+.where {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--text-size);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+/* A plain list in two columns, like a colophon. */
 .stack {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -13,12 +57,12 @@
 .stack li {
   padding: 4px 0;
   color: var(--ink-soft);
-  font-size: 15px;
+  font-size: var(--text-size);
+  overflow-wrap: anywhere;
 }
 
 .funding {
-  margin: 4px 0 0;
-  font-size: 17px;
-  font-weight: 300;
-  line-height: 1.45;
+  margin: 0;
+  font-size: var(--text-size);
+  line-height: 1.5;
 }

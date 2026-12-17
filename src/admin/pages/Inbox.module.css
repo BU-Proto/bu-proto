@@ -54,7 +54,7 @@
 }
 
 .row[data-unread='true'] .dot {
-  background: var(--mint);
+  background: var(--sun);
 }
 
 .who {
@@ -112,8 +112,8 @@
 }
 
 .chip[data-tone='good'] {
-  border-color: rgb(var(--mint-rgb) / 0.45);
-  color: var(--mint);
+  border-color: rgb(var(--sun-rgb) / 0.45);
+  color: var(--sun);
 }
 
 .chip[data-tone='warn'] {

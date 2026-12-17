@@ -1,20 +1,20 @@
-// Copy for /roles and each role's own page. The roles themselves live in D1 and are posted in the
+// Copy for the open roles at the foot of /board, and each role's own page. The roles themselves live in D1 and are posted in the
 // portal at /admin/roles; applications land at /admin/roles/applications.
 
 import { CONTACT_EMAIL } from './legal'
-import type { PageIntro } from './types'
 
-export const ROLES_INTRO: PageIntro = {
-  path: '~/proto/roles',
+/** The open roles, under the board: its heading, and how Proto's team works. */
+export const ROLES_SECTION = {
+  id: 'roles',
   title: 'Open roles',
-  lede: "Proto runs like a startup, with a head for each division and not much hierarchy. We don't ask for experience. We look for drive, and we'll help you with the rest. It's a small team that feels like a family, and we all learn from each other as we go.",
-}
+  lede: "Each head runs their own part of Proto, and there isn't much hierarchy. It's a small team. You don't need experience, and we'll help you learn the job.",
+} as const
+
+/** Under the board's intro, down to the open roles. */
+export const ROLES_JUMP = (count: number) =>
+  count === 0 ? 'Open roles ↓' : `${count} ${count === 1 ? 'role' : 'roles'} open now ↓`
 
 export const ROLES_LIST = {
-  /** "4 roles open" */
-  title: (count: number) => `${count} ${count === 1 ? 'role' : 'roles'} open`,
-  /** The line each role ends on, set on a dashed rule like a blank on a sign-up sheet. */
-  cta: 'Put your name down',
   /** Said of a role with no apply-by day of its own. */
   untilFilled: 'Open until filled',
 } as const
@@ -26,12 +26,11 @@ export const ROLES_EMPTY = {
   events: { label: "See what's on", href: '/events' },
 } as const
 
-/** Under the list: for the thing that isn't on it, and who's on the board already. */
+/** Under the list: for the thing that isn't on it. */
 export const ROLES_ELSE = {
   title: "Don't see yours?",
   text: "If there's something you'd run that isn't here, tell us what it is.",
   email: CONTACT_EMAIL,
-  board: { lead: "Who's running Proto now is on", label: 'the board page', href: '/board' },
 } as const
 
 export const ROLE_PAGE = {
@@ -94,7 +93,7 @@ export const SEAT_SECTIONS = {
   get: 'What you get',
   firstMonth: {
     title: 'First 30 days',
-    text: "By the end of your first month, you'll have shipped these. If that sounds like too much right now, this role isn't the one yet.",
+    text: "What we'd want done by the end of your first month. If you don't have time for that right now, this probably isn't the role for you.",
   },
   fit: 'Good fit if',
 } as const

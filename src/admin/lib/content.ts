@@ -323,5 +323,5 @@ export function layoutFor(resource: ContentResource, key: string): FieldLayout {
 export function sitePathFor(resource: ContentResource, row: ContentRow | null): string | null {
   if (!row?.published) return null
   // Hackathons have no page of their own any more; their card is on the list.
-  return resource === 'hackathons' ? '/hackathons' : `/${resource}/${row.id}`
+  return resource === 'hackathons' ? '/compete/hackathons' : `/${resource}/${row.id}`
 }

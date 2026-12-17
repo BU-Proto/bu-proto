@@ -217,6 +217,15 @@ test('in a run of short lines the first is the heading and the rest its items', 
   ])
 })
 
+test('Devpost’s own headings are headings after a list, and a short line under one is no bullet', () => {
+  const prose = pasted('What it does', '- Taps you in', '- Finds you a table', 'How we built it', 'Stations', 'Each station is a reader in a box.', 'What’s next for Tap In, the badge that finds you a table', 'A second room.')
+  assert.deepEqual(shape(prose), [
+    ['What it does', ['list2']],
+    ['How we built it', ['p', 'p']],
+    ['What’s next for Tap In, the badge that finds you a table', ['p']],
+  ])
+})
+
 test('two heading-shaped lines in a row are never both headings', () => {
   const pairs = pasted('Join us for a talk on hardware.', 'Cost', 'Free', 'Where', 'CDS 1101')
   assert.deepEqual(shape(pairs), [

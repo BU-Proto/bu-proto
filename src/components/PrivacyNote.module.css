@@ -1,21 +1,21 @@
 .note {
-  max-width: 52ch;
+  max-width: 54ch;
   margin: 0;
   color: var(--ink-soft);
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: var(--small-size);
+  line-height: 1.45;
   text-wrap: pretty;
 }
 
 .link {
-  border-bottom: 1px solid rgb(var(--frost-rgb) / 0.4);
+  border-bottom: 1px solid rgb(var(--act-rgb, var(--sun-rgb)) / 0.62);
   color: var(--ink);
   font-weight: 500;
   white-space: nowrap;
 }
 
 .link:hover {
-  border-bottom-color: var(--frost);
+  border-bottom-color: var(--act, var(--sun));
 }
 
 .link:focus-visible {

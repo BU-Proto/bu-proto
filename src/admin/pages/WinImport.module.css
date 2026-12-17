@@ -33,7 +33,7 @@
   width: 16px;
   height: 16px;
   margin: 0;
-  accent-color: var(--mint);
+  accent-color: var(--sun);
   vertical-align: middle;
 }
 
@@ -81,7 +81,7 @@
 }
 
 .winner {
-  color: var(--mint);
+  color: var(--sun);
   font-weight: 500;
 }
 

@@ -105,7 +105,7 @@ export const SCORECARD = {
 
 /** Ideas: every angle in the guide, and the wins that used it, from each win's breakdown. */
 export const ANGLES = {
-  title: 'Our ten wins, mapped by angle',
+  title: 'Ten of our wins, mapped by angle',
   caption: (stacked: number, total: number) =>
     `${stacked} of the ${total} sit on more than one angle. An angle can be the frame around another idea, not only the idea itself.`,
   totalLabel: 'Wins',
@@ -139,7 +139,7 @@ export const ROLES = {
     { role: 'Front end', cells: ['Sketch the demo screens', 'Screens on example data', 'Screens on real data', 'Loading and empty states', 'Drives the laptop'] },
     { role: 'Back end and data', cells: ['Agree the data shapes', 'One endpoint, deployed', 'Real data, seeded', 'Fix what breaks', 'Keeps the deploy frozen'] },
     { role: 'The hard part', cells: ['Prove it can work', 'The smallest working version', 'Make it real', 'Make it reliable', 'Takes the technical questions'] },
-    { role: 'Design and pitch', cells: ['Prize list, one sentence', 'Font, colour, spacing', 'Write-up draft', 'Screenshots and video', 'Tells the story'] },
+    { role: 'Design and pitch', cells: ['Prize list, one sentence', 'Font, color, spacing', 'Write-up draft', 'Screenshots and video', 'Tells the story'] },
   ],
 }
 

@@ -59,27 +59,32 @@ export function OrgPage() {
   const org = ORGS.find((o) => o.slug === slug)
   if (!org) return <Missing />
   const figure = ORG_PAGE.figure[org.id]
+  // Spark!'s opening already says what it is, so its page has no text beside the notes.
+  const withText = org.id !== 'spark'
+  const figures = org.figures && (
+    <section className={styles.figures} aria-label={org.figuresFrom}>
+      <dl>
+        {org.figures.map((figure) => (
+          <div key={figure.label}>
+            <dt>{figure.label}</dt>
+            <dd>{figure.value}</dd>
+          </div>
+        ))}
+      </dl>
+      {org.figuresFrom && <p className={styles.figuresFrom}>{org.figuresFrom}</p>}
+    </section>
+  )
 
   return (
-    <div className={`${ui.page} ${styles.page}`} data-org={org.id} data-hue={TRACK_HUE[org.track]}>
+    <div className={`${ui.page} ${ui.column} ${styles.page}`} data-org={org.id} data-hue={TRACK_HUE[org.track]}>
       <title>{`${org.name} · ${BRAND.fullName}`}</title>
 
       {org.id === 'spark' ? <TowerOpening org={org} /> : <BannerOpening org={org} />}
 
-      <About org={org} withText={org.id !== 'spark'} />
-      {org.figures && (
-        <section className={styles.figures} aria-label={org.figuresFrom}>
-          <dl>
-            {org.figures.map((figure) => (
-              <div key={figure.label}>
-                <dt>{figure.label}</dt>
-                <dd>{figure.value}</dd>
-              </div>
-            ))}
-          </dl>
-          {org.figuresFrom && <p className={styles.figuresFrom}>{org.figuresFrom}</p>}
-        </section>
-      )}
+      <About org={org} withText={withText}>
+        {withText && figures}
+      </About>
+      {!withText && figures}
       <Needs org={org} />
 
       <section className={`${styles.block} ${org.id === 'innovate' ? styles.climbBlock : ''}`} aria-labelledby="programs">
@@ -113,7 +118,7 @@ export function OrgPage() {
 
       <Others org={org} />
 
-      <p className={styles.note}>{ORG_PAGE.checked}</p>
+      <p className={styles.note}>{ORG_PAGE.checked[org.id]}</p>
     </div>
   )
 }
@@ -226,20 +231,24 @@ function BannerOpening({ org }: { org: Org }) {
 }
 
 /**
- * What it is, in its own words' worth of space, and where it meets Proto beside it. Spark!'s
- * opening already says what it is, so there only the notes are set, side by side.
+ * What it is, in its own words' worth of space, and where it meets Proto beside it. Its own
+ * numbers (the children) stand under the text, so the text's side is as full as the notes'.
+ * Spark!'s opening already says what it is, so there only the notes are set, side by side.
  */
-function About({ org, withText }: { org: Org; withText: boolean }) {
+function About({ org, withText, children }: { org: Org; withText: boolean; children?: ReactNode }) {
   return (
     <section className={styles.about} data-notes-only={withText ? undefined : ''} aria-labelledby="about">
       <h2 id="about" className={ui.srOnly}>
         {ORG_PAGE.about}
       </h2>
       {withText && (
-        <div className={styles.aboutText}>
-          {org.about.map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
-          ))}
+        <div className={styles.aboutMain}>
+          <div className={styles.aboutText}>
+            {org.about.map((paragraph) => (
+              <p key={paragraph}>{paragraph}</p>
+            ))}
+          </div>
+          {children}
         </div>
       )}
       <dl className={styles.aboutNotes}>

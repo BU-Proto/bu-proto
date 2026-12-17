@@ -1,8 +1,16 @@
-// The Business group's playbook: short guides for the company side of building, the Business
-// group's answer to the Engineering group's hackathon playbook (src/content/guides/). Each guide is plain
-// sections of paragraphs and lists; the pages are src/pages/BusinessPlaybook.tsx.
+// The startup playbook (it was the business playbook, and the names in the code still say so):
+// short guides for the company side of building, beside the hackathon
+// playbook (src/content/guides/) on the playbooks shelf. Each guide is plain sections of paragraphs
+// and lists, with a BU photo to lead it; the pages are src/pages/BusinessPlaybook.tsx.
 
+import { type CoverPhoto, coverThumb, EVENT_COVERS } from './covers.ts'
+import type { GuideImage } from './guides/types.ts'
 import type { Link, PageIntro } from './types.ts'
+
+/** A BU photo from Commons, credited on the guide's page as its licence asks. */
+function photo({ src, alt, author, license, source }: CoverPhoto): GuideImage {
+  return { src, alt, thumb: coverThumb(src), credit: { author, license, source } }
+}
 
 /** A paragraph, or a short list. */
 export type GuideBlock = { p: string } | { list: readonly string[] }
@@ -19,34 +27,67 @@ export interface BusinessGuide {
   summary: string
   /** Reading time in minutes, from the word count at about 230 words a minute. */
   minutes: number
+  /** The photo at the guide's head and beside it in the playbook. */
+  image: GuideImage
   sections: readonly GuideSection[]
   /** Where to take it at Proto: a line, then the places it points to. */
   atProto: { text: string; links: readonly Link[] }
 }
 
-export const BUSINESS_PLAYBOOK: { intro: PageIntro; byline: string; minutes: (minutes: number) => string; back: string; atProto: string; previous: string; next: string } = {
+export const BUSINESS_PLAYBOOK: {
+  intro: PageIntro
+  byline: string
+  minutes: (minutes: number) => string
+  atProto: string
+  previous: string
+  onThisPage: string
+  sections: (n: number) => string
+  guideOf: (n: number, total: number) => string
+  navLabel: string
+  upNext: string
+  backToStart: string
+  readNext: string
+  all: string
+  featured: string
+  readGuide: string
+  contents: string
+  photoBy: string
+  viaCommons: string
+} = {
   intro: {
-    path: '~/proto/business/playbook',
-    title: 'The Business playbook',
+    path: '~/proto/playbooks/startups',
+    title: 'The startup playbook',
     lede: 'Short guides for the company side of building: pitching, finding customers, finding a co-founder and raising money. Written for people starting from zero, with or without a business background.',
   },
-  byline: 'The Proto Business group',
+  byline: 'Written by Proto',
   minutes: (minutes: number) => `${minutes} min read`,
-  back: 'The Business playbook',
   atProto: 'At Proto',
   previous: 'Previous',
-  next: 'Next',
+  onThisPage: 'On this page',
+  sections: (n: number) => `${n} sections`,
+  guideOf: (n: number, total: number) => `Guide ${n} of ${total}`,
+  navLabel: 'More guides',
+  upNext: 'Up next',
+  backToStart: 'Back to the start',
+  readNext: 'Read it',
+  all: 'All guides',
+  featured: 'Start here',
+  readGuide: 'Read the guide',
+  contents: 'Contents',
+  photoBy: 'Photo by',
+  viaCommons: 'via Wikimedia Commons',
 }
 
-export const BUSINESS_PLAYBOOK_HREF = '/business/playbook'
+export const BUSINESS_PLAYBOOK_HREF = '/playbooks/startups'
 export const businessGuidePath = (guide: Pick<BusinessGuide, 'slug'>) => `${BUSINESS_PLAYBOOK_HREF}/${guide.slug}`
 
 export const BUSINESS_GUIDES: readonly BusinessGuide[] = [
   {
     slug: 'pitch',
     title: 'Pitch it in five minutes',
-    summary: 'What a short pitch covers, how to practise it, and how to handle the questions after.',
+    summary: 'What a short pitch covers, how to practice it, and how to handle the questions after.',
     minutes: 3,
+    image: photo(EVENT_COVERS.Workshop),
     sections: [
       {
         heading: 'What five minutes has room for',
@@ -80,7 +121,7 @@ export const BUSINESS_GUIDES: readonly BusinessGuide[] = [
         ],
       },
       {
-        heading: 'Practise out loud',
+        heading: 'Practice out loud',
         blocks: [
           {
             p: 'A pitch that reads well on paper often runs long and sounds stiff when spoken. Say it out loud, with a timer, from the first run.',
@@ -102,7 +143,7 @@ export const BUSINESS_GUIDES: readonly BusinessGuide[] = [
             p: 'Judges at early competitions are usually founders, investors or people who run startup programs. They know an early idea will change. They listen for two things: whether you know the problem better than they do, and whether this team can build what it says it will.',
           },
           {
-            p: 'Evidence beats adjectives. A line like "most of the bakery owners we spoke to still do this by hand every Sunday" says more than "a huge market". So does a short list of people who have tried it and what they said.',
+            p: 'A line like "most of the bakery owners we spoke to still do this by hand every Sunday" says more than "a huge market". So does a short list of people who have tried it and what they said.',
           },
         ],
       },
@@ -121,9 +162,9 @@ export const BUSINESS_GUIDES: readonly BusinessGuide[] = [
       },
     ],
     atProto: {
-      text: 'Practise at a Business group pitch night, in front of people who build, then take it to a competition.',
+      text: 'Practice at a Proto pitch night, in front of people who build, then take it to a competition.',
       links: [
-        { label: 'Pitch nights', href: '/business' },
+        { label: 'Pitch nights', href: '/events' },
         { label: 'Pitch competitions', href: '/pitch-competitions' },
       ],
     },
@@ -133,6 +174,7 @@ export const BUSINESS_GUIDES: readonly BusinessGuide[] = [
     title: 'Find your first customers',
     summary: 'Talk to people before you build much, ask about what they actually do, and turn the best conversations into first users.',
     minutes: 3,
+    image: photo(EVENT_COVERS['Prep night']),
     sections: [
       {
         heading: 'Talk before you build',
@@ -235,6 +277,7 @@ export const BUSINESS_GUIDES: readonly BusinessGuide[] = [
     title: 'Find a technical co-founder',
     summary: 'Where builders meet, how to try working together first, and how to split roles and equity honestly. It works the other way round too.',
     minutes: 3,
+    image: photo(EVENT_COVERS.Panel),
     sections: [
       {
         heading: 'Start where builders already are',
@@ -245,7 +288,7 @@ export const BUSINESS_GUIDES: readonly BusinessGuide[] = [
           {
             list: [
               'Build night, where people bring what they are working on every week.',
-              'Engineering group nights and hackathons, where engineers go to build something fast.',
+              'Hackathons, where engineers go to build something fast.',
               'Places where people in the field you need already work: a makerspace, a lab, a design studio, a local meetup.',
               'Firesides and demo night, where you can see who asks good questions and who shows real work.',
             ],
@@ -321,10 +364,10 @@ export const BUSINESS_GUIDES: readonly BusinessGuide[] = [
       },
     ],
     atProto: {
-      text: "Build night and the Engineering group's nights are where Proto's engineers and business people meet.",
+      text: "Come to a build night. It's where Proto's engineers and business people meet.",
       links: [
         { label: 'Events', href: '/events' },
-        { label: 'The Engineering group', href: '/engineering' },
+        { label: 'Hackathons', href: '/compete/hackathons' },
       ],
     },
   },
@@ -333,6 +376,7 @@ export const BUSINESS_GUIDES: readonly BusinessGuide[] = [
     title: 'How early fundraising works',
     summary: 'Where early money comes from, what a SAFE is, how valuation caps and dilution work, and when not to raise.',
     minutes: 3,
+    image: photo(EVENT_COVERS['Why hackathons']),
     sections: [
       {
         heading: 'Before you raise',

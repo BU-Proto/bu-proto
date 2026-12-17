@@ -27,6 +27,8 @@ interface FileDropProps {
   copy: FileDropCopy
   /** The chosen file, or null when it's cleared or refused. <Form> only gathers text, so the page keeps the file. */
   onFile: (file: File | null) => void
+  /** What <Field> gives its control. */
+  id?: string
   'aria-invalid'?: boolean
   'aria-describedby'?: string
 }

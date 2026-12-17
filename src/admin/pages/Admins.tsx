@@ -57,7 +57,7 @@ const LEVEL_NOTES: Record<AccessLevel, string> = {
   team: 'Shared work only. For scouts, event helpers and anyone helping without a board seat.',
 }
 
-/** The level's dot: owners and admins in mint, the board in sky, the team plain. */
+/** The level's dot: owners and admins in yellow, the board in sky, the team plain. */
 function LevelState({ level }: { level: AccessLevel }) {
   return (
     <span

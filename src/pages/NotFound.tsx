@@ -5,26 +5,29 @@ import { NOT_FOUND_INTRO } from '../content/notFound'
 import { NAV_ITEMS } from '../content/site'
 import styles from './NotFound.module.css'
 
-// Every page once: grouped pages (About's) are listed in place of their group, and in-page
-// anchors (#offer) are left out, since they aren't pages of their own.
-type Page = { label: string; to: string }
-const PAGES = NAV_ITEMS.flatMap((item): readonly Page[] => item.children ?? [item]).filter((item) => !item.to.includes('#'))
-
 export function NotFound() {
   return (
-    <div className={ui.page}>
+    <div className={`${ui.page} ${styles.page}`}>
       <PageIntro intro={NOT_FOUND_INTRO} />
-      {/* Every page, as a short directory listing: the name, and the path it lives at. */}
+      {/* Every page: the main ones large, and the pages under each beside it. */}
       <nav aria-label="All pages">
-        <ul className={styles.links}>
-          {PAGES.map((item) => (
-            <li key={item.to}>
-              <Link className={styles.link} to={item.to} data-fog-clear>
-                <span className={styles.label}>{item.label}</span>
-                <span className={styles.route} aria-hidden="true">
-                  {item.to}
-                </span>
+        <ul className={ui.rows}>
+          {NAV_ITEMS.map((item) => (
+            <li key={item.to} className={styles.row}>
+              <Link className={`${ui.sectionTitle} ${styles.link}`} to={item.to}>
+                {item.label}
               </Link>
+              {item.children && (
+                <ul className={styles.under}>
+                  {item.children.map((child) => (
+                    <li key={child.to}>
+                      <Link className={styles.link} to={child.to}>
+                        {child.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
           ))}
         </ul>

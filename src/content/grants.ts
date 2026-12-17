@@ -4,9 +4,9 @@
 import type { PageIntro } from './types'
 
 export const GRANTS_INTRO: PageIntro = {
-  path: '~/proto/grants',
+  path: '~/proto/compete/travel-fund',
   title: 'A travel fund for getting to hackathons',
-  lede: 'Small, fast travel grants, so the cost of getting there is never the reason you skip a hackathon.',
+  lede: 'Small travel grants to help pay for the bus, train, gas or flight to a hackathon.',
 }
 
 /** Said once, at the top, before anything else: there is no money yet. */
@@ -30,7 +30,7 @@ export const PLAN = {
   from: 'Boston',
   to: 'Your hackathon',
   headline: '$50 to $500 toward getting there, paid before you go.',
-  caveat: { lead: 'A plan, not a promise.', text: 'The amounts firm up once the fund is funded.' },
+  caveat: { lead: 'This is still a plan.', text: 'The amounts could change once there’s money in the fund.' },
   facts: [
     {
       title: 'Travel only, for now',

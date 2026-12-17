@@ -1,7 +1,6 @@
 /*
- * A place to drop one file. Dashed while it's empty, like the blank on the roles sheet and an open
- * seat's frame on the board; a solid edge once it holds something. It keeps the form fields'
- * ground, corner and ink so it reads as one of them.
+ * A place to drop one file, on a line like the form's other answers: dashed while it's empty, solid
+ * once it holds something.
  */
 
 .drop {
@@ -9,11 +8,9 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  min-height: 92px;
-  padding: 18px 20px;
-  border: 1px dashed rgb(var(--frost-rgb) / 0.42);
-  border-radius: 12px;
-  background: var(--harbor);
+  min-height: 72px;
+  padding: 12px 0;
+  border-bottom: 1px dashed rgb(var(--frost-rgb) / 0.42);
   color: var(--ink);
 }
 
@@ -26,6 +23,7 @@
   height: 100%;
   opacity: 0;
   cursor: pointer;
+  scroll-margin-block: calc(var(--bar-clear) + 48px) 48px;
 }
 
 /* The browser draws its own button inside the input; the pointer should say "click" over that too. */
@@ -34,13 +32,7 @@
 }
 
 .drop:hover {
-  border-color: rgb(var(--frost-rgb) / 0.7);
-}
-
-.drop:has(.input:focus-visible) {
-  border-style: solid;
-  border-color: var(--frost);
-  box-shadow: 0 0 0 3px rgb(var(--frost-rgb) / 0.2);
+  border-bottom-color: var(--frost);
 }
 
 /* A sheet of paper with its corner turned: two lines on it while it's blank, a tick once it's in. */
@@ -56,7 +48,7 @@
 }
 
 .tick {
-  stroke: var(--mint);
+  stroke: var(--sun);
   stroke-width: 2;
 }
 
@@ -67,35 +59,34 @@
   flex: 1;
 }
 
-.prompt {
-  font-size: 15px;
+.prompt,
+.name {
+  font-size: var(--lede-size);
   text-wrap: pretty;
 }
 
-/* The words that say it can be clicked, with the site's mint rule under them. */
+/* The words that say it can be clicked, ruled like a link. */
 .choose {
-  border-bottom: 1px solid rgb(var(--mint-rgb) / 0.62);
+  border-bottom: 1px solid rgb(var(--act-rgb, var(--sun-rgb)) / 0.62);
   font-weight: 500;
 }
 
 .drop:hover .choose {
-  border-bottom-color: var(--mint);
+  border-bottom-color: var(--act, var(--sun));
 }
 
-.rules {
+.rules,
+.problem {
   color: var(--ink-soft);
-  font-size: 13px;
+  font-size: var(--small-size);
 }
 
 .problem {
   color: var(--coral);
-  font-size: 13px;
 }
 
 .name {
   overflow: hidden;
-  font-size: 15px;
-  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -105,65 +96,51 @@
   position: relative;
   z-index: 1;
   flex: none;
-  padding: 6px 2px;
+  min-height: 44px;
+  padding: 0 2px;
   border: 0;
-  border-bottom: 1px solid rgb(var(--frost-rgb) / 0.32);
   background: none;
   color: var(--ink-soft);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--small-size);
+  text-decoration: underline;
+  text-decoration-color: var(--rule-strong);
+  text-underline-offset: 0.3em;
   cursor: pointer;
 }
 
 .remove:hover {
-  border-bottom-color: var(--frost);
   color: var(--ink);
 }
 
 .remove:focus-visible {
   outline: 2px solid var(--frost);
-  outline-offset: 3px;
-  border-radius: 2px;
+  outline-offset: 2px;
 }
 
-/* Holding a file: the edge inked in, as the sheet's blank is on hover. */
 .drop[data-state='filled'] {
-  border-style: solid;
-  border-color: var(--rule-strong);
+  border-bottom-style: solid;
 }
 
 .drop[data-state='filled'] .page {
   stroke: var(--ink);
 }
 
-/* A file held over it: mint, the colour of acting. */
-.drop[data-state='over'] {
-  border-style: solid;
-  border-color: var(--mint);
-  background: rgb(var(--mint-rgb) / 0.07);
-}
-
-.drop[data-state='over'] .page {
-  stroke: var(--mint);
-}
-
-/* Refused, by the browser's check or the server's. */
+/* Refused, by this check, the browser's or the server's. */
 .drop[data-problem],
-.drop:has(.input[aria-invalid='true']) {
-  border-color: var(--coral);
+.drop:has(.input:is(:user-invalid, [aria-invalid='true'])) {
+  border-bottom-color: var(--coral);
+}
+
+/* Focused, or a file held over it: the line is the sun's and twice as thick, as an answer's is. */
+.drop:has(.input:focus-visible),
+.drop[data-state='over'] {
+  border-bottom: 1px solid var(--sun);
+  box-shadow: 0 1px 0 var(--sun);
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .drop {
-    transition:
-      border-color 160ms ease-out,
-      background-color 160ms ease-out;
-  }
-}
-
-@media (max-width: 480px) {
-  .drop {
-    gap: 14px;
-    padding: 16px;
+    transition: border-color 160ms ease-out;
   }
 }

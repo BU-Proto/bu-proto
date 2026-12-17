@@ -1,33 +1,28 @@
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
-import { Link, useLoaderData } from 'react-router'
-import type { BoardPerson, Role } from '../../shared/api'
+import type { CSSProperties, ReactNode } from 'react'
+import { useLoaderData } from 'react-router'
+import type { BoardPerson } from '../../shared/api'
 import { PageIntro } from '../components/PageIntro'
+import { Picture } from '../components/Picture'
 import { SampleTag } from '../components/SampleTag'
 import ui from '../components/ui.module.css'
-import { BOARD_CONTACT, BOARD_HEADING, BOARD_INTRO, OPEN_SEAT } from '../content/board'
+import { BOARD_CONTACT, BOARD_HEADING, BOARD_INTRO } from '../content/board'
+import { ROLES_JUMP } from '../content/roles'
 import { PROTO_LINKEDIN } from '../content/site'
 import type { BoardPageData } from '../lib/content'
-import { glyphTexture } from '../lib/glyphArt'
-import { rolePath } from '../lib/paths'
-import { openSeats } from '../lib/roles'
+import { roleIsOpen } from '../lib/roles'
+import { OpenRoles } from './Roles'
 import styles from './Board.module.css'
 
 type MemberLink = BoardPerson['links'][number]
 
-/** Someone on the board as a card shows them: the person, and the role they hold. */
+/** Someone on the board: the person, and the role they hold. */
 type Member = BoardPerson & { role: string; placeholder: boolean }
 
-// Faint enough that the empty frame reads as a gap in the board, not a picture.
-const EMPTY_INK = 'rgba(246, 251, 255, 0.4)'
+/** This many or fewer stand with their words beside the portrait, so the wall still fills the page. */
+const FEW = 2
 
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((part) => part[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase()
+/** A portrait's shape, width over height. */
+const PORTRAIT = 0.8
 
 type LinkKind = 'linkedin' | 'github' | 'devpost' | 'luma' | 'instagram'
 
@@ -109,45 +104,21 @@ function LinkGlyph({ kind }: { kind: LinkKind }) {
   }
 }
 
-/** A portrait, or the member's initials on a quiet gradient when there's none or it won't load. */
-function Portrait({ member }: { member: Member }) {
-  const [failed, setFailed] = useState(false)
-  const showPhoto = member.photo && !failed
-
-  return (
-    <div className={styles.portrait}>
-      {showPhoto ? (
-        <img
-          src={member.photo!}
-          alt={`${member.name}, ${member.role}`}
-          loading="lazy"
-          decoding="async"
-          // Photos may be hotlinked from anywhere; don't leak which page they're shown on.
-          referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        <span className={styles.initials} aria-hidden="true">
-          {initials(member.name)}
-        </span>
-      )}
-    </div>
-  )
-}
-
 function MemberCard({ member }: { member: Member }) {
   // LinkedIn first: it's the link people come here for.
   const links = [...member.links].sort((a, b) => Number(isLinkedIn(b)) - Number(isLinkedIn(a)))
 
+  const longestWord = Math.max(...member.name.split(/[\s-]+/).map((word) => word.length))
+
   return (
-    <li className={styles.seat}>
-      <Portrait member={member} />
-      <div className={styles.text} data-fog-clear>
-        <h3 className={styles.name}>
+    <li className={styles.member} style={{ '--letters': longestWord } as CSSProperties}>
+      <Picture src={member.photo} alt={`${member.name}, ${member.role}`} name={member.name} shape={PORTRAIT} />
+      <div className={styles.text}>
+        <h3 className={ui.name}>
           {member.name}
           <SampleTag show={member.placeholder} />
         </h3>
-        <p className={styles.role}>{member.role}</p>
+        <p className={styles.detail}>{member.role}</p>
         {member.headline && <p className={styles.detail}>{member.headline}</p>}
         {links.length > 0 && (
           <ul className={styles.links} aria-label={`${member.name}’s links`}>
@@ -155,7 +126,7 @@ function MemberCard({ member }: { member: Member }) {
               const kind = linkKind(link)
               return (
                 <li key={`${link.label}-${link.href}`}>
-                  <a className={styles.link} href={link.href} target="_blank" rel="noreferrer">
+                  <a className={ui.textLink} href={link.href} target="_blank" rel="noreferrer">
                     {kind && <LinkGlyph kind={kind} />}
                     {kind === 'linkedin' ? 'LinkedIn' : link.label}
                   </a>
@@ -169,49 +140,14 @@ function MemberCard({ member }: { member: Member }) {
   )
 }
 
-/**
- * A seat nobody has taken yet, laid out like a member so the board reads as one table: an empty
- * frame where the portrait would be, the role where the name would be. The button goes to the
- * seat's own role page, where the application is.
- */
-function Vacancy({ seat, texture }: { seat: Role; texture: string }) {
-  return (
-    <li className={`${styles.seat} ${styles.vacancy}`}>
-      <div
-        className={styles.empty}
-        style={texture ? ({ '--texture': `url(${texture})` } as CSSProperties) : undefined}
-        aria-hidden="true"
-      />
-      <div className={styles.text}>
-        <h3 className={styles.name} data-fog-clear>
-          {seat.title}
-        </h3>
-        <p className={styles.status} data-fog-clear>
-          {OPEN_SEAT.status}
-        </p>
-        {seat.summary && (
-          <p className={styles.detail} data-fog-clear>
-            {seat.summary}
-          </p>
-        )}
-        <Link className={`${ui.secondary} ${styles.pick}`} to={rolePath(seat)} data-fog-clear="box">
-          {OPEN_SEAT.cta}
-          <span className={ui.srOnly}>: {seat.title}</span>
-        </Link>
-      </div>
-    </li>
-  )
-}
-
+/** Who's on the board, as a wall of plain portraits, then the roles open now as a list of names. */
 export function Board() {
-  const { seats } = useLoaderData<BoardPageData>()
-  const texture = useMemo(() => glyphTexture(EMPTY_INK), [])
+  const { seats, roles } = useLoaderData<BoardPageData>()
+  const openRoles = roles.filter(roleIsOpen).length
   // Everyone in a president or board role, presidents first, as the portal orders them.
   const members: Member[] = seats.flatMap((seat) =>
     seat.people.map((person) => ({ ...person, role: seat.role.title, placeholder: seat.role.placeholder })),
   )
-  // A seat is open until its role is marked filled in the portal (adding someone to it does that).
-  const open = openSeats(seats.map((seat) => seat.role))
 
   return (
     <div className={ui.page}>
@@ -223,32 +159,36 @@ export function Board() {
               {BOARD_CONTACT.email}
             </a>
           </p>
-          {PROTO_LINKEDIN && (
-            <p>
+          {/* The roles open now are at the page's foot: said up top, so nobody misses them. */}
+          <p className={styles.links}>
+            <a className={ui.textLink} href="#roles">
+              {ROLES_JUMP(openRoles)}
+            </a>
+            {PROTO_LINKEDIN && (
               <a className={ui.textLink} href={PROTO_LINKEDIN} target="_blank" rel="noreferrer">
                 <LinkGlyph kind="linkedin" />
                 {BOARD_CONTACT.linkedin}
                 <span aria-hidden="true">↗</span>
               </a>
-            </p>
-          )}
+            )}
+          </p>
         </div>
       </PageIntro>
 
-      <section className={styles.board} aria-labelledby="board-seats">
-        <h2 id="board-seats" className={ui.srOnly}>
-          {BOARD_HEADING}
-        </h2>
+      {members.length > 0 && (
+        <section aria-labelledby="board-members">
+          <h2 id="board-members" className={ui.srOnly}>
+            {BOARD_HEADING}
+          </h2>
+          <ul className={styles.wall} data-few={members.length <= FEW || undefined}>
+            {members.map((member) => (
+              <MemberCard key={member.id} member={member} />
+            ))}
+          </ul>
+        </section>
+      )}
 
-        <ul className={styles.grid}>
-          {members.map((member) => (
-            <MemberCard key={member.id} member={member} />
-          ))}
-          {open.map((item) => (
-            <Vacancy key={item.id} seat={item} texture={texture} />
-          ))}
-        </ul>
-      </section>
+      <OpenRoles roles={roles} />
     </div>
   )
 }

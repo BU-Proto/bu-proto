@@ -1,53 +1,108 @@
-/* Pitch competitions: ruled rows on the ground, no panels. */
+/* Pitch competitions: ruled rows the width of the page, whose it is at the left, what it is in the
+   middle, when at the right. */
 
-.heading {
-  margin-bottom: 8px;
+.page {
+  padding-bottom: var(--section-y);
 }
 
-.lede,
-.note {
-  max-width: 60ch;
-  margin: 0;
-  color: var(--ink-soft);
-  font-size: 16px;
-  line-height: 1.55;
-  text-shadow: var(--on-field-shadow);
-}
-
-.note {
-  font-size: 14px;
-}
-
-.list {
-  display: grid;
-  margin: 18px 0 0;
-  padding: 0;
-  list-style: none;
+/* The page's own gap is already over it. */
+.section + .section {
+  margin-top: calc(var(--section-y) - var(--head-gap));
 }
 
 .entry {
+  position: relative;
   display: grid;
-  justify-items: start;
-  gap: 8px;
-  padding: 18px 0;
-  border-top: 1px solid var(--rule);
-}
-
-.name {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 500;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 3fr);
+  align-items: baseline;
+  gap: 12px var(--col-gap);
 }
 
 .who,
-.offer,
 .dates {
-  max-width: 64ch;
-  margin: 0;
-  color: var(--ink-soft);
-  line-height: 1.55;
+  display: grid;
+  gap: 8px;
 }
 
-.who {
+.dates {
+  justify-items: end;
+  text-align: right;
+  text-wrap: pretty;
+}
+
+.entry p {
+  margin: 0;
+}
+
+.offer {
+  max-width: 54ch;
+  color: var(--ink-soft);
+  font-size: var(--text-size);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+/* The row is the link: the name's, stretched over it. */
+.out::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.out:focus-visible {
+  outline: none;
+}
+
+.entry:has(.out:focus-visible) {
+  outline: 2px solid var(--frost);
+  outline-offset: 4px;
+}
+
+.official {
+  border-bottom: 1px solid rgb(var(--act-rgb) / 0.62);
+  font-size: var(--small-size);
+  font-weight: 500;
+}
+
+@media (hover: hover) {
+  .entry:hover .official {
+    border-bottom-color: var(--act);
+  }
+
+  .entry:hover .out {
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
+  }
+}
+
+/* The two last words, at either margin. */
+.notes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px clamp(32px, 6vw, 120px);
+  color: var(--ink-soft);
+  font-size: var(--text-size);
+  line-height: 1.5;
+}
+
+.notes p {
+  max-width: 44ch;
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.notes a {
   color: var(--ink);
+}
+
+@media (max-width: 900px) {
+  .entry {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dates {
+    justify-items: start;
+    text-align: left;
+  }
 }

@@ -1,0 +1,68 @@
+/* The ring's stage: wider than the column on a laptop (the screen less a margin), wider than the
+   screen on a phone so the photos at the sides run off its edges, and as tall as the ask. It sets
+   no z-index and no transform, so it makes no stacking of its own: its photos stack with the ask's
+   words, the far half under them and the near half over them (see Home's .join[data-ring]). */
+.stage {
+  --ring-w: min(100vw - 224px, 1536px);
+  --card-w: 216px;
+  --card-r: 40px;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - var(--ring-w) / 2);
+  width: var(--ring-w);
+  cursor: grab;
+  /* A sideways swipe is the ring's, an upward one the page's. */
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.stage[data-dragging],
+.stage[data-dragging] .card {
+  cursor: grabbing;
+}
+
+@media (max-width: 1199px) {
+  .stage {
+    --ring-w: calc(100vw - 64px);
+    --card-w: 148px;
+    --card-r: 28px;
+  }
+}
+
+@media (max-width: 809px) {
+  .stage {
+    --ring-w: calc(100vw + 128px);
+    --card-w: 118px;
+    --card-r: 12px;
+  }
+}
+
+/* Each photo at its own shape, always facing the screen; the ring sets where it stands, how big,
+   how clear and which side of the words it's on, every frame. The corners shrink with it. */
+.card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--card-w);
+  aspect-ratio: var(--aspect, 1.5);
+  overflow: hidden;
+  border-radius: var(--card-r);
+  will-change: transform, opacity;
+  -webkit-user-drag: none;
+}
+
+.card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--frost);
+  outline-offset: 3px;
+}
