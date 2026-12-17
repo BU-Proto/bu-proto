@@ -13,6 +13,8 @@ import { Events } from './pages/Events'
 import { Founders } from './pages/Founders'
 import { FoundersApply } from './pages/FoundersApply'
 import { BusinessGuide, BusinessPlaybook } from './pages/BusinessPlaybook'
+import { Grants } from './pages/Grants'
+import { Hackathons } from './pages/Hackathons'
 import { Home } from './pages/Home'
 import { Join } from './pages/Join'
 import { NotFound } from './pages/NotFound'
@@ -24,6 +26,7 @@ import { Resources } from './pages/Resources'
 import { RoleDetail, RoleLoadError } from './pages/RoleDetail'
 import { Roles } from './pages/Roles'
 import { Terms } from './pages/Terms'
+import { Wins } from './pages/Wins'
 import { TrackRecord } from './pages/TrackRecord'
 import { WinDetail, WinLoadError } from './pages/WinDetail'
 
@@ -46,7 +49,8 @@ const router = createBrowserRouter([
     Component: Layout,
     children: [
       { index: true, Component: Home, loader: ({ request }) => fetchHome(request.signal), ...dataRoute },
-      // Hackathons, the travel fund and the wins are one page now, in three chapters.
+      // Compete: a landing that introduces it, then a page each for hackathons, the travel fund
+      // and the wins.
       {
         path: 'compete',
         Component: Compete,
@@ -59,11 +63,19 @@ const router = createBrowserRouter([
         },
         ...dataRoute,
       },
-      // Each had a page of its own once; old links land on its chapter. Hackathons had detail
-      // pages before that, and each card now opens the hackathon's own site.
-      { path: 'hackathons', loader: () => redirect('/compete#hackathons'), HydrateFallback: PageLoading },
-      { path: 'hackathons/:id', loader: () => redirect('/compete#hackathons'), HydrateFallback: PageLoading },
-      { path: 'grants', loader: () => redirect('/compete#travel-fund'), HydrateFallback: PageLoading },
+      {
+        path: 'compete/hackathons',
+        Component: Hackathons,
+        loader: ({ request }) => fetchContent('hackathons', request.signal),
+        ...dataRoute,
+      },
+      { path: 'compete/travel-fund', Component: Grants },
+      { path: 'compete/wins', Component: Wins, loader: ({ request }) => fetchContent('wins', request.signal), ...dataRoute },
+      // Each was a top-level page once; old links land on its page under Compete. Hackathons had
+      // detail pages before that, and each card now opens the hackathon's own site.
+      { path: 'hackathons', loader: () => redirect('/compete/hackathons'), HydrateFallback: PageLoading },
+      { path: 'hackathons/:id', loader: () => redirect('/compete/hackathons'), HydrateFallback: PageLoading },
+      { path: 'grants', loader: () => redirect('/compete/travel-fund'), HydrateFallback: PageLoading },
       // There were Engineering and Business group pages once; their links land on the calendar.
       { path: 'engineering', loader: () => redirect('/events'), HydrateFallback: PageLoading },
       { path: 'business', loader: () => redirect('/events'), HydrateFallback: PageLoading },
@@ -72,7 +84,7 @@ const router = createBrowserRouter([
       { path: 'business/playbook/:slug', Component: BusinessGuide },
       { path: 'founders', Component: Founders },
       { path: 'founders/apply', Component: FoundersApply },
-      { path: 'wins', loader: () => redirect('/compete#wins'), HydrateFallback: PageLoading },
+      { path: 'wins', loader: () => redirect('/compete/wins'), HydrateFallback: PageLoading },
       {
         path: 'wins/:slug',
         Component: WinDetail,

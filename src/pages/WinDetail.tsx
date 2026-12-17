@@ -130,7 +130,7 @@ export function WinDetail() {
         nextLabel={WIN_DETAIL.next}
         previous={previous && { to: winPath(previous), name: previous.project, meta: previous.placement }}
         next={next && { to: winPath(next), name: next.project, meta: next.placement }}
-        all={{ to: '/compete#wins', label: WIN_DETAIL.allWins }}
+        all={{ to: '/compete/wins', label: WIN_DETAIL.allWins }}
       />
     </DetailPage>
   )
@@ -138,5 +138,5 @@ export function WinDetail() {
 
 /** The route's ErrorBoundary: a win that isn't there gets a way back; anything else is LoadError. */
 export function WinLoadError() {
-  return <DetailLoadError copy={WIN_NOT_FOUND} to="/compete#wins" />
+  return <DetailLoadError copy={WIN_NOT_FOUND} to="/compete/wins" />
 }

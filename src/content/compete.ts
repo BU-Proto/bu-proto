@@ -1,52 +1,61 @@
-// Copy for the Compete page: where to go, how to get there and what we've won, as three chapters.
-// The hackathons and wins themselves live in D1 and are edited in the portal at /admin.
+// Copy for the Compete landing: a short intro, then a way into each of its pages. The hackathons
+// and wins themselves live in D1 and are edited in the portal at /admin.
 
-import type { Hue, PageIntro } from './types'
+import type { Hue, Link, PageIntro } from './types'
 
 export const COMPETE_INTRO: PageIntro = {
   path: '~/proto/compete',
   title: 'Compete',
-  lede: 'Where we’re headed next, how we’ll help you get there, and what Proto teams have won. Hackathons for now; more ways to compete as they come.',
+  lede: 'Proto goes to hackathons together. Pick one, we’ll help you get there, and what your team wins goes on the record.',
 }
 
-export interface Chapter {
-  /** The anchor, so /compete#travel-fund lands on it. Old /hackathons, /grants and /wins links use these. */
-  id: 'hackathons' | 'travel-fund' | 'wins'
-  /** The verb in the contents row. */
+/** A few lines under the intro on how the three fit together. */
+export const COMPETE_ABOUT = [
+  'About once a month a group of us goes to a hackathon, with team matching on the way and someone who’s been before for your first one. You don’t have to code: every team needs someone to own the pitch, the users and the design.',
+  'Hackathons for now. Pitch competitions and other ways to compete join them here as they come.',
+] as const
+
+/** Above the title on each of Compete's pages, back to the landing. */
+export const COMPETE_CRUMB: Link = { label: 'Compete', href: '/compete' }
+
+export interface CompetePart {
+  to: '/compete/hackathons' | '/compete/travel-fund' | '/compete/wins'
+  /** The verb, set small above the name. */
   step: string
-  title: string
-  lede: string
-  /** The chapter's colour: iris for the trips, sky for the everyday help, rose for the peak. */
+  name: string
+  text: string
+  /** Iris for the trips, sky for the everyday help, rose for the peak. */
   hue: Hue
 }
 
-export const CHAPTERS = [
+/** Compete's three pages, in the order you'd live them. */
+export const COMPETE_PARTS = [
   {
-    id: 'hackathons',
+    to: '/compete/hackathons',
     step: 'Go',
-    title: 'Upcoming hackathons',
-    lede: 'When applications close and how many of us are going. You don’t have to code to go: every team needs someone to own the pitch, the users and the design. Each card opens the hackathon’s own site.',
+    name: 'Upcoming hackathons',
+    text: 'Where we’re headed next, when applications close and how many of us are going.',
     hue: 'iris',
   },
   {
-    id: 'travel-fund',
+    to: '/compete/travel-fund',
     step: 'Get there',
-    title: 'A travel fund for getting there',
-    lede: 'Small, fast travel grants, so the cost of getting there is never the reason you skip a hackathon.',
+    name: 'Travel fund',
+    text: 'Small, fast travel grants, so the cost of getting there is never the reason you skip one.',
     hue: 'sky',
   },
   {
-    id: 'wins',
+    to: '/compete/wins',
     step: 'Win',
-    title: 'What we’ve won',
-    lede: 'Prizes Proto teams have brought home, newest first.',
+    name: 'Wins',
+    text: 'The prizes Proto teams have brought home, and the schools we’ve won at.',
     hue: 'rose',
   },
-] as const satisfies readonly Chapter[]
+] as const satisfies readonly CompetePart[]
 
-/** The contents row: one line under each step saying where it stands right now. */
-export const CHAPTER_NOW = {
-  label: 'On this page',
+/** One line on each card saying where it stands right now. */
+export const COMPETE_NOW = {
+  label: 'Compete’s pages',
   next: (name: string, when: string) => `Next: ${name}, ${when}`,
   noTrips: 'Nothing on the board yet',
   fund: 'Coming soon: join the interest list',

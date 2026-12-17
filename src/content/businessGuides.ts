@@ -324,7 +324,7 @@ export const BUSINESS_GUIDES: readonly BusinessGuide[] = [
       text: "Build nights and hack nights are where Proto's engineers and business people meet.",
       links: [
         { label: 'Events', href: '/events' },
-        { label: 'Hackathons', href: '/compete#hackathons' },
+        { label: 'Hackathons', href: '/compete/hackathons' },
       ],
     },
   },

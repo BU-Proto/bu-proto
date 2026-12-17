@@ -36,7 +36,7 @@ export type NoteIconName = 'grants' | 'handoff'
 /** The fund, said once, beside the trips it would pay for. Coming soon: it isn't funded yet. */
 export const FUND_NOTE: { text: string; link: Link } = {
   text: 'A travel fund for these is coming soon.',
-  link: { label: 'About the fund', href: '/compete#travel-fund' },
+  link: { label: 'About the fund', href: '/compete/travel-fund' },
 }
 
 // The tracks only say what's particular to each one: build night and demo night are for everyone,

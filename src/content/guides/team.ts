@@ -137,7 +137,7 @@ export const TEAM: GuideDoc = {
             text: 'The team dropped their first plan, built on Meta Ray-Bans, because the glasses were too hard to charge and would have taken too long, and started the brainstorm again on sticky notes. Changing course early is a team decision, and it’s cheaper on Friday night than on Saturday.',
           },
         },
-        ['For how the team’s work fits together hour by hour, see ', guideLink(SLUGS.win, 'How to win a hackathon'), ', and every team behind our wins is listed on ', { label: 'the Compete page', href: '/compete#wins' }, '.'],
+        ['For how the team’s work fits together hour by hour, see ', guideLink(SLUGS.win, 'How to win a hackathon'), ', and every team behind our wins is listed on ', { label: 'the Compete page', href: '/compete/wins' }, '.'],
       ],
     },
   ],

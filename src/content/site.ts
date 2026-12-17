@@ -65,7 +65,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
       { label: 'Founders Circle', to: '/founders', line: 'By application, for founders already building' },
     ],
   },
-  { label: 'Compete', to: '/compete', inPill: true },
+  {
+    label: 'Compete',
+    to: '/compete',
+    inPill: true,
+    children: [
+      { label: 'Upcoming hackathons', to: '/compete/hackathons', line: 'Where we’re headed next, and when applications close' },
+      { label: 'Travel fund', to: '/compete/travel-fund', line: 'Help getting there, coming soon' },
+      { label: 'Wins', to: '/compete/wins', line: 'What Proto teams have won' },
+    ],
+  },
   {
     label: 'Resources',
     to: '/resources',
