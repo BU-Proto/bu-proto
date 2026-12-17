@@ -6,8 +6,8 @@
 // it keeps the print's grain at the size of a capital letter. Five kinds, each with its own
 // character, so the sentence reads as a row of different objects rather than one icon repeated:
 //
-//   ask      a conversation: a question in a white bubble and the answer typing in royal, on cyan
-//   idea     a lightbulb lit white and gold on rose, the one warm thing in the lead
+//   ask      two people meeting, as two lights, cyan and rose, white where they overlap
+//   idea     a sun coming up over the water, in the dawn the page ends on
 //   pattern  repeating type: the lead's own verbs, set small in the cells, on royal
 //   mark     a mark: Proto's seal in royal on white, as the accent sits on paper
 //   globe    the planet the hero opens on, its land lit, turning slowly
@@ -50,8 +50,8 @@ export const LEAD_TILE = {
 
 /** How fast each tile's life runs, in its own units a second: slow enough that a step flips a few cells. */
 const PACE: Record<LeadTileName, number> = {
-  ask: 0.5,
-  idea: 0.4,
+  ask: 0.25,
+  idea: 0.15,
   pattern: 0.22,
   mark: 0,
   globe: 4,
@@ -103,91 +103,53 @@ const smooth = (edge0: number, edge1: number, v: number) => {
   return t * t * (3 - 2 * t)
 }
 
-/** How far a point is outside a rounded box (negative inside), the box given by its middle, half sizes and corner. */
-function outsideBox(x: number, y: number, cx: number, cy: number, halfX: number, halfY: number, corner: number) {
-  const qx = Math.abs(x - cx) - halfX + corner
-  const qy = Math.abs(y - cy) - halfY + corner
-  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - corner
-}
-
-/** Whether a point is inside a triangle, its corners given in turn. */
-function inTriangle(x: number, y: number, [ax, ay, bx, by, cx, cy]: readonly number[]) {
-  const side = (x1: number, y1: number, x2: number, y2: number) => (x - x2) * (y1 - y2) - (x1 - x2) * (y - y2)
-  const one = side(ax!, ay!, bx!, by!)
-  const two = side(bx!, by!, cx!, cy!)
-  const three = side(cx!, cy!, ax!, ay!)
-  return !((one < 0 || two < 0 || three < 0) && (one > 0 || two > 0 || three > 0))
-}
-
 /**
- * The conversation: where its two bubbles are (middle, half sizes, corner, and the tail's three
- * corners), where the question mark is set in the first, and the answer's three dots in the second.
+ * The meeting: two lights, each this radius, this far either side of the middle, soft over this
+ * much of their edge, drifting this far toward each other and back.
  */
-const ASK = {
-  question: { x: 0.42, y: 0.36, halfX: 0.32, halfY: 0.22, corner: 0.1, tail: [0.2, 0.52, 0.32, 0.56, 0.14, 0.68] },
-  mark: { x: 0.33, y: 0.2, width: 0.18, height: 0.32 },
-  answer: { x: 0.62, y: 0.76, halfX: 0.28, halfY: 0.13, corner: 0.09, tail: [0.78, 0.84, 0.86, 0.8, 0.92, 0.94] },
-  dots: [0.5, 0.62, 0.74],
-  dot: 0.04,
-} as const
+const MEET = { radius: 0.34, apart: 0.14, soft: 0.16, drift: 0.03, ground: 0.55 } as const
 
 /**
- * Ask: someone asking and someone answering. A white bubble holds a question mark in royal; under
- * it a royal bubble answers, its three dots lighting one after another as a reply types, all on the
- * print's cyan.
+ * Ask: two people meeting, as two lights. One is cyan and one rose, each soft at its edge on the
+ * royal dusk; where they overlap the print lays the two inks on one spot and it comes out white, the
+ * way the print's own lights add. They drift a little toward each other and back.
  */
-const ask: Painter = (x, y, phase) => {
-  const { question, mark, answer, dots, dot } = ASK
-  const asked = outsideBox(x, y, question.x, question.y, question.halfX, question.halfY, question.corner) < 0 || inTriangle(x, y, question.tail)
-  if (asked) {
-    const gx = Math.floor(((x - mark.x) / mark.width) * 3)
-    const gy = Math.floor(((y - mark.y) / mark.height) * 5)
-    const bits = gx >= 0 && gx < 3 && gy >= 0 && gy < 5 ? TYPE['?']![gy]! : 0
-    return (bits >> (2 - gx)) & 1 ? [0, 0, 1] : [1, 1, 1]
-  }
-  const answering = outsideBox(x, y, answer.x, answer.y, answer.halfX, answer.halfY, answer.corner) < 0 || inTriangle(x, y, answer.tail)
-  if (answering) {
-    const typing = Math.floor(((phase % 1) + 1) * 3) % 3
-    for (let i = 0; i < dots.length; i++)
-      if (Math.hypot(x - dots[i]!, y - answer.y) < dot) return i === typing ? [1, 1, 1] : [0, 1, 1]
-    return [0, 0, 1]
-  }
-  return [0, 1, 1]
+const ask: Painter = (x, y, phase, col, row) => {
+  const sway = MEET.drift * Math.sin(phase * Math.PI * 2)
+  const left = 1 - smooth(MEET.radius - MEET.soft, MEET.radius, Math.hypot(x - (0.5 - MEET.apart + sway), y - 0.5))
+  const right = 1 - smooth(MEET.radius - MEET.soft, MEET.radius, Math.hypot(x - (0.5 + MEET.apart - sway), y - 0.5))
+  // A few stars in the dusk round them.
+  const star = left + right < 0.05 && cellHash(col, row, 71) < 0.015 ? 1 : 0
+  const ground = MEET.ground * (0.8 + 0.2 * y)
+  return [clamp01(right + star), clamp01(left + star), clamp01(ground * (1 - right) + left + right * 0.3 + star)]
 }
 
-/** The lightbulb: its glass, the filament glowing in it, its neck and screw base, and the rays round it. */
-const BULB = { x: 0.5, y: 0.4, glass: 0.25, filament: 0.09, neck: [0.6, 0.7], base: [0.7, 0.86], rays: [0.31, 0.4] } as const
+/** The dawn: where its horizon is, the sun's radius, and how far the sun rises and settles. */
+const DAWN_TILE = { horizon: 0.64, sun: 0.17, rise: 0.035 } as const
 
 /**
- * Idea: a lightbulb switched on, on rose. Its glass is white going to yellow on its shaded side, its
- * filament gold, its screw base striped in night and dusk, and short rays of gold flicker round it.
+ * Idea: a sun coming up, in the dawn the page ends on. The sky goes from royal at its top
+ * through magenta to rose and gold at the horizon, glowing round the sun, which is white
+ * at its heart and yellow at its rim; under it the water is dark, with the sun's path on it in
+ * gold ripples. The sun rises a little and settles.
  */
 const idea: Painter = (x, y, phase) => {
-  const { glass, filament, neck, base, rays } = BULB
-  const dx = x - BULB.x
-  const dy = y - BULB.y
-  const d = Math.hypot(dx, dy)
-  const beat = Math.sin(phase * Math.PI * 2)
-  if (d < filament * (1 + 0.08 * beat)) return [1, 1, 0]
-  if (d < glass) {
-    // Light from the upper left: the far side of the glass falls from white toward yellow.
-    const shade = clamp01((dx + dy) / glass)
-    return [1, 1, 1 - 0.6 * shade]
+  const { horizon, sun, rise } = DAWN_TILE
+  const sunY = horizon + 0.03 - rise * (0.5 + 0.5 * Math.sin(phase * Math.PI * 2))
+  const d = Math.hypot(x - 0.5, y - sunY)
+  if (y < horizon) {
+    if (d < sun) return d < sun * 0.72 ? [1, 1, 1] : [1, 1, 0.4]
+    const glow = 1 - smooth(sun, sun + 0.26, d)
+    const t = y / horizon
+    const red = clamp01((t - 0.25) * 2 + glow * 0.7)
+    const green = clamp01((t - 0.8) * 3 + glow * 0.8)
+    const blue = clamp01(0.62 + 0.35 * t - Math.max(0, t - 0.6) * 2.6)
+    return [red, green, blue]
   }
-  if (y >= neck[0] && y < neck[1]) {
-    const half = 0.14 - (0.03 * (y - neck[0])) / (neck[1] - neck[0])
-    if (Math.abs(dx) < half) return [1, 1, 0.55]
-  }
-  if (y >= base[0] && y < base[1]) {
-    const half = 0.11 - (0.04 * (y - base[0])) / (base[1] - base[0])
-    if (Math.abs(dx) < half) return Math.floor((y - base[0]) / 0.04) % 2 ? [0, 0, 0.12] : [0, 0, 0.4]
-  }
-  // Eight short rays, every other one flickering with the filament.
-  const angle = Math.atan2(dy, dx)
-  const spoke = Math.round(angle / (Math.PI / 4))
-  const onRay = Math.abs(angle - spoke * (Math.PI / 4)) * d < 0.022 && d > rays[0] && d < rays[1] && dy < 0.12
-  if (onRay && (spoke % 2 === 0 || beat > -0.3)) return [1, 1, 0]
-  return [1, 0, 0.35]
+  const below = (y - horizon) / (1 - horizon)
+  const onPath = Math.abs(x - 0.5) < sun * (1 - below * 0.45) && Math.sin(y * 110 - phase * Math.PI * 4) > 0.1
+  if (onPath) return [1, 0.85 - below * 0.4, 0.1]
+  return [0, 0, 0.5 - below * 0.22]
 }
 
 /**
@@ -195,7 +157,6 @@ const idea: Painter = (x, y, phase) => {
  * left column the high bit.
  */
 const TYPE: Record<string, readonly number[]> = {
-  '?': [0b111, 0b001, 0b011, 0b000, 0b010],
   a: [0b010, 0b101, 0b111, 0b101, 0b101],
   b: [0b110, 0b101, 0b110, 0b101, 0b110],
   d: [0b110, 0b101, 0b101, 0b101, 0b110],

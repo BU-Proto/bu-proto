@@ -74,16 +74,15 @@ test('every cell is one of the print inks', () => {
 })
 
 test('each tile is the picture it says it is', () => {
-  // The idea: a gold filament in white glass, a dark screw base under it, on rose.
-  assert.ok(['gold', 'yellow'].includes(inkAt('idea', 46, 0.5, 0.4)))
-  assert.ok(['white', 'yellow'].includes(inkAt('idea', 46, 0.38, 0.3)))
-  assert.ok(['void', 'night', 'dusk'].includes(inkAt('idea', 46, 0.5, 0.76)))
-  assert.ok(['red', 'rose'].includes(inkAt('idea', 46, 0.1, 0.9)))
-  // The ask: a white bubble with a royal question mark, a royal answer bubble, on cyan.
-  assert.equal(inkAt('ask', 46, 0.66, 0.36), 'white')
-  assert.equal(inkAt('ask', 46, 0.4, 0.2 + 0.32 * 0.1), 'royal')
-  assert.equal(inkAt('ask', 46, 0.42, 0.84), 'royal')
-  assert.equal(inkAt('ask', 46, 0.9, 0.08), 'cyan')
+  // The idea: a white sun over the horizon, a night sky at its top, dark water at its foot.
+  assert.equal(inkAt('idea', 46, 0.5, 0.58), 'white')
+  assert.ok(['void', 'night', 'dusk', 'royal'].includes(inkAt('idea', 46, 0.12, 0.04)))
+  assert.ok(['void', 'night', 'dusk'].includes(inkAt('idea', 46, 0.1, 0.92)))
+  // The ask: cyan on the left, rose on the right, white where the two lights meet, night round them.
+  assert.equal(inkAt('ask', 46, 0.5, 0.5), 'white')
+  assert.equal(inkAt('ask', 46, 0.24, 0.5), 'cyan')
+  assert.ok(['rose', 'pink', 'red'].includes(inkAt('ask', 46, 0.76, 0.5)))
+  assert.ok(['void', 'night', 'dusk'].includes(inkAt('ask', 46, 0.5, 0.06)))
   // The mark: royal where the seal is, white paper round it.
   const seal = (x: number, y: number) => (Math.abs(x - 0.5) < 0.2 && Math.abs(y - 0.5) < 0.2 ? 1 : 0)
   assert.equal(inkAt('mark', 46, 0.5, 0.5, seal), 'royal')
