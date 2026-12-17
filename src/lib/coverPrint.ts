@@ -54,15 +54,21 @@ export const COVER_FIT = {
    * phone screenshot), so nothing on it is cut off.
    */
   fillsWithin: 1.25,
+  /**
+   * The same for a picture shown as it is (not printed): only a shape this close to the frame's
+   * fills it, so a screenshot's words are never cut at its sides; anything else is shown whole,
+   * centred on a mat of its own edge's colour.
+   */
+  plainFillsWithin: 1.06,
   /** The picture again, behind one shown whole: this much bigger than the frame, and this bright. */
   backdropScale: 1.18,
   backdropLight: 0.55,
 } as const
 
 /** Whether a picture of this shape (width over height) fills a frame of that shape, rather than being shown whole. */
-export function fillsFrame(shape: number, frame: number) {
+export function fillsFrame(shape: number, frame: number, within: number = COVER_FIT.fillsWithin) {
   if (!(shape > 0) || !(frame > 0)) return true
-  return Math.max(shape / frame, frame / shape) <= COVER_FIT.fillsWithin
+  return Math.max(shape / frame, frame / shape) <= within
 }
 
 /** A box, in the units of the frame it is in. */

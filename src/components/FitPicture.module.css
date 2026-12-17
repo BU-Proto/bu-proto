@@ -80,19 +80,3 @@
     opacity: 0;
   }
 }
-
-/* The true colours, on the way in: hovering the link a cover is in (where there is a pointer that
-   hovers, so a tap never leaves one stuck) or reaching it from the keyboard lifts the print off.
-   It comes off a little slower than it goes back, so the picture is shown and the print returns
-   at once when the pointer moves on. */
-@media (hover: hover) {
-  [data-print-reveal]:hover .frame[data-print='printed'] .print {
-    opacity: 0;
-    transition-duration: 380ms;
-  }
-}
-
-[data-print-reveal]:is(:focus-visible, :has(:focus-visible)) .frame[data-print='printed'] .print {
-  opacity: 0;
-  transition-duration: 380ms;
-}

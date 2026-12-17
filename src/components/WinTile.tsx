@@ -136,13 +136,12 @@ function RollingTitle({ text }: { text: string }) {
 }
 
 /**
- * The cover, printed in the field's inks and grain (whole, if it's a phone screenshot or another
- * shape far from the tile's: see FitPicture), or the project's name printed the same way when
- * there's no photo yet.
+ * The cover as it is, whole and centred unless its shape is the tile's (see FitPicture), or the
+ * project's name set as type when there's no photo yet.
  */
 function Art({ win, alt, eager }: { win: Win; alt: string; eager: boolean }) {
   if (win.photo) return <FitPicture src={win.photo} alt={alt} loading={eager ? 'eager' : 'lazy'} printed={false} />
-  return <PrintedName name={win.project} />
+  return <PrintedName name={win.project} printed={false} />
 }
 
 /** "Built by Maya, Jordan and Priya", with the BU mark after each teammate from BU. */
@@ -242,11 +241,11 @@ export function WinTile({ win, side, details = false, eager = false, order = 0 }
   return (
     <li ref={ref} className={styles.item} data-entrance data-in={inView || undefined} style={{ '--order': order } as CSSProperties}>
       {win.devpost ? (
-        <a className={styles.tile} data-link data-print-reveal href={win.devpost} target="_blank" rel="noreferrer">
+        <a className={styles.tile} data-link href={win.devpost} target="_blank" rel="noreferrer">
           {content}
         </a>
       ) : (
-        <Link className={styles.tile} data-link data-print-reveal to={winPath(win)}>
+        <Link className={styles.tile} data-link to={winPath(win)}>
           {content}
         </Link>
       )}
