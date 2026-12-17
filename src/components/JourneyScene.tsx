@@ -7,9 +7,6 @@ import { reducedMotion } from '../lib/useInView'
 import type { LayoutOutlet } from './Layout'
 import styles from './JourneyScene.module.css'
 
-/** Each step's colour, on its number and its stretch of the line: the field's three, then white. */
-const HUES = ['sky', 'iris', 'rose', 'frost'] as const
-
 /**
  * Left alone on the section, how long the story rests on each step before moving on by itself (ms):
  * Team up long enough for the others' drawings to be cut; Build for the record to turn and the
@@ -232,7 +229,6 @@ export function JourneyScene() {
                 <li
                   key={step.name}
                   className={styles.step}
-                  data-hue={HUES[index]}
                   data-on={index === active || undefined}
                   data-past={index < active || undefined}
                   style={{ '--k': index } as CSSProperties}
@@ -250,7 +246,7 @@ export function JourneyScene() {
                       <span className={styles.number} aria-hidden="true">
                         {stepNumber(index)}
                       </span>
-                      <span>{step.name}.</span>
+                      <span>{step.name}</span>
                     </button>
                   </h3>
                   <div className={styles.more}>

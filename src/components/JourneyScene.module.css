@@ -117,30 +117,14 @@
   }
 }
 
-/* Filled as far as the scroll has come through its step, in the step's colour all the way down;
-   once its stretch is full it turns white, the white its name has gone back to by then. The mix
-   is all colour or all white (it flips as the stretch fills), and the change is eased. */
+/* Filled as far as the scroll has come through its step, in one white all the way down, so the
+   line never changes colour as it goes from step to step. */
 .fill {
   position: absolute;
   inset: 0;
-  background: var(--hue);
+  background: var(--ink);
   transform: scaleY(clamp(0, calc(var(--q, 0) - var(--k)), 1));
   transform-origin: top;
-  transition: background-color 0.5s ease;
-}
-
-/* Only where color-mix is known: a value with var() in it is never thrown out as the sheet is
-   read, so anywhere else it would leave the line with no colour at all instead of its own. The
-   last step stays lit when it's full: there's nothing after it to hand over to. */
-@supports (background: color-mix(in srgb, red 50%, blue)) {
-  .step:not(:last-child) .fill {
-    background: color-mix(in srgb, var(--ink-soft) calc(clamp(0, (var(--q, 0) - var(--k) - 0.999) * 1000, 1) * 100%), var(--hue));
-  }
-}
-
-[data-hue='frost'] {
-  --hue: var(--frost);
-  --hue-rgb: var(--frost-rgb);
 }
 
 /* The verb, in the landing's large light type: dim ahead, soft once it's behind, white on it. */
@@ -190,7 +174,7 @@
   outline-offset: 4px;
 }
 
-/* Its number, as the landing's other steps show theirs: plain figures, in its colour when lit. */
+/* Its number, as the landing's other steps show theirs: plain figures, white when lit. */
 .number {
   flex: none;
   width: calc(var(--indent) - var(--number-x));
@@ -204,7 +188,7 @@
 }
 
 .step[data-on] .number {
-  color: var(--hue);
+  color: var(--ink);
 }
 
 /* What happens, opened under the step it's on, under its name. Every one keeps room for three
