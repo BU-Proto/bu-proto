@@ -299,6 +299,18 @@
   }
 }
 
+/* On one column a tile comes in straight and centred where it lands: no swing in from a side, and
+   no wait for tiles beside it, since there are none. */
+@media (prefers-reduced-motion: no-preference) and (max-width: 812px) {
+  .item:not([data-in]) .media[data-side] {
+    transform: none;
+  }
+
+  .item[data-in] :is(.media, .clip, .zoom) {
+    transition-delay: 0ms;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) and (min-width: 813px) {
   .words[data-in] .column {
     transition: transform 1250ms cubic-bezier(0.87, 0, 0.13, 1) var(--roll);
