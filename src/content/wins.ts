@@ -1,6 +1,13 @@
-// Copy for the wins on the Compete page. The wins themselves live in D1 and are edited in the portal at /admin.
+// Copy for the wins page, part of Compete. The wins themselves live in D1 and are edited in the portal at /admin.
 
 import type { Logo } from './trackRecord.ts'
+import type { PageIntro } from './types.ts'
+
+export const WINS_INTRO: PageIntro = {
+  path: '~/proto/compete/wins',
+  title: 'Wins',
+  lede: 'Prizes Proto teams have brought home from hackathons, newest first.',
+}
 
 export const WINS_EMPTY = 'No wins posted yet. The first ones go up after the next hackathon.'
 
@@ -21,7 +28,7 @@ export const WIN_DETAIL = {
 
 export const WIN_NOT_FOUND = {
   title: 'That win isn’t here',
-  text: 'It may have been taken down, or the link is off by a digit. Every win we’ve posted is on the Compete page.',
+  text: 'It may have been taken down, or the link is off by a digit. Every win we’ve posted is on the wins page.',
   back: 'See all wins',
 } as const
 

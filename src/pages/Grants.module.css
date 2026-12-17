@@ -6,9 +6,13 @@
  * site's colour for what's yours, which here is the button.
  */
 
-.fund {
+.page {
   /* The bite the perforation takes out of the ticket's edge, top and bottom. */
   --notch: 13px;
+
+  width: min(1180px, 100%);
+  margin-inline: auto;
+  padding: clamp(28px, 6vh, 64px) 0 clamp(64px, 10vh, 104px);
 }
 
 .subtitle {
@@ -36,6 +40,21 @@
 }
 
 /* ---- The intro, on the field ------------------------------------------------------------------ */
+
+.status {
+  max-width: 62ch;
+  margin: 4px 0 0;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.55;
+  text-shadow: var(--on-field-shadow);
+}
+
+/* Amber, the site's colour for "not yet". */
+.statusWord {
+  color: var(--amber);
+  font-weight: 500;
+}
 
 /* ---- The plan, printed as a ticket ------------------------------------------------------------ */
 

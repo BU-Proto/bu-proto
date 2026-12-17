@@ -1,57 +1,78 @@
 /*
- * One page in three chapters: go, get there, win. A contents row under the intro, each step on a
- * line in its colour with where it stands now; then each chapter opens the same way, a numbered
- * step in its colour over a big title, so the three read as one sequence and not three pages.
+ * The Compete landing: a few lines on how it works, then a card into each of its pages. Each card
+ * is a navy sheet like the rest of the site's, lit from its top edge in its own colour, with a
+ * numbered step, the page's name, a line on what's there and a line on where it stands now.
  */
 
-/* ---- The contents row ------------------------------------------------------------------------- */
-
-.contents {
-  margin-top: clamp(8px, 2vh, 20px);
+.about {
+  display: grid;
+  gap: 12px;
+  max-width: 62ch;
+  color: var(--ink-soft);
+  font-size: 16px;
+  line-height: 1.6;
+  text-wrap: pretty;
+  text-shadow: var(--on-field-shadow);
 }
 
-.contentsList {
+.about p {
+  margin: 0;
+}
+
+.parts {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
-  margin: 0;
+  margin: clamp(12px, 3vh, 28px) 0 0;
   padding: 0;
   list-style: none;
 }
 
-.contentsLink {
+.part {
+  position: relative;
   display: grid;
-  gap: 8px;
+  grid-template-rows: auto auto 1fr auto;
+  gap: 10px;
   height: 100%;
-  padding: 16px 0 4px;
-  border-top: 2px solid rgb(var(--hue-rgb) / 0.55);
+  min-height: 260px;
+  padding: 24px 24px 22px;
+  overflow: hidden;
+  border: 1px solid var(--slab-edge);
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 70% at 0% 0%, rgb(var(--hue-rgb) / 0.16), transparent 60%),
+    var(--navy);
+  box-shadow: var(--slab-shadow);
   color: var(--ink);
   text-decoration: none;
-  transition: border-color 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    transform 0.2s ease;
 }
 
-.contentsLink:hover {
-  border-top-color: var(--hue);
+/* The card's colour along its top edge. */
+.part::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, var(--hue), transparent 85%);
 }
 
-.contentsLink:focus-visible {
+.part:hover {
+  border-color: rgb(var(--hue-rgb) / 0.55);
+  transform: translateY(-2px);
+}
+
+.part:focus-visible {
   outline: 2px solid var(--hue);
-  outline-offset: 4px;
+  outline-offset: 3px;
 }
 
-.contentsStep {
-  font-size: clamp(22px, 2.4vw, 30px);
-  font-weight: 300;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-  text-shadow: var(--on-field-shadow);
-}
-
-.contentsNow {
+.step {
   color: var(--ink-soft);
   font-size: 14px;
-  line-height: 1.45;
-  text-shadow: var(--on-field-shadow);
+  font-weight: 500;
 }
 
 .number {
@@ -59,89 +80,56 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ---- A chapter -------------------------------------------------------------------------------- */
-
-.chapter {
-  display: grid;
-  gap: clamp(32px, 5vh, 52px);
-  /* Room between chapters, and a hairline in the chapter's colour where one ends. */
-  margin-top: clamp(72px, 12vh, 136px);
-  padding-top: clamp(28px, 4vh, 44px);
-  border-top: 1px solid rgb(var(--hue-rgb) / 0.35);
-  scroll-margin-top: var(--bar-clear);
+.name {
+  font-size: clamp(26px, 2.6vw, 34px);
+  font-weight: 300;
+  letter-spacing: -0.025em;
+  line-height: 1.08;
 }
 
-.head {
-  display: grid;
-  gap: 14px;
-  max-width: 760px;
-}
-
-.step {
-  margin: 0;
+.text {
   color: var(--ink-soft);
   font-size: 15px;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  text-shadow: var(--on-field-shadow);
+  line-height: 1.5;
 }
 
-.title {
-  margin: 0;
-  font-size: clamp(34px, 4.6vw, 60px);
-  font-weight: 300;
-  letter-spacing: -0.035em;
-  line-height: 1.02;
-  text-wrap: balance;
-  text-shadow: var(--on-field-shadow);
-}
-
-.lede {
-  max-width: 58ch;
-  margin: 0;
-  color: var(--ink-soft);
-  font-size: 16px;
-  line-height: 1.55;
-  text-wrap: pretty;
-  text-shadow: var(--on-field-shadow);
-}
-
-.status {
-  max-width: 62ch;
-  margin: 4px 0 0;
+.now {
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
   color: var(--ink);
-  font-size: 16px;
-  line-height: 1.55;
-  text-shadow: var(--on-field-shadow);
+  font-size: 14px;
 }
 
-/* Amber, the site's colour for "not yet". */
-.statusWord {
-  color: var(--amber);
-  font-weight: 500;
+.arrow {
+  position: absolute;
+  top: 20px;
+  right: 22px;
+  color: var(--hue);
+  font-size: 20px;
+  transition: transform 0.2s ease;
 }
 
-/* What the chapter holds, paced like an inner page's own column. */
-.body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 28px;
+.part:hover .arrow {
+  transform: translateX(3px);
 }
 
-@media (max-width: 720px) {
-  .contentsList {
+@media (max-width: 860px) {
+  .parts {
     grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
   }
 
-  .contentsLink {
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: baseline;
-    gap: 14px;
-    padding: 12px 0;
+  .part {
+    min-height: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .part,
+  .arrow {
+    transition: none;
   }
 
-  .contentsStep {
-    font-size: 20px;
+  .part:hover {
+    transform: none;
   }
 }

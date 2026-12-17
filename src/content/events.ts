@@ -119,7 +119,7 @@ export const EVENTS_EMPTY = {
   title: 'Nothing on the calendar yet',
   text: 'This semester’s build nights, firesides and demo night are being planned now. Join Proto and we’ll email you before the first one.',
   join: { label: 'Join Proto', href: '/join' },
-  hackathons: { label: 'See upcoming hackathons', href: '/compete#hackathons' },
+  hackathons: { label: 'See upcoming hackathons', href: '/compete/hackathons' },
 } as const
 
 export const RSVP = {

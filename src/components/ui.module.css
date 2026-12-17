@@ -191,6 +191,20 @@
   pointer-events: none;
 }
 
+.introCrumb {
+  justify-self: start;
+  margin-bottom: -6px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  text-shadow: var(--on-field-shadow);
+}
+
+.introCrumb:hover {
+  color: var(--ink);
+}
+
 .introTitle {
   margin: 0;
   font-size: clamp(42px, 6.4vw, 84px);

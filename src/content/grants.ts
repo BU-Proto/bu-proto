@@ -1,6 +1,14 @@
 // The Proto fund: hackathon travel grants. It isn't funded yet: this page explains the plan and
 // collects interest. Nothing here may read as an open application, or as money that exists.
 
+import type { PageIntro } from './types'
+
+export const GRANTS_INTRO: PageIntro = {
+  path: '~/proto/compete/travel-fund',
+  title: 'A travel fund for getting to hackathons',
+  lede: 'Small, fast travel grants, so the cost of getting there is never the reason you skip a hackathon.',
+}
+
 /** Said once, at the top, before anything else: there is no money yet. */
 export const STATUS = {
   word: 'Coming soon.',

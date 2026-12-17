@@ -120,6 +120,8 @@ export const GROUNDS: Record<GroundName, PageGround> = {
 const ROUTES: readonly [prefix: string, ground: GroundName][] = [
   ['/about', 'about'],
   ['/events', 'events'],
+  ['/compete/wins', 'record'],
+  ['/compete/travel-fund', 'fund'],
   ['/compete', 'hackathons'],
   ['/wins', 'record'],
   ['/track-record', 'record'],
