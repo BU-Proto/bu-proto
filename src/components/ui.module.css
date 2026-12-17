@@ -11,6 +11,13 @@
   --page-edge: max(0px, var(--edge) - 16px);
 }
 
+/* A page that is read from top to bottom (a guide, a BU program's page) keeps to a column in the
+   middle of a wide screen, as wide as main's pages (--column), and never nearer the sides than
+   --edge. The percentage is of the shell's width, which is where the padding is worked out. */
+.page.column {
+  --page-edge: max(0px, var(--edge) - 16px, (100% - var(--column)) / 2);
+}
+
 /*
  * A sheet of navy for anything that has to be read or filled in. Nearly opaque, so the field
  * behind it is only a hint and small text never sits on a bright patch. For forms and what has to

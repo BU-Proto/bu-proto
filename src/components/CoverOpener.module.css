@@ -8,6 +8,15 @@
   padding: 12px var(--page-edge) 48px;
 }
 
+/* A guide keeps to the column main's pages have (ui.column): its text, and its title on the cover. */
+.page[data-column] {
+  --page-edge: max(0px, var(--edge) - 16px, (100% - var(--column)) / 2);
+}
+
+.page[data-column] .text {
+  padding-inline: max(var(--edge), (100% - var(--column)) / 2);
+}
+
 /* Out of the page's margins to the edges of the screen, and up under the top bar. */
 .opener {
   position: relative;

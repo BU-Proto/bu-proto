@@ -117,6 +117,8 @@
    * left at each side and between columns. The top bar takes the same margin there.
    */
   --edge: clamp(16px, 5vw, 128px);
+  /* A page that is read keeps to this width in the middle of a wide screen: main's page width. */
+  --column: 1180px;
   --col-gap: clamp(12px, 2vw, 44px);
   /* The top bar: how far down from the screen's top it sits (more on a wide screen), how tall its
      name and buttons stand, and where something that sticks to the top can start, just under it. */

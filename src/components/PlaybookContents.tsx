@@ -24,7 +24,8 @@ export interface ContentsCopy {
   /** Over the lead guide's title ("Start here"). */
   featured: string
   readGuide: string
-  stillWriting: string
+  /** Over the guides that aren't written yet, where a playbook has any. */
+  stillWriting?: string
   /** For screen readers: the list explains itself. */
   contents: string
 }
@@ -57,7 +58,7 @@ function Featured({ guide, meta, copy }: { guide: ContentsEntry; meta?: ReactNod
 /**
  * A playbook as a magazine's contents: the lead guide large, the next few as a row of pictures,
  * the rest as a two-column list, and the ones still being written listed quietly after them.
- * Every playbook (hackathons, business) uses it, so they read as one shelf.
+ * Every playbook (hackathons, startups) uses it, so they read as one shelf.
  */
 export function PlaybookContents({
   intro,

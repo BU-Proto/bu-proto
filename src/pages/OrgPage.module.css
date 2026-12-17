@@ -252,6 +252,22 @@
   gap: 24px clamp(28px, 4vw, 56px);
 }
 
+/* The text's side of it: what it is, then its own numbers two by two, as tall as the notes beside. */
+.aboutMain {
+  display: grid;
+  gap: clamp(36px, 6vh, 56px);
+  min-width: 0;
+}
+
+.aboutMain .figures {
+  margin-top: 0;
+}
+
+.aboutMain .figures dl {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(28px, 4vh, 40px) clamp(24px, 4vw, 56px);
+}
+
 /* The first paragraph is the statement; what follows it reads a tone softer. */
 .aboutText {
   max-width: 34em;

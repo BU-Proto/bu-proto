@@ -38,10 +38,16 @@ export const BUSINESS_PLAYBOOK: {
   intro: PageIntro
   byline: string
   minutes: (minutes: number) => string
-  back: string
   atProto: string
   previous: string
-  next: string
+  onThisPage: string
+  sections: (n: number) => string
+  guideOf: (n: number, total: number) => string
+  navLabel: string
+  upNext: string
+  backToStart: string
+  readNext: string
+  all: string
   featured: string
   readGuide: string
   contents: string
@@ -55,10 +61,16 @@ export const BUSINESS_PLAYBOOK: {
   },
   byline: 'Written by Proto',
   minutes: (minutes: number) => `${minutes} min read`,
-  back: 'The startup playbook',
   atProto: 'At Proto',
   previous: 'Previous',
-  next: 'Next',
+  onThisPage: 'On this page',
+  sections: (n: number) => `${n} sections`,
+  guideOf: (n: number, total: number) => `Guide ${n} of ${total}`,
+  navLabel: 'More guides',
+  upNext: 'Up next',
+  backToStart: 'Back to the start',
+  readNext: 'Read it',
+  all: 'All guides',
   featured: 'Start here',
   readGuide: 'Read the guide',
   contents: 'Contents',

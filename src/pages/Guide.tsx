@@ -1,8 +1,9 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { CoverOpener, CoverPage } from '../components/CoverOpener'
 import { AuthorName, AuthorPhoto, Byline } from '../components/Byline'
 import { Graphic } from '../components/guide/Graphics'
+import { GuideContents } from '../components/guide/GuideContents'
 import ui from '../components/ui.module.css'
 import { BRAND } from '../content/site'
 import { GUIDE_DOCS } from '../content/guides'
@@ -385,60 +386,6 @@ function UpNext({ index }: { index: number }) {
   )
 }
 
-// Where the contents sits beside the text. Narrower, it sits above it, folded, so the first
-// screen is the guide and not a list of headings. Matches the breakpoint in Guide.module.css.
-const WIDE = '(min-width: 861px)'
-
-function useContentsOpen(): [boolean, (open: boolean) => void] {
-  const [open, setOpen] = useState(() => typeof window === 'undefined' || window.matchMedia(WIDE).matches)
-  useEffect(() => {
-    const query = window.matchMedia(WIDE)
-    const onChange = () => {
-      if (query.matches) setOpen(true)
-    }
-    query.addEventListener('change', onChange)
-    return () => query.removeEventListener('change', onChange)
-  }, [])
-  return [open, setOpen]
-}
-
-/** The section in view, for the contents. Picks the last heading above a line a third of the
- * way down the screen, which is where the eye is while reading. */
-function useActiveSection(ids: readonly string[]): string | undefined {
-  const [active, setActive] = useState<string | undefined>(undefined)
-  const key = ids.join(' ')
-  useEffect(() => {
-    const targets = key
-      .split(' ')
-      .map((id) => document.getElementById(id))
-      .filter((el): el is HTMLElement => el !== null)
-    if (targets.length === 0) return
-    // One measure per frame however fast the scroll events come.
-    const pending = { frame: 0 }
-    const update = () => {
-      pending.frame = 0
-      const line = window.innerHeight / 3
-      let current: string | undefined
-      for (const el of targets) {
-        if (el.getBoundingClientRect().top <= line) current = el.id
-      }
-      setActive(current)
-    }
-    const onScroll = () => {
-      if (!pending.frame) pending.frame = requestAnimationFrame(update)
-    }
-    update()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onScroll)
-    return () => {
-      window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onScroll)
-      if (pending.frame) cancelAnimationFrame(pending.frame)
-    }
-  }, [key])
-  return active
-}
-
 function GuideMissing() {
   const copy = GUIDE_PAGE.missing
   return (
@@ -475,17 +422,13 @@ export function Guide() {
     if (hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView()
   }, [slug, hash])
 
-  const ids = doc ? [...doc.sections.map((section) => section.id), 'authors'] : []
-  const active = useActiveSection(ids)
-  const [contentsOpen, setContentsOpen] = useContentsOpen()
-
   const index = WRITTEN.findIndex((guide) => guide.slug === slug)
   const entry = WRITTEN[index]
   if (!doc || !entry) return <GuideMissing />
   const { image, authors, updated } = entry.lead
 
   return (
-    <CoverPage>
+    <CoverPage column>
       <title>{`${entry.title} · ${BRAND.fullName}`}</title>
       <CoverOpener key={entry.slug} photo={image.src} alt={image.alt}>
         <p className={styles.kicker} data-fog-clear>
@@ -509,30 +452,11 @@ export function Guide() {
       </CoverOpener>
 
       <div className={styles.layout}>
-        <nav className={styles.contents} aria-labelledby="contents">
-          <details className={styles.contentsFold} open={contentsOpen} onToggle={(event) => setContentsOpen(event.currentTarget.open)}>
-            <summary className={styles.contentsSummary} data-fog-clear>
-              <h2 id="contents" className={styles.contentsTitle}>
-                {GUIDE_PAGE.contentsLabel}
-              </h2>
-              <span className={styles.contentsCount}>{GUIDE_PAGE.sections(doc.sections.length)}</span>
-            </summary>
-            <ol className={styles.contentsList}>
-              {doc.sections.map((section) => (
-                <li key={section.id}>
-                  <a href={`#${section.id}`} aria-current={active === section.id ? 'true' : undefined} data-fog-clear>
-                    {section.title}
-                  </a>
-                </li>
-              ))}
-              <li>
-                <a href="#authors" aria-current={active === 'authors' ? 'true' : undefined} data-fog-clear>
-                  {GUIDE_PAGE.authorsTitle}
-                </a>
-              </li>
-            </ol>
-          </details>
-        </nav>
+        <GuideContents
+          label={GUIDE_PAGE.contentsLabel}
+          count={GUIDE_PAGE.sections(doc.sections.length)}
+          sections={[...doc.sections, { id: 'authors', title: GUIDE_PAGE.authorsTitle }]}
+        />
 
         <article className={styles.doc} aria-labelledby="guide-title">
           <p className={styles.standfirst} data-fog-clear>
