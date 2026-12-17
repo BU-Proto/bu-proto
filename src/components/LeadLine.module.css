@@ -1,0 +1,119 @@
+/*
+ * The opening lead: one statement, centred, in the print's title face at its regular weight and
+ * tracked as tight as the section titles, set large with tight leading, its prints standing in
+ * the line like words. Lines are balanced so none ends on a lone word.
+ */
+.lead {
+  /* A capital's height in the title face (Helvetica Neue's is 0.714 of the size); the tiles are a
+     tenth taller than that and sit on the middle of the capitals, as a word's letters do. */
+  --cap: 0.714em;
+  --tile: calc(var(--cap) * 1.1);
+
+  max-width: 19.5em;
+  margin: 0 auto;
+  color: var(--ink);
+  font-family: var(--font-print);
+  font-size: clamp(30px, 4.1vw, 92px);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.08;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* A tile and the word before it, kept on one line. */
+.keep {
+  white-space: nowrap;
+}
+
+/*
+ * A tile: a rounded square of print with a lit hairline round it and a soft glow of its own light
+ * under it, so it reads as an object set on the night rather than a hole in it. The glow and the
+ * edge come in with the print (data-printing on the lead, set as it first comes into view).
+ */
+.tile {
+  position: relative;
+  display: inline-block;
+  width: var(--tile);
+  height: var(--tile);
+  /* Centre it on the capitals: its foot this far under the baseline puts its middle at half a capital. */
+  vertical-align: calc(var(--cap) / 2 - var(--tile) / 2);
+  border-radius: 29%;
+}
+
+.tile canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.tile::before,
+.tile::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: '';
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 700ms var(--ease-out) 200ms;
+}
+
+.tile::before {
+  z-index: -1;
+  box-shadow: 0 0.06em 0.42em -0.04em rgb(var(--tile-glow) / var(--glow-strength, 0.5));
+}
+
+.tile::after {
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--frost-rgb) / 0.14),
+    inset 0 1px 0 rgb(var(--frost-rgb) / 0.22),
+    inset 0 -0.06em 0.12em rgb(var(--harbor-rgb) / 0.35);
+}
+
+.lead[data-printing] .tile::before,
+.lead[data-printing] .tile::after {
+  opacity: 1;
+}
+
+/* Each tile's glow in its own light: the screen's cyan, the spark's gold, the type's royal, the
+   seal's white (only a breath of it) and the planet's sky. */
+.tile[data-tile='people'] {
+  --tile-glow: var(--sky-rgb);
+}
+
+.tile[data-tile='spark'] {
+  --tile-glow: var(--sun-rgb);
+}
+
+.tile[data-tile='pattern'] {
+  --tile-glow: var(--iris-deep-rgb);
+}
+
+.tile[data-tile='mark'] {
+  --tile-glow: var(--frost-rgb);
+  --glow-strength: 0.22;
+}
+
+.tile[data-tile='globe'] {
+  --tile-glow: var(--sky-deep-rgb);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile::before,
+  .tile::after {
+    transition: none;
+  }
+}
+
+/* A phone's lines are short and many; balancing that many lines is past what browsers do, so they
+   are set to avoid a lone last word instead. Its tiles stand a little taller, so their pictures
+   still have cells enough to read at a phone's type size. */
+@media (max-width: 680px) {
+  .lead {
+    --tile: calc(var(--cap) * 1.2);
+
+    line-height: 1.12;
+    text-wrap: pretty;
+  }
+}

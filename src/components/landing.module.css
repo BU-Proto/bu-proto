@@ -94,22 +94,6 @@
   text-wrap: balance;
 }
 
-/* The big opening paragraph. The second voice in the soft ink. */
-.lead {
-  font-family: var(--font-print);
-  margin: 0;
-  font-size: clamp(26px, 3.2vw, 42px);
-  font-weight: 400;
-  letter-spacing: -0.015em;
-  line-height: 1.18;
-  text-wrap: pretty;
-}
-
-.lead em {
-  color: var(--ink-dim);
-  font-style: normal;
-}
-
 .body {
   margin: 0;
   color: var(--ink-soft);

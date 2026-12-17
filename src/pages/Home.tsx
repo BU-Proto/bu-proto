@@ -3,6 +3,7 @@ import { Link, useLoaderData, useOutletContext } from 'react-router'
 import { newestWins } from '../components/accolade'
 import { JourneyScene } from '../components/JourneyScene'
 import { EventLine } from '../components/EventLine'
+import { LeadLine } from '../components/LeadLine'
 import { ScrubWords } from '../components/motion/ScrubWords'
 import { LogoBand } from '../components/LogoBand'
 import { PhotoRing } from '../components/PhotoRing'
@@ -191,12 +192,11 @@ export function Home() {
           bands are opaque and as wide as the screen: while they fill it, the field behind rests
           (dither-field's data-field-cover). */}
       <div className={`${styles.bleed} ${styles.ink} ${styles.afterHero}`} data-field-cover>
-        {/* The opening lead: who Proto is for, in two voices, the first sentence in full ink. */}
+        {/* The opening lead: who Proto is for, one centred statement with small prints set
+            between its words (components/LeadLine). */}
         <div className={lui.tight}>
           <div className={lui.wrap}>
-            <p className={lui.lead} data-reveal="rise">
-              {HOME_LEAD.open} <em>{HOME_LEAD.rest}</em>
-            </p>
+            <LeadLine parts={HOME_LEAD} />
           </div>
         </div>
         {/* The three ways in, what's on, and how it goes from showing up to shipping. */}
