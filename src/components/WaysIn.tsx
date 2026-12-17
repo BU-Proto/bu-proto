@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { TRACKS, TRACKS_INTRO } from '../content/home'
-import { boardCols, createLifeTile, type LifeStage, type LifeTile } from '../lib/lifeTile'
+import { boardCols, type LifeStage } from '../lib/lifeTile'
 import { reducedMotion, useInView } from '../lib/useInView'
 import ui from './ui.module.css'
 import styles from './WaysIn.module.css'
@@ -134,86 +134,6 @@ function Built({ text, play, delay }: { text: string; play: boolean; delay: numb
       <span ref={ref} className={styles.live} aria-hidden="true" />
       <span className={ui.srOnly}>{text}</span>
     </span>
-  )
-}
-
-/**
- * A way's game of life (lib/lifeTile), in glyphs straight on the page where its name was, run only
- * while the row is open and on screen, and started over from the word each time it opens. The
- * pointer leaves a light on it that fades of its own accord.
- */
-function Life({ stage, open }: { stage: LifeStage; open: boolean }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const tile = useRef<{ engine: LifeTile | null; open: boolean; sync: () => void }>({ engine: null, open, sync: () => undefined })
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    const shared = tile.current
-    if (!canvas) return
-    const still = reducedMotion()
-    const engine = createLifeTile(canvas, { stage, still })
-    if (!engine) return
-    const loop = { id: 0, onScreen: false }
-    const tick = (now: number) => {
-      loop.id = requestAnimationFrame(tick)
-      engine.frame(now)
-    }
-    const sync = () => {
-      const run = !still && loop.onScreen && shared.open && !document.hidden
-      if (run && !loop.id) loop.id = requestAnimationFrame(tick)
-      else if (!run && loop.id) {
-        cancelAnimationFrame(loop.id)
-        loop.id = 0
-      }
-    }
-    shared.engine = engine
-    shared.sync = sync
-    const sizes = new ResizeObserver(() => {
-      engine.resize()
-      engine.frame(performance.now())
-    })
-    sizes.observe(canvas)
-    const screen = new IntersectionObserver(([entry]) => {
-      loop.onScreen = entry?.isIntersecting ?? false
-      sync()
-    })
-    screen.observe(canvas)
-    // A mouse lights the word as it passes; a finger, where it taps (a drag still scrolls).
-    const move = (event: PointerEvent) => {
-      if (event.pointerType !== 'touch') engine.paint(event.offsetX, event.offsetY)
-    }
-    const down = (event: PointerEvent) => {
-      if (event.pointerType === 'touch') engine.paint(event.offsetX, event.offsetY)
-    }
-    canvas.addEventListener('pointermove', move)
-    canvas.addEventListener('pointerdown', down)
-    document.addEventListener('visibilitychange', sync)
-    return () => {
-      cancelAnimationFrame(loop.id)
-      sizes.disconnect()
-      screen.disconnect()
-      canvas.removeEventListener('pointermove', move)
-      canvas.removeEventListener('pointerdown', down)
-      document.removeEventListener('visibilitychange', sync)
-      shared.engine = null
-      shared.sync = () => undefined
-    }
-  }, [stage])
-
-  useEffect(() => {
-    const current = tile.current
-    current.open = open
-    if (open && current.engine) {
-      current.engine.restart()
-      current.engine.frame(performance.now())
-    }
-    current.sync()
-  }, [open])
-
-  return (
-    <div className={styles.field} aria-hidden="true">
-      <canvas ref={canvasRef} className={styles.canvas} />
-    </div>
   )
 }
 
@@ -442,7 +362,8 @@ export function WaysIn() {
                 <div className={styles.body} id={`${id}-body`} role="region" aria-labelledby={`${id}-name`} inert={!isOpen}>
                   <div className={styles.inner}>
                     <div className={styles.content} style={{ '--board-cols': boardCols(STAGES[index] ?? 'start'), '--board-cols-max': WIDEST } as CSSProperties}>
-                      <Life stage={STAGES[index] ?? 'start'} open={isOpen} />
+                      {/* The room the word's board took, kept so the words under it stay where they were. */}
+                      <div className={styles.field} aria-hidden="true" />
                       {/* Under the word who it's for; beside it what it gets, numbered; each built in turn. */}
                       <p className={styles.who}>
                         <Built text={track.who} play={isOpen && inView} delay={BUILD_AFTER.who} />

@@ -16,6 +16,7 @@ import lui from '../components/landing.module.css'
 import ui from '../components/ui.module.css'
 import { LatestWins } from '../components/WinSheet'
 import { WaysIn } from '../components/WaysIn'
+import { BandSky } from '../components/BandSky'
 import type { LayoutOutlet } from '../components/Layout'
 import {
   HERO_COPY,
@@ -169,6 +170,7 @@ export function Home() {
   const latest = newestWins(wins, GALLERY_SIZE)
   const revealRef = useReveal<HTMLDivElement>()
   useClosingShape(revealRef)
+  const heroBandRef = useRef<HTMLDivElement>(null)
   const bandRef = useRef<HTMLDivElement>(null)
   const recordRef = useRef<HTMLElement>(null)
   const joinRef = useRef<HTMLElement>(null)
@@ -190,7 +192,9 @@ export function Home() {
       {/* Harbor, straight on from the opening's own, and the three ways in stand on it. Both harbor
           bands are opaque and as wide as the screen: while they fill it, the field behind rests
           (dither-field's data-field-cover). */}
-      <div className={`${styles.bleed} ${styles.ink} ${styles.afterHero}`} data-field-cover>
+      <div ref={heroBandRef} className={`${styles.bleed} ${styles.ink} ${styles.afterHero}`} data-field-cover>
+        {/* The night carried on under it: glows in the colour of what's showing, the city's dots. */}
+        <BandSky bandRef={heroBandRef} />
         {/* The opening lead: who Proto is for, in two voices, the first sentence in full ink. */}
         <div className={lui.tight}>
           <div className={lui.wrap}>

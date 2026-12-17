@@ -151,13 +151,9 @@
     opacity 0.35s ease 0.35s;
 }
 
-/* Open, the name gives way to the tile that spells it. */
+/* Open, the name stays, in the way's colour. */
 .way[data-open] .name {
   color: var(--hue);
-  opacity: 0;
-  transition:
-    color 0.5s ease,
-    opacity 0.2s ease;
 }
 
 @media (hover: hover) {
