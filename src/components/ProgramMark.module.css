@@ -1,0 +1,25 @@
+/*
+ * A program's picture, printed in the field's square cells (see ProgramMark). The box is the room
+ * it has, `--mark-size` a side, best a multiple of the picture's 32 cells: the component sizes the
+ * canvas inside it to whole device pixels a cell. No frame, no ground of its own: the cells lie
+ * straight on the page, in the program's hue.
+ */
+
+.mark {
+  display: block;
+  flex: none;
+  width: var(--mark-size, 128px);
+  aspect-ratio: 1;
+  /* A picture, not something to point at or select. */
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Until it's been sized it fills the box; after that its size is set in whole device pixels, and
+   where the page still lands it between two of them the cells keep hard edges. */
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}

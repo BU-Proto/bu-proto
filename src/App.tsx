@@ -140,9 +140,9 @@ const router = createBrowserRouter([
       },
       {
         path: 'about',
-        // Who runs Proto and the open seats it lists come from the board's roles. If those can't
-        // load, the page still shows, just without them: it's mostly words, so a failed fetch
-        // shouldn't cost the whole page.
+        // Who runs Proto and the roles open now come from the board page's data, and the next
+        // night from the events. If those can't load, the page still shows, just without them:
+        // it's mostly its own words, so a failed fetch shouldn't cost the whole page.
         loader: ({ request }) => fetchAbout(request.signal).catch(() => null),
         lazy: { Component: async () => (await import('./pages/About')).About },
         HydrateFallback: PageLoading,

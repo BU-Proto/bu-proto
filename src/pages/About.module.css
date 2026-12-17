@@ -1,6 +1,8 @@
 /*
- * The about page. Its title and lede stand on the field; after them each section is one line of the
- * page, its title at the left and its words at the right, and the nights have a picture beside them.
+ * The about page. Its title and lede stand on the field; after them, on harbor: the idea in four
+ * large lines, then each section told apart by space and a hairline. Wide sections spread across
+ * the page (four figures, the nights as rows, four things in between, three steps), and the short
+ * ones are one line of the page, their title at the left and their words at the right.
  */
 
 .page {
@@ -9,194 +11,23 @@
   gap: 0;
 }
 
-/* ---- A title at the left, its words at the right -------------------------------------------- */
-
-.row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px var(--gap);
-  padding-block: calc(var(--section-y) * 0.6);
-  border-top: 1px solid var(--rule);
-}
-
-/* The first stands in the foot of the field, where a rule would cross its light. */
-.row:first-child {
-  border-top: 0;
-}
-
-.rowBody {
-  display: grid;
-  justify-items: start;
+/* The intro is the first screen, so the planet's edge at its foot is seen before the harbor comes in. */
+.first {
   align-content: start;
-  gap: 28px;
+  min-height: calc(100svh - var(--bar-clear) - 48px);
 }
 
-.statement {
-  max-width: 26em;
-  margin: 0;
-  font-family: var(--font-print);
-  font-size: var(--name-size);
-  letter-spacing: -0.015em;
-  line-height: 1.3;
-  text-wrap: pretty;
-}
-
-.ask {
-  max-width: 54ch;
-  margin: 0;
-  color: var(--ink-soft);
-  font-size: var(--lede-size);
-  text-wrap: pretty;
-}
-
-/* ---- The three tracks, the width of the page ------------------------------------------------- */
-
-.ways {
-  display: grid;
-  gap: 24px;
-  padding-bottom: calc(var(--section-y) * 0.6);
-}
-
-.waysLead {
-  margin: 0;
-  color: var(--ink-soft);
-  font-size: var(--lede-size);
-}
-
-.tracks {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0 clamp(20px, 3vw, 64px);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.track {
-  display: grid;
-  align-content: start;
-  gap: 10px;
-  padding-block: 20px;
-  border-top: 1px solid var(--rule);
-}
-
-.track p {
-  max-width: 44ch;
-  margin: 0;
-  color: var(--ink-soft);
-  font-size: var(--text-size);
-  line-height: 1.5;
-  text-wrap: pretty;
-}
-
-.glyph {
-  display: inline-block;
-  min-width: 1.2em;
-  color: var(--hue);
-}
-
-/* ---- What we offer ---------------------------------------------------------------------------- */
-
-.offer {
+.section {
   padding-block: calc(var(--section-y) * 0.6);
   border-top: 1px solid var(--rule);
   scroll-margin-top: calc(var(--bar-clear) - 24px);
 }
 
-.offerHead {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px var(--gap);
-  align-items: end;
+.head {
   margin-bottom: var(--head-gap);
 }
 
-.nights {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 32px var(--gap);
-  align-items: start;
-}
-
-.night {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 6px 24px;
-}
-
-.night > * {
-  opacity: 0.68;
-  transition: opacity 0.35s ease;
-}
-
-.night[data-on] > * {
-  opacity: 1;
-}
-
-.night .entryText {
-  grid-column: 1 / -1;
-}
-
-.nightName {
-  margin: 0;
-  font-family: var(--font-print);
-  font-size: var(--heading-size);
-  font-weight: 400;
-  letter-spacing: -0.015em;
-  line-height: 1.05;
-}
-
-.show {
-  display: grid;
-  gap: 12px;
-  margin: 0;
-}
-
-.frame {
-  display: grid;
-}
-
-.frame > div {
-  grid-area: 1 / 1;
-  opacity: 0;
-  transition: opacity 0.5s ease;
-}
-
-.frame > div[data-on] {
-  opacity: 1;
-}
-
-.show a {
-  text-decoration: underline;
-  text-decoration-color: var(--rule-strong);
-  text-underline-offset: 0.2em;
-}
-
-.show a:hover {
-  text-decoration-color: currentcolor;
-}
-
-.show a:focus-visible {
-  outline: 2px solid var(--frost);
-  outline-offset: 2px;
-}
-
-.rest {
-  margin-top: calc(var(--section-y) * 0.6);
-}
-
-/* What it is, what it's for, and the page it lives on at the right margin. */
-.entry {
-  position: relative;
-  display: grid;
-  grid-template-columns: calc(50% - var(--gap) / 2) minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 8px var(--gap);
-}
-
-.entryText {
+.text {
   max-width: 60ch;
   margin: 0;
   color: var(--ink-soft);
@@ -205,28 +36,172 @@
   text-wrap: pretty;
 }
 
-.where {
-  justify-self: end;
+.soon {
+  margin: 0;
+  color: var(--amber);
   font-size: var(--small-size);
   font-weight: 500;
 }
 
-/* In the night's own colour, as its line is on the landing, once the night is the one shown: faded
-   with the others, the colours would be too dark to read. */
-.night .where {
-  color: var(--ink-soft);
+/* ---- The idea --------------------------------------------------------------------------------- */
+
+/* Four lines in the print's face, large, under the logo like the title, the words they turn on in
+   the tracks' colours. They stand in the foot of the field, so no rule crosses its light. */
+.idea {
+  display: grid;
+  gap: 0.12em;
+  padding-block: calc(var(--section-y) * 0.5) calc(var(--section-y) * 0.6);
+  font-family: var(--font-print);
+  font-size: var(--heading-size);
+  letter-spacing: -0.015em;
+  line-height: 1.12;
 }
 
-.night[data-on] .where {
+.line {
+  max-width: 28em;
+  margin: 0;
+  text-wrap: balance;
+}
+
+.turn {
   color: var(--hue);
 }
 
-.soon {
-  color: var(--amber);
+/* ---- What makes it different: four figures across --------------------------------------------- */
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 32px clamp(20px, 3vw, 64px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.figure {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule);
+}
+
+.figureMark {
+  color: var(--hue);
+  font-family: var(--font-print);
+  font-size: var(--title-size);
+  letter-spacing: -0.015em;
+  line-height: 1;
+}
+
+.figureLabel {
+  max-width: 30ch;
+  color: var(--ink-soft);
+  font-size: var(--text-size);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+/* ---- Everything we run ------------------------------------------------------------------------ */
+
+/* A night: how often at the left, in its colour; what it is in the middle; its picture at the right. */
+.night {
+  --mark-size: clamp(96px, 9vw, 160px);
+
+  position: relative;
+  display: grid;
+  grid-template-columns: calc(50% - var(--gap) / 2) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 16px var(--gap);
+}
+
+/* A little more room than a plain list's rows: each night has its picture. */
+.nights > .night {
+  padding-block: clamp(24px, 3.6vh, 40px);
+}
+
+.cadence {
+  margin: 0;
+  color: var(--hue);
+  font-family: var(--font-print);
+  font-size: var(--heading-size);
+  letter-spacing: -0.015em;
+  line-height: 1.05;
+}
+
+.nightBody {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.next {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--small-size);
   font-weight: 500;
 }
 
-/* Each row is one link: its name, stretched over it. */
+.points {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0 0 0 1.1em;
+  color: var(--ink-soft);
+  font-size: var(--text-size);
+  line-height: 1.5;
+}
+
+.points li::marker {
+  color: var(--hue);
+}
+
+.where {
+  margin-top: 6px;
+  color: var(--hue);
+  font-size: var(--small-size);
+  font-weight: 500;
+}
+
+.nightMark {
+  align-self: center;
+}
+
+.betweenTitle {
+  margin: calc(var(--section-y) * 0.45) 0 24px;
+}
+
+/* What's in between: four across, each under its picture, a hairline over each. */
+.between {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 32px clamp(20px, 3vw, 64px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.part {
+  --mark-size: clamp(72px, 6vw, 112px);
+
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 8px;
+  padding-top: 24px;
+  border-top: 1px solid var(--rule);
+}
+
+.part p {
+  margin: 0;
+}
+
+.partMark {
+  margin-bottom: 12px;
+}
+
+/* Each night and each part is one link: its name, stretched over it. */
 .stretch::after {
   content: '';
   position: absolute;
@@ -237,93 +212,128 @@
   outline: none;
 }
 
-:is(.night, .entry):has(.stretch:focus-visible) {
+:is(.night, .part):has(.stretch:focus-visible) {
   outline: 2px solid var(--frost);
   outline-offset: 4px;
 }
 
-:is(.night, .entry):hover :is(.stretch, .where) {
+:is(.night, .part):hover :is(.stretch, .where) {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.16em;
 }
 
-/* ---- Who runs it ------------------------------------------------------------------------------ */
+/* ---- A title at the left, its words at the right ---------------------------------------------- */
 
-.seats {
+.row {
   display: grid;
-  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px var(--gap);
+  padding-block: calc(var(--section-y) * 0.6);
+  border-top: 1px solid var(--rule);
 }
 
-.seats h3 {
-  margin: 0;
-  font-weight: 400;
+.rowBody {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 24px;
 }
 
 .links {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   gap: 12px 28px;
   margin: 0;
-  padding: 0;
   font-size: var(--text-size);
+}
+
+.contact {
+  color: var(--ink-soft);
+}
+
+.ask {
+  max-width: 54ch;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--lede-size);
+  text-wrap: pretty;
+}
+
+/* ---- Getting more involved -------------------------------------------------------------------- */
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px clamp(20px, 3vw, 64px);
+  margin: 0;
+  padding: 0;
   list-style: none;
 }
 
-/* ---- Narrow screens --------------------------------------------------------------------------- */
+.step {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule);
+}
 
-@media (max-width: 900px) {
-  .row,
-  .offerHead,
-  .nights {
-    grid-template-columns: minmax(0, 1fr);
+.number {
+  color: var(--hue);
+  font-size: var(--small-size);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.roles {
+  display: grid;
+  gap: 12px;
+  margin-top: calc(var(--section-y) * 0.45);
+}
+
+.roles h3 {
+  margin: 0;
+  font-weight: 400;
+}
+
+/* ---- Narrower screens ------------------------------------------------------------------------- */
+
+@media (max-width: 1100px) {
+  .figures,
+  .between {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  /* The picture, then the names, which all read at full strength: nothing points at them. */
-  .show {
-    order: -1;
-  }
-
-  .night > * {
-    opacity: 1;
-  }
-
-  .night .where {
-    color: var(--hue);
-  }
-
-  .entry {
+  .night {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .entryText {
+  .cadence {
     grid-column: 1 / -1;
-  }
-
-  .entry .where {
-    grid-area: 1 / 2;
   }
 }
 
-@media (max-width: 720px) {
-  .tracks,
-  .entry {
+@media (max-width: 900px) {
+  .row,
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .figures,
+  .between {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .entry .where {
-    grid-area: auto;
-    justify-self: start;
+  .night {
+    --mark-size: 80px;
   }
 
   .links {
     row-gap: 24px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .night > *,
-  .frame > div {
-    transition: none;
   }
 }

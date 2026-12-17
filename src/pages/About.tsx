@@ -1,36 +1,48 @@
-import { useState, type ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { Link, useLoaderData } from 'react-router'
+import { AboutTeam } from '../components/AboutTeam'
 import motion from '../components/motion/motion.module.css'
 import { useReveal } from '../components/motion/useReveal'
-import { Picture } from '../components/Picture'
+import { ProgramMark } from '../components/ProgramMark'
+import { RoleList } from '../components/RoleList'
 import ui from '../components/ui.module.css'
-import { ABOUT_INTRO, OFFER, WHAT, WHO, WHY, type Night } from '../content/about'
-import { EVENT_DETAIL } from '../content/events'
-import { JOIN_CTA, TRACKS } from '../content/home'
+import { ABOUT_INTRO, DIFFERENT, INVOLVED, MANIFESTO, PROGRAMS, TEAM, type Program } from '../content/about'
+import { JOIN_CTA } from '../content/home'
+import { CONTACT_EMAIL } from '../content/legal'
 import { BRAND } from '../content/site'
-import type { BoardSeatsData } from '../lib/content'
-import { rolePath } from '../lib/paths'
-import { leaders, openSeats } from '../lib/roles'
+import type { AboutData } from '../lib/content'
+import { nextFor, nextLine } from '../lib/aboutNext'
+import { roleIsOpen } from '../lib/roles'
 import styles from './About.module.css'
 
+/** How many open roles are named on the page; the rest are a link away, on the board page. */
+const ROLES_SHOWN = 3
+
+/** A step's number. The order is the point here: each step is a little more than the last. */
+const numbered = (index: number) => String(index + 1).padStart(2, '0')
+
 /**
- * What Proto is, as one page: the statement on the field, what it is and who it's for, why, then
- * what it offers (the nights beside one picture that changes, the rest as plain rows), who runs it
- * and the ask.
+ * What Proto is, said straight, for someone new. The headline and lede stand on the field, a
+ * planet's edge under a night sky. Then, on harbor: the idea in four large lines, what makes it
+ * different as four figures across, everything it runs (the three nights as rows, each with when
+ * the next one is and its picture printed in the field's cells, then what's in between, four
+ * across), who runs it as one sentence from the board, how to get more involved (three steps, and
+ * the roles open now), and the ask.
  */
 export function About() {
-  // Without the board (it couldn't load) there's no telling who runs it or which seats are open,
-  // so neither is said.
-  const board = useLoaderData<BoardSeatsData | null>()
-  const open = board ? openSeats(board.seats.map((seat) => seat.role)) : []
-  const lead = board ? leaders(board.seats) : null
+  // Without the board, the roles and the events (they couldn't load) there's no telling who runs
+  // it, which roles are open or what's on next, so none of that is said; the way to the roles stays.
+  const data = useLoaderData<AboutData | null>()
+  const open = data ? data.roles.filter(roleIsOpen) : []
   const revealRef = useReveal<HTMLDivElement>()
 
   return (
     <div className={`${ui.page} ${styles.page}`}>
       <title>{`${ABOUT_INTRO.tab} · ${BRAND.fullName}`}</title>
 
-      <header className={ui.intro} data-spread data-ground-after="">
+      {/* The first screen: the title and lede in the night sky, over the planet's edge, which the
+          field draws in the foot of the screen (pageGround's about). The harbor starts under it. */}
+      <header className={`${ui.intro} ${styles.first}`} data-spread data-ground-after="">
         <div className={ui.introHead}>
           <h1 className={ui.introTitle} data-fog-clear>
             {ABOUT_INTRO.title}
@@ -44,85 +56,130 @@ export function About() {
       </header>
 
       <div ref={revealRef} className={motion.reveal}>
-        <Row id="what" title={WHAT.title}>
-          <p className={styles.statement}>{WHAT.text}</p>
-        </Row>
+        {/* The idea, in four large lines, the words they turn on in the tracks' colours. */}
+        <section className={styles.idea} aria-label={MANIFESTO.label} data-reveal="rise">
+          {MANIFESTO.lines.map((line, index) => (
+            <p key={index} className={styles.line}>
+              {line.map(([text, hue], at) => (
+                <span key={at} data-hue={hue} className={hue ? styles.turn : undefined}>
+                  {text}
+                </span>
+              ))}
+            </p>
+          ))}
+        </section>
 
-        <div className={styles.ways} data-reveal="rise">
-          <p className={styles.waysLead}>{WHAT.tracksLead}</p>
-          {/* A sequence, first-timer to founder, so an ordered list, each with its trail glyph. */}
-          <ol className={styles.tracks}>
-            {TRACKS.map((track) => (
-              <li key={track.name} className={styles.track} data-hue={track.hue}>
-                <h3 className={ui.name}>
-                  <span className={styles.glyph} aria-hidden="true">
-                    {track.glyph}
-                  </span>
-                  {track.name}
-                </h3>
-                <p>{track.who}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-
-        <Row id="why" title={WHY.title}>
-          <p className={styles.statement}>{WHY.text}</p>
-        </Row>
-
-        <section id={OFFER.id} className={styles.offer} aria-labelledby="offer-title">
-          <header className={styles.offerHead} data-reveal="rise">
-            <h2 id="offer-title" className={ui.sectionTitle}>
-              {OFFER.title}
-            </h2>
-            <p className={styles.ask}>{OFFER.lede}</p>
-          </header>
-          <Nights nights={OFFER.nights} />
-          <ul className={`${ui.rows} ${styles.rest}`}>
-            {OFFER.rest.map((item) => (
-              <li key={item.name} className={styles.entry}>
-                <h3 className={ui.name}>
-                  <Link className={styles.stretch} to={item.where.href}>
-                    {item.name}
-                  </Link>
-                </h3>
-                <p className={styles.entryText}>
-                  {'soon' in item && <span className={styles.soon}>{item.soon} </span>}
-                  {item.text}
-                </p>
-                <span className={styles.where}>{item.where.label}</span>
+        {/* What makes it different, to take in at a glance: four figures across, each in its colour
+            over a hairline, a few words under it. */}
+        <section className={styles.section} aria-labelledby="different">
+          <h2 id="different" className={`${ui.sectionTitle} ${styles.head}`} data-reveal="rise">
+            {DIFFERENT.title}
+          </h2>
+          <ul className={styles.figures}>
+            {DIFFERENT.figures.map((item, index) => (
+              <li key={item.figure} className={styles.figure} data-hue={item.hue} data-reveal="rise" style={{ '--d': `${index * 90}ms` } as CSSProperties}>
+                <span className={styles.figureMark}>{item.figure}</span>
+                <span className={styles.figureLabel}>{item.label}</span>
               </li>
             ))}
           </ul>
         </section>
 
-        <Row id="who" title={WHO.title}>
-          <p className={styles.statement}>{WHO.text(lead)}</p>
-          {open.length > 0 && (
-            <div className={styles.seats}>
-              <h3 className={ui.small}>{WHO.openLead}</h3>
-              <ul className={styles.links}>
-                {open.map((seat) => (
-                  <li key={seat.id}>
-                    <Link className={ui.textLink} to={rolePath(seat)}>
-                      {seat.title}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+        {/* Everything we run, in two tiers so it reads as a few things and not a list: the three
+            kinds of night as rows, then what's there in between, four across. */}
+        <section className={styles.section} aria-labelledby="programs">
+          <header className={`${ui.sectionHead} ${styles.head}`} data-reveal="rise">
+            <h2 id="programs" className={ui.sectionTitle}>
+              {PROGRAMS.title}
+            </h2>
+            <p className={ui.sectionLede}>{PROGRAMS.lede}</p>
+          </header>
+
+          <ul className={`${ui.rows} ${styles.nights}`}>
+            {PROGRAMS.nights.map((night) => (
+              <NightRow key={night.name} night={night} next={data ? nextFor(night.name, data.events) : undefined} />
+            ))}
+          </ul>
+
+          <h3 className={`${ui.name} ${styles.betweenTitle}`} data-reveal="rise">
+            {PROGRAMS.betweenTitle}
+          </h3>
+          <ul className={styles.between}>
+            {PROGRAMS.between.map((part, index) => (
+              <li key={part.name} className={styles.part} data-hue={part.hue} data-reveal="rise" style={{ '--d': `${index * 90}ms` } as CSSProperties}>
+                <ProgramMark program={part.name} hue={part.hue} className={styles.partMark} />
+                <h4 className={ui.name}>
+                  <Link className={styles.stretch} to={part.where.href}>
+                    {part.name}
+                  </Link>
+                </h4>
+                <p className={ui.small}>{part.when}</p>
+                <p className={styles.text}>{part.text}</p>
+                {part.soon && <p className={styles.soon}>{part.soon}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* Who runs it: the people, in one sentence from the board (AboutTeam), how it stands with
+            BU, and the way to reach us. */}
+        <Row id="team" title={TEAM.title}>
+          {data?.seats.some((seat) => seat.people.length > 0) && <AboutTeam seats={data.seats} />}
+          <p className={styles.text}>{TEAM.standing}</p>
           <p className={styles.links}>
-            <Link className={ui.textLink} to={WHO.board.href}>
-              {WHO.board.label}
+            <Link className={ui.textLink} to={TEAM.board.href}>
+              {TEAM.board.label}
             </Link>
-            {open.length > 0 && (
-              <Link className={ui.textLink} to={WHO.apply.href}>
-                {WHO.apply.label}
-              </Link>
-            )}
+            <span className={styles.contact}>
+              {TEAM.contact}{' '}
+              <a className={ui.textLink} href={`mailto:${CONTACT_EMAIL}`}>
+                {CONTACT_EMAIL}
+              </a>
+            </span>
           </p>
         </Row>
+
+        {/* How to get more involved: three steps across, each a little more than the last, and
+            under them the roles open now, set as the board page sets them. */}
+        <section id={INVOLVED.id} className={styles.section} aria-labelledby="involved-title">
+          <header className={`${ui.sectionHead} ${styles.head}`} data-reveal="rise">
+            <h2 id="involved-title" className={ui.sectionTitle}>
+              {INVOLVED.title}
+            </h2>
+            <p className={ui.sectionLede}>{INVOLVED.lede}</p>
+          </header>
+
+          <ol className={styles.steps}>
+            {INVOLVED.steps.map((step, index) => (
+              <li key={step.name} className={styles.step} data-hue={step.hue} data-reveal="rise" style={{ '--d': `${index * 120}ms` } as CSSProperties}>
+                <span className={styles.number} aria-hidden="true">
+                  {numbered(index)}
+                </span>
+                <h3 className={ui.name}>{step.name}</h3>
+                <p className={styles.text}>{step.text}</p>
+                {step.where && (
+                  <Link className={ui.textLink} to={step.where.href}>
+                    {step.where.label}
+                  </Link>
+                )}
+                {/* The last step is the roles: named under the steps when any are open. */}
+                {index === INVOLVED.steps.length - 1 && data && open.length === 0 && <p className={styles.text}>{INVOLVED.none}</p>}
+                {index === INVOLVED.steps.length - 1 && (
+                  <Link className={ui.textLink} to={INVOLVED.roles.href}>
+                    {open.length > 0 ? INVOLVED.all(open.length) : INVOLVED.roles.label}
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ol>
+
+          {open.length > 0 && (
+            <div className={styles.roles} data-reveal="rise">
+              <h3 className={ui.small}>{INVOLVED.rolesLabel}</h3>
+              <RoleList roles={open.slice(0, ROLES_SHOWN)} />
+            </div>
+          )}
+        </section>
 
         <Row id="join" title={JOIN_CTA.title}>
           <p className={styles.ask}>{JOIN_CTA.lede}</p>
@@ -148,63 +205,32 @@ function Row({ id, title, children }: { id: string; title: string; children: Rea
 }
 
 /**
- * The four nights by name, and one picture beside them: the first's until another is pointed at or
- * focused, as the landing's next hackathons are. The pictures are credited ones of campus.
+ * One kind of night, as a row: how often, set large in its colour, at the left; what it is, when
+ * the next one is (from the calendar) and the way to it in the middle; its picture at the right.
+ * The whole row is the link.
  */
-function Nights({ nights }: { nights: readonly Night[] }) {
-  const [on, setOn] = useState(0)
-  // The pictures that couldn't be had, so nothing credits a photograph that isn't there.
-  const [gone, setGone] = useState<readonly number[]>([])
-  const { photo } = nights[on]!
-
+function NightRow({ night, next }: { night: Program; next: ReturnType<typeof nextFor> }) {
   return (
-    <div className={styles.nights} data-reveal="rise">
-      <ul className={ui.rows}>
-        {nights.map((night, index) => (
-          <li
-            key={night.name}
-            className={styles.night}
-            data-hue={night.hue}
-            data-on={index === on || undefined}
-            onPointerEnter={() => setOn(index)}
-            onFocus={() => setOn(index)}
-          >
-            <h3 className={styles.nightName}>
-              <Link className={styles.stretch} to={night.where.href}>
-                {night.name}
-              </Link>
-            </h3>
-            <span className={styles.where}>{night.where.label}</span>
-            <p className={styles.entryText}>{night.text}</p>
-          </li>
-        ))}
-      </ul>
-
-      <figure className={styles.show}>
-        <div className={styles.frame}>
-          {nights.map((night, index) => (
-            <div
-              key={night.name}
-              data-on={index === on || undefined}
-              aria-hidden={index !== on}
-              onErrorCapture={() => setGone((before) => [...before, index])}
-            >
-              {/* Commons' copy at 1280px: the largest this is ever shown at, near enough. */}
-              <Picture src={night.photo.src.replace('/1920px-', '/1280px-')} alt={night.photo.alt} name={night.name} shape={1.25} rounded />
-            </div>
-          ))}
-        </div>
-        <figcaption className={ui.small}>
-          {!gone.includes(on) && (
-            <>
-              {photo.alt}. {EVENT_DETAIL.photoBy} {photo.author},{' '}
-              <a href={photo.source} target="_blank" rel="noopener noreferrer">
-                {photo.license} {EVENT_DETAIL.viaCommons}
-              </a>
-            </>
-          )}
-        </figcaption>
-      </figure>
-    </div>
+    <li className={styles.night} data-hue={night.hue} data-reveal="rise">
+      <p className={styles.cadence}>{night.when}</p>
+      <div className={styles.nightBody}>
+        <h3 className={ui.name}>
+          <Link className={styles.stretch} to={night.where.href}>
+            {night.name}
+          </Link>
+        </h3>
+        {next && <p className={styles.next}>{nextLine(next)}</p>}
+        <p className={styles.text}>{night.text}</p>
+        {night.points.length > 0 && (
+          <ul className={styles.points}>
+            {night.points.map((point) => (
+              <li key={point}>{point}</li>
+            ))}
+          </ul>
+        )}
+        <span className={styles.where}>{night.where.label}</span>
+      </div>
+      <ProgramMark program={night.name} hue={night.hue} className={styles.nightMark} />
+    </li>
   )
 }
