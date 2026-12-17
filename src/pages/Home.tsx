@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { Link, useLoaderData, useOutletContext } from 'react-router'
 import { newestWins } from '../components/accolade'
 import { JourneyScene } from '../components/JourneyScene'
-import { EventLine } from '../components/EventLine'
+import { EventTimeline } from '../components/EventTimeline'
 import { LeadLine } from '../components/LeadLine'
 import { ScrubWords } from '../components/motion/ScrubWords'
 import { LogoBand } from '../components/LogoBand'
@@ -160,10 +160,6 @@ function useClosingShape(harborRef: RefObject<HTMLElement | null>) {
 
 export function Home() {
   const { events, hackathons, wins } = useLoaderData<HomeData>()
-  // The next event anyone can come to: invite-only nights stay on the calendar, not up top.
-  const nextEvent = events
-    .filter((event) => daysUntil(event.date) >= 0 && !event.inviteOnly)
-    .sort((a, b) => a.date.localeCompare(b.date))[0]
   const deadlines = hackathons
     .filter((hackathon) => daysUntil(hackathon.applyBy) >= 0)
     .sort((a, b) => a.applyBy.localeCompare(b.applyBy))
@@ -205,8 +201,8 @@ export function Home() {
         </div>
         {/* The three ways in, what's on, and how it goes from showing up to shipping. */}
         <WaysIn />
-        {/* What's on: the nights coming up, on one line down the page, lit as it's read. */}
-        <EventLine events={events} nextId={nextEvent?.id} />
+        {/* What's on: the next nights on the events page's timeline, its line drawn as it's read. */}
+        <EventTimeline events={events} variant="landing" />
         <JourneyScene />
       </div>
 

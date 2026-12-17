@@ -72,20 +72,12 @@ export const EVENT_TIMELINE = {
   },
 } as const
 
-/** The landing's events: the next three nights, on one line down the page from today. */
+/** The landing's events: the next few nights on the events page's timeline (components/EventTimeline). */
 export const EVENT_LINE = {
   title: 'Events',
-  /** The way to the rest, at the line's foot, and how many more are coming. */
+  /** The way to the rest, at the timeline's foot, and how many more are coming. */
   allEvents: 'All events',
   more: (n: number) => `${n} more coming up`,
-  today: 'Today',
-  next: 'Next up',
-  inviteOnly: 'Invite only',
-  empty: {
-    title: 'Nothing on the calendar yet',
-    text: "This semester's build nights, firesides and demo night are being planned now. Join Proto and we'll email you before the first one.",
-    link: { label: 'Join to hear first', href: '/join' },
-  },
   /** How far off a night is, in words, from today: 0 is today. */
   when: (days: number) =>
     days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days < 14 ? `In ${days} days` : `In ${Math.round(days / 7)} weeks`,

@@ -749,3 +749,55 @@
     transition: none;
   }
 }
+
+/* ---- On the landing ---------------------------------------------------------------------------- */
+
+/* The landing's timeline: in the page's column, with a section's room above and below it. */
+.landing {
+  max-width: var(--maxw);
+  margin-inline: auto;
+  padding: var(--section-y, calc(var(--cell) * 7)) var(--gutter);
+  box-sizing: content-box;
+  /* The sparks and glows never make the page scroll sideways on a phone. */
+  overflow-x: clip;
+}
+
+/* The way to every event, at the foot of the landing's nights, on the rail's line of words. */
+.allEvents {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 18px;
+  margin: 8px 0 0;
+  padding-left: var(--content-x);
+}
+
+.allCount {
+  color: var(--ink-dim);
+}
+
+/* ---- On the landing ---------------------------------------------------------------------------- */
+
+/* The landing's timeline: in the page's column, with a section's room above and below it. */
+.landing {
+  max-width: var(--maxw);
+  margin-inline: auto;
+  padding: var(--section-y, calc(var(--cell) * 7)) var(--gutter);
+  box-sizing: content-box;
+  /* The line's glow never makes the page scroll sideways on a phone. */
+  overflow-x: clip;
+}
+
+/* The way to every event, at the foot of the landing's nights, in line with their words. */
+.allEvents {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 18px;
+  margin: 8px 0 0;
+  padding-left: var(--content-x);
+}
+
+.allCount {
+  color: var(--ink-dim);
+}

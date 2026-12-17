@@ -25,6 +25,8 @@ const READ = {
 
 /** Past events shown before the rest are folded away behind a button. */
 const PAST_SHOWN = 4
+/** How many of the coming nights the landing's timeline shows; the rest are on the events page. */
+const LANDING_SHOWN = 3
 
 /** A card in an event's stack, in CSS pixels (EventTimeline.module.css sets the same). */
 const CARD = { width: 64, height: 76 }
@@ -69,7 +71,13 @@ function Mark() {
  * moves: two transforms and a few attributes a frame, worked out from offsets measured when the
  * page changes size, never from the page's layout mid-scroll. With reduced motion it's all lit.
  */
-export function EventTimeline({ events }: { events: readonly ProtoEvent[] }) {
+/**
+ * The timeline: on the events page (`page`), every event, with the page's heading, coming up by
+ * month and then what's already happened; on the landing (`landing`), the same rail with only the
+ * next few nights (LANDING_SHOWN), under the section's own heading, and the way to the rest at its foot.
+ */
+export function EventTimeline({ events, variant = 'page' }: { events: readonly ProtoEvent[]; variant?: 'page' | 'landing' }) {
+  const landing = variant === 'landing'
   const columnRef = useRef<HTMLDivElement>(null)
   const trackRef = useRef<HTMLDivElement>(null)
   const travelRef = useRef<HTMLSpanElement>(null)
@@ -77,7 +85,12 @@ export function EventTimeline({ events }: { events: readonly ProtoEvent[] }) {
   const [allPast, setAllPast] = useState(false)
 
   const today = isoToday()
-  const { upcoming, past, next } = splitTimeline(events, today)
+  const split = splitTimeline(events, today)
+  const { next } = split
+  const upcoming = landing ? firstOf(split.upcoming, LANDING_SHOWN) : split.upcoming
+  const past = landing ? [] : split.past
+  const comingCount = split.upcoming.reduce((sum, month) => sum + month.events.length, 0)
+  const notShown = comingCount - upcoming.reduce((sum, month) => sum + month.events.length, 0)
   const repeats = repeatsIn([...upcoming, ...past])
   const sameDays = sameDaysIn([...upcoming, ...past])
   const pastCount = past.reduce((sum, month) => sum + month.events.length, 0)
@@ -160,71 +173,92 @@ export function EventTimeline({ events }: { events: readonly ProtoEvent[] }) {
     }
   }, [allPast, events])
 
-  return (
-    <div ref={columnRef} className={styles.column}>
-      <div className={styles.rail} aria-hidden="true" />
+  const column = (
+      <div ref={columnRef} className={styles.column}>
+        <div className={styles.rail} aria-hidden="true" />
 
-      <header className={styles.header} data-ground-after="">
-        <title>{`${EVENTS_INTRO.title} · ${BRAND.fullName}`}</title>
-        <p className={styles.markRow} data-fog-clear>
-          <Mark />
-          <span className={styles.markLabel} translate="no">
-            {EVENT_TIMELINE.mark}
-          </span>
-        </p>
-        {/* The dotted path from the mark down into the rail. */}
-        <svg className={styles.curve} viewBox="0 0 24 72" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M23 0 C23 40 1 32 1 72" />
-        </svg>
-        <h1 className={styles.title} data-fog-clear>
-          {EVENTS_INTRO.title}
-        </h1>
-        <p className={styles.lede} data-fog-clear>
-          {EVENTS_INTRO.lede}
-        </p>
-        <Subscribe />
-      </header>
+        <header className={styles.header} data-ground-after="">
+          {!landing && <title>{`${EVENTS_INTRO.title} · ${BRAND.fullName}`}</title>}
+          <p className={styles.markRow} data-fog-clear>
+            <Mark />
+            <span className={styles.markLabel} translate="no">
+              {EVENT_TIMELINE.mark}
+            </span>
+          </p>
+          {/* The dotted path from the mark down into the rail. */}
+          <svg className={styles.curve} viewBox="0 0 24 72" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M23 0 C23 40 1 32 1 72" />
+          </svg>
+          {landing ? (
+            <h2 id="events-timeline" className={styles.title} data-fog-clear>
+              {EVENT_LINE.title}
+            </h2>
+          ) : (
+            <h1 className={styles.title} data-fog-clear>
+              {EVENTS_INTRO.title}
+            </h1>
+          )}
+          <p className={styles.lede} data-fog-clear>
+            {EVENTS_INTRO.lede}
+          </p>
+          {!landing && <Subscribe />}
+        </header>
 
-      {/* The events, and over the rail beside them the line that draws down it as they're read. It
-          starts where they do: the rail past the header is the mark's path in, not yet read. */}
-      <div className={styles.timeline}>
-        <div ref={trackRef} className={styles.track} aria-hidden="true">
-          <span ref={travelRef} className={styles.travel}>
-            <span ref={litRef} className={styles.lit} />
-            <span className={styles.head} />
-          </span>
+        {/* The events, and over the rail beside them the line that draws down it as they're read. It
+            starts where they do: the rail past the header is the mark's path in, not yet read. */}
+        <div className={styles.timeline}>
+          <div ref={trackRef} className={styles.track} aria-hidden="true">
+            <span ref={travelRef} className={styles.travel}>
+              <span ref={litRef} className={styles.lit} />
+              <span className={styles.head} />
+            </span>
+          </div>
+          {upcoming.length > 0 ? (
+            <section className={styles.part} aria-labelledby="timeline-upcoming">
+              <h2 id="timeline-upcoming" className={ui.srOnly}>
+                {EVENT_TIMELINE.upcoming}
+              </h2>
+              {upcoming.map((month) => (
+                <Month key={month.month} month={month} repeats={repeats} sameDays={sameDays} today={today} nextId={next?.id ?? null} />
+              ))}
+            </section>
+          ) : (
+            <Empty />
+          )}
+
+          {landing && upcoming.length > 0 && (
+            <p className={styles.allEvents}>
+              <Link className={ui.textLink} to="/events">
+                {EVENT_LINE.allEvents}
+              </Link>
+              {notShown > 0 && <span className={styles.allCount}>{EVENT_LINE.more(notShown)}</span>}
+            </p>
+          )}
+
+          {pastCount > 0 && (
+            <section className={styles.part} data-past="" aria-labelledby="timeline-past">
+              <h2 id="timeline-past" className={styles.partTitle}>
+                <span className={styles.partMark} data-mark aria-hidden="true" />
+                {EVENT_TIMELINE.past}
+              </h2>
+              {shownPast.map((month) => (
+                <Month key={month.month} month={month} repeats={repeats} sameDays={sameDays} today={today} nextId={null} past />
+              ))}
+              {hiddenPast > 0 && (
+                <button type="button" className={styles.more} onClick={() => setAllPast(true)}>
+                  {EVENT_TIMELINE.earlier(hiddenPast)}
+                </button>
+              )}
+            </section>
+          )}
         </div>
-        {upcoming.length > 0 ? (
-          <section className={styles.part} aria-labelledby="timeline-upcoming">
-            <h2 id="timeline-upcoming" className={ui.srOnly}>
-              {EVENT_TIMELINE.upcoming}
-            </h2>
-            {upcoming.map((month) => (
-              <Month key={month.month} month={month} repeats={repeats} sameDays={sameDays} today={today} nextId={next?.id ?? null} />
-            ))}
-          </section>
-        ) : (
-          <Empty />
-        )}
-
-        {pastCount > 0 && (
-          <section className={styles.part} data-past="" aria-labelledby="timeline-past">
-            <h2 id="timeline-past" className={styles.partTitle}>
-              <span className={styles.partMark} data-mark aria-hidden="true" />
-              {EVENT_TIMELINE.past}
-            </h2>
-            {shownPast.map((month) => (
-              <Month key={month.month} month={month} repeats={repeats} sameDays={sameDays} today={today} nextId={null} past />
-            ))}
-            {hiddenPast > 0 && (
-              <button type="button" className={styles.more} onClick={() => setAllPast(true)}>
-                {EVENT_TIMELINE.earlier(hiddenPast)}
-              </button>
-            )}
-          </section>
-        )}
       </div>
-    </div>
+  )
+  if (!landing) return column
+  return (
+    <section className={styles.landing} aria-labelledby="events-timeline">
+      {column}
+    </section>
   )
 }
 

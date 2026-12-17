@@ -1,7 +1,7 @@
 /*
  * The journey: a tall track the page scrolls through, and in it a stage that holds the screen the
  * whole way. The stage keeps to the page's column, the events' column above it: the four steps on
- * its left, an index down the same line the events hang from (EventLine.module.css), their names
+ * its left, an index down the same line the events hang from (EventTimeline.module.css), their names
  * indented as the nights are; the picture on its right, a square as tall as the screen allows,
  * its right edge on the column's. The two are centred on each other. On a screen held upright (a
  * phone, a tablet) the picture comes first and the steps under it; a phone on its side is too short
@@ -48,7 +48,7 @@
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   align-items: center;
   column-gap: clamp(32px, 4vw, 96px);
-  /* The page's column, as the events' (EventLine.module.css .list). */
+  /* The page's column, as the events' (EventTimeline.module.css). */
   width: min(var(--maxw), 100% - 2 * var(--gutter));
   height: 100vh;
   height: 100svh;
