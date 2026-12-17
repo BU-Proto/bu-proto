@@ -44,13 +44,11 @@ export const CITY_BEATS = {
   dome: [0.5, 0.78],
   /** The windows come on. */
   lights: [0.6, 0.84],
-  /** The campuses' pins and chips, one after another, the gaps closing as they go. */
-  places: [
-    [0.7, 0.75],
-    [0.745, 0.795],
-    [0.785, 0.835],
-    [0.82, 0.87],
-  ],
+  /**
+   * The campuses' pins and chips, all together: arriving one after another made the reader scroll
+   * on to see each name, so the four come in at once, as one moment.
+   */
+  places: [0.7, 0.75],
 } as const
 
 /** The Earth's radius, km. */
@@ -377,7 +375,7 @@ export function cityPose(rest: Disc, from: LonLat, frame: CityFrame, progress: n
     dusk: smooth01(span(progress, CITY_BEATS.dusk)),
     home: 1 - smooth01(between(lk, HOME_PIN.out)),
     lights: smooth01(span(progress, CITY_BEATS.lights)),
-    shown: CITY_BEATS.places.map((beat) => smooth01(span(progress, beat))),
+    shown: CITY_PLACES.map(() => smooth01(span(progress, CITY_BEATS.places))),
     camera,
   }
 }
