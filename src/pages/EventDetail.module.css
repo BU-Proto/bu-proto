@@ -89,9 +89,9 @@
 /* Across the screen, from edge to edge. */
 .wide {
   display: block;
-  width: calc(100% + 2 * (16px + var(--page-edge)));
+  width: 100vw;
   max-width: none;
-  margin-inline: calc(-16px - var(--page-edge));
+  margin-inline: calc(50% - 50vw);
   background: var(--navy);
 }
 

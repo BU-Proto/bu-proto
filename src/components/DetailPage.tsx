@@ -15,7 +15,7 @@ import ui from './ui.module.css'
 import styles from './DetailPage.module.css'
 
 export function DetailPage({ children }: { children: ReactNode }) {
-  return <article className={`${ui.page} ${styles.page}`}>{children}</article>
+  return <article className={`${ui.page} ${ui.column} ${styles.page}`}>{children}</article>
 }
 
 export function DetailTitle({ children, sample }: { children: ReactNode; sample: boolean }) {

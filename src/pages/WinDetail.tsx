@@ -33,7 +33,7 @@ export function WinDetail() {
   const { hackathon, note } = accoladeOf(win)
 
   return (
-    <CoverPage>
+    <CoverPage column>
       <title>{`${win.project} · ${BRAND.fullName}`}</title>
 
       <CoverOpener key={win.id} photo={win.photo} alt={`${win.project} at ${hackathon}`}>

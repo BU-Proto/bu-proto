@@ -8,13 +8,10 @@
   padding: 12px var(--page-edge) 48px;
 }
 
-/* A guide keeps to the column main's pages have (ui.column): its text, and its title on the cover. */
+/* Kept to the column main's pages have (see ui.column): the text, and the title on the cover. */
 .page[data-column] {
   --page-edge: max(0px, var(--edge) - 16px, (100% - var(--column)) / 2);
-}
-
-.page[data-column] .text {
-  padding-inline: max(var(--edge), (100% - var(--column)) / 2);
+  --inset: max(var(--edge), (100% - var(--column)) / 2);
 }
 
 /* Out of the page's margins to the edges of the screen, and up under the top bar. */
@@ -63,7 +60,7 @@
 .text {
   position: relative;
   align-self: end;
-  padding: 0 var(--edge) clamp(8px, 3vh, 32px);
+  padding: 0 var(--inset, var(--edge)) clamp(8px, 3vh, 32px);
   text-shadow: var(--on-field-shadow);
 }
 

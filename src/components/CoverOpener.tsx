@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import styles from './CoverOpener.module.css'
 
-/** The page a cover opens: a guide's, a win's. `column` keeps it to the reading column (ui.column). */
+/** The page a cover opens: a guide's, a win's. `column` keeps it to the column in the middle (ui.column). */
 export function CoverPage({ column = false, children }: { column?: boolean; children: ReactNode }) {
   return (
     <article className={styles.page} data-column={column ? '' : undefined}>

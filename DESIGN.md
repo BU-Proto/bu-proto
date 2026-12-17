@@ -45,10 +45,11 @@ Two faces. `--font-print` (Helvetica Neue) sets titles, headings and the names o
   cards, the playbooks' contents and the Resources pages.
 - The page runs the width of the screen with `--edge` at each side, the same margin the top bar
   takes, so a page's title starts exactly under the logo. `ui.page` does this.
-- A page that is read from top to bottom (a guide in either playbook, a BU program's page) keeps to
-  a column in the middle of a wide screen instead: `--column` (1180px, main's page width), never
+- A page about one thing (a guide in either playbook, a win, an event, a BU program) keeps to a
+  column in the middle of a wide screen instead: `--column` (1180px, main's page width), never
   nearer the sides than `--edge`. `ui.column` on the page does this, and `CoverPage column` for a
-  page that opens on a cover.
+  page that opens on a cover. A cover or a strip of photos still runs the width of the screen, and
+  what it holds starts on the column (`--inset`).
 - Text never runs the full width: ledes stop at 54 characters, body at 68. Spread a wide section left
   and right (title left, text or action against the right margin) and don't leave one side empty.
 - Between sections: `--section-y`. Under a section's heading: `--head-gap`. A heading and its "All …"

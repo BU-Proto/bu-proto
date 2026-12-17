@@ -11,11 +11,14 @@
   --page-edge: max(0px, var(--edge) - 16px);
 }
 
-/* A page that is read from top to bottom (a guide, a BU program's page) keeps to a column in the
-   middle of a wide screen, as wide as main's pages (--column), and never nearer the sides than
-   --edge. The percentage is of the shell's width, which is where the padding is worked out. */
+/* A page about one thing (a guide, a win, an event, a BU program) keeps to a column in the middle
+   of a wide screen, as wide as main's pages (--column), and never nearer the sides than --edge.
+   The percentage is of the shell's width, which is where the padding is worked out. --inset is
+   the same margin for what runs the width of the screen inside it (a cover, a strip of photos),
+   so what it holds starts on the column too: there the percentage is of the screen. */
 .page.column {
   --page-edge: max(0px, var(--edge) - 16px, (100% - var(--column)) / 2);
+  --inset: max(var(--edge), (100% - var(--column)) / 2);
 }
 
 /*
