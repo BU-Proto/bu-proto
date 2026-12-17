@@ -1,19 +1,22 @@
 import { useEffect, useRef } from 'react'
+import { useOutletContext } from 'react-router'
 import { JOURNEY } from '../content/home'
 import { JOIN_PAGE } from '../content/join'
 import { STAGES, createJourneyScene, type JourneyScene } from '../lib/journeyScene'
 import { reducedMotion } from '../lib/useInView'
+import type { LayoutOutlet } from './Layout'
 import styles from './JoinPiece.module.css'
 
 /**
- * The landing's puzzle, told by a form instead of the scroll (see lib/journeyScene and its
+ * The landing's journey picture, told by a form instead of the scroll (see lib/journeyScene and its
  * fill()): your piece is there from the start; each of `pieces` (0–3) is another clicking in;
  * `built` (0–1) lets Build run; `ready`, with every answer in, sets the built square off (the
  * others' colours run back through it) and leaves it waiting; and once `sent`, it goes into the gap
- * in the bigger puzzle. Under it, the landing's own line for where it's got to, and one of this
+ * in the bigger picture. Under it, the landing's own line for where it's got to, and one of this
  * page's for when it's ready. A picture of what's being answered beside it, so screen readers skip it.
  */
 export function JoinPiece({ pieces, built, ready, sent }: { pieces: number; built: number; ready: boolean; sent: boolean }) {
+  const watchFieldGeometry = useOutletContext<LayoutOutlet | undefined>()?.watchFieldGeometry
   const sceneRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const engineRef = useRef<JourneyScene | null>(null)
@@ -23,7 +26,7 @@ export function JoinPiece({ pieces, built, ready, sent }: { pieces: number; buil
     const scene = sceneRef.current
     if (!canvas || !scene) return
     const still = reducedMotion()
-    const engine = createJourneyScene(canvas, { still })
+    const engine = createJourneyScene(canvas, { still, watchField: watchFieldGeometry })
     if (!engine) return
     // What's been answered reaches it from the effect under this one, which runs straight after.
     engineRef.current = engine
@@ -45,12 +48,6 @@ export function JoinPiece({ pieces, built, ready, sent }: { pieces: number; buil
     }
     const sizes = new ResizeObserver(() => engine.resize())
     sizes.observe(canvas)
-    // Drawn again once the mono face is in (a canvas doesn't ask for it), so the glyphs are never
-    // the fallback's.
-    void document.fonts?.load(`16px ${getComputedStyle(canvas).fontFamily}`).then(
-      () => engine.resize(),
-      () => undefined,
-    )
     // The newest word on it: a batch can hold an older entry too (the page jumping as it's laid
     // out again), and going by that one would stop the scene while it's on screen.
     const screen = new IntersectionObserver((entries) => {
@@ -79,9 +76,10 @@ export function JoinPiece({ pieces, built, ready, sent }: { pieces: number; buil
       scene.removeEventListener('pointerleave', leave)
       scene.removeEventListener('click', press)
       document.removeEventListener('visibilitychange', sync)
+      engine.destroy()
       engineRef.current = null
     }
-  }, [])
+  }, [watchFieldGeometry])
 
   // What's been answered, and whether it's been sent, go to the scene as they change. Under
   // reduced motion nothing runs between frames, so each change is drawn at once.

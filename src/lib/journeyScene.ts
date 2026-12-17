@@ -1,31 +1,39 @@
-// The journey, live: one jigsaw in the field's glyphs, told in four stages as the section scrolls.
-// Show up: your piece, on its own, a quarter of a picture, the rest of the square only an outline
-// of where other pieces could go. Team up: three more pieces, each its own colour, come in from
-// the edges and click into place, and the picture is whole: the Proto mark, read off its own file,
-// so far only drawn in outline, a plan of it. Build: the cuts close, and the plan is built: a line
-// rises through it a week at a time, and under the line the mark is solid and white, the four
-// colours gone into one thing; and when it's done a light crosses it. Once built it stays whole:
-// nothing is taken out of it again. Like Ship, Build is played on the clock, so it's seen being
-// built however the page got there. Ship: the square shrinks to a piece's size and flies up; a bigger puzzle
-// gathers under it, eight finished projects coming in from every side to leave one gap; the square
-// hangs over the gap, then drops in. The puzzle takes the knock, and lights up piece by piece out
-// from the gap, each figure running through the field's glyphs as the light gets to it; then its
-// cuts close, and it's one thing, a light crossing it now and then. Ship is played rather than
-// scrubbed: it runs on the clock once the story reaches it, so it's seen whole however fast the
-// page was scrolled.
+// The journey, live: one square of the landing's light, told in four stages as the section scrolls,
+// printed in the field's own cells (dither-field/printLayer) like the hero, the planet and the dawn
+// under the ask.
 //
-// A piece going in is a click, drawn the way the rest of the landing lights things: the square
-// takes the knock and settles, a light runs from the middle along the piece's cuts and round its
-// outline, and the seams it closed throw a few sparks. With the last one in, the light runs along
-// every cut and round the whole square at once. Nothing spreads out in a ring.
-// Pure drawing: JourneyScene.tsx runs it.
+// Show up: your piece, a quarter of a square of the landing's light (the first screen's swell
+// gathered into a square, the same square that flies over the planet: lib/travellerLight), and round
+// it a dotted outline of where three more could go. Team up: the other three quarters come in from
+// their own sides, dithering in, and click into place: the square takes the knock, a light runs
+// round the piece's edges and the seams throw a few sparks. Build: the seams close and the square is
+// built a week at a time: a line rises through it, and under the line the light goes quiet and the
+// Proto mark (read off its own file) shines out of it, white; when it's done a light crosses it.
+// Ship: the square shrinks to a tile's size and glides to the gap in a bigger picture, the dawn
+// under the ask, whose eight other tiles gather round it, faint, dithering in; it settles into the
+// gap, and the light runs out from it tile by tile, the seams close, and it is one picture, a light
+// crossing it now and then. Build and Ship are played on the clock once the story reaches them, so
+// they are seen whole however fast the page was scrolled.
+//
+// Nothing here is a box or an icon: every square is light, drawn by the share of cells it lights,
+// and the marks of a cell or two (the outlines, the build's line, the sparks) are single cells.
+// Pictures are painted into light images only when what they show changes (a square gliding moves
+// its image without painting it again), and nothing is printed at all while nothing moves.
+// Pure drawing: JourneyScene.tsx and JoinPiece.tsx run it.
 
-import { hash } from './glyphArt'
-import { FROST, GLYPH_HUES, drawAtlas, drawSprite, glyphOf, noise, type Atlas } from './glyphAtlas'
+import { cellHash, inkIndex } from '../dither-field/dither.ts'
+import { createPrintLayer, ORDERED_CLEAR, printCellUnder, type FieldDensity, type LightImage } from '../dither-field/printLayer.ts'
+import { cool, lit, paintShape, warm, type Light } from '../dither-field/shapes.ts'
+import { fitSquare, lightImage, tilePicture, type Square, type TilePicture } from './travellerLight.ts'
 
 export interface JourneyOptions {
   /** Reduced motion: whole stages only, each one a still picture. */
   still: boolean
+  /**
+   * The page's field, so the scene's cells are the field's on any screen (Layout's
+   * watchFieldGeometry): called with a listener, returns a function to stop.
+   */
+  watchField?: (listener: (field: FieldDensity) => void) => () => void
 }
 
 export interface JourneyScene {
@@ -43,54 +51,172 @@ export interface JourneyScene {
    * For a page where answers bring the pieces in (the join form) instead of the story: how many of
    * the others are in, 0–3, each coming in its turn; how far Build may run once they all are, 0–1
    * (part way, it rests with its line across the square); and whether it's `set` to go, the last
-   * answer in, which sets the built square off once: the others' colours run back through it, its
-   * sides spark and it hops, and its outline lights now and then while it waits. The story still
-   * tells Ship.
+   * answer in, which sets the built square off once: its edges light and spark and it hops, and its
+   * edges light again now and then while it waits. The story still tells Ship.
    */
   fill(pieces: number, built: number, set?: boolean): void
   /** The pointer at (x, y) in CSS pixels from the canvas's top left, or null when it leaves. */
   pointer(x: number | null, y?: number): void
-  /** A press: sparks where it landed, and the piece under it lifts with its outline lit. */
+  /** A press: sparks where it landed, and the piece under it lifts with its edges lit. */
   tap(x: number, y: number): void
+  /** Lets go of the print layer and stops listening to the field. */
+  destroy(): void
 }
 
 export const STAGES = 4
 
-const SKY = GLYPH_HUES.indexOf('sky')
-const IRIS = GLYPH_HUES.indexOf('iris')
-const ROSE = GLYPH_HUES.indexOf('rose')
-/** Each piece's colour: yours (white) at the top left, then the top right, bottom left, bottom right. */
-const PIECE_HUE = [FROST, SKY, IRIS, ROSE] as const
-/** The bands of colour that cross the square when it's set to go, front to back, and how wide each is (in u + v). */
-const SET_HUES = [SKY, IRIS, ROSE] as const
-const SET_BANDS = SET_HUES.length
-const SET_BAND = 0.24
-/** Where the other three come in from, in square widths from home. */
-const FROM: readonly (readonly [number, number])[] = [
+/**
+ * The scene's proportions, as shares of the art's square (the largest square the canvas holds):
+ * the team's square, the bigger picture Ship finishes, and the room between pieces and tiles before
+ * they close, in the field's cells.
+ */
+export const LAYOUT = {
+  team: 0.78,
+  big: 0.98,
+  seamCells: 2,
+} as const
+
+/**
+ * How each picture is sampled: about `cells` of the field's cells from one point to the next, and
+ * never more than `most` points a side (the print reads the light smoothly between points, so a
+ * point every couple of cells loses nothing a cell can show).
+ */
+const SAMPLING = { cells: 2, most: 72 } as const
+
+/** Where each of the four pieces sits in the square (column, row), yours first, at the top left. */
+const QUARTERS: readonly (readonly [number, number])[] = [
   [0, 0],
-  [1.15, -0.75],
-  [-1.15, 0.85],
-  [1.05, 0.95],
+  [1, 0],
+  [0, 1],
+  [1, 1],
+]
+/** Where each piece comes in from, in the team square's sides away from home: from its own side. */
+const FROM: readonly (readonly [number, number])[] = [
+  [0, 0.06],
+  [0.16, -0.1],
+  [-0.16, 0.1],
+  [0.12, 0.12],
 ]
 
-/** How long the light takes to run a piece's outline (s), and the knock a click gives the square. */
-const TRACE_S = 0.7
-const KNOCK_S = 0.3
 /**
- * Build's timing, in seconds from when the story gets to it: the cuts close; then the square is
+ * Team up, scrubbed by the scroll: where in it (0–1) each of the others sets off, the gaps shrinking
+ * so the three read as one wave, and how much of it each takes to come in.
+ */
+const TEAM_DELAY = [0, 0, 0.13, 0.22] as const
+const TEAM_EACH = 0.76
+/** How long your piece takes to arrive, the light to run a piece's edges, and the knock a click gives (s). */
+const ARRIVE_S = 1.1
+const TRACE_S = 0.8
+const KNOCK_S = 0.3
+
+/**
+ * Build's timing, in seconds from when the story gets to it: the seams close; then the square is
  * built from its foot to its top a week at a time, each week a quick rise and a rest; and once
  * it's built a light crosses it.
  */
-const BUILD_JOIN = 0.35
+export const BUILD_JOIN = 0.35
 const BUILD_WEEKS = 6
 const BUILD_WEEK = 0.42
 const BUILD_RISE = 0.2
-const BUILD_END = BUILD_JOIN + BUILD_WEEKS * BUILD_WEEK
+export const BUILD_END = BUILD_JOIN + BUILD_WEEKS * BUILD_WEEK
 const BUILD_SHEEN = 0.9
 const BUILD_FULL = BUILD_END + BUILD_SHEEN
 
+/**
+ * Ship's timing, in seconds from when the story gets to it: the square shrinks and glides over the
+ * gap; the other tiles set off over SHIP_GATHER_SPAN, the gaps between them shrinking so they come
+ * in as one wave rather than a queue, each taking this long to come in; then the square settles
+ * into the gap and lands. Going back, it runs out three times as fast.
+ */
+const SHIP_GLIDE = 0.7
+const SHIP_GATHER = 0.25
+const SHIP_GATHER_SPAN = 0.56
+const SHIP_GATHER_EACH = 0.6
+const SHIP_SETTLE_AT = 1.45
+const SHIP_SETTLE = 0.25
+const SHIP_LAND = SHIP_SETTLE_AT + SHIP_SETTLE
+/** How much bigger the square is while it hangs over the gap, as if nearer. */
+const SHIP_NEAR = 0.07
+
+/**
+ * Once it has landed (seconds after): how long each step out from the gap waits before its tile
+ * lights, how long a tile takes to light, when the seams close and how long they take, and the
+ * light that crosses the finished picture: when it starts, how often, and how long it takes.
+ */
+const SPREAD_STEP = 0.14
+const SPREAD_S = 0.5
+const FUSE_AT = 0.7
+const FUSE_S = 0.6
+const SHEEN_AT = 1.8
+const SHEEN_EVERY = 6
+const SHEEN_S = 1.3
+/**
+ * How the crossing light looks: how wide its band is, in u + v of the picture it crosses, and how
+ * far it lifts the light to white at its middle; on the bigger picture, and on the square once built.
+ */
+const SHEEN = { width: 0.12, lift: 0.5 } as const
+const BUILT_SHEEN = { width: 0.16, lift: 0.65 } as const
+
+/**
+ * Set to go (the join form's last answer): how long its hop lasts, and how often its edges light
+ * again while it waits to be sent.
+ */
+const SET_HOP_S = 0.5
+const SET_AGAIN_S = 2.8
+
+/**
+ * The light, as the dither reads it. Built, the square's colours go into one quiet night: its light
+ * read on the cool ramp from `ground[0]` (where it was darkest) to `ground[1]` (where it was
+ * brightest), night and dusk with royal coming in, and the mark is its own light lifted `mark` of
+ * the way to white. The bigger picture's tiles wait with only `waiting` of their cells printed, an
+ * even dither of their own light, and print whole once the square is in.
+ */
+const LIGHT = { ground: [0.2, 0.5] as const, mark: 0.8, waiting: 0.4 } as const
+/** The cool ramp, read off once at this many points, so painting never makes a new light. */
+const COOL_STEPS = 64
+const COOL = Float32Array.from({ length: COOL_STEPS * 3 }, (_, k) => cool(Math.floor(k / 3) / (COOL_STEPS - 1))[k % 3]!)
+const WHITE: Light = [0.985, 0.91, 0.95]
+
+/** The inks single cells are set in. */
+const INK = {
+  white: inkIndex('white'),
+  cyan: inkIndex('cyan'),
+  shoal: inkIndex('shoal'),
+  pale: inkIndex('pale'),
+  dusk: inkIndex('dusk'),
+  royal: inkIndex('royal'),
+  gold: inkIndex('gold'),
+  rose: inkIndex('rose'),
+} as const
+/** A spark's ink: mostly white and cyan, now and then the warm accent. */
+const SPARK_INKS = [INK.white, INK.white, INK.cyan, INK.pale, INK.shoal, INK.gold] as const
+/** The inks the set square's sparks come in: the cool ramp and the warm accent. */
+const SET_INKS = [INK.cyan, INK.gold, INK.rose] as const
+/** The most sparks and edge lights alive at once, and the most single cells a frame prints. */
+const MAX_SPARKS = 160
+const MAX_TRACES = 8
+const MAX_CELLS = 12000
+
+/** The bigger picture's size, in tiles a side, the gap this one goes into, and the order the others come in. */
+const BIG = 3
+const GAP = 5
+const GATHER_ORDER = [4, 8, 7, 6, 3, 0, 1, 2] as const
+/** The pointer, the presses and the edge lights tell the four pieces (0–3) and the tiles (from here on) apart. */
+const TILE_BASE = 4
+const TARGETS = TILE_BASE + BIG * BIG
+/** Which share of the dawn (dither-field's shape) the bigger picture shows: across and down, 0–1 of its canvas. */
+const DAWN_CROP = { left: 0.08, right: 0.92, top: 0.02, bottom: 1 } as const
+/** How far the dawn's darkest parts are held up out of the dark, so every tile prints to its edges. */
+const DAWN_FLOOR = { warm: 0.3, cool: 0.42 } as const
+
+const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
+const ease = (q: number) => {
+  const x = clamp01(q)
+  return x * x * (3 - 2 * x)
+}
+
 /** How far up the mark is built, 0–1, and which week it's in, `buildT` seconds into Build. */
-function builtTo(buildT: number): { level: number; week: number } {
+export function builtTo(buildT: number): { level: number; week: number } {
   const t = buildT - BUILD_JOIN
   if (t <= 0) return { level: 0, week: -1 }
   const week = Math.min(BUILD_WEEKS, Math.floor(t / BUILD_WEEK + 1e-6))
@@ -98,92 +224,24 @@ function builtTo(buildT: number): { level: number; week: number } {
   return { level, week }
 }
 
-/**
- * Ship's timing, in seconds from when the story gets to it: the square's flight up to wait over
- * the gap; the others setting off, each a little after the one before and taking this long to come
- * in; then the drop, and the moment it lands. Going back, it runs out three times as fast.
- */
-const SHIP_LIFT = 0.6
-const SHIP_GATHER = 0.2
-const SHIP_GATHER_STEP = 0.085
-const SHIP_GATHER_EACH = 0.6
-const SHIP_DROP_AT = 1.7
-const SHIP_DROP = 0.3
-const SHIP_LAND = SHIP_DROP_AT + SHIP_DROP
-/**
- * Set to go (the join form's last answer): how long the colours take to cross the built square,
- * how long its hop lasts, and how often its outline lights again while it waits to be sent.
- */
-const SET_S = 1.6
-const SET_HOP_S = 0.5
-const SET_AGAIN_S = 2.8
-/** A spark's glyphs, as ramp values: a dot, a tick, a plus, a star. */
-const SPARK_GLYPHS = [0.06, 0.3, 0.53, 0.71] as const
-
-const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
-const ease = (q: number) => {
-  const x = clamp01(q)
-  return x * x * (3 - 2 * x)
-}
-const frac = (v: number) => v - Math.floor(v)
-
-/**
- * The cut: four quarters of a square, each with one knob into a neighbour and one socket for
- * another's, so each piece fits only where it goes. Knobs are [piece, centre u, centre v], the
- * square being 1 on a side.
- */
-const KNOB = 0.085
-const KNOBS: readonly (readonly [number, number, number])[] = [
-  [0, 0.5 + KNOB * 0.7, 0.25],
-  [1, 0.75, 0.5 + KNOB * 0.7],
-  [3, 0.5 - KNOB * 0.7, 0.75],
-  [2, 0.25, 0.5 - KNOB * 0.7],
-]
-
-/** Which piece (u, v) is on, or -1 off the square. */
-function owner(u: number, v: number): number {
-  if (u < 0 || v < 0 || u > 1 || v > 1) return -1
-  for (const [piece, ku, kv] of KNOBS) if (Math.hypot(u - ku, v - kv) < KNOB) return piece
-  return (v < 0.5 ? 0 : 2) + (u < 0.5 ? 0 : 1)
-}
-
-/** A picture: how much ink is at (u, v), 0–1. */
-type Picture = (u: number, v: number) => number
-const stroke = (distance: number) => clamp01(1 - distance / 0.07)
-function toSegment(u: number, v: number, ax: number, ay: number, bx: number, by: number) {
-  const dx = bx - ax
-  const dy = by - ay
-  const along = clamp01(((u - ax) * dx + (v - ay) * dy) / (dx * dx + dy * dy))
-  return Math.hypot(u - ax - along * dx, v - ay - along * dy)
-}
-/** A ring, the field's own figure: what the pieces make if the Proto mark can't be read. */
-const RING: Picture = (u, v) => stroke(Math.abs(Math.hypot(u - 0.5, v - 0.5) - 0.28))
-
-/**
- * What the four pieces make, two ways: `plan`, its outline, which is all they carry until it's
- * built, and `solid`, the thing itself. With where it sits on the square (the build crosses it
- * from its foot to its top in even weeks).
- */
+/** A picture: how much of the mark is at (u, v) of the square, 0–1, and where on the square it sits. */
 interface Figure {
-  plan: Picture
-  solid: Picture
-  left: number
-  right: number
+  solid: (u: number, v: number) => number
   top: number
   bottom: number
 }
-const RING_FIGURE: Figure = { plan: RING, solid: RING, left: 0.19, right: 0.81, top: 0.19, bottom: 0.81 }
+/** A ring: what the square is built into if the Proto mark can't be read. */
+const RING: Figure = { solid: (u, v) => clamp01(1 - Math.abs(Math.hypot(u - 0.5, v - 0.5) - 0.26) / 0.07), top: 0.17, bottom: 0.83 }
 
 /** The Proto mark's file, the grid it's read onto, and how much of the square it's set across. */
 const MARK_FILE = '/proto-seal.svg'
 const MARK_GRID = 128
-const MARK_SPAN = 0.7
+const MARK_SPAN = 0.62
 
 /**
- * The project's figure: the Proto mark, a part of it on each piece. Its path is filled on a small
- * canvas and softened twice: a cell or so for the solid mark, so its edge runs down the ramp the
- * way a drawn line's does, and a little more for the plan, whose line is where that softer one is
- * half there. Fitted to the middle of the square. Resolves null if the file can't be read.
+ * The Proto mark: its path filled on a small canvas and softened by a cell or so, so its edge runs
+ * down through the dither the way the planet's limb does. Fitted to the middle of the square.
+ * Resolves null if the file can't be read.
  */
 async function loadMark(): Promise<Figure | null> {
   try {
@@ -223,36 +281,32 @@ async function loadMark(): Promise<Figure | null> {
     }
     if (found.x1 < 0) return null
 
-    // Softened: each cell the average of the few round it, across and then down.
-    const softened = (reach: number) => {
-      const across = new Float32Array(n * n)
-      const soft = new Float32Array(n * n)
-      for (let y = 0; y < n; y++) {
-        for (let x = 0; x < n; x++) {
-          let sum = 0
-          for (let d = -reach; d <= reach; d++) sum += solid[y * n + Math.min(n - 1, Math.max(0, x + d))]!
-          across[y * n + x] = sum / (reach * 2 + 1)
-        }
+    // Softened: each point the average of the few round it, across and then down.
+    const reach = 1
+    const across = new Float32Array(n * n)
+    const soft = new Float32Array(n * n)
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        let sum = 0
+        for (let d = -reach; d <= reach; d++) sum += solid[y * n + Math.min(n - 1, Math.max(0, x + d))]!
+        across[y * n + x] = sum / (reach * 2 + 1)
       }
-      for (let y = 0; y < n; y++) {
-        for (let x = 0; x < n; x++) {
-          let sum = 0
-          for (let d = -reach; d <= reach; d++) sum += across[Math.min(n - 1, Math.max(0, y + d)) * n + x]!
-          soft[y * n + x] = sum / (reach * 2 + 1)
-        }
-      }
-      return soft
     }
-    const fine = softened(2)
-    const wide = softened(4)
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        let sum = 0
+        for (let d = -reach; d <= reach; d++) sum += across[Math.min(n - 1, Math.max(0, y + d)) * n + x]!
+        soft[y * n + x] = sum / (reach * 2 + 1)
+      }
+    }
 
     // Its longer side set MARK_SPAN of the square across, its middle on the square's.
     const per = Math.max(found.x1 - found.x0 + 1, found.y1 - found.y0 + 1) / MARK_SPAN
     const midX = (found.x0 + found.x1 + 1) / 2
     const midY = (found.y0 + found.y1 + 1) / 2
-    const read = (grid: Float32Array) => {
-      const at = (x: number, y: number) => (x < 0 || y < 0 || x >= n || y >= n ? 0 : grid[y * n + x]!)
-      return (u: number, v: number) => {
+    const at = (x: number, y: number) => (x < 0 || y < 0 || x >= n || y >= n ? 0 : soft[y * n + x]!)
+    return {
+      solid: (u, v) => {
         const gx = midX + (u - 0.5) * per - 0.5
         const gy = midY + (v - 0.5) * per - 0.5
         const x = Math.floor(gx)
@@ -262,98 +316,140 @@ async function loadMark(): Promise<Figure | null> {
         const here = at(x, y) * (1 - fx) + at(x + 1, y) * fx
         const below = at(x, y + 1) * (1 - fx) + at(x + 1, y + 1) * fx
         return clamp01(here * (1 - fy) + below * fy)
-      }
-    }
-    const whole = read(fine)
-    const edge = read(wide)
-    const toU = (x: number) => 0.5 + (x - midX) / per
-    const toV = (y: number) => 0.5 + (y - midY) / per
-
-    return {
-      plan: (u, v) => clamp01((1 - Math.abs(2 * edge(u, v) - 1)) * 1.7),
-      solid: whole,
-      left: toU(found.x0),
-      right: toU(found.x1 + 1),
-      top: toV(found.y0),
-      bottom: toV(found.y1 + 1),
+      },
+      top: 0.5 + (found.y0 - midY) / per,
+      bottom: 0.5 + (found.y1 + 1 - midY) / per,
     }
   } catch {
     return null
   }
 }
-const CHEVRON: Picture = (u, v) => stroke(Math.min(toSegment(u, v, 0.34, 0.24, 0.66, 0.5), toSegment(u, v, 0.66, 0.5, 0.34, 0.76)))
-const BAR: Picture = (u, v) => stroke(toSegment(u, v, 0.24, 0.5, 0.76, 0.5))
-const DIAMOND: Picture = (u, v) => stroke(Math.abs(Math.abs(u - 0.5) + Math.abs(v - 0.5) - 0.28))
-const PLUS: Picture = (u, v) => stroke(Math.min(toSegment(u, v, 0.5, 0.24, 0.5, 0.76), toSegment(u, v, 0.24, 0.5, 0.76, 0.5)))
-const SLASH: Picture = (u, v) => stroke(toSegment(u, v, 0.28, 0.72, 0.72, 0.28))
-const DOT: Picture = (u, v) => stroke(Math.max(0, Math.hypot(u - 0.5, v - 0.5) - 0.12))
-const TRIANGLE: Picture = (u, v) =>
-  stroke(Math.min(toSegment(u, v, 0.5, 0.26, 0.76, 0.72), toSegment(u, v, 0.76, 0.72, 0.24, 0.72), toSegment(u, v, 0.24, 0.72, 0.5, 0.26)))
-const WAVE: Picture = (u, v) => (u < 0.2 || u > 0.8 ? 0 : stroke(Math.abs(v - 0.5 - 0.12 * Math.sin((u - 0.5) * 11))))
+
+/** A picture of light read smoothly at (u, v), each 0–1, into `out`: `size` points a side, three numbers each. */
+function readLight(picture: TilePicture, u: number, v: number, out: Float32Array) {
+  const { size, light } = picture
+  const x = clamp01(u) * (size - 1)
+  const y = clamp01(v) * (size - 1)
+  const i = Math.min(size - 2, Math.floor(x))
+  const j = Math.min(size - 2, Math.floor(y))
+  const fx = x - i
+  const fy = y - j
+  const a = (j * size + i) * 3
+  const b = a + 3
+  const d = a + size * 3
+  const e = d + 3
+  for (let c = 0; c < 3; c++) {
+    const top = light[a + c]! + (light[b + c]! - light[a + c]!) * fx
+    out[c] = top + (light[d + c]! + (light[e + c]! - light[d + c]!) * fx - top) * fy
+  }
+}
 
 /**
- * Ship's bigger puzzle: three by three, cut like the first (a knob across every seam, each way
- * chosen once), every place a finished project with its own figure and colour but one, the middle
- * right, the gap this one goes into.
+ * The bigger picture: the dawn under the ask (dither-field's shape) cropped to a square and held up
+ * out of the dark like the traveller's square (lib/travellerLight), so each tile is printed to its
+ * edges and reads as a tile, never a patch of sky. Painted once, when Ship first needs it.
  */
-const BIG = 3
-const GAP = 5
-const BIG_KNOB = KNOB / BIG
-const BIG_KNOBS: readonly (readonly [number, number, number])[] = (() => {
-  const knobs: [number, number, number][] = []
-  for (let ty = 0; ty < BIG; ty++) {
-    for (let tx = 0; tx < BIG; tx++) {
-      const here = ty * BIG + tx
-      if (tx < BIG - 1) {
-        const out = hash(tx * 7 + 1, ty * 3 + 5) < 0.5 ? 1 : -1
-        knobs.push([out > 0 ? here : here + 1, (tx + 1) / BIG + out * BIG_KNOB * 0.7, (ty + 0.5) / BIG])
+export function dawnPicture(): TilePicture {
+  const map = paintShape('dawn', 0)
+  const size = 96
+  const light = new Float32Array(size * size * 3)
+  for (let j = 0; j < size; j++) {
+    for (let i = 0; i < size; i++) {
+      const x = (DAWN_CROP.left + ((DAWN_CROP.right - DAWN_CROP.left) * i) / (size - 1)) * (map.width - 1)
+      const y = (DAWN_CROP.top + ((DAWN_CROP.bottom - DAWN_CROP.top) * j) / (size - 1)) * (map.height - 1)
+      const mi = Math.min(map.width - 2, Math.floor(x))
+      const mj = Math.min(map.height - 2, Math.floor(y))
+      const fx = x - mi
+      const fy = y - mj
+      const own: [number, number, number] = [0, 0, 0]
+      for (let c = 0; c < 3; c++) {
+        const a = map.data[(mj * map.width + mi) * 3 + c]!
+        const b = map.data[(mj * map.width + mi + 1) * 3 + c]!
+        const d = map.data[((mj + 1) * map.width + mi) * 3 + c]!
+        const e = map.data[((mj + 1) * map.width + mi + 1) * 3 + c]!
+        own[c] = ((a + (b - a) * fx) * (1 - fy) + (d + (e - d) * fx) * fy) / 255
       }
-      if (ty < BIG - 1) {
-        const out = hash(tx * 5 + 9, ty * 11 + 2) < 0.5 ? 1 : -1
-        knobs.push([out > 0 ? here : here + BIG, (tx + 0.5) / BIG, (ty + 1) / BIG + out * BIG_KNOB * 0.7])
-      }
+      const held = lit(own, own[0] > own[2] ? warm(DAWN_FLOOR.warm) : cool(DAWN_FLOOR.cool))
+      const k = (j * size + i) * 3
+      light[k] = held[0]
+      light[k + 1] = held[1]
+      light[k + 2] = held[2]
     }
   }
-  return knobs
-})()
-function bigOwner(u: number, v: number): number {
-  if (u < 0 || v < 0 || u > 1 || v > 1) return -1
-  for (const [piece, ku, kv] of BIG_KNOBS) if (Math.hypot(u - ku, v - kv) < BIG_KNOB) return piece
-  return Math.min(BIG - 1, Math.floor(v * BIG)) * BIG + Math.min(BIG - 1, Math.floor(u * BIG))
+  return { size, light }
 }
-/** The order the others come in: the middle, then round the outside, the last one beside the gap. */
-const GATHER_ORDER = [4, 8, 7, 6, 3, 0, 1, 2] as const
-/** The others' figures, place by place (the gap's is whatever this one brings: see `figure`). */
-const BIG_PICTURES: readonly Picture[] = [BAR, CHEVRON, DIAMOND, PLUS, SLASH, RING, DOT, TRIANGLE, WAVE]
 
-interface Cell {
-  u: number
-  v: number
-  piece: number
-  /** On the piece's own outline (beside the square's edge or another piece). */
-  edge: boolean
-  /** On a cut: the cell beside it to the right or below is another piece's, so a gap is left. */
-  cut: boolean
-  col: number
-  row: number
-  x: number
-  y: number
+/** What a piece of the team's square shows this frame; painted again only when one of these changes. */
+interface TeamLook {
+  /** How much of it is printed, 0–1 (an even dither as it comes in), and how far its light is lifted to white. */
+  cover: number
+  white: number
+  /** Built below this, in the square's v (past 1, nothing is built), and whether the line is still rising (its cells under it are white-hot). */
+  lineV: number
+  hot: number
+  /** The light crossing the built square: where its middle is, along u + v (far off when there's none), how wide it is, and how far it lifts the light to white. */
+  sheen: number
+  sheenWidth: number
+  sheenLift: number
+  /** How far its quiet ground has taken on the bigger picture's light in the gap, once it has landed. */
+  land: number
 }
+
+/** What a tile of the bigger picture shows this frame. */
+interface TileLook {
+  cover: number
+  white: number
+  sheen: number
+}
+
+/** A light image, and what it was last painted with, so an unchanged one is never painted again. */
+interface Sheet {
+  image: LightImage
+  key: Float64Array
+}
+const KEY_SIZE = 8
+/** The ways a square's edges are drawn in single cells (see edges). */
+const EDGE = { dotted: 0, glint: 1, trace: 2 } as const
 
 export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOptions): JourneyScene | null {
   const context = canvas.getContext('2d')
   if (!context) return null
   const ctx = context
   const { still } = options
-  const size = { width: 0, height: 0, dpr: 1, cellW: 0, cellH: 0 }
-  /** The square's size and middle, and the bigger puzzle's: its size and, cell by cell, its cut. */
-  const layout = {
-    side: 0,
-    cx: 0,
-    cy: 0,
-    big: { side: 0, cols: 0, rows: 0, piece: new Int8Array(0), edge: new Uint8Array(0), cut: new Uint8Array(0) },
-  }
-  let atlas: Atlas | null = null
+  const layer = createPrintLayer()
+
+  /** The canvas in CSS px, its density, and the field's cell in CSS px. */
+  const size = { width: 0, height: 0, dpr: 1, grain: 1.5 }
+  /** The art's square: its middle and side; the team's square; the bigger picture and its tiles. */
+  const layout = { cx: 0, cy: 0, art: 0, team: 0, big: 0, tile: 0, seam: 3 }
+
+  const team: TilePicture = tilePicture()
+  let dawn: TilePicture | null = null
+  // The bigger picture is painted while the page is idle, so Ship never waits for it (it is painted
+  // there and then if Ship comes first).
+  const idle = window.requestIdleCallback ? (run: () => void) => window.requestIdleCallback(run, { timeout: 3000 }) : (run: () => void) => window.setTimeout(run, 400)
+  const cancelIdle = window.cancelIdleCallback ?? window.clearTimeout
+  const dawnJob = idle(() => {
+    dawn ??= dawnPicture()
+  })
+  /** What the square is built into: the Proto mark once it's read, the ring if it can't be, and until then nothing. */
+  let figure: Figure | null = null
+  void loadMark().then((mark) => {
+    figure = mark ?? RING
+    for (const sheet of pieces) sheet.key.fill(Number.NaN)
+    state.dirty = true
+    if (still) render()
+  })
+
+  const newSheet = (): Sheet => ({ image: lightImage(SAMPLING.most * SAMPLING.most), key: new Float64Array(KEY_SIZE).fill(Number.NaN) })
+  const pieces = [newSheet(), newSheet(), newSheet(), newSheet()]
+  const tiles = Array.from({ length: BIG * BIG }, newSheet)
+  const cellList = new Int32Array(MAX_CELLS * 3)
+  const cellAt = new Int32Array(2)
+  const shade = new Float32Array(3)
+  const other = new Float32Array(3)
+  const box: Square = { x: 0, y: 0, size: 0 }
+
   const state = {
     target: 0,
     at: 0,
@@ -361,18 +457,20 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     last: 0,
     begun: still,
     beganAt: -10,
-    px: null as number | null,
-    py: 0,
-    /** Lights running a piece's outline (every piece's, for -1) out from (u, v) on the square. */
-    traces: [] as { piece: number; u: number; v: number; t: number }[],
-    /** Sparks: thrown from (x, y) by (dx, dy), each its own glyph and colour. */
-    sparks: [] as { x: number; y: number; dx: number; dy: number; t: number; life: number; glyph: number; hue: number }[],
+    /** Whether the next frame must be printed even if nothing moved, and whether the lattice must be found again first. */
+    dirty: true,
+    refit: true,
+    /** Until when something is on the move, so frames are printed (s). */
+    busyUntil: 0,
+    /** Which piece (0–3) or tile (TILE_BASE + place) the pointer is over, or -1, and how far each is lifted for it. */
+    hover: -1,
+    hoverLift: new Float32Array(TARGETS),
     snapped: [true, false, false, false],
     snapAt: [-10, -10, -10, -10],
-    liftAt: [-10, -10, -10, -10],
+    liftAt: new Float32Array(TARGETS).fill(-10),
     /** Set by fill(): what's been answered, in place of the story's say on Team up and Build. */
     fill: null as { pieces: number; built: number; set: boolean } | null,
-    /** When the built square was set off (-10 before), and when its outline last lit while it waits. */
+    /** When the built square was set off (-10 before), and when its edges last lit while it waits. */
     setAt: -10,
     setLit: -10,
     /** Under fill(), how far in each of the others has come, 0–1. */
@@ -380,38 +478,38 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     /** How far through Build's telling it is, in seconds (see BUILD_JOIN and the rest), and its week. */
     buildT: 0,
     buildWeek: -1,
-    /** How far through Ship's telling it is, in seconds (see SHIP_LIFT and the rest). */
+    /** How far through Ship's telling it is, in seconds (see SHIP_GLIDE and the rest). */
     shipT: 0,
-    /** When the finished square landed in the gap, or -1 before. */
+    /** When the square landed in the gap, or -1 before. */
     landAt: -1,
-    /** When each place in the bigger puzzle was last pressed, and when its piece came to rest. */
-    pressAt: new Float32Array(BIG * BIG).fill(-10),
+    /** When each tile of the bigger picture came to rest (it glints), and whether it has. */
     seatAt: new Float32Array(BIG * BIG).fill(-10),
     seated: new Uint8Array(BIG * BIG),
-    /** Where the square has just been, newest last, for the lines it trails as it flies. */
-    wake: [] as { x: number; y: number; side: number; t: number }[],
   }
 
   /**
-   * The bigger puzzle's places, worked out once a frame: how far each has come in and from where,
-   * how lit it is for good, the flash on it just now, and how far its figure is still running
-   * through glyphs.
+   * Lights running round a piece's edges (every piece's, for -1, and a tile's, for TILE_BASE + place) out
+   * from (x, y) on the canvas: a fixed pool, the oldest replaced first.
    */
-  const bigIn = new Float32Array(BIG * BIG)
-  const bigX = new Float32Array(BIG * BIG)
-  const bigY = new Float32Array(BIG * BIG)
-  const bigWhole = new Float32Array(BIG * BIG)
-  const bigFlash = new Float32Array(BIG * BIG)
-  const bigRun = new Float32Array(BIG * BIG)
-  /**
-   * What the four pieces make: the Proto mark once it's read (the ring if it can't be), and until
-   * then nothing, so the pieces never show one figure and change to another.
-   */
-  let figure: Figure | null = null
-  void loadMark().then((mark) => {
-    figure = mark ?? RING_FIGURE
-    if (still) render()
-  })
+  const traces = Array.from({ length: MAX_TRACES }, () => ({ target: 0, x: 0, y: 0, t: -10 }))
+  let nextTrace = 0
+  const sparks = {
+    x: new Float32Array(MAX_SPARKS),
+    y: new Float32Array(MAX_SPARKS),
+    dx: new Float32Array(MAX_SPARKS),
+    dy: new Float32Array(MAX_SPARKS),
+    t: new Float32Array(MAX_SPARKS).fill(-10),
+    life: new Float32Array(MAX_SPARKS),
+    ink: new Uint8Array(MAX_SPARKS),
+    next: 0,
+  }
+  /** Where each piece and tile is drawn this frame, for the pointer and the edge lights. */
+  const placed = new Float32Array(TARGETS * 3)
+
+  /** Keeps frames coming for `seconds` more. */
+  const busy = (seconds: number) => {
+    state.busyUntil = Math.max(state.busyUntil, state.t + seconds)
+  }
 
   function resize() {
     const width = canvas.clientWidth
@@ -419,187 +517,334 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
     if (!width || !height) return
     size.width = width
     size.height = height
-    size.dpr = Math.min(2, window.devicePixelRatio || 1)
-    size.cellH = Math.max(10, Math.min(22, width / 50, height / 44))
-    size.cellW = size.cellH * 0.6
-    canvas.width = Math.round(width * size.dpr)
-    canvas.height = Math.round(height * size.dpr)
-    const family = getComputedStyle(canvas).fontFamily || 'monospace'
-    atlas = drawAtlas(`${size.cellH.toFixed(1)}px ${family}`, size.cellW, size.cellH, size.dpr, Math.max(3, size.cellH * 0.5))
-    // The square a little below the middle, the caption under it.
-    const side = Math.min(width * 0.72, height * 0.62)
-    layout.side = side
-    layout.cx = width / 2
-    layout.cy = height * 0.56
-    // The bigger puzzle, round the same middle, a little larger; its cut worked out once, cell by cell.
-    const bigSide = Math.min(width * 0.86, height * 0.68)
-    const cols = Math.max(9, Math.round(bigSide / size.cellW))
-    const rows = Math.max(9, Math.round(bigSide / size.cellH))
-    const big = { side: bigSide, cols, rows, piece: new Int8Array(cols * rows), edge: new Uint8Array(cols * rows), cut: new Uint8Array(cols * rows) }
-    for (let row = 0; row < rows; row++) {
-      for (let col = 0; col < cols; col++) {
-        const u = (col + 0.5) / cols
-        const v = (row + 0.5) / rows
-        const piece = bigOwner(u, v)
-        const right = bigOwner(u + 1 / cols, v)
-        const below = bigOwner(u, v + 1 / rows)
-        const k = row * cols + col
-        big.piece[k] = piece
-        big.edge[k] = right !== piece || below !== piece || bigOwner(u - 1 / cols, v) !== piece || bigOwner(u, v - 1 / rows) !== piece ? 1 : 0
-        big.cut[k] = (right >= 0 && right !== piece) || (below >= 0 && below !== piece) ? 1 : 0
-      }
+    size.dpr = window.devicePixelRatio || 1
+    const pixelWidth = Math.round(width * size.dpr)
+    const pixelHeight = Math.round(height * size.dpr)
+    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+      canvas.width = pixelWidth
+      canvas.height = pixelHeight
     }
-    layout.big = big
-    // Drawn again at once: sizing the canvas clears it, and a resize that lands after a frame's
-    // drawing (the steps beside it opening, on a phone) would otherwise show it empty for a frame.
+    // The art's square, the largest the canvas holds, in its middle.
+    const art = Math.min(width, height)
+    layout.cx = width / 2
+    layout.cy = height / 2
+    layout.art = art
+    layout.team = art * LAYOUT.team
+    layout.big = art * LAYOUT.big
+    layout.tile = layout.big / BIG
+    for (const sheet of [...pieces, ...tiles]) sheet.key.fill(Number.NaN)
+    state.dirty = true
+    state.refit = true
+    // Drawn again at once: sizing the canvas clears it.
     render()
   }
 
-  /** One glyph, brighter where the pointer is. */
-  function put(x: number, y: number, value: number, hue: number, alpha: number, white = 0) {
-    if (!atlas) return
-    let v = value
-    let w = white
-    if (state.px !== null) {
-      const d = Math.hypot(x - state.px, y - state.py) / (size.cellH * 6)
-      if (d < 1) {
-        const light = (1 - d) * (1 - d)
-        v += 0.3 * light
-        w = Math.max(w, 0.55 * light)
-      }
+  /** Paints a sheet only if what it shows has changed, and lays it over `square` either way. */
+  function sheetFor(sheet: Sheet, square: Square, look: readonly number[], paint: (image: LightImage, index: number) => void, index: number) {
+    const { image, key } = sheet
+    const step = Math.max(size.grain * SAMPLING.cells, square.size / SAMPLING.most)
+    let same = Math.abs(key[0]! - square.size) < 0.01
+    for (let k = 0; k < look.length && same; k++) same = Math.abs(key[k + 1]! - look[k]!) < 0.002
+    if (!same) {
+      fitSquare(image, square, step)
+      paint(image, index)
+      key[0] = square.size
+      for (let k = 0; k < look.length; k++) key[k + 1] = look[k]!
     }
-    const glyph = glyphOf(v)
-    if (!glyph) return
-    drawSprite(ctx, atlas, size.dpr, hue, false, glyph, x, y, alpha)
-    if (w > 0.03) drawSprite(ctx, atlas, size.dpr, FROST, false, glyph, x, y, alpha * w)
-  }
-
-  /** Every cell of a square drawn `side` wide from (left, top), or of one piece of it. */
-  function eachCell(left: number, top: number, side: number, only: number, look: (cell: Cell) => void) {
-    const cols = Math.max(4, Math.round(side / size.cellW))
-    const rows = Math.max(4, Math.round(side / size.cellH))
-    const du = 1 / cols
-    const dv = 1 / rows
-    let c0 = 0
-    let c1 = cols
-    let r0 = 0
-    let r1 = rows
-    if (only >= 0) {
-      const qu = only % 2 ? 0.5 : 0
-      const qv = only >= 2 ? 0.5 : 0
-      c0 = Math.max(0, Math.floor((qu - KNOB * 2) * cols))
-      c1 = Math.min(cols, Math.ceil((qu + 0.5 + KNOB * 2) * cols))
-      r0 = Math.max(0, Math.floor((qv - KNOB * 2) * rows))
-      r1 = Math.min(rows, Math.ceil((qv + 0.5 + KNOB * 2) * rows))
-    }
-    for (let row = r0; row < r1; row++) {
-      for (let col = c0; col < c1; col++) {
-        const u = (col + 0.5) * du
-        const v = (row + 0.5) * dv
-        const piece = owner(u, v)
-        if (piece < 0 || (only >= 0 && piece !== only)) continue
-        const right = owner(u + du, v)
-        const below = owner(u, v + dv)
-        const edge = right !== piece || below !== piece || owner(u - du, v) !== piece || owner(u, v - dv) !== piece
-        const cut = (right >= 0 && right !== piece) || (below >= 0 && below !== piece)
-        look({ u, v, piece, edge, cut, col, row, x: left + u * side, y: top + v * side })
-      }
-    }
-  }
-
-  /** How lit an outline cell at (u, v) of `piece` is just now, by the lights running through it. */
-  function lightAt(piece: number, u: number, v: number) {
-    let lit = 0
-    for (const trace of state.traces) {
-      if (trace.piece >= 0 && trace.piece !== piece) continue
-      const q = (state.t - trace.t) / TRACE_S
-      // The front runs out from where the light started; each cell lights as it passes and fades behind it.
-      const behind = q * 1.25 - Math.hypot(u - trace.u, v - trace.v) / 0.72
-      if (behind < 0) continue
-      lit = Math.max(lit, clamp01(1 - behind / 0.3) * clamp01((1.5 - q) / 0.3))
-    }
-    return lit
-  }
-
-  /** Throws `count` sparks from (x, y): out along (nx, ny) if it's given, any way if not. */
-  function throwSparks(x: number, y: number, count: number, reach: number, hue: number, nx = 0, ny = 0) {
-    for (let i = 0; i < count; i++) {
-      const aimed = nx !== 0 || ny !== 0
-      const side = Math.random() < 0.5 ? -1 : 1
-      const angle = aimed ? Math.atan2(ny * side, nx * side) + (Math.random() - 0.5) * 1.3 : Math.random() * Math.PI * 2
-      const far = reach * (0.35 + 0.65 * Math.random())
-      state.sparks.push({
-        x,
-        y,
-        dx: Math.cos(angle) * far,
-        dy: Math.sin(angle) * far,
-        t: state.t + Math.random() * 0.08,
-        life: 0.45 + Math.random() * 0.35,
-        glyph: SPARK_GLYPHS[Math.floor(Math.random() * SPARK_GLYPHS.length)]!,
-        hue: Math.random() < 0.5 ? FROST : hue,
-      })
-    }
-  }
-
-  /** A piece has clicked in: its outline lights from the middle, and the two seams it closed spark. */
-  function click(piece: number, cx: number, cy: number, side: number) {
-    const t = state.t
-    state.snapAt[piece] = t
-    state.traces.push({ piece, u: 0.5, v: 0.5, t })
-    const left = cx - side / 2
-    const top = cy - side / 2
-    const qu = piece % 2 ? 0.5 : 0
-    const qv = piece >= 2 ? 0.5 : 0
-    for (let i = 0; i < 3; i++) {
-      // Down its upright seam, thrown across it; along its level seam, thrown up and down.
-      throwSparks(left + side * 0.5, top + side * (qv + 0.08 + 0.34 * Math.random()), 1, side * 0.16, PIECE_HUE[piece]!, 1, 0)
-      throwSparks(left + side * (qu + 0.08 + 0.34 * Math.random()), top + side * 0.5, 1, side * 0.16, PIECE_HUE[piece]!, 0, 1)
-    }
-    // The last one in: every cut and the whole outline light together.
-    if (state.snapped.every(Boolean)) state.traces.push({ piece: -1, u: 0.5, v: 0.5, t })
+    // Moved without painting again: only where it lies changes.
+    image.x = square.x
+    image.y = square.y
   }
 
   /**
-   * The project: four pieces, each at its own place on the way in, then one square. Until it's
-   * built the pieces carry the figure's plan, each in its own colour; Build closes the cuts and
-   * raises a line through it, under which it's the thing itself, solid and white.
+   * Paints one piece of the team's square: its quarter of the landing's light, below the build's
+   * line gone quiet round the mark, which shines out of it.
    */
-  function drawProject(cx: number, cy: number, side: number, team: number, alpha: number) {
-    const t = state.t
+  function paintPiece(image: LightImage, piece: number) {
+    const [qx, qy] = QUARTERS[piece]!
+    const across = image.width
+    const data = image.data
     const fig = figure
+    const built = look.lineV < 1
+    for (let j = 0; j < across; j++) {
+      const v = (qy + (j + 0.5) / across) / 2
+      for (let i = 0; i < across; i++) {
+        const u = (qx + (i + 0.5) / across) / 2
+        readLight(team, u, v, shade)
+        if (built && v >= look.lineV) {
+          // Built: its light gone quiet on the cool ramp, or once it has landed the bigger
+          // picture's in the gap.
+          const bright = (shade[0]! + shade[1]! + shade[2]!) / 3
+          const c = Math.round((LIGHT.ground[0] + (LIGHT.ground[1] - LIGHT.ground[0]) * bright) * (COOL_STEPS - 1)) * 3
+          let r = COOL[c]!
+          let g = COOL[c + 1]!
+          let b = COOL[c + 2]!
+          if (look.land > 0 && dawn) {
+            readLight(dawn, ((GAP % BIG) + u) / BIG, (Math.floor(GAP / BIG) + v) / BIG, other)
+            r += (other[0]! - r) * look.land
+            g += (other[1]! - g) * look.land
+            b += (other[2]! - b) * look.land
+          }
+          // The mark: the light lifted most of the way to white.
+          const ink = fig ? fig.solid(u, v) : 0
+          if (ink > 0) {
+            r += (shade[0]! + (WHITE[0] - shade[0]!) * LIGHT.mark - r) * ink
+            g += (shade[1]! + (WHITE[1] - shade[1]!) * LIGHT.mark - g) * ink
+            b += (shade[2]! + (WHITE[2] - shade[2]!) * LIGHT.mark - b) * ink
+          }
+          // Just built, a little white-hot under the line; the crossing light brightens it again.
+          const fresh = look.hot * clamp01(1 - (v - look.lineV) / 0.05) * 0.7
+          const crossing = clamp01(1 - Math.abs(u + v - look.sheen) / look.sheenWidth) * look.sheenLift
+          const white = Math.max(fresh, crossing)
+          shade[0] = r + (WHITE[0] - r) * white
+          shade[1] = g + (WHITE[1] - g) * white
+          shade[2] = b + (WHITE[2] - b) * white
+        }
+        const o = (j * across + i) * 4
+        data[o] = shade[0]! + (WHITE[0] - shade[0]!) * look.white
+        data[o + 1] = shade[1]! + (WHITE[1] - shade[1]!) * look.white
+        data[o + 2] = shade[2]! + (WHITE[2] - shade[2]!) * look.white
+        data[o + 3] = look.cover
+      }
+    }
+  }
+
+  /** Paints one tile of the bigger picture: its share of the dawn, as lit as it is just now. */
+  function paintTile(image: LightImage, place: number) {
+    const look = tileLook
+    const across = image.width
+    const data = image.data
+    const col = place % BIG
+    const row = Math.floor(place / BIG)
+    for (let j = 0; j < across; j++) {
+      const v = (row + (j + 0.5) / across) / BIG
+      for (let i = 0; i < across; i++) {
+        const u = (col + (i + 0.5) / across) / BIG
+        if (dawn) readLight(dawn, u, v, shade)
+        else shade.fill(0)
+        const white = Math.max(look.white, clamp01(1 - Math.abs(u + v - look.sheen) / SHEEN.width) * SHEEN.lift)
+        const o = (j * across + i) * 4
+        for (let c = 0; c < 3; c++) data[o + c] = shade[c]! + (WHITE[c]! - shade[c]!) * white
+        data[o + 3] = look.cover
+      }
+    }
+  }
+
+  // Single cells: the outlines, the build's line, the edge lights and the sparks.
+  let cellCount = 0
+  /** Sets the cell under (x, y) on the canvas to `ink`. */
+  function cell(x: number, y: number, ink: number) {
+    const geometry = layer.geometry
+    if (!geometry || cellCount >= MAX_CELLS) return
+    printCellUnder(geometry, x, y, cellAt)
+    const o = cellCount * 3
+    cellList[o] = cellAt[0]!
+    cellList[o + 1] = cellAt[1]!
+    cellList[o + 2] = ink
+    cellCount++
+  }
+  /**
+   * Cells along a square's edges, a cell apart, drawn one of three ways (EDGE): dotted, `dash` cells
+   * on and as many off, `amount` of them kept, in `ink`; glinting, `amount` of them kept at random,
+   * white; or lit by the lights running round `target`'s edges (TRACE), white at their front and
+   * cyan behind it.
+   */
+  function edges(square: Square, way: number, amount: number, ink = INK.white, dash = 2, target = 0) {
+    const step = size.grain * 0.9
+    const side = square.size
+    const count = Math.max(4, Math.ceil(side / step))
+    const reach = layout.team * 0.75
+    for (let edge = 0; edge < 4; edge++) {
+      for (let k = 0; k < count; k++) {
+        const s = (k / count) * side
+        const x = edge === 0 ? square.x + s : edge === 1 ? square.x + side : edge === 2 ? square.x + side - s : square.x
+        const y = edge === 0 ? square.y : edge === 1 ? square.y + s : edge === 2 ? square.y + side : square.y + side - s
+        const along = edge * side + s
+        if (way === EDGE.dotted) {
+          if (Math.floor(along / (size.grain * dash)) % 2 === 0 && cellHash(Math.round(along * 3), dash, 11) < amount) cell(x, y, ink)
+        } else if (way === EDGE.glint) {
+          if (cellHash(Math.round(x), Math.round(y), 5) < amount) cell(x, y, INK.white)
+        } else {
+          const light = lightAt(target, x, y, reach)
+          if (light >= 0.04 && cellHash(Math.round(x * 2), Math.round(y * 2), 13) <= light * 1.4) cell(x, y, light > 0.55 ? INK.white : INK.cyan)
+        }
+      }
+    }
+  }
+
+  /** Throws `count` sparks from (x, y): out along (nx, ny) if it's given, any way if not. */
+  function throwSparks(x: number, y: number, count: number, reach: number, nx = 0, ny = 0, inks: readonly number[] = SPARK_INKS) {
+    for (let i = 0; i < count; i++) {
+      const aimed = nx !== 0 || ny !== 0
+      const side = Math.random() < 0.5 ? -1 : 1
+      const angle = aimed ? Math.atan2(ny * side, nx * side) + (Math.random() - 0.5) * 1.2 : Math.random() * Math.PI * 2
+      const far = reach * (0.35 + 0.65 * Math.random())
+      const k = sparks.next
+      sparks.next = (k + 1) % MAX_SPARKS
+      sparks.x[k] = x
+      sparks.y[k] = y
+      sparks.dx[k] = Math.cos(angle) * far
+      sparks.dy[k] = Math.sin(angle) * far
+      sparks.t[k] = state.t + Math.random() * 0.08
+      sparks.life[k] = 0.45 + Math.random() * 0.35
+      sparks.ink[k] = inks[Math.floor(Math.random() * inks.length)]!
+    }
+    busy(0.9)
+  }
+
+  /** Sets a light running round `target`'s edges (a piece, -1 for all four, TILE_BASE + place for a tile) out from (x, y). */
+  function trace(target: number, x: number, y: number) {
+    const slot = traces[nextTrace]!
+    nextTrace = (nextTrace + 1) % MAX_TRACES
+    slot.target = target
+    slot.x = x
+    slot.y = y
+    slot.t = state.t
+    busy(TRACE_S * 1.5)
+  }
+
+  /** How lit an edge cell of `target` at (x, y) is just now, by the lights running round it, 0–1. */
+  function lightAt(target: number, x: number, y: number, reach: number) {
+    let light = 0
+    for (const slot of traces) {
+      const q = (state.t - slot.t) / TRACE_S
+      if (q < 0 || q > 1.5) continue
+      if (slot.target !== target && !(slot.target === -1 && target < 4)) continue
+      // The front runs out from where the light started; each cell lights as it passes and fades behind it.
+      const behind = q * 1.25 - Math.hypot(x - slot.x, y - slot.y) / reach
+      if (behind < 0) continue
+      light = Math.max(light, clamp01(1 - behind / 0.35) * clamp01((1.5 - q) / 0.3))
+    }
+    return light
+  }
+
+  /** A piece has clicked in: its edges light from the middle of the square, and the seams it closed spark. */
+  function click(piece: number) {
+    state.snapAt[piece] = state.t
+    trace(piece, layout.cx, layout.cy)
+    const [qx, qy] = QUARTERS[piece]!
+    const half = layout.team / 2
+    for (let i = 0; i < 3; i++) {
+      // Along its upright seam, thrown across it; along its level seam, thrown up and down.
+      throwSparks(layout.cx, layout.cy + (qy ? 1 : -1) * half * (0.1 + 0.8 * Math.random()), 1, half * 0.3, 1, 0)
+      throwSparks(layout.cx + (qx ? 1 : -1) * half * (0.1 + 0.8 * Math.random()), layout.cy, 1, half * 0.3, 0, 1)
+    }
+    busy(KNOCK_S)
+    // The last one in: every piece's edges light together.
+    if (state.snapped.every(Boolean)) trace(-1, layout.cx, layout.cy)
+  }
+
+  /** Where a tile of the bigger picture sits when it's home, into `box`, its seams `seam` wide. */
+  function tileHome(place: number, seam: number, out: Square) {
+    const left = layout.cx - layout.big / 2
+    const top = layout.cy - layout.big / 2
+    out.x = left + (place % BIG) * layout.tile + seam / 2
+    out.y = top + Math.floor(place / BIG) * layout.tile + seam / 2
+    out.size = layout.tile - seam
+    return out
+  }
+
+  const look: TeamLook = { cover: 1, white: 0, lineV: 2, hot: 0, sheen: -9, sheenWidth: BUILT_SHEEN.width, sheenLift: BUILT_SHEEN.lift, land: 0 }
+  const lookKey = [0, 0, 0, 0, 0, 0]
+  const tileLook: TileLook = { cover: 1, white: 0, sheen: -9 }
+  const tileKey = [0, 0, 0]
+
+  /** Lays out and prints the frame, the canvas being at `where` on the screen (read afresh if not given). */
+  function render(where: DOMRect = canvas.getBoundingClientRect()) {
+    if (!size.width) return
+    follow(where)
+    const geometry = layer.geometry
+    if (!geometry) return
+    size.grain = geometry.grainPx / geometry.fieldDpr
+    layout.seam = size.grain * LAYOUT.seamCells
+    const t = state.t
+    cellCount = 0
+    layer.begin()
+
+    const teamProgress = state.fill ? (state.came[1]! + state.came[2]! + state.came[3]!) / 3 : clamp01(state.at)
     const buildT = state.buildT
-    const join = ease(buildT / BUILD_JOIN)
+    const shipT = state.shipT
     const { level, week } = builtTo(buildT)
-    const dv = 1 / Math.max(4, Math.round(side / size.cellH))
-    // The line the build has got to. It crosses the figure in even steps, a week at a time; the
-    // first week's rise brings it up from under the square and the last takes it out over the top,
-    // so by the end the whole square is built and white, not only as high as the figure goes.
-    const foot = (fig?.bottom ?? 0.8) + dv
-    const head = (fig?.top ?? 0.2) - dv
+    const building = level > 0 && level < 1
+    const join = ease(buildT / BUILD_JOIN)
+
+    // The line the build has got to: up from under the mark's foot to over its top in even weeks,
+    // the first bringing it in from under the square and the last taking it out over the top.
+    const fig = figure ?? RING
+    const dv = 1.5 / Math.max(8, layout.team / size.grain)
+    const foot = fig.bottom + dv
+    const head = fig.top - dv
     const step = 1 / BUILD_WEEKS
     const figureV = (q: number) => foot - q * (foot - head)
     const lineV =
-      level < step
-        ? 1 + dv + (figureV(step) - (1 + dv)) * (level / step)
-        : level > 1 - step
-          ? figureV(1 - step) + (-dv - figureV(1 - step)) * ((level - (1 - step)) / step)
-          : figureV(level)
-    const building = level > 0 && level < 1
-    // A week begins: the line sparks where it's about to rise from.
-    if (!still && fig && building && week !== state.buildWeek && week >= 0 && state.shipT <= 0) {
-      for (let i = 0; i < 4; i++) {
-        throwSparks(cx - side / 2 + side * Math.random(), cy - side / 2 + side * Math.min(1, lineV), 1, side * 0.07, FROST, 0, 1)
+      level <= 0
+        ? 2
+        : level < step
+          ? 1 + (figureV(step) - 1) * (level / step)
+          : level > 1 - step
+            ? figureV(1 - step) + (-dv - figureV(1 - step)) * ((level - (1 - step)) / step)
+            : figureV(level)
+
+    // Ship: the bigger picture, once it has begun to gather.
+    const landed = still ? (shipT >= SHIP_LAND ? 9 : -1) : state.landAt < 0 ? -1 : t - state.landAt
+    const fuse = landed < 0 ? 0 : still ? 1 : ease((landed - FUSE_AT) / FUSE_S)
+    const shipSeam = layout.seam * (1 - fuse)
+    const sinceSheen = landed - SHEEN_AT
+    const bigSheen = still || landed < SHEEN_AT || sinceSheen % SHEEN_EVERY > SHEEN_S ? -9 : ((sinceSheen % SHEEN_EVERY) / SHEEN_S) * 2.8 - 0.4
+    if (shipT > 0 && !dawn) dawn = dawnPicture()
+    if (shipT > 0 && dawn) {
+      for (let place = 0; place < BIG * BIG; place++) {
+        if (place === GAP) continue
+        const order = GATHER_ORDER.indexOf(place as (typeof GATHER_ORDER)[number])
+        const come = still ? 1 : ease((shipT - SHIP_GATHER - SHIP_GATHER_SPAN * Math.sqrt(order / (GATHER_ORDER.length - 1))) / SHIP_GATHER_EACH)
+        if (come <= 0.01) continue
+        if (!still && come >= 0.995 && !state.seated[place]) {
+          state.seated[place] = 1
+          state.seatAt[place] = t
+        } else if (come < 0.9) state.seated[place] = 0
+        tileHome(place, shipSeam, box)
+        // From its own side, a third of a tile out, coming in as an even dither.
+        const fromX = (place % BIG) - 1
+        const fromY = place === 4 ? 1 : Math.floor(place / BIG) - 1
+        const out = (layout.tile * 0.34 * (1 - come)) / Math.max(1, Math.hypot(fromX, fromY))
+        box.x += fromX * out
+        box.y += fromY * out - layout.tile * 0.04 * state.hoverLift[TILE_BASE + place]! - lifted(TILE_BASE + place)
+        const steps = Math.abs((place % BIG) - (GAP % BIG)) + Math.abs(Math.floor(place / BIG) - Math.floor(GAP / BIG))
+        const since = landed < 0 ? -1 : landed - steps * SPREAD_STEP
+        const whole = still ? 1 : since <= 0 ? 0 : ease(since / SPREAD_S)
+        const glint = still ? 0 : Math.max(clamp01(1 - (t - state.seatAt[place]!) / 0.45) * 0.2, since <= 0 ? 0 : clamp01(1 - since / 0.6) * 0.3)
+        tileLook.cover = Math.round(clamp01(come * 1.6) * (LIGHT.waiting + (1 - LIGHT.waiting) * whole) * 64) / 64
+        tileLook.white = Math.round(glint * 24) / 24
+        tileLook.sheen = bigSheen
+        tileKey[0] = tileLook.cover
+        tileKey[1] = tileLook.white
+        tileKey[2] = tileLook.sheen
+        const sheet = tiles[place]!
+        sheetFor(sheet, box, tileKey, paintTile, place)
+        layer.print(sheet.image, { seed: tileLook.cover < 1 ? ORDERED_CLEAR : undefined })
+        place3(TILE_BASE + place)
+        // Its edges as the light gets to it.
+        if (glint > 0.05) edges(box, EDGE.glint, glint)
+      }
+      // The gap, waiting: its outline, dotted, breathing a little.
+      if (shipT < SHIP_LAND) {
+        tileHome(GAP, layout.seam, box)
+        const breath = still ? 0.6 : 0.45 + 0.25 * Math.sin(t * 5)
+        const shown = clamp01((shipT - SHIP_GATHER) / 0.5) * breath
+        edges(box, EDGE.dotted, shown, INK.pale, 3)
       }
     }
-    state.buildWeek = week
-    // Once it's built: the light that crosses it, corner to corner. After that it stays as it is.
-    const done = buildT - BUILD_END
-    const sheen = still || done <= 0 || done >= BUILD_SHEEN ? -9 : (done / BUILD_SHEEN) * 2.6 - 0.3
-    // Set to go: the colours the others brought run back through the white square, corner to
-    // corner, in three bands behind a bright front, the glyphs running as they pass; and it hops.
-    const since = still ? -1 : t - state.setAt
-    const wave = since >= 0 && since < SET_S ? (since / SET_S) * 3.1 - 0.5 : -9
-    const hop = since >= 0 && since < SET_HOP_S ? Math.sin((since / SET_HOP_S) * Math.PI) * side * 0.035 : 0
+
+    // The team's square: where it is, and how big, on its way to the gap.
+    const glide = ease(shipT / SHIP_GLIDE)
+    const settle = ease((shipT - SHIP_SETTLE_AT) / SHIP_SETTLE)
+    tileHome(GAP, shipSeam, box)
+    const gapX = box.x + box.size / 2
+    const gapY = box.y + box.size / 2
+    const shipSide = box.size * (1 + SHIP_NEAR * (1 - settle))
+    const side = layout.team + (shipSide - layout.team) * glide
+    const midX = layout.cx + (gapX - layout.cx) * glide
+    const midY = layout.cy + (gapY - layout.cy) * glide + (still ? 0 : Math.sin(t * 3.4) * layout.tile * 0.01 * glide * (1 - settle))
     // The knock: each piece going in pushes the square a little the way it came, and it settles back.
     let knockX = 0
     let knockY = 0
@@ -607,249 +852,174 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       const q = (t - state.snapAt[piece]!) / KNOCK_S
       if (q <= 0 || q >= 1) continue
       const [fx, fy] = FROM[piece]!
-      const push = (Math.sin(q * Math.PI) * side * 0.014) / Math.hypot(fx, fy)
+      const push = (Math.sin(q * Math.PI) * side * 0.012) / Math.hypot(fx, fy)
       knockX -= fx * push
       knockY -= fy * push
     }
+    // Set to go: it hops.
+    const sinceSet = still ? -1 : t - state.setAt
+    const hop = sinceSet >= 0 && sinceSet < SET_HOP_S ? Math.sin((sinceSet / SET_HOP_S) * Math.PI) * side * 0.035 : 0
+    // Between the pieces, the seams: open until Build closes them.
+    const seam = layout.seam * (1 - join)
+    const half = (side - seam) / 2
+
+    // Show up: the slots the others could fill, dotted, as long as they're empty.
+    const arrive = state.begun ? ease((t - state.beganAt) / ARRIVE_S) : 0
+    if (shipT <= 0) {
+      for (let piece = 1; piece < 4; piece++) {
+        const left = state.fill ? 1 - ease(state.came[piece]!) : 1 - teamProgress
+        const shown = left * arrive * 0.85
+        if (shown <= 0.02) continue
+        const [qx, qy] = QUARTERS[piece]!
+        box.x = midX - side / 2 + qx * (half + seam)
+        box.y = midY - side / 2 + qy * (half + seam)
+        box.size = half
+        edges(box, EDGE.dotted, shown, INK.dusk, 2)
+      }
+    }
+
+    // The four pieces.
+    const sheen = buildT - BUILD_END
+    look.lineV = lineV
+    look.hot = building ? 1 : 0
+    look.sheen = still || sheen <= 0 || sheen >= BUILD_SHEEN ? -9 : (sheen / BUILD_SHEEN) * 2.6 - 0.3
+    look.sheenWidth = BUILT_SHEEN.width
+    look.sheenLift = BUILT_SHEEN.lift
+    // Once it's in, the light that crosses the bigger picture crosses it too, where it is in that.
+    if (landed >= 0 && bigSheen > -9) {
+      look.sheen = bigSheen * BIG - (GAP % BIG) - Math.floor(GAP / BIG)
+      look.sheenWidth = SHEEN.width * BIG
+      look.sheenLift = SHEEN.lift
+    }
+    look.land = landed < 0 ? 0 : still ? 1 : ease(landed / 0.5)
     for (let piece = 0; piece < 4; piece++) {
       let ox = knockX
-      let oy = knockY
-      let shown = alpha
+      let oy = knockY - hop
+      let cover = 1
       if (piece === 0) {
-        const arrive = state.begun ? ease((t - state.beganAt) / 1.2) : 0
-        shown *= arrive
-        oy += (1 - arrive) * side * 0.08 + Math.sin(t * 1.3) * side * 0.012 * (1 - team)
+        cover = arrive
+        oy += (1 - arrive) * FROM[0]![1] * side
       } else {
-        const p = state.fill ? ease(state.came[piece]!) : ease((team - (piece - 1) * 0.12) / 0.76)
+        const p = state.fill ? ease(state.came[piece]!) : ease((teamProgress - TEAM_DELAY[piece]!) / TEAM_EACH)
         if (p <= 0) continue
         if (!still && p >= 0.995 && !state.snapped[piece]) {
           state.snapped[piece] = true
-          click(piece, cx, cy, side)
+          click(piece)
         } else if (p < 0.98) state.snapped[piece] = false
         ox += FROM[piece]![0] * side * (1 - p)
         oy += FROM[piece]![1] * side * (1 - p)
-        shown *= clamp01(p * 2.5)
+        cover = clamp01(p * 1.8)
       }
-      const lift = Math.sin(clamp01((t - state.liftAt[piece]!) / 0.55) * Math.PI)
-      oy -= lift * side * 0.05 + hop
-      if (shown <= 0.01) continue
-      const flash = clamp01(1 - (t - state.snapAt[piece]!) / 0.6)
-      const lights = state.traces.length > 0
-      eachCell(cx - side / 2 + ox, cy - side / 2 + oy, side, piece, (cell) => {
-        const built = level > 0 && cell.v >= lineV
-        // The cuts are gaps until it's one thing, then fill in like the rest.
-        const solid = cell.cut ? join : 1
-        if (solid > 0.02) {
-          // Just built, a cell is white-hot; the crossing light brightens it again at the end.
-          const fresh = built && building ? clamp01(1 - (cell.v - lineV) / (dv * 4)) * 0.7 : 0
-          const across = sheen < -1 ? 0 : clamp01(1 - Math.abs(cell.u + cell.v - sheen) / 0.14) * 0.8
-          const white = Math.max(flash * 0.6, fresh, built ? across : 0)
-          // How far behind the wave's front this cell is: just behind it, one of the three colours.
-          const behind = wave < -1 || !built ? -1 : wave - (cell.u + cell.v)
-          if (behind >= 0 && behind < SET_BANDS * SET_BAND) {
-            const band = Math.min(SET_BANDS - 1, Math.floor(behind / SET_BAND))
-            paint(cell, fig?.solid ?? null, SET_HUES[band]!, shown * solid, Math.max(white, clamp01(1 - behind / 0.07) * 0.85), 1 - behind / (SET_BANDS * SET_BAND))
-          } else if (built) paint(cell, fig?.solid ?? null, FROST, shown * solid, white)
-          else paint(cell, fig?.plan ?? null, PIECE_HUE[cell.piece]!, shown * solid, white)
-        }
-        // The line itself: a bright row right across the square, where the build has got to.
-        if (building && Math.abs(cell.v - lineV) < dv * 0.5) put(cell.x, cell.y, 0.94, FROST, shown)
-        // A light running the outline, over the cuts too: dense where it is, thinning out behind.
-        const lit = lights && cell.edge ? lightAt(cell.piece, cell.u, cell.v) : 0
-        if (lit > 0.02) put(cell.x, cell.y, 0.55 + 0.45 * lit, FROST, shown * lit)
-      })
+      if (cover <= 0.01) continue
+      oy -= side * 0.03 * state.hoverLift[piece]! + lifted(piece)
+      const [qx, qy] = QUARTERS[piece]!
+      box.x = midX - side / 2 + qx * (half + seam) + ox
+      box.y = midY - side / 2 + qy * (half + seam) + oy
+      box.size = half
+      place3(piece)
+      const flash = still ? 0 : clamp01(1 - (t - state.snapAt[piece]!) / 0.6) * 0.5
+      look.cover = Math.round(cover * 32) / 32
+      look.white = Math.round(flash * 24) / 24
+      lookKey[0] = look.cover
+      lookKey[1] = look.white
+      lookKey[2] = look.lineV
+      lookKey[3] = look.sheen
+      lookKey[4] = look.land
+      lookKey[5] = look.hot
+      const sheet = pieces[piece]!
+      sheetFor(sheet, box, lookKey, paintPiece, piece)
+      layer.print(sheet.image, { seed: look.cover < 1 ? ORDERED_CLEAR : undefined })
     }
-  }
 
-  /**
-   * A cell of a piece: its grain, faint, in its colour, and over it the picture's line in dense
-   * glyphs.
-   */
-  function paint(cell: Cell, picture: Picture | null, hue: number, alpha: number, white = 0, run = 0) {
-    const ink = picture ? picture(cell.u, cell.v) : 0
-    const grain = 0.13 + 0.15 * noise(cell.u * 9 + cell.piece * 5.3, cell.v * 9 + state.t * 0.15)
-    if (ink > 0.12) {
-      // Still running: the line's glyphs change about twenty times a second, settling as it ends.
-      const set = 0.7 + 0.3 * ink
-      const loose = 0.42 + 0.58 * hash(cell.col * 13 + Math.floor(state.t * 22), cell.row * 7 + cell.piece)
-      put(cell.x, cell.y, run > 0.02 ? set + (loose - set) * run : set, hue, alpha, white)
-    } else put(cell.x, cell.y, grain, hue, alpha * 0.55, white * 0.5)
-  }
-
-  /** Where the rest of the square would go: its cuts, faintly. */
-  function drawSlots(cx: number, cy: number, side: number, alpha: number) {
-    if (alpha <= 0.01) return
-    for (let piece = 1; piece < 4; piece++) {
-      // Under fill(), a slot stays until its own piece is in.
-      const left = state.fill ? alpha * (1 - ease(state.came[piece]!)) : alpha
-      if (left <= 0.01) continue
-      eachCell(cx - side / 2, cy - side / 2, side, piece, (cell) => {
-        if (cell.edge) put(cell.x, cell.y, 0.06, FROST, left * 0.28)
-      })
-    }
-  }
-
-  /**
-   * Ship's bigger puzzle, `shipT` seconds into Ship's telling: each finished project in its own
-   * colour, faint, with gaps along its cuts, coming in from its own side of the square in turn and
-   * glinting as it comes to rest, round a dotted outline where the gap is. With `filled`, what this
-   * one brought is in the gap. `landed` seconds after it went in (-1 before): the puzzle takes the
-   * knock; the pieces light up one after another, out from the gap to the ones beside it and on to
-   * the corners, each outline flashing white and each figure running through glyphs before it
-   * settles; then the cuts close; and after that a light crosses the whole of it now and then.
-   */
-  function drawBig(shipT: number, filled: number, landed: number) {
-    const { side: bigSide, cols, rows, piece, edge, cut } = layout.big
-    const t = state.t
-    const left = layout.cx - bigSide / 2
-    const knock = landed >= 0 && landed < 0.32 ? Math.sin((landed / 0.32) * Math.PI) * (bigSide / BIG) * 0.05 : 0
-    const top = layout.cy - bigSide / 2 + knock
-    const fuse = still ? filled : landed < 0 ? 0 : ease((landed - 0.6) / 0.9)
-    // The light that crosses it once it's whole: corner to corner, every few seconds.
-    const band = still || landed < 1.6 ? -9 : frac((landed - 1.6) / 2.8) * 2.9 - 0.4
-    const cell = { u: 0, v: 0, piece: 0, edge: false, cut: false, col: 0, row: 0, x: 0, y: 0 }
-    // Place by place: where it is on its way in, how far it's lit for good, and the flash on it now.
-    for (let place = 0; place < BIG * BIG; place++) {
-      const order = GATHER_ORDER.indexOf(place as (typeof GATHER_ORDER)[number])
-      const come = still || order < 0 ? 1 : ease((shipT - SHIP_GATHER - order * SHIP_GATHER_STEP) / SHIP_GATHER_EACH)
-      // From its own side of the square (the middle one from below), about a puzzle's width out.
-      const fromX = (place % BIG) - 1
-      const fromY = place === 4 ? 1 : Math.floor(place / BIG) - 1
-      const far = (bigSide * 0.85 * (1 - come)) / Math.max(1, Math.hypot(fromX, fromY))
-      bigIn[place] = come
-      bigX[place] = fromX * far
-      bigY[place] = fromY * far
-      if (!still && come >= 0.995 && !state.seated[place]) {
-        state.seated[place] = 1
-        state.seatAt[place] = t
-      } else if (come < 0.9) state.seated[place] = 0
-      const steps = Math.abs((place % BIG) - (GAP % BIG)) + Math.abs(Math.floor(place / BIG) - Math.floor(GAP / BIG))
-      const since = landed < 0 ? -1 : landed - steps * 0.14
-      bigWhole[place] = still ? filled : since <= 0 ? 0 : ease(since / 0.6)
-      const pressed = clamp01(1 - (t - state.pressAt[place]!) / 0.7)
-      const rested = place === GAP ? 0 : clamp01(1 - (t - state.seatAt[place]!) / 0.4) * 0.5
-      bigFlash[place] = still ? 0 : Math.max(pressed, rested, since <= 0 ? 0 : clamp01(1 - since / 0.8))
-      bigRun[place] = still || since <= 0 ? 0 : clamp01(1 - since / 0.55)
-    }
-    const waiting = clamp01((shipT - SHIP_GATHER) / 0.5) * (0.5 + 0.2 * Math.sin(t * 5))
-    for (let row = 0; row < rows; row++) {
-      for (let col = 0; col < cols; col++) {
-        const k = row * cols + col
-        const at = piece[k]!
-        if (at < 0) continue
-        const mine = at === GAP
-        const come = mine ? 1 : bigIn[at]!
-        if (come <= 0.01) continue
-        const x = left + ((col + 0.5) / cols) * bigSide + (mine ? 0 : bigX[at]!)
-        const y = top + ((row + 0.5) / rows) * bigSide + (mine ? 0 : bigY[at]!)
-        if (mine && filled <= 0) {
-          // The gap, waiting: its outline, breathing a little.
-          if (edge[k]) put(x, y, 0.08, FROST, still ? 0.7 : waiting)
-          continue
-        }
-        // The cuts are gaps until the puzzle's whole, then close like the rest.
-        const joined = cut[k] ? fuse : 1
-        if (joined <= 0.02) continue
-        cell.u = ((col + 0.5) / cols) * BIG - (at % BIG)
-        cell.v = ((row + 0.5) / rows) * BIG - Math.floor(at / BIG)
-        cell.piece = at
-        cell.col = col
-        cell.row = row
-        cell.x = x
-        cell.y = y
-        const whole = bigWhole[at]!
-        const flash = bigFlash[at]!
-        const across = band < -1 ? 0 : clamp01(1 - Math.abs((col + 0.5) / cols + (row + 0.5) / rows - band) / 0.16)
-        const hue = mine ? FROST : PIECE_HUE[at % 4]!
-        const shown = (mine ? 1 : clamp01(come * 2.2) * (0.5 + 0.5 * whole)) * joined
-        paint(cell, mine ? (figure?.solid ?? null) : BIG_PICTURES[at]!, hue, shown, Math.max(across * 0.5, mine ? Math.max(flash, 0.25 * whole) : 0.45 * flash), bigRun[at]!)
-        // Its outline glints as the light gets to it: quick, and quieter than the picture.
-        if (edge[k] && flash > 0.02) put(x, y, 0.55 + 0.45 * flash, FROST, shown * flash * 0.6)
-        // The crossing light, on the grain as well as the figures: a few cells wide, soft-edged.
-        if (across > 0.02) put(x, y, 0.2 + 0.25 * across, FROST, shown * across * 0.5)
+    // The build's line: a row of white cells right across the square, where it has got to; it
+    // sparks where it's about to rise from as each week begins.
+    if (building && shipT <= 0) {
+      const y = midY - side / 2 + lineV * side
+      const count = Math.ceil(side / (size.grain * 0.9))
+      for (let k = 0; k <= count; k++) cell(midX - side / 2 + (k / count) * side, y, INK.white)
+      if (!still && week !== state.buildWeek && week >= 0) {
+        for (let i = 0; i < 5; i++) throwSparks(midX - side / 2 + side * Math.random(), y, 1, side * 0.06, 0, -1)
       }
     }
-  }
+    state.buildWeek = week
 
-  function render() {
-    if (!atlas || !size.width) return
-    const { width, height, dpr } = size
-    const { side, cx, cy, big } = layout
-    ctx.setTransform(1, 0, 0, 1, 0, 0)
-    ctx.globalAlpha = 1
-    ctx.clearRect(0, 0, width * dpr, height * dpr)
-    const team = state.fill ? (state.came[1]! + state.came[2]! + state.came[3]!) / 3 : clamp01(state.at)
-    const shipT = state.shipT
-
-    // Show up: the slots the others could fill.
-    drawSlots(cx, cy, side, (state.fill ? 1 : 1 - team) * (state.begun ? ease((state.t - state.beganAt) / 1.2) : 0))
-
-    // Ship: the square shrinks to a piece's size and flies up to hang over the gap, a touch larger
-    // than a piece, as if nearer; the bigger puzzle gathers under it; it draws back a little, then
-    // falls faster and faster into the gap, trailing lines, and lands.
-    const piece = big.side / BIG
-    const gapX = cx - big.side / 2 + piece * ((GAP % BIG) + 0.5)
-    const gapY = cy - big.side / 2 + piece * (Math.floor(GAP / BIG) + 0.5)
-    const hangY = Math.max(piece * 0.6, cy - big.side / 2 - piece * 0.62)
-    const lift = ease(shipT / SHIP_LIFT)
-    const fall = clamp01((shipT - SHIP_DROP_AT) / SHIP_DROP)
-    const drop = fall * fall
-    const back = ease((shipT - (SHIP_DROP_AT - 0.24)) / 0.24) * (1 - clamp01(fall * 5))
-    if (shipT < SHIP_LAND) state.landAt = -1
-    else if (!still && state.landAt < 0) {
-      state.landAt = state.t
-      // It lands: its four sides spark, into the pieces it now sits between.
-      for (const [sx, sy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-        throwSparks(gapX + (sx * piece) / 2, gapY + (sy * piece) / 2, 4, piece * 0.6, FROST, sx, sy)
-      }
+    // The lights running round the pieces' and tiles' edges.
+    for (let target = 0; target < TARGETS; target++) {
+      const o = target * 3
+      if (!placed[o + 2]) continue
+      let any = false
+      for (const slot of traces) if (state.t - slot.t < TRACE_S * 1.5 && (slot.target === target || (slot.target === -1 && target < 4))) any = true
+      if (!any) continue
+      box.x = placed[o]!
+      box.y = placed[o + 1]!
+      box.size = placed[o + 2]!
+      edges(box, EDGE.trace, 1, INK.white, 2, target)
     }
-    const filled = shipT >= SHIP_LAND ? 1 : 0
-    if (shipT > SHIP_GATHER * 0.5) drawBig(shipT, filled, still ? (filled ? 9 : -1) : state.landAt < 0 ? -1 : state.t - state.landAt)
-    if (!filled) {
-      const hanging = lift * (1 - fall)
-      const projectSide = side + (piece * (1 + 0.14 * (1 - drop)) - side) * lift
-      const projectX = cx + (gapX - cx) * lift
-      const bob = Math.sin(state.t * 3.6) * piece * 0.014 * hanging
-      const projectY = cy + (hangY - cy) * lift + (gapY - hangY) * drop - back * piece * 0.09 + bob
-      // The lines it trails: where it's just been, drawn thin and fading, only while it's moving fast.
-      const wake = state.wake
-      if (shipT <= 0 || still) wake.length = 0
-      else if (!wake.length || state.t - wake[wake.length - 1]!.t > 0.012) {
-        wake.push({ x: projectX, y: projectY, side: projectSide, t: state.t })
-        if (wake.length > 10) wake.shift()
-      }
-      const before = wake[wake.length - 2]
-      if (before) {
-        const dx = projectX - before.x
-        const dy = projectY - before.y
-        const speed = Math.hypot(dx, dy) / Math.max(0.008, state.t - before.t)
-        const fast = clamp01((speed - size.cellH * 22) / (size.cellH * 40))
-        if (fast > 0.02) {
-          const len = Math.hypot(dx, dy) || 1
-          for (let i = wake.length - 2; i >= 0; i--) {
-            const was = wake[i]!
-            const age = (wake.length - 1 - i) / wake.length
-            for (let lane = -2; lane <= 2; lane++) {
-              const off = lane * was.side * 0.2
-              put(was.x + (-dy / len) * off, was.y + (dx / len) * off, 0.3 - 0.22 * age, FROST, fast * (1 - age) * 0.55)
-            }
-          }
-        }
-      }
-      drawProject(projectX, projectY, projectSide, team, 1)
-    } else state.wake.length = 0
+    placed.fill(0)
 
-    // Sparks: thrown fast, slowing as they go, gone in under a second. Lights that have run out go too.
-    state.traces = state.traces.filter((trace) => state.t - trace.t < TRACE_S * 1.5)
-    state.sparks = state.sparks.filter((spark) => state.t - spark.t < spark.life)
-    for (const spark of state.sparks) {
-      const q = (state.t - spark.t) / spark.life
-      if (q < 0) continue
+    // Sparks: thrown fast, slowing as they go, thinning out as they die.
+    for (let k = 0; k < MAX_SPARKS; k++) {
+      const q = (t - sparks.t[k]!) / sparks.life[k]!
+      if (q < 0 || q >= 1) continue
+      if (q > 0.6 && cellHash(k, Math.floor(t * 30), 7) < (q - 0.6) / 0.4) continue
       const out = 1 - (1 - q) * (1 - q)
-      put(spark.x + spark.dx * out, spark.y + spark.dy * out, spark.glyph, spark.hue, 1 - q * q)
+      cell(sparks.x[k]! + sparks.dx[k]! * out, sparks.y[k]! + sparks.dy[k]! * out, sparks.ink[k]!)
     }
-    ctx.globalAlpha = 1
+
+    if (cellCount > 0) layer.cells(cellList, cellCount)
+    layer.end(ctx)
+    state.dirty = false
   }
+
+  /**
+   * Keeps the print's lattice on the screen's as the canvas moves, the canvas being at `where`.
+   * Whether it moved on the lattice, so what it shows must be printed again. Printed on the CPU, a
+   * canvas that has only moved keeps what it shows and goes with the page, as the hero's do
+   * (PixelHero's follow): printing it all again every frame of a scroll would hold the scroll up,
+   * and on the dark the lattice slipping by a fraction of a cell doesn't show.
+   */
+  function follow(where: DOMRect) {
+    const was = layer.geometry
+    if (!state.refit && layer.kind === 'canvas2d' && was && was.width === size.width && was.height === size.height && was.dpr === size.dpr) return false
+    state.refit = false
+    return layer.resize(size.width, size.height, size.dpr, where.left, where.top)
+  }
+
+  /** Notes where `target` (a piece or a tile) is drawn this frame, from `box`. */
+  function place3(target: number) {
+    placed[target * 3] = box.x
+    placed[target * 3 + 1] = box.y
+    placed[target * 3 + 2] = box.size
+  }
+
+  /** How far a piece or tile pressed just now is lifted, in CSS px. */
+  function lifted(target: number) {
+    const q = (state.t - state.liftAt[target]!) / 0.55
+    return q <= 0 || q >= 1 ? 0 : Math.sin(q * Math.PI) * layout.team * 0.04
+  }
+
+  /** Which piece (0–3) or tile (TILE_BASE + place) is at (x, y) on the canvas, or -1. */
+  function under(x: number, y: number) {
+    if (state.at > 2.5 && state.shipT > SHIP_GATHER) {
+      const left = layout.cx - layout.big / 2
+      const top = layout.cy - layout.big / 2
+      const col = Math.floor((x - left) / layout.tile)
+      const row = Math.floor((y - top) / layout.tile)
+      if (col < 0 || row < 0 || col >= BIG || row >= BIG) return -1
+      return TILE_BASE + row * BIG + col
+    }
+    const half = layout.team / 2
+    const col = x < layout.cx - half || x > layout.cx + half ? -1 : x < layout.cx ? 0 : 1
+    const row = y < layout.cy - half || y > layout.cy + half ? -1 : y < layout.cy ? 0 : 1
+    return col < 0 || row < 0 ? -1 : row * 2 + col
+  }
+
+  // The field's cells, once it has drawn and whenever its density changes: the scene's are the same.
+  const stopField = options.watchField?.((field) => {
+    layer.setField(field)
+    state.dirty = true
+    state.refit = true
+  })
 
   return {
     resize,
@@ -859,10 +1029,13 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       const dt = state.last ? Math.min(0.1, t - state.last) : 0
       state.last = t
       state.t = t
+      const wasAt = state.at
       state.at = still ? Math.round(state.target) : state.at + (state.target - state.at) * Math.min(1, dt * 5)
+      if (Math.abs(state.target - state.at) < 0.0005) state.at = state.target
       // Under fill(), the others come in one after another as they're answered for, each waiting
       // for the one before to be well on its way, and go back out faster if an answer is taken back.
       const fill = state.fill
+      let came = false
       if (fill) {
         for (let piece = 1; piece < 4; piece++) {
           const to = piece <= fill.pieces ? 1 : 0
@@ -870,11 +1043,13 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
           if (still) state.came[piece] = to
           else if (to > was) state.came[piece] = piece === 1 || state.came[piece - 1]! > 0.35 ? Math.min(1, was + dt / 0.9) : was
           else if (to < was) state.came[piece] = Math.max(0, was - dt / 0.5)
+          if (state.came[piece] !== was) came = true
         }
       }
       // Build runs on the clock once the story's reached it and the pieces are all in; if the story
       // has gone on to Ship it hurries to finish; and it runs back out, quickly, if the story goes
       // back (once Ship has run back out itself). Under fill() it runs as far as it's been let.
+      const buildWas = state.buildT
       const letTo = !fill || fill.pieces < 3 ? 0 : fill.built >= 1 ? BUILD_FULL : fill.built > 0 ? BUILD_JOIN + fill.built * BUILD_WEEKS * BUILD_WEEK : 0
       if (still) state.buildT = fill && state.target < 2.5 ? letTo : state.at >= 2 ? BUILD_FULL : 0
       else if (state.target >= 2.5) {
@@ -887,37 +1062,78 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       } else if (state.target >= 1.5) state.buildT = state.snapped.every(Boolean) ? Math.min(BUILD_FULL, state.buildT + dt) : state.buildT
       else if (state.shipT <= 0) state.buildT = Math.max(0, state.buildT - dt * 3)
       // Set to go: once, when the last answer is in and the square stands built (after the build, if
-      // they came together). Its sides spark in the others' colours and its outline lights; while
-      // it waits to be sent, the outline lights again now and then. An answer taken back unsets it.
+      // they came together). Its edges light and spark in the cool ramp and the warm accent; while
+      // it waits to be sent, they light again now and then. An answer taken back unsets it.
       if (!fill?.set) state.setAt = -10
       else if (!still && state.shipT <= 0 && state.target < 2.5 && state.buildT >= BUILD_FULL) {
-        const { side, cx, cy } = layout
         if (state.setAt < 0) {
           state.setAt = t
           state.setLit = t
-          state.traces.push({ piece: -1, u: 0.5, v: 0.5, t })
+          trace(-1, layout.cx, layout.cy)
+          const half = layout.team / 2
           for (const [nx, ny] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
             for (let i = 0; i < 6; i++) {
-              const along = (Math.random() - 0.5) * side * 0.9
-              throwSparks(cx + (nx * side) / 2 + ny * along, cy + (ny * side) / 2 + nx * along, 1, side * 0.24, SET_HUES[i % SET_BANDS]!, nx, ny)
+              const along = (Math.random() - 0.5) * half * 1.8
+              throwSparks(layout.cx + nx * half + ny * along, layout.cy + ny * half + nx * along, 1, half * 0.5, nx, ny, SET_INKS)
             }
           }
+          busy(SET_HOP_S)
         } else if (t - state.setLit > SET_AGAIN_S) {
           state.setLit = t
-          state.traces.push({ piece: -1, u: 0.5, v: 0.5, t })
+          trace(-1, layout.cx, layout.cy)
         }
       }
       // Ship runs on the clock once the story's reached it and the thing is built, and back out
       // quickly if the story goes back.
+      const shipWas = state.shipT
       if (still) state.shipT = state.at >= STAGES - 1 ? SHIP_LAND : 0
       else if (state.target >= 2.5 && state.buildT >= BUILD_END) state.shipT = Math.min(SHIP_LAND, state.shipT + dt)
       else state.shipT = Math.max(0, state.shipT - dt * 3)
-      render()
+      if (state.shipT < SHIP_LAND) state.landAt = -1
+      else if (!still && state.landAt < 0) {
+        state.landAt = t
+        // It lands: its four sides spark, into the tiles it now sits between.
+        tileHome(GAP, 0, box)
+        const mx = box.x + box.size / 2
+        const my = box.y + box.size / 2
+        for (const [sx, sy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) throwSparks(mx + (sx * box.size) / 2, my + (sy * box.size) / 2, 4, box.size * 0.5, sx, sy)
+        busy(SHEEN_AT)
+      }
+      // The pointer's piece lifts a little, and settles when it leaves.
+      let easing = false
+      for (let k = 0; k < state.hoverLift.length; k++) {
+        const to = k === state.hover ? 1 : 0
+        const was = state.hoverLift[k]!
+        if (was === to) continue
+        const next = still ? to : was + (to - was) * Math.min(1, dt * 12)
+        state.hoverLift[k] = Math.abs(next - to) < 0.01 ? to : next
+        easing = true
+      }
+      // Printed only while something moves: the story changing, a stage telling itself, the pointer's
+      // lift, a light or a spark, the finished picture's light crossing it, or the page moving it.
+      const sinceSheen = state.landAt < 0 ? -1 : t - state.landAt - SHEEN_AT
+      const sheenOn = sinceSheen >= 0 && sinceSheen % SHEEN_EVERY <= SHEEN_S + 0.1
+      const moving =
+        state.dirty ||
+        easing ||
+        came ||
+        state.at !== wasAt ||
+        state.buildT !== buildWas ||
+        state.shipT !== shipWas ||
+        t < state.busyUntil ||
+        t - state.beganAt < ARRIVE_S + 0.1 ||
+        (state.shipT > 0 && state.shipT < SHIP_LAND) ||
+        sheenOn
+      // Where it is on the screen: the lattice is the screen's, so a canvas the page has moved is printed again.
+      const where = canvas.getBoundingClientRect()
+      if (follow(where)) state.dirty = true
+      if (moving || state.dirty) render(where)
     },
     begin() {
       if (state.begun) return
       state.begun = true
       state.beganAt = state.t || performance.now() / 1000
+      state.dirty = true
     },
     restart() {
       state.at = 0
@@ -930,43 +1146,43 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
       state.shipT = 0
       state.landAt = -1
       state.seated.fill(0)
-      state.wake = []
-      state.traces = []
-      state.sparks = []
+      for (const slot of traces) slot.t = -10
+      sparks.t.fill(-10)
+      state.dirty = true
     },
     story(at) {
       state.target = at
       if (still) {
         state.at = Math.round(at)
-        state.buildT = state.at >= 2 ? BUILD_FULL : 0
+        state.buildT = state.fill && state.target < 2.5 ? state.buildT : state.at >= 2 ? BUILD_FULL : 0
         state.shipT = state.at >= STAGES - 1 ? SHIP_LAND : 0
+        state.dirty = true
         render()
       }
     },
-    fill(pieces, built, set = false) {
-      state.fill = { pieces: Math.max(0, Math.min(3, Math.round(pieces))), built: clamp01(built), set }
+    fill(count, built, set = false) {
+      state.fill = { pieces: Math.max(0, Math.min(3, Math.round(count))), built: clamp01(built), set }
+      state.dirty = true
     },
     pointer(x, y = 0) {
-      state.px = x
-      state.py = y
+      state.hover = x === null ? -1 : under(x, y)
     },
     tap(x, y) {
       if (still) return
-      throwSparks(x, y, 7, layout.side * 0.16, FROST)
-      // On the bigger puzzle, the place pressed flashes its outline.
-      if (state.at > 2.5) {
-        const { side: bigSide } = layout.big
-        const place = bigOwner((x - layout.cx) / bigSide + 0.5, (y - layout.cy) / bigSide + 0.5)
-        if (place >= 0) state.pressAt[place] = state.t
-        return
+      throwSparks(x, y, 8, layout.team * 0.1)
+      const target = under(x, y)
+      if (target < 0) return
+      // The piece or tile pressed lifts, and a light runs round its edges out from the press.
+      if (target >= TILE_BASE || state.at < 1.5) {
+        state.liftAt[target] = state.t
+        trace(target, x, y)
+        busy(0.6)
       }
-      // On the square, the piece pressed lifts, and a light runs its outline out from the press.
-      const u = (x - layout.cx) / layout.side + 0.5
-      const v = (y - layout.cy) / layout.side + 0.5
-      const piece = owner(u, v)
-      if (piece < 0 || state.at >= 1.5) return
-      state.liftAt[piece] = state.t
-      if (piece === 0 || state.snapped[piece]) state.traces.push({ piece, u, v, t: state.t })
+    },
+    destroy() {
+      cancelIdle(dawnJob)
+      stopField?.()
+      layer.destroy()
     },
   }
 }
