@@ -10,6 +10,7 @@ import { daysBetween, isRepeat, litCount, readLine, splitTimeline, timelineTag, 
 import { reducedMotion } from '../lib/useInView'
 import { useRsvp } from '../lib/useRsvp'
 import { PhotoCredit } from './PhotoCredit'
+import { Picture } from './Picture'
 import { RsvpButton, RsvpForm } from './Rsvp'
 import { SampleTag } from './SampleTag'
 import ui from './ui.module.css'
@@ -25,15 +26,17 @@ const READ = {
 
 /** Past events shown before the rest are folded away behind a button. */
 const PAST_SHOWN = 4
-/** How wide an event's own photo is fetched, for sharp screens. */
+/** How wide an event's own photo is fetched, for sharp screens: under the next night on a phone, and beside each event. */
 const OWN_PHOTO_WIDTH = 1200
+const ROW_PHOTO_WIDTH = 480
 
 /**
  * The events page's timeline: a rail of square cells, and on it every event, coming up by month and
  * then the ones already over, quieter, newest first. Each hangs off its own node: its day large to
- * the left, and to the right its name, when it is and the way in, with a line about it the first
- * time. A run of the same weekly night shows after that only as day, name and time. Beside it on a
- * wide screen is one large picture: the night the line has reached, or the one pointed at.
+ * the left, and to the right its picture (its own cover, from Luma or uploaded in the portal, or a
+ * credited one of campus when it has none), then its name, when it is and the way in, with a line
+ * about it the first time. A run of the same weekly night shows after that only as day, name and
+ * time, without a picture. On a phone only the next night has its picture, under its words.
  *
  * As the page is read, a line of lit cells draws down the rail from where the events start to just
  * past the middle of the screen, and each node lights as it gets there; scrolling back up undraws it
@@ -47,8 +50,6 @@ export function EventTimeline({ events }: { events: readonly ProtoEvent[] }) {
   const travelRef = useRef<HTMLSpanElement>(null)
   const litRef = useRef<HTMLSpanElement>(null)
   const [allPast, setAllPast] = useState(false)
-  const [read, setRead] = useState<number | null>(null)
-  const [pointed, setPointed] = useState<number | null>(null)
 
   const today = isoToday()
   const { upcoming, past, next } = splitTimeline(events, today)
@@ -102,11 +103,6 @@ export function EventTimeline({ events }: { events: readonly ProtoEvent[] }) {
       for (let index = Math.min(count, drawn.count); index < Math.max(count, drawn.count); index++) {
         marks[index]?.toggleAttribute('data-lit', index < count)
       }
-      if (count !== drawn.count) {
-        // The picture is the night the line reached last; before the first, the first.
-        const at = marks.slice(0, count).findLast((mark) => mark.dataset.event)
-        setRead(at ? Number(at.dataset.event) : null)
-      }
       drawn.count = count
     }
 
@@ -142,12 +138,15 @@ export function EventTimeline({ events }: { events: readonly ProtoEvent[] }) {
   // In the line's own order, so the first few nights have the photographs their posters have on the landing.
   const line = [...upcoming, ...past].flatMap((month) => month.events)
   const photos = nightPhotos(line)
-  const nights = line.map(({ id }, index) => ({ id, photo: photos[index]! }))
+  const photoOf = new Map(line.map(({ id }, index) => [id, photos[index]!]))
+  // Who took the campus photos on the page now, once each, for the line at its foot.
+  const onPage = [...upcoming, ...shownPast].flatMap((month) => month.events).filter(({ id }) => !repeats.has(id))
+  const credits = [...new Map(onPage.flatMap(({ id }) => photoOf.get(id)?.credit ?? []).map((credit) => [credit.source, credit])).values()]
 
-  const common = { repeats, sameDays, today, onPoint: setPointed }
+  const common = { repeats, sameDays, today, photoOf }
   return (
     <div className={styles.layout}>
-      <div ref={columnRef} className={styles.timeline} onPointerLeave={() => setPointed(null)}>
+      <div ref={columnRef} className={styles.timeline}>
         <div ref={trackRef} className={styles.track} aria-hidden="true">
           <span ref={travelRef} className={styles.travel}>
             <span ref={litRef} className={styles.lit} />
@@ -160,7 +159,7 @@ export function EventTimeline({ events }: { events: readonly ProtoEvent[] }) {
               {EVENT_TIMELINE.upcoming}
             </h2>
             {upcoming.map((month) => (
-              <Month key={month.month} month={month} nextId={next?.id ?? null} nextPhoto={nights[0]?.photo} {...common} />
+              <Month key={month.month} month={month} nextId={next?.id ?? null} {...common} />
             ))}
           </section>
         ) : (
@@ -183,52 +182,15 @@ export function EventTimeline({ events }: { events: readonly ProtoEvent[] }) {
             )}
           </section>
         )}
+        {credits.length > 0 && (
+          <p className={styles.credits}>
+            {credits.map((credit) => (
+              <PhotoCredit key={credit.source} credit={credit} />
+            ))}
+          </p>
+        )}
       </div>
-      <NightPicture nights={nights} at={pointed ?? read} />
     </div>
-  )
-}
-
-/**
- * The large picture beside the line, crossing over as it moves from night to night. Only the one
- * shown and those either side of it are on the page, so scrolling never waits for one and the rest
- * aren't fetched. One that can't be had leaves the last that could.
- */
-function NightPicture({ nights, at }: { nights: readonly { id: number; photo: NightPhoto }[]; at: number | null }) {
-  const [had, setHad] = useState<readonly string[]>([])
-  const index = Math.max(0, nights.findIndex(({ id }) => id === at))
-  const near = [...new Map(nights.slice(Math.max(0, index - 1), index + 2).map(({ photo }) => [photo.src, photo])).values()]
-  const [last, setLast] = useState<NightPhoto | null>(null)
-  const wanted = nights[index]?.photo
-  const shown = wanted && had.includes(wanted.src) ? wanted : last
-  if (shown !== last) setLast(shown)
-  const photos = shown && !near.some(({ src }) => src === shown.src) ? [shown, ...near] : near
-
-  return (
-    <figure className={styles.picture} data-had={shown ? '' : undefined}>
-      <div className={styles.frame}>
-        {photos.map((photo) => (
-          <img
-            key={photo.src}
-            src={coverUrl(photo.src, OWN_PHOTO_WIDTH)}
-            srcSet={photo.srcSet}
-            sizes="(max-width: 1000px) 1px, 40vw"
-            alt={photo === shown ? photo.alt : ''}
-            data-on={photo.src === shown?.src || undefined}
-            loading="lazy"
-            decoding="async"
-            draggable={false}
-            style={focusOf(photo)}
-            onLoad={() => setHad((srcs) => (srcs.includes(photo.src) ? srcs : [...srcs, photo.src]))}
-          />
-        ))}
-      </div>
-      {shown?.credit && (
-        <figcaption>
-          <PhotoCredit credit={shown.credit} />
-        </figcaption>
-      )}
-    </figure>
   )
 }
 
@@ -286,20 +248,21 @@ interface EntryProps {
   sameDays: ReadonlySet<number>
   today: string
   nextId: number | null
-  nextPhoto?: NightPhoto
+  /** Each event's picture: its own, or the campus photo it has on the landing. */
+  photoOf: ReadonlyMap<number, NightPhoto>
   past?: boolean
-  onPoint: (id: number) => void
 }
 
 /**
- * One event on the rail, all of it the way to its page but for its RSVP. In full: its name and
- * state, when, a line about it and where. As a repeat of the night before it: its name and when.
+ * One event on the rail, all of it the way to its page but for its RSVP. In full: its picture, its
+ * name and state, when, a line about it and where. As a repeat of the night before it: its name and when.
  */
-function Entry({ event, repeats, sameDays, today, nextId, nextPhoto, past = false, onPoint }: EntryProps) {
+function Entry({ event, repeats, sameDays, today, nextId, photoOf, past = false }: EntryProps) {
   const rsvp = useRsvp(event)
   const tag = timelineTag(event, today, nextId)
   const isNext = event.id === nextId
   const repeat = repeats.has(event.id)
+  const photo = photoOf.get(event.id)
   const days = daysBetween(today, event.date)
   const { day, weekdayLong, monthLong } = dateParts(event.date)
 
@@ -309,8 +272,6 @@ function Entry({ event, repeats, sameDays, today, nextId, nextPhoto, past = fals
       className={styles.entry}
       data-repeat={repeat || undefined}
       data-hue={KIND_HUE[event.kind]}
-      onPointerEnter={(reach) => reach.pointerType === 'mouse' && onPoint(event.id)}
-      onFocus={() => onPoint(event.id)}
     >
       <span className={styles.node} data-mark data-event={event.id} aria-hidden="true" />
       {/* The day again, set large for the eye (once, by its first event); the line under the name
@@ -320,6 +281,9 @@ function Entry({ event, repeats, sameDays, today, nextId, nextPhoto, past = fals
           {day}
         </span>
       )}
+
+      {/* Before the name, so the name's link, which covers the row, covers it too. */}
+      {!repeat && photo && <Picture className={styles.shot} src={rowSrc(photo)} alt="" name={event.title} shape={1} rounded />}
 
       <h4 className={`${ui.name} ${styles.name}`}>
         <Link className={styles.stretch} to={eventPath(event)}>
@@ -345,18 +309,21 @@ function Entry({ event, repeats, sameDays, today, nextId, nextPhoto, past = fals
       )}
       {!past && <RsvpButton rsvp={rsvp} prominent={isNext} className={`${styles.rsvp} ${isNext ? '' : styles.quiet}`} />}
       <RsvpForm rsvp={rsvp} className={styles.form} />
-      {isNext && nextPhoto && <NextPhoto photo={nextPhoto} />}
+      {isNext && photo && <NextPhoto photo={photo} />}
     </li>
   )
 }
 
-/** On a narrow screen, where there's no room for the picture beside the line: the next night's, under it. */
+/** A photo's copy for the square beside an event: a small one, from whichever server has it. */
+const rowSrc = (photo: NightPhoto) => (photo.credit ? photo.readable : coverUrl(photo.src, ROW_PHOTO_WIDTH))
+
+/** On a phone, where there's no room for a picture beside each event: the next night's, under it. */
 function NextPhoto({ photo }: { photo: NightPhoto }) {
   const [gone, setGone] = useState(false)
   if (gone) return null
   return (
     <figure className={styles.nextPhoto}>
-      <img src={coverUrl(photo.src, OWN_PHOTO_WIDTH)} srcSet={photo.srcSet} sizes="(max-width: 1000px) 90vw, 1px" alt={photo.alt} loading="lazy" decoding="async" style={focusOf(photo)} onError={() => setGone(true)} />
+      <img src={coverUrl(photo.src, OWN_PHOTO_WIDTH)} srcSet={photo.srcSet} sizes="(max-width: 640px) 90vw, 1px" alt={photo.alt} loading="lazy" decoding="async" style={focusOf(photo)} onError={() => setGone(true)} />
       {photo.credit && (
         <figcaption>
           <PhotoCredit credit={photo.credit} />

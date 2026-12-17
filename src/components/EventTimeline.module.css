@@ -1,19 +1,12 @@
 /*
  * The events page's timeline (EventTimeline.tsx): a rail of small square cells, every event hanging
- * off its own node with its day large to the rail's left, and one large picture beside it. As the
+ * off its own node with its day large to the rail's left and its picture beside its words. As the
  * page is read, a line of lit cells draws down the rail and each node lights as the line reaches it.
  */
 
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: clamp(32px, 6vw, 120px);
-}
-
-@media (min-width: 1001px) {
-  .layout {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  }
 }
 
 .timeline {
@@ -21,6 +14,9 @@
      and where the words start. */
   --rail-x: calc(var(--name-size) * 2 + 12px);
   --content-x: calc(var(--rail-x) + clamp(20px, 2.4vw, 44px));
+  /* An event's picture, a square where its words used to start, and where the words start now. */
+  --shot: clamp(128px, 15vw, 208px);
+  --words-x: calc(var(--content-x) + var(--shot) + clamp(18px, 2.4vw, 40px));
   --cell-ink: rgb(var(--frost-rgb) / 0.24);
   /* A name's first line, which its node and its day are centred on. */
   --name-line: calc(var(--name-size) * 1.1);
@@ -144,6 +140,8 @@
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
+  /* A short event is as tall as its picture: its words stay together at the top. */
+  align-content: start;
   gap: 4px 24px;
   padding: var(--pad) 0 var(--pad) var(--content-x);
   /* A hairline over the words, clear of the rail. */
@@ -160,10 +158,30 @@
   grid-column: 1;
 }
 
-/* The node and the day stand outside the columns, so they're placed from the entry's own edge. */
+/* The node, the day and the picture stand outside the columns, so they're placed from the entry's own edge. */
 .entry > .node,
-.entry > .day {
+.entry > .day,
+.entry > .shot {
   grid-column: auto;
+}
+
+/* Its picture, a square between the rail and its words. The words of a repeat line up with the
+   words over them, with no picture of their own. */
+.shot {
+  position: absolute;
+  top: var(--pad);
+  left: var(--content-x);
+  width: var(--shot);
+}
+
+@media (min-width: 641px) {
+  .events > .entry {
+    padding-left: var(--words-x);
+  }
+
+  .events > .entry:not([data-repeat]) {
+    min-height: calc(var(--shot) + var(--pad) * 2);
+  }
 }
 
 /* Its node: a square ring of cells round one square, on the rail level with the name's first
@@ -341,50 +359,21 @@
   margin-top: 18px;
 }
 
-/* ---- The picture beside it ---- */
+/* ---- Who took the campus photos, and the next night's picture on a phone ---- */
 
-.picture {
-  position: sticky;
-  top: calc(var(--bar-clear) + 24px);
-  align-self: start;
+.credits {
   display: grid;
-  gap: 12px;
-  margin: 0;
-}
-
-.picture:not([data-had]) {
-  visibility: hidden;
-}
-
-.frame {
-  position: relative;
-  overflow: hidden;
-  aspect-ratio: 4 / 5;
-  max-height: calc(100svh - var(--bar-clear) - 96px);
-  border-radius: var(--radius-media);
-  background: var(--navy);
-}
-
-.frame img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0;
-  transition: opacity 0.6s var(--ease-out);
-}
-
-.frame img[data-on] {
-  opacity: 1;
+  gap: 4px;
+  margin: var(--head-gap) 0 0 var(--content-x);
 }
 
 .nextPhoto {
   display: none;
 }
 
-@media (max-width: 1000px) {
-  .picture {
+@media (max-width: 640px) {
+  .shot,
+  .credits {
     display: none;
   }
 
@@ -433,8 +422,7 @@
   .head,
   .node,
   .day,
-  .monthMark,
-  .frame img {
+  .monthMark {
     transition: none;
   }
 }
