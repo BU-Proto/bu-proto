@@ -72,7 +72,7 @@ export const BUSINESS_GUIDES: readonly BusinessGuide[] = [
   {
     slug: 'pitch',
     title: 'Pitch it in five minutes',
-    summary: 'What a short pitch covers, how to practise it, and how to handle the questions after.',
+    summary: 'What a short pitch covers, how to practice it, and how to handle the questions after.',
     minutes: 3,
     image: photo(EVENT_COVERS.Workshop),
     sections: [
@@ -130,7 +130,7 @@ export const BUSINESS_GUIDES: readonly BusinessGuide[] = [
             p: 'Judges at early competitions are usually founders, investors or people who run startup programs. They know an early idea will change. They listen for two things: whether you know the problem better than they do, and whether this team can build what it says it will.',
           },
           {
-            p: 'Evidence beats adjectives. A line like "most of the bakery owners we spoke to still do this by hand every Sunday" says more than "a huge market". So does a short list of people who have tried it and what they said.',
+            p: 'A line like "most of the bakery owners we spoke to still do this by hand every Sunday" says more than "a huge market". So does a short list of people who have tried it and what they said.',
           },
         ],
       },
@@ -275,7 +275,7 @@ export const BUSINESS_GUIDES: readonly BusinessGuide[] = [
           {
             list: [
               'Build night, where people bring what they are working on every week.',
-              'Engineering group nights and hackathons, where engineers go to build something fast.',
+              'Hackathons, where engineers go to build something fast.',
               'Places where people in the field you need already work: a makerspace, a lab, a design studio, a local meetup.',
               'Firesides and demo night, where you can see who asks good questions and who shows real work.',
             ],
@@ -351,7 +351,7 @@ export const BUSINESS_GUIDES: readonly BusinessGuide[] = [
       },
     ],
     atProto: {
-      text: "Build nights and hack nights are where Proto's engineers and business people meet.",
+      text: "Come to a build night. It's where Proto's engineers and business people meet.",
       links: [
         { label: 'Events', href: '/events' },
         { label: 'Hackathons', href: '/compete/hackathons' },

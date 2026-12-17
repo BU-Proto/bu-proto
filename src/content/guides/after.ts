@@ -37,7 +37,7 @@ export const AFTER: GuideDoc = {
             [{ strong: 'Did anyone outside the team want it?' }, ' A judge asking when they can use it, a sponsor asking for the repo, a friend asking for a link.'],
             [{ strong: 'Would you use it yourself?' }, ' Next week, without a prize on the line.'],
             [{ strong: 'Is the hard part real?' }, ' If the core was faked for the demo, the next step is building it, and that’s a different kind of project.'],
-            [{ strong: 'Does anyone want to keep working on it?' }, ' One person with time beats four with good intentions.'],
+            [{ strong: 'Does anyone want to keep working on it?' }, ' One person with the time is enough.'],
           ],
         },
         { callout: 'If nobody can name a next step that fits in one week, let it go and take what you learned to the next hackathon.' },
@@ -93,7 +93,7 @@ export const AFTER: GuideDoc = {
       id: 'with-proto',
       title: 'Where Proto comes in',
       body: [
-        'Proto exists for the part after the weekend as much as the weekend itself. There are three ways in, and you can move between them whenever you like.',
+        'You can keep working on your project at Proto after the weekend. There are three tracks, and you can switch any time.',
         {
           facts: [
             { term: 'Start', detail: 'Beginner workshops, and first-hackathon squads paired with a veteran. For anyone without a project yet.' },
@@ -124,7 +124,7 @@ export const AFTER: GuideDoc = {
         {
           label: 'A travel fund, coming soon',
           callout: [
-            'We’re working on small travel grants, $50 to $500, so the cost of getting there is never the reason someone skips a hackathon. The fund isn’t open yet and nobody can apply, but ',
+            'We’re working on small travel grants, $50 to $500, to help pay for getting to a hackathon. The fund isn’t open yet and nobody can apply, but ',
             { label: 'the travel fund', href: '/compete/travel-fund' },
             ' explains the plan and lets you tell us you’d use it.',
           ],
@@ -136,7 +136,7 @@ export const AFTER: GuideDoc = {
       title: 'Go again',
       body: [
         'Your second hackathon will be better than your first, as long as it comes while the lessons are fresh. Go again within a month or two, and take the list of things you’d do differently with you.',
-        ['Before you do, read how our ten wins came together in ', guideLink(SLUGS.breakdowns, 'Winning projects, broken down'), '.'],
+        ['Before you do, read how ten of our wins came together in ', guideLink(SLUGS.breakdowns, 'Winning projects, broken down'), '.'],
       ],
     },
   ],

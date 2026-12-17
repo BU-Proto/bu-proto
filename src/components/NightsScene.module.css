@@ -1,9 +1,11 @@
 /*
- * What you get here (see NightsScene): a sum that adds up on one screen held on the live field
- * while the page scrolls through a hold for each of its lines. The sum stands at the top left, in
- * the dark of the sky; the field's picture for the thing being added has its light upper right,
- * and the picture for the total, the planet's edge, along the foot. Nothing here is a ground of
- * its own: what's behind the words is the field.
+ * What do you want to build, then what you get here (see NightsScene): the question and a line to
+ * answer it on, then a sum that line is the head of, on one screen held on the live field while
+ * the page scrolls through it. The title stands where the page's other sections have theirs, in the
+ * same type, and the sum under it at half its size, out to the same edge with its signs hung in the
+ * margin, all in the dark of the sky at the left; the building the sum puts up stands at the right,
+ * on a phone at the foot. Nothing here is a ground of its own: what's behind the words is the field.
+ * What comes and goes here does so with the scroll, by numbers NightsScene sets as it goes.
  */
 
 /* As tall as its holds and a screen more, out to the screen's edges (the shell pads both sides). */
@@ -11,75 +13,155 @@
   --screen: 100vh;
   --screen: 100svh;
   position: relative;
-  height: calc((var(--lines) * var(--hold) + 1) * var(--screen));
+  height: calc((var(--screens) + 1) * var(--screen));
   margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
   margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
 }
 
 .stage {
-  /* A line of the sum: as large as the screen will hold six of, with what's said under them. */
-  /* The last term in the min() lets the sum give way on a short or zoomed screen, so the note
-     under it is never cut off. */
-  --term: clamp(27px, min(5.6vw, 8.2svh, (100svh - 9vw - 190px) / 6.62), 108px);
+  /* Clear air under the top bar, as What's on has, and at the foot. */
+  --air: clamp(28px, 5.5svh, 84px);
+  --foot: clamp(24px, 4.5svh, 64px);
+  --title: var(--title-size, clamp(44px, 5.4vw, 120px));
+  --title-rows: 1;
+  --title-gap: clamp(20px, 4.6svh, 56px);
+  --note: clamp(138px, 8vw + 40px, 200px);
+  /* What's left of the screen for the sum, under the title. */
+  --lines-room: calc(var(--screen) - var(--bar-clear) - var(--air) - var(--foot) - var(--title) * var(--title-rows) - var(--title-gap));
+  /* A line of the sum: half the title or a little over, where the screen holds the longest idea,
+     four things and the last one's note at that (7 lines and a note), or the finished sum (8.2). */
+  --term: clamp(24px, min(var(--title) * 0.54, (var(--lines-room) - var(--note)) / 7, var(--lines-room) / 8.2), 66px);
+  --row-gap: 0.18em;
+  --sign: calc(var(--term) * 0.72);
   position: sticky;
   top: 0;
   isolation: isolate;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto auto auto minmax(0, 1fr);
-  align-items: start;
-  gap: clamp(14px, 2.4vh, 28px) clamp(20px, 3vw, 48px);
   height: var(--screen);
-  padding: var(--bar-clear) var(--edge) clamp(28px, 6vh, 72px);
+  padding: calc(var(--bar-clear) + var(--air)) var(--edge) var(--foot);
   overflow: hidden;
 }
 
-/* The night gathered behind the sum: a haze of harbor down the left, gone toward the right, so
-   the picture's light is untouched where it is brightest. */
+/* The night gathered behind the words: a haze of harbor down the left, gone before the building. */
 .stage::before {
   content: '';
   position: absolute;
   z-index: -1;
   inset: 0;
-  background: linear-gradient(82deg, rgb(var(--harbor-rgb) / 0.74) 0%, rgb(var(--harbor-rgb) / 0.4) 34%, rgb(var(--harbor-rgb) / 0) 62%);
+  background: linear-gradient(90deg, rgb(var(--harbor-rgb) / 0.8) 0%, rgb(var(--harbor-rgb) / 0.6) 34%, rgb(var(--harbor-rgb) / 0) 58%);
   pointer-events: none;
 }
 
-/* The scene's name and its count, small, over the sum. */
-.head {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: baseline;
-  gap: clamp(16px, 2vw, 32px);
+/* The building on a canvas of the scene's own, where the field can't print it (see NightsScene). */
+.print {
+  position: absolute;
+  z-index: -2;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* The page letting go: what's on the stage goes out as it comes up under the top bar, so no line
+   runs through the name there. --gone is how far up it has gone; the fade deepens as it starts, so
+   the title, which stands close under the bar, doesn't dim at once. */
+.stage[data-leaving] {
+  --edge-out: calc(var(--gone, 0px) + var(--bar-top) + var(--bar-h));
+  -webkit-mask-image: linear-gradient(transparent var(--edge-out), #000 calc(var(--edge-out) + min(72px, var(--gone, 0px) + 12px)));
+  mask-image: linear-gradient(transparent var(--edge-out), #000 calc(var(--edge-out) + min(72px, var(--gone, 0px) + 12px)));
+}
+
+/* ---- The question ---- */
+
+.ask {
+  position: absolute;
+  inset: calc(var(--bar-clear) + var(--air)) var(--edge) var(--foot);
+  display: grid;
+  align-content: center;
+  pointer-events: none;
+}
+
+.question {
+  max-width: 7.4em;
+  margin: 0;
+  font-family: var(--font-print);
+  font-size: clamp(48px, min(11vw, 21svh), 260px);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  line-height: 0.92;
+  text-shadow: 0 2px 30px rgb(var(--harbor-rgb) / 0.4);
+}
+
+.word {
+  white-space: nowrap;
+}
+
+.letter {
+  opacity: clamp(0, var(--k) + 1 - var(--out, 0), 1);
+}
+
+/* Where the line lies: larger than it is in the sum by --grow, and as tall as two lines of the
+   longest idea, its words standing on its foot. */
+.slot {
+  width: calc(var(--idea-w) * var(--grow));
+  height: calc(var(--term) * var(--grow) * 1.62);
+  margin-top: clamp(4px, 1.6svh, 24px);
+}
+
+.hint {
+  margin: clamp(30px, 4.6svh, 52px) 0 0;
   color: var(--ink-soft);
   font-size: var(--lede-size, 17px);
   text-shadow: var(--on-field-shadow);
+  opacity: var(--hint, 1);
 }
 
-.title {
-  margin: 0;
-  font-size: inherit;
-  font-weight: 400;
+/* The idea's width in the sum: short of the building, so a long one takes a second line instead. */
+.stage {
+  --grow: 1.5;
+  --idea-w: min((100vw - 2 * var(--edge)) / var(--grow), var(--term) * 14.6);
 }
 
-.count {
-  margin: 0;
-  color: var(--ink-dim);
-  font-variant-numeric: tabular-nums;
+/* The line, over both. Placed and sized by NightsScene. */
+.field {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  width: var(--idea-w);
 }
 
-.count [data-hue] {
-  color: var(--hue);
-  transition: color 0.5s ease;
+.field > * {
+  transform-origin: 0 0;
 }
 
 /* ---- The sum ---- */
 
+.block {
+  position: relative;
+}
+
+/* A section's title like the page's others: the same type, edge and distance under the top bar. It
+   comes once the question over it has gone (--titled, 0 to 1), and stays put. */
+.title {
+  margin: 0 0 var(--title-gap);
+  color: var(--ink);
+  font-family: var(--font-print);
+  font-size: var(--title);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1;
+  text-wrap: balance;
+  text-shadow: 0 2px 30px rgb(var(--harbor-rgb) / 0.5);
+  opacity: var(--titled, 0);
+  transform: translateY(calc((1 - var(--titled, 0)) * 0.3em));
+}
+
 .sum {
-  grid-column: 1;
   display: grid;
   justify-items: start;
-  margin: 0;
+  gap: var(--row-gap);
+  margin: 0 0 0 calc(-1 * var(--sign));
   padding: 0;
   font-family: var(--font-print);
   font-size: var(--term);
@@ -87,36 +169,107 @@
   letter-spacing: -0.015em;
   line-height: 1.05;
   list-style: none;
-  text-shadow: 0 2px 30px rgb(var(--harbor-rgb) / 0.4);
+  text-shadow: 0 2px 30px rgb(var(--harbor-rgb) / 0.5);
 }
 
-/* A line: its sign in a column of its own, then its words. Not in yet, it isn't there; in, it
-   steps back a little for the one being added; whole, every line is in full ink. */
+/* A line: its sign in a column of its own in the margin, then its words on the title's edge. --in is
+   how far in it is and --lit how far it's the one being added, 0 to 1; then it steps back for the next. */
 .term {
   display: grid;
-  grid-template-columns: 0.72em minmax(0, auto);
+  grid-template-columns: var(--sign) minmax(0, auto);
   align-items: baseline;
-  opacity: 0;
-  transform: translateY(0.3em);
-  transition:
-    opacity 0.35s ease,
-    transform 0.5s var(--ease-out),
-    color 0.5s ease;
+  color: rgb(var(--frost-rgb) / calc(0.56 + 0.44 * var(--lit, 0)));
+  opacity: var(--in, 0);
+  transform: translateY(calc((1 - var(--in, 0)) * 0.4em));
 }
 
-.term[data-in] {
-  color: rgb(var(--frost-rgb) / 0.56);
+/* The sum's first line is there from the start. */
+.idea {
   opacity: 1;
   transform: none;
-  transition:
-    opacity 0.6s ease,
-    transform 0.9s var(--ease-out),
-    color 0.6s ease;
 }
 
-.term[data-now],
-.sum[data-whole] .term {
+/* A line's words are the way back to it: a button, set as the words it is. */
+.step {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  text-align: left;
+  text-shadow: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+/* The room between the lines is theirs too, so there's no gap to miss one in. */
+.step::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--row-gap) / -2) -0.2em;
+}
+
+.step::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: var(--ruled-at, 0);
+  left: 0;
+  height: 1px;
+  background: var(--hue, var(--ink));
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.35s var(--ease-out);
+}
+
+/* Not in yet, or where it already is: nothing to press. */
+.step:disabled {
+  color: inherit;
+  cursor: default;
+  pointer-events: none;
+}
+
+.step[aria-current] {
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .step:not([aria-current]):hover {
+    color: var(--ink);
+  }
+
+  .step:not([aria-current]):hover::after {
+    transform: none;
+  }
+}
+
+.step:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
   color: var(--ink);
+}
+
+/* The idea's line keeps its place here; the field over it draws its words. */
+.idea > [data-idea] {
+  width: var(--idea-w);
+  font-size: calc(1em * var(--fit, 1));
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.scene:not([data-still]) .idea > [data-idea] {
+  color: transparent;
+  text-shadow: none;
+}
+
+.idea > [data-idea]:focus-visible {
+  outline-color: var(--ink);
 }
 
 /* The sign takes the thing's colour, and keeps it. */
@@ -140,47 +293,34 @@
   width: 100%;
   height: 1px;
   background: var(--frost);
-  transform: scaleX(0);
+  transform: scaleX(var(--ruled, 0));
   transform-origin: left;
-  transition: transform 0.9s var(--ease-out) 0.15s;
-}
-
-.total[data-in]::before {
-  transform: scaleX(1);
 }
 
 /* ---- What the thing being added is ---- */
 
+/* Each straight under its own line of the sum (--y, NightsScene's), where the next line will come. */
 .notes {
-  grid-column: 1;
-  display: grid;
   margin: 0;
-  padding: 0 0 0 calc(var(--term) * 0.72);
+  padding: 0;
   list-style: none;
 }
 
 .note {
-  grid-area: 1 / 1;
+  position: absolute;
+  top: var(--y, 0);
+  left: 0;
   display: grid;
   justify-items: start;
   align-content: start;
   gap: clamp(6px, 1.1vh, 12px);
   /* Unseen, not gone: a screen reader still reads it and a keyboard still reaches its link, and
      focusing it brings the page to its hold (NightsScene's toHold). The pointer passes through. */
-  opacity: 0;
-  transform: translateY(16px);
-  transition:
-    opacity 0.3s ease,
-    transform 0.45s var(--ease-out);
+  opacity: var(--on, 0);
   pointer-events: none;
 }
 
 .note[data-on] {
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity 0.55s ease 0.15s,
-    transform 0.8s var(--ease-out) 0.15s;
   pointer-events: auto;
 }
 
@@ -242,39 +382,16 @@
   }
 }
 
-/* Which line it's on: a cell each, down the right, level with the sum. */
-.cells {
-  grid-column: 2;
-  grid-row: 2;
-  align-self: center;
-  display: grid;
-  gap: 8px;
-  margin: 0;
-}
+/* ---- Nothing held ---- */
 
-.cell {
-  width: 9px;
-  height: 9px;
-  background: rgb(var(--frost-rgb) / 0.28);
-  transition:
-    background-color 0.5s ease,
-    transform 0.5s var(--ease-out);
-}
-
-.cell[data-on] {
-  background: var(--hue, var(--frost));
-  transform: scale(1.45);
-}
-
-/* Nothing held: the sum whole on harbor, then each thing with what it is, one under another. */
+/* The question and its line, then the sum whole on harbor, then each thing with what it is, one under another. */
 .scene[data-still] {
   height: auto;
   background: var(--harbor);
 }
 
 .scene[data-still] .stage {
-  position: static;
-  grid-template-rows: auto;
+  position: relative;
   height: auto;
   padding-block: var(--section-y, 96px);
   overflow: visible;
@@ -284,23 +401,57 @@
   display: none;
 }
 
-.scene[data-still] .term {
+/* The finished building, beside the sum. */
+.scene[data-still] .print {
+  z-index: -1;
+  top: auto;
+  right: 0;
+  bottom: var(--section-y, 96px);
+  left: auto;
+  width: 52%;
+  height: min(80vh, 46vw);
+}
+
+.scene[data-still] .ask {
+  position: static;
+  margin-bottom: calc(var(--section-y, 96px) * 1.2);
+  pointer-events: auto;
+}
+
+.scene[data-still] .slot {
+  height: auto;
+  margin-top: clamp(28px, 5vh, 48px);
+}
+
+.scene[data-still] .field {
+  position: static;
+  width: 100%;
+}
+
+.scene[data-still] .term,
+.scene[data-still] .title {
   color: var(--ink);
   opacity: 1;
   transform: none;
-  transition: none;
+}
+
+.scene[data-still] .total::before {
+  transform: none;
+}
+
+.scene[data-still] .idea[data-typed] {
+  color: var(--sun);
 }
 
 .scene[data-still] .notes {
+  display: grid;
   gap: clamp(28px, 5vh, 48px);
-  padding-top: clamp(20px, 4vh, 40px);
+  padding: clamp(28px, 5vh, 48px) 0 0;
 }
 
 .scene[data-still] .note {
-  grid-area: auto;
+  position: static;
   opacity: 1;
-  transform: none;
-  transition: none;
   pointer-events: auto;
 }
 
@@ -316,21 +467,64 @@
 }
 
 @media (max-width: 640px) {
+  /* Under the sum here too. */
+  .scene[data-still] .stage {
+    padding-bottom: calc(100vw + var(--section-y, 96px) * 0.5);
+  }
+
+  .scene[data-still] .print {
+    bottom: 0;
+    width: 100%;
+    height: 100vw;
+  }
+
   .stage {
-    grid-template-columns: minmax(0, 1fr);
+    /* The title takes two rows here, and the idea may take three of its own. */
+    --title-rows: 2;
+    --title-gap: clamp(14px, 2.6svh, 24px);
+    --grow: 1.3;
+    --note: 150px;
+    --term: clamp(24px, min(var(--title) * 0.6, (var(--lines-room) - var(--note)) / 7.7, var(--lines-room) / 8.9), 34px);
   }
 
-  /* On a narrow screen the picture's light runs behind the sum too: more of the night behind it. */
+  /* On a narrow screen the building stands under the sum: the haze is over it, not beside it. */
   .stage::before {
-    background: linear-gradient(180deg, rgb(var(--harbor-rgb) / 0.8) 0%, rgb(var(--harbor-rgb) / 0.62) 52%, rgb(var(--harbor-rgb) / 0) 78%);
+    background: linear-gradient(180deg, rgb(var(--harbor-rgb) / 0.6) 0%, rgb(var(--harbor-rgb) / 0.6) 48%, rgb(var(--harbor-rgb) / 0) 64%);
   }
 
-  /* Along the foot of what's said. */
-  .cells {
-    grid-column: 1;
-    grid-row: 4;
-    align-self: start;
-    grid-auto-flow: column;
-    justify-content: start;
+  /* The signs keep a little off the screen's edge. */
+  .stage {
+    --sign: calc(var(--term) * 0.62);
+  }
+
+  .sign {
+    font-size: 0.82em;
+  }
+
+  /* Each line as tall as a thumb wants, whatever its type. */
+  .sum {
+    --row-gap: 0px;
+  }
+
+  .term {
+    align-items: center;
+  }
+
+  .step {
+    min-height: 44px;
+    --ruled-at: 7px;
+  }
+
+  .total {
+    margin-top: 0;
+    padding-top: 0;
+  }
+
+  .question {
+    font-size: clamp(48px, min(20.5vw, 14svh), 130px);
+  }
+
+  .slot {
+    height: calc(var(--term) * var(--grow) * 2.4);
   }
 }

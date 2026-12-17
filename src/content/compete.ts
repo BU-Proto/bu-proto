@@ -6,7 +6,7 @@ import type { Hue, Link, PageIntro } from './types'
 export const COMPETE_INTRO: PageIntro = {
   path: '~/proto/compete',
   title: 'Compete',
-  lede: 'A hackathon is a weekend sprint: a team, a problem and a day or two to build something real enough to demo. Proto goes together, about once a month, and you don’t have to code to come.',
+  lede: 'At a hackathon, a small team spends a weekend building something, then shows it to judges. We go to about one a month as a group, and you don’t have to code to come.',
 }
 
 /** What a hackathon is, in three numbers. General to hackathons, not promises about any one. */
@@ -47,7 +47,7 @@ export const COMPETE_SECTIONS = {
     to: '/compete/travel-fund',
     step: 'Get there',
     title: 'A travel fund, coming soon',
-    text: 'So the bus, the train or the gas is never the reason you skip one.',
+    text: 'Help paying for the bus, the train or the gas.',
     more: 'How the fund will work',
     hue: 'sky',
   },

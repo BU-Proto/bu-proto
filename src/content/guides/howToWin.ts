@@ -7,7 +7,7 @@ import { ECOAPI, EYRIE, FLOWCAST, HEAR_ME_OUT, NEMO, NOOGIE, SPLIT_WORLD, SUPER_
 export const HOW_TO_WIN: GuideDoc = {
   slug: SLUGS.win,
   standfirst:
-    'Most teams lose before they write a line of code. They pick an idea in five minutes, split up, build for 30 hours and find out at 9 AM that nothing joins together and nobody knows what they’re showing. Winning teams do the same amount of work in a different order.',
+    'A lot of teams pick an idea in five minutes, split up, build for 30 hours and find out at 9 AM that nothing joins together and nobody knows what they’re showing. This is the order we do things in to avoid that.',
   sections: [
     {
       id: 'short-version',
@@ -42,7 +42,7 @@ export const HOW_TO_WIN: GuideDoc = {
           title: 'Do this in the first hour',
         },
         ['How we split roles, including with teammates we just met, is in ', guideLink(SLUGS.team, 'Forming a team and splitting roles'), '.'],
-        { callout: 'If it isn’t in the demo, it doesn’t exist. Plan backwards from the three minutes you’ll have in front of the judges.' },
+        { callout: 'Plan backwards from the three minutes you’ll have in front of the judges, and skip anything that isn’t in the demo.' },
         {
           figure: winImage(HEAR_ME_OUT, '005/692/847/datas/original.png', 'A handwritten notebook page listing seven numbered ideas, with notes in red beside each'),
           caption: 'The ideas page from Hear me Out’s Notability notebook: seven directions, each with a note on why it might not work.',
@@ -61,7 +61,7 @@ export const HOW_TO_WIN: GuideDoc = {
       title: '2. Pick a great idea with an angle',
       body: [
         'A good idea solves a real problem you can say in one sentence. A great idea also has an angle: the thing that makes it stand out from the other hundred projects in the room. Hardware, a real social problem, a tool other developers want, a clever use of a sponsor’s product, a striking design. The angle is what a judge remembers when they’re comparing notes later.',
-        'Look for problems that already happened to someone, ideally to you. A specific story beats a general category every time.',
+        'Look for problems that already happened to someone, ideally to you. Judges remember a specific story better than a general category.',
         {
           list: [
             'Bad: “an app to help students study.” Good: “a tutor that builds a map of what you know, then makes you teach it back.”',
@@ -74,7 +74,6 @@ export const HOW_TO_WIN: GuideDoc = {
             text: 'The idea came from two real moments: someone at a hackathon getting their API key revoked for sending 200 requests at once, and a professor talking about a data center planned for Champaign. The team put them together into a developer tool that shows what your API calls cost and what they burn.',
           },
         },
-        { pull: 'A specific story beats a general category every time.' },
         ['The full method, with every angle we’ve seen work, is in ', guideLink(SLUGS.ideas, 'Finding an idea and an angle'), '.'],
       ],
     },
@@ -148,7 +147,7 @@ export const HOW_TO_WIN: GuideDoc = {
         {
           checklist: [
             'Give one person the look of the project for the whole weekend, even if they also code.',
-            'Choose one font, one accent colour and one spacing scale in the first few hours. Consistency looks designed.',
+            'Choose one font, one accent color and one spacing scale in the first few hours. Consistency looks designed.',
             'Design the demo path first: the three or four screens you’ll actually show. Nothing else needs to be pretty.',
             'Use real-looking data. Lorem ipsum and “Test User 1” make a project look like a template.',
             'Handle loading and empty states on the demo path, so nobody stares at a blank screen or a spinner.',
@@ -157,7 +156,7 @@ export const HOW_TO_WIN: GuideDoc = {
           title: 'Do this',
         },
         {
-          figure: winCover(NOOGIE, 'World news drawn as clusters of coloured nodes on a dark background'),
+          figure: winCover(NOOGIE, 'World news drawn as clusters of colored nodes on a dark background'),
           caption: 'noogie, which won Best Design at PennApps XXVI. The idea is something you can see before anyone explains it.',
         },
         {

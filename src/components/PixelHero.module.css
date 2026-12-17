@@ -168,7 +168,9 @@
 }
 
 /*
- * Under the globe, on the night: the title on the left, the line and the way on on the right. They
+ * Under the globe, on the night, from margin to margin: the title hard against the left one, and the
+ * way on hard against the right one under the bar's own button, with the line beside it. One row, all
+ * standing on one line, so it stays low and the globe gets the height. They
  * come up a line at a time as the globe draws back, the title, the line, then the way on, and go
  * the other way round (PixelHero sets --copy, 0 to 3).
  */
@@ -179,9 +181,10 @@
   left: 0;
   z-index: 3;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, auto) auto;
   gap: 24px clamp(32px, 6vw, 120px);
   align-items: end;
+  justify-content: space-between;
   padding: 0 var(--edge);
   color: var(--frost);
   pointer-events: none;
@@ -219,15 +222,15 @@
 
 .storyAside {
   display: grid;
-  justify-items: start;
-  gap: 20px;
-  max-width: 28em;
+  grid-template-columns: minmax(0, 21em) auto;
+  gap: clamp(28px, 3.4vw, 72px);
+  align-items: end;
+  font-size: clamp(16px, 1.15vw, 20px);
 }
 
 .storyBody {
   margin: 0;
   font-family: var(--font-print);
-  font-size: clamp(16px, 1.15vw, 20px);
   line-height: 1.4;
   text-wrap: pretty;
 }
@@ -236,6 +239,7 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  white-space: nowrap;
   min-height: 44px;
   padding: 0 22px;
   border-radius: 999px;
@@ -306,6 +310,15 @@
 
 .letter {
   opacity: clamp(0, min(var(--in) - var(--k), var(--k) + 1 - var(--out)), 1);
+}
+
+/* Too narrow for all three in a row: the way on goes under the line, still against the right margin. */
+@media (max-width: 1179.98px) {
+  .storyAside {
+    grid-template-columns: minmax(0, 20em);
+    justify-items: start;
+    gap: 20px;
+  }
 }
 
 /* A phone: finer pins, and the copy in one column. */

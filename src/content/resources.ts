@@ -14,7 +14,7 @@ export { PLAYBOOK_HREF }
 export const PLAYBOOK_INTRO: PageIntro = {
   path: '~/proto/playbooks/hackathons',
   title: 'The hackathon playbook',
-  lede: 'Everything we wish we’d known before our first hackathon, written down.',
+  lede: 'Ten guides from Proto teams that have won hackathons: picking an idea, splitting the work, the demo and the write-up.',
 }
 
 export const CONTENTS_LABEL = 'Contents'
@@ -102,7 +102,7 @@ export const GUIDES: readonly Guide[] = [
   },
   {
     title: 'Winning projects, broken down',
-    line: 'Our ten wins: the angle, the track each one aimed at and what made the demo work.',
+    line: 'Ten of our wins: the angle, the track each one aimed at and what made the demo work.',
     slug: SLUGS.breakdowns,
     lead: lead(commons(EVENT_COVERS['Build night'])),
   },

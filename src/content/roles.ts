@@ -7,7 +7,7 @@ import { CONTACT_EMAIL } from './legal'
 export const ROLES_SECTION = {
   id: 'roles',
   title: 'Open roles',
-  lede: "Proto runs like a startup, with a head for each division and not much hierarchy. We don't ask for experience. We look for drive, and we'll help you with the rest. It's a small team that feels like a family, and we all learn from each other as we go.",
+  lede: "Each head runs their own part of Proto, and there isn't much hierarchy. It's a small team. You don't need experience, and we'll help you learn the job.",
 } as const
 
 /** Under the board's intro, down to the open roles. */
@@ -97,7 +97,7 @@ export const SEAT_SECTIONS = {
   get: 'What you get',
   firstMonth: {
     title: 'First 30 days',
-    text: "By the end of your first month, you'll have shipped these. If that sounds like too much right now, this role isn't the one yet.",
+    text: "What we'd want done by the end of your first month. If you don't have time for that right now, this probably isn't the role for you.",
   },
   fit: 'Good fit if',
 } as const

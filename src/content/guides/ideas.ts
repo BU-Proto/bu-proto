@@ -45,7 +45,7 @@ export const IDEAS: GuideDoc = {
         'An angle is the reason a judge remembers your project after seeing forty others. It’s the frame around the idea: something physical on the table, a real problem with real stakes, a tool the judges would use themselves, a sponsor’s product used better than anyone else used it.',
         'The same idea can be forgettable or a winner depending on the angle. “Track your API usage” is a dashboard. “Your vibe-coded app is ruining your keys and the environment” is a developer tool with a sustainability frame, and it won first place in its track.',
         { callout: 'A good angle usually comes from a track. Read the prize, then ask which angle a team would need to stand out in it.' },
-        ['Here are the angles we’ve seen work on Proto teams, with the projects that used them. ', { label: 'The map at the end', href: '#our-wins' }, ' puts all ten wins on them at once.'],
+        ['Here are the angles we’ve seen work on Proto teams, with the projects that used them. ', { label: 'The map at the end', href: '#our-wins' }, ' puts ten of our wins on them at once.'],
       ],
     },
     {
@@ -76,7 +76,7 @@ export const IDEAS: GuideDoc = {
       id: 'social-good',
       title: 'Social good and civic impact',
       body: [
-        'A problem with real stakes gives the judges a reason to care before the demo starts. Name a real event, a real place or a real group of people. Specific beats general.',
+        'A problem with real stakes gives the judges a reason to care before the demo starts. Name a real event, a real place or a real group of people.',
         {
           list: [
             'Open with the problem, not the tech. One real story or one real number.',
@@ -169,7 +169,7 @@ export const IDEAS: GuideDoc = {
         { pull: 'Half the room will build a chatbot.' },
         {
           figure: winCover(SAPLING, 'Sapling’s dashboard, with a knowledge graph of concepts in the middle'),
-          caption: 'Sapling pairs its tutor with a structure: a live graph of what you’ve studied, at the centre of the dashboard.',
+          caption: 'Sapling pairs its tutor with a structure: a live graph of what you’ve studied, at the center of the dashboard.',
         },
         {
           example: {
@@ -193,7 +193,7 @@ export const IDEAS: GuideDoc = {
         {
           list: [
             'Pick an idea where the main thing is something you see: a map, a graph, a game.',
-            'Spend real hours on the flow, not just the colours. Judges click through it.',
+            'Spend real hours on the flow, not just the colors. Judges click through it.',
             'Keep your sketches and revisions. Showing how the design changed is part of the story.',
           ],
         },
@@ -267,7 +267,7 @@ export const IDEAS: GuideDoc = {
       body: [
         'Do this as a team in the first hour, with the track list in front of you.',
         {
-          figure: winImage(HEAR_ME_OUT, '005/692/845/datas/original.png', 'A notebook page of coloured sticky notes, each with a handwritten idea'),
+          figure: winImage(HEAR_ME_OUT, '005/692/845/datas/original.png', 'A notebook page of colored sticky notes, each with a handwritten idea'),
           caption: 'A page of sticky-note ideas from Hear me Out’s brainstorm, kept in their Notability notebook.',
           shape: 'tall',
         },
@@ -303,7 +303,7 @@ export const IDEAS: GuideDoc = {
             [{ strong: 'Nobody on the team has the problem.' }, ' You’ll struggle to explain why it matters.'],
           ],
         },
-        { callout: 'If you can’t say what the judge sees happen in one sentence, you don’t have an idea yet. You have a topic.' },
+        { callout: 'If you can’t say in one sentence what the judge sees happen, keep working on the idea.' },
       ],
     },
     {

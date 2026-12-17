@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type InputHTMLAttributes } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { FieldIssue, Form } from '../components/Form'
 import { JoinPiece } from '../components/JoinPiece'
 import lui from '../components/landing.module.css'
@@ -13,6 +13,7 @@ import { JOIN_FORM, JOIN_PAGE, JOIN_THANKS, PERKS, PERKS_INTRO } from '../conten
 import { BRAND } from '../content/site'
 import type { Hue } from '../content/types'
 import { api } from '../lib/api'
+import { ideaFrom } from '../lib/idea'
 import { scrollPageTo } from '../lib/smoothScroll'
 import { FIELDS, SKILLS, TRACKS, YEARS } from '../../shared/constants'
 import styles from './Join.module.css'
@@ -155,6 +156,8 @@ export function Join() {
   const [sent, setSent] = useState<{ firstName: string } | null>(null)
   const thanksRef = useRef<HTMLDivElement>(null)
   const revealRef = useReveal<HTMLDivElement>()
+  // An idea typed on the landing comes along with the link here, and starts the last answer off.
+  const idea = ideaFrom(useLocation().state)
 
   // What's been answered so far, read off the form as it changes (typing, picking, autofill).
   const read = (event: FormEvent<HTMLDivElement>) => {
@@ -282,6 +285,7 @@ export function Join() {
                   label={JOIN_FORM.building.label}
                   placeholder={JOIN_FORM.building.placeholder}
                   note={JOIN_FORM.building.note}
+                  defaultValue={idea || undefined}
                   maxLength={500}
                 />
               </Form>

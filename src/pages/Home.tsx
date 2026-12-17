@@ -1,29 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Link, useLoaderData } from 'react-router'
-import { LatestRecord, NextNights } from '../components/LandingLines'
+import { NightPosters } from '../components/NightPosters'
 import { ScrubWords } from '../components/motion/ScrubWords'
 import { NightsScene } from '../components/NightsScene'
 import { PhotoRing } from '../components/PhotoRing'
 import { PixelHero } from '../components/PixelHero'
+import { Semester } from '../components/Semester'
+import { WinPrints } from '../components/WinPrints'
 import motion from '../components/motion/motion.module.css'
 import { useReveal } from '../components/motion/useReveal'
 import ui from '../components/ui.module.css'
-import { HERO_COPY, JOIN_CTA, NIGHTS } from '../content/home'
+import { HERO_COPY, IDEA, JOIN_CTA, NIGHTS } from '../content/home'
 import { BRAND } from '../content/site'
 import type { HomeData } from '../lib/content'
 import { isoToday } from '../lib/dates'
+import { ideaAsThing, ideaState } from '../lib/idea'
 import { RING, ringPhotos } from '../lib/photoRing'
 import styles from './Home.module.css'
 
 /** The latest wins' heading: it names the record, and the band's glows are whole by the time it starts. */
 const LATEST_WINS_ID = 'latest-wins'
 
-/**
- * Where the band's glows come in. What's on stands on plain harbor; the glows ease in under it
- * and are whole by the wins' heading, or with no wins yet by the end of the record. Both marks are measured down the band and handed to the stylesheet, which draws
- * nothing until they land and never lets the glows start above the record (see
- * .inkTextured::before). Kept in step as the page above grows: pictures, fonts, a resize.
- */
 /**
  * The room the footer takes under the ask at the very end of the page, handed to the stylesheet as
  * --footer-room, so the ask and the footer together are one screen when the page is scrolled to its
@@ -54,6 +51,13 @@ function useFooterRoom(sectionRef: RefObject<HTMLElement | null>) {
   }, [sectionRef])
 }
 
+/**
+ * Where the band's glows come in. What's on stands on plain harbor; the glows ease in under it
+ * and are whole by the wins' heading, or with no wins yet by the end of the record. Both marks are
+ * measured down the band and handed to the stylesheet, which draws nothing until they land and
+ * never lets the glows start above the record (see .inkTextured::before). Kept in step as the page
+ * above grows: pictures, fonts, a resize.
+ */
 function useTextureStart(bandRef: RefObject<HTMLElement | null>, recordRef: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const band = bandRef.current
@@ -76,9 +80,11 @@ function useTextureStart(bandRef: RefObject<HTMLElement | null>, recordRef: RefO
 }
 
 /**
- * The landing, five parts with one job each: where this is (the hero), what you get here (the sum,
- * on the live field), what's on next and what it has come to (both on harbor, set as the sum is),
- * and the ask, back on the field at its dawn.
+ * The landing, five parts with one job each: where this is (the hero), what you want to build and
+ * what you get here (the question and the sum its answer heads, on the live field), what's on next
+ * and what it has come to (both on harbor, set as the sum is), and the ask, back on the field at its dawn. An idea typed under the question is the page's
+ * thread: kept here, it heads the sum, is what the ask says to come and build, and goes along to
+ * the join form.
  */
 export function Home() {
   const { events, hackathons, wins } = useLoaderData<HomeData>()
@@ -92,6 +98,8 @@ export function Home() {
   const photos = useMemo(() => ringPhotos(events, isoToday()), [events])
   const [ringGone, setRingGone] = useState(false)
   const dropRing = useCallback(() => setRingGone(true), [])
+  const [idea, setIdea] = useState('')
+  const thing = ideaAsThing(idea)
   const ring = photos.length >= RING.min && !ringGone
 
   return (
@@ -101,11 +109,11 @@ export function Home() {
 
       {/* Everything below the hero settles in as it comes up the screen (see motion/useReveal). */}
       <div ref={revealRef} className={`${motion.reveal} ${styles.landing}`}>
-      {/* What you get here: a sum held on the live field, the field turning into a picture for each
-          thing as it's added. Straight under the hero, whose own picture has drained to night by
-          then; it also turns the field to its dawn for the ask, halfway down the band after it
+      {/* What do you want to build, then what you get here: a sum held on the live field, one building
+          going up in it as each thing is added. Straight under the hero, whose own picture has
+          drained to night by then; it also turns the field to its dawn for the ask, halfway down the band after it
           (see NightsScene). */}
-      <NightsScene {...NIGHTS} closingRef={bandRef} askRef={joinRef} />
+      <NightsScene {...NIGHTS} ask={IDEA} idea={idea} onIdea={setIdea} closingRef={bandRef} askRef={joinRef} />
 
       {/* Harbor, opaque and as wide as the screen, so the field behind rests while it fills the
           screen (dither-field's data-field-cover). On it, set as the sum is (LandingLines): what's
@@ -114,9 +122,10 @@ export function Home() {
       <div ref={bandRef} className={`${styles.bleed} ${styles.ink} ${styles.inkTextured}`} data-field-cover>
         {/* The harbor comes in over the foot of the sum's last screen, so its picture isn't cut on a line. */}
         <div className={styles.bandHead} aria-hidden="true" />
-        <NextNights events={events} />
+        <NightPosters events={events} />
+        <Semester />
         <div ref={recordRef}>
-          <LatestRecord wins={wins} hackathons={hackathons} />
+          <WinPrints wins={wins} hackathons={hackathons} />
         </div>
         {/* The dark gives way to the field for the last word: the harbor fades out under the band
             onto the field's dawn below. It hangs off the band's foot, outside the band's own box,
@@ -134,9 +143,18 @@ export function Home() {
             behind them, and dimming there only cut dark boxes into the light. */}
         <section ref={joinRef} className={styles.join} data-ring={ring || undefined} aria-labelledby="join-cta">
           <h2 id="join-cta" className={styles.joinTitle}>
-            <ScrubWords text={JOIN_CTA.title} />
+            {thing ? (
+              <>
+                <ScrubWords text={JOIN_CTA.withIdea} />{' '}
+                <span className={styles.joinIdea} data-length={thing.length > 34 ? 'long' : thing.length > 15 ? 'middling' : undefined}>
+                  <ScrubWords text={thing} />
+                </span>
+              </>
+            ) : (
+              <ScrubWords text={JOIN_CTA.title} />
+            )}
           </h2>
-          <Link className={`${ui.primary} ${styles.joinButton}`} to={JOIN_CTA.cta.href}>
+          <Link className={`${ui.primary} ${styles.joinButton}`} to={JOIN_CTA.cta.href} state={ideaState(idea)}>
             {JOIN_CTA.cta.label}
           </Link>
           {ring && <PhotoRing photos={photos} onEmpty={dropRing} />}

@@ -8,13 +8,13 @@ import type { Hue, PageIntro } from './types.ts'
 export const EVENTS_INTRO: PageIntro = {
   path: '~/proto/events',
   title: 'Events',
-  lede: 'Build nights, firesides, workshops and demo nights. Every event is open to everyone, whatever you’re building.',
+  lede: 'Build nights, firesides, workshops and demo nights. Build nights are open to everyone. Some other events need you to sign up first.',
 }
 
-/** The weekly beat beside the intro. No day or time: build night's slot isn't booked yet. */
+/** The weekly beat beside the intro. Build night is Thursdays, 6 to 8 PM at Spark!, from January 21, 2027. */
 export const BUILD_NIGHT = {
-  title: 'Build night is every week',
-  text: 'Open to everyone, with food. It starts with a quick round: what you’re working on, and what you need. Bring code, a deck, a design or just an idea.',
+  title: 'Build night is every Thursday',
+  text: '6 to 8 PM at Spark!, starting January 21. Open to everyone, with food. It starts with a quick round: what you’re working on, and what you need. Bring code, a deck, a design or just an idea.',
   next: 'The next one is',
 } as const
 

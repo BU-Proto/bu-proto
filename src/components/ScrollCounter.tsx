@@ -7,7 +7,7 @@ import styles from './ScrollCounter.module.css'
 /**
  * A review tool: the page's scroll position at the screen's lower right, in CSS px and as a share
  * of the page, so a spot on the page can be named by its number. Pressing it copies the number.
- * It shows on the dev server and where the address has `?scroll`, never otherwise.
+ * It shows where the address has `?scroll`, never otherwise.
  */
 export function ScrollCounter() {
   const [shown] = useState(reviewToolsShown)

@@ -8,7 +8,7 @@ export const JOIN_PAGE = {
   /** The browser tab's title. */
   tab: 'Join Proto',
   /** The landing's picture, carried over: you bring a piece, and the page builds with your answers. */
-  title: 'Bring your piece.',
+  title: 'Join Proto',
   lede: "It's free, with no application, for anyone in Boston at any school or none. You don't need an idea, a team or any experience. Tell us who you are and where you are with what you're making.",
   /** Under the picture once every answer is in, before it's sent: the landing's lines say the rest. */
   ready: "It's ready. Send it in.",
@@ -44,15 +44,14 @@ export const JOIN_THANKS: { title: string; text: (firstName: string) => string; 
 
 export const PERKS_INTRO = {
   title: 'What you get',
-  lede: 'Free for anyone in Boston, at any school or none, whatever you study and wherever you are with it.',
+  lede: 'It’s all free, and you don’t have to be a student.',
 } as const
 
 export const PERKS: readonly { title: string; text: string }[] = [
-  { title: 'A weekly build night', text: 'Somewhere to work on it every week, with food and people to ask. You can come without knowing how to code.' },
+  { title: 'A weekly build night', text: 'Thursdays, 6 to 8 PM at Spark!, with food and people to ask. You can come without knowing how to code.' },
   { title: 'A team', text: "People to build it with, and someone who's done one beside you at your first hackathon." },
   { title: 'A seat on the bus', text: 'Group trips to hackathons, about once a month.' },
-  { title: 'Firesides', text: 'Every two weeks, a founder or investor on how companies get built, then questions from the room.' },
+  { title: 'Firesides', text: 'Every two weeks, a founder or investor talks and takes questions from the room.' },
   { title: 'A stage', text: 'Demo night every semester. Show a prototype, a pitch or an idea, finished or not.' },
-  { title: 'Two groups', text: 'Engineering for code and hardware, Business for customers, pitching and money. Both are open to everyone.' },
   { title: 'First word on the fund', text: 'Members hear first when the hackathon travel fund opens.' },
 ]

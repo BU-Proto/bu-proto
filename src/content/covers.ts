@@ -79,6 +79,58 @@ export const EVENT_COVERS: Record<EventKind, CoverPhoto> = {
   'Pitch night': BASE_COVERS.Workshop,
 }
 
+/**
+ * The building build nights are in and the street outside it, each from somewhere else and in
+ * another light, so a run of them on the landing (components/NightPosters) is never one picture
+ * over and over: which night gets which is lib/nightCovers'. They are in an order that keeps two
+ * alike apart. `focus` is the place to keep in sight when one is cropped, as shares of its width
+ * and height.
+ */
+export const BUILD_NIGHT_COVERS: readonly (CoverPhoto & { focus: readonly [x: number, y: number] })[] = [
+  {
+    src: commons('c/cf', 'MBTA_Green_Line_Pride_train_near_BU_East_June_2025.jpg'),
+    alt: 'A Green Line train in Pride colors on Commonwealth Avenue, near BU East',
+    author: '4300streetcar',
+    license: 'CC BY 4.0',
+    source: 'https://commons.wikimedia.org/wiki/File:MBTA_Green_Line_Pride_train_near_BU_East_June_2025.jpg',
+    focus: [0.36, 0.6],
+  },
+  {
+    src: commons('c/c2', 'Boston_University_Center_for_Computing_and_Data_Sciences_-_1.jpg'),
+    alt: 'The red fins of the Center for Computing and Data Sciences behind green trees',
+    author: 'Daderot',
+    license: 'CC0',
+    source: 'https://commons.wikimedia.org/wiki/File:Boston_University_Center_for_Computing_and_Data_Sciences_-_1.jpg',
+    focus: [0.6, 0.45],
+  },
+  {
+    src: commons('9/9c', 'BU_Data_Sciences_Building.jpg'),
+    alt: 'The Center for Computing and Data Sciences from below, under heavy cloud',
+    author: 'Pacamah',
+    license: 'CC BY-SA 4.0',
+    source: 'https://commons.wikimedia.org/wiki/File:BU_Data_Sciences_Building.jpg',
+    focus: [0.5, 0.36],
+  },
+  { ...BASE_COVERS['Demo night'], focus: [0.5, 0.55] },
+  {
+    // The photo itself is 1278px wide, so 960px is the largest copy Commons serves.
+    src: commons('3/39', 'Boston_University_CDS_building.jpg').replace('/1920px-', '/960px-'),
+    alt: 'The Center for Computing and Data Sciences at dusk, its lower floors lit',
+    author: 'Jennyxch',
+    license: 'CC BY-SA 4.0',
+    source: 'https://commons.wikimedia.org/wiki/File:Boston_University_CDS_building.jpg',
+    focus: [0.42, 0.42],
+  },
+  {
+    src: commons('3/34', 'BU_Data_Science_Facade.jpg'),
+    alt: 'Low sun on the Boston skyline, the Center for Computing and Data Sciences at its edge',
+    author: 'Pacamah',
+    license: 'CC BY-SA 4.0',
+    source: 'https://commons.wikimedia.org/wiki/File:BU_Data_Science_Facade.jpg',
+    focus: [0.53, 0.62],
+  },
+]
+
 /** For hackathons without a cover: the BU Bridge, where every trip out of Boston starts. */
 export const HACKATHON_COVER: CoverPhoto = {
   src: commons('8/81', 'Boston_University_Bridge_March_2025_1.jpg'),

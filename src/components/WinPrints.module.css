@@ -1,0 +1,168 @@
+/* The wins (WinPrints.tsx): two full rows of pictures, each whole, with its words under it. */
+
+.section {
+  position: relative;
+  /* With the section at the top of the screen its heading still stands well under the top bar. */
+  padding: max(var(--section-y, 96px) * 0.6, var(--bar-clear) + 48px) var(--edge) calc(var(--section-y, 96px) * 0.6);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 12px clamp(16px, 2vw, 32px);
+  margin-bottom: clamp(24px, 4vh, 44px);
+  font-size: var(--lede-size, 17px);
+}
+
+.heading {
+  margin: 0;
+  font-family: var(--font-print);
+  font-size: var(--title-size, clamp(44px, 5.4vw, 120px));
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1;
+}
+
+.all {
+  margin-left: auto;
+}
+
+/* ---- A win ---- */
+
+.row {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  position: relative;
+}
+
+.plate {
+  overflow: hidden;
+  aspect-ratio: var(--shape);
+  background: var(--navy);
+}
+
+.picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 24%;
+}
+
+.plate[data-named] {
+  container-type: inline-size;
+  display: grid;
+  align-items: end;
+  background: var(--sun-deep);
+}
+
+.named {
+  margin: 7cqi;
+  font-family: var(--font-print);
+  font-size: min(80cqi / (var(--letters) * 0.56), 22cqi);
+  letter-spacing: -0.035em;
+  line-height: 0.95;
+}
+
+.named span {
+  display: block;
+  white-space: nowrap;
+}
+
+.words {
+  display: grid;
+  gap: 4px;
+  padding-top: 16px;
+}
+
+.name,
+.prize,
+.where {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.name {
+  font-family: var(--font-print);
+  font-size: clamp(22px, 1.9vw, 40px);
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+}
+
+.prize {
+  color: var(--hue);
+}
+
+.where {
+  color: var(--ink-soft);
+}
+
+.stretch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.stretch:focus-visible {
+  outline: none;
+}
+
+.item:has(.stretch:focus-visible) {
+  outline: 2px solid var(--frost);
+  outline-offset: 6px;
+}
+
+.item:hover .stretch {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.16em;
+}
+
+/* ---- The wall ---- */
+
+.wall {
+  display: grid;
+  gap: clamp(32px, 4vw, 64px);
+}
+
+.row {
+  display: flex;
+  gap: clamp(12px, 1.4vw, 28px);
+}
+
+/* As wide as its own shape asks, so every picture in a row comes out the same height. */
+.row .item {
+  flex: var(--grow, 1.5) 1 0;
+  min-width: 0;
+}
+
+/* ---- Nothing yet ---- */
+
+.empty {
+  max-width: 22ch;
+  margin: 0;
+  color: var(--ink-soft);
+  font-family: var(--font-print);
+  font-size: clamp(28px, 3.4vw, 64px);
+  line-height: 1.1;
+}
+
+/* A phone: the first row one under another, the second two by two. */
+@media (max-width: 720px) {
+  .row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 12px;
+  }
+
+  .row:first-child {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -293,7 +293,7 @@ export const TERMS: LegalDoc = {
       id: 'fund',
       title: 'The fund',
       body: [
-        'The Proto fund doesn’t exist yet. The form on the Grants page is only an interest list.',
+        'The Proto fund doesn’t exist yet. The form on the travel fund page is only an interest list.',
         {
           list: [
             'Signing up isn’t an application, and it doesn’t make you eligible for anything.',

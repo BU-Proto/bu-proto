@@ -18,7 +18,7 @@ export const PLAYBOOKS_INTRO: PageIntro = {
 export const PLAYBOOKS_COPY = {
   hackathons: {
     title: 'Hackathons',
-    line: 'Everything we wish we’d known before our first hackathon: how to win, your first one, teams, and the projects that won.',
+    line: 'How to win, your first one, teams, and the projects that won.',
     open: 'Open the hackathon playbook',
   },
   business: {

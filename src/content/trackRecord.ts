@@ -10,7 +10,7 @@ import type { PageIntro } from './types.ts'
 export const TRACK_RECORD_INTRO: PageIntro = {
   path: '~/proto/track-record',
   title: 'Track record',
-  lede: 'Where Proto people have worked, who backs us and what we’ve won. Every logo here is real and checked.',
+  lede: 'Where Proto people have worked, who we work with and what we’ve won.',
 }
 
 export interface Logo {
@@ -57,4 +57,4 @@ export const LOGO_BAND = {
   link: { label: 'See the track record', href: '/track-record' },
 }
 
-export const EMPTY_WALL = 'No verified logos yet. This fills in as they’re confirmed.'
+export const EMPTY_WALL = 'Nothing here yet.'

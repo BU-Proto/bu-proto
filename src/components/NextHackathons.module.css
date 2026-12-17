@@ -1,0 +1,179 @@
+/*
+ * The next hackathons (NextHackathons.tsx), after the wins' wall: one picture at the left, and at the
+ * right the three soonest by name. The picture is the one pointed at; they cross over softly. MLH's
+ * pictures are 450px at most, so the square stays under that and they stay sharp.
+ */
+
+.section {
+  display: grid;
+  grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+  gap: clamp(32px, 7vw, 140px);
+  align-items: center;
+  padding: max(var(--section-y, 96px) * 0.9, var(--bar-clear) + 48px) var(--edge) var(--section-y, 96px);
+}
+
+/* ---- The picture ---- */
+
+.show {
+  display: grid;
+}
+
+.show > div {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+.show > div[data-on] {
+  opacity: 1;
+}
+
+.picture {
+  display: grid;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--radius-media);
+  background: var(--navy);
+}
+
+.picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.picture[data-whole] img {
+  padding: 12%;
+  object-fit: contain;
+}
+
+/* With no picture left: its name, on the same ground. */
+.picture span {
+  align-self: end;
+  padding: 10%;
+  font-family: var(--font-print);
+  font-size: clamp(28px, 3vw, 52px);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+/* ---- The names ---- */
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-bottom: clamp(18px, 3vh, 32px);
+  font-size: var(--lede-size, 17px);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-print);
+  font-size: clamp(34px, 3.4vw, 76px);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.04;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.one {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 24px;
+  padding-block: clamp(14px, 2.2vh, 24px);
+  border-top: 1px solid var(--rule);
+}
+
+.one:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+
+.one > * {
+  opacity: 0.6;
+  transition: opacity 0.35s ease;
+}
+
+.one[data-on] > * {
+  opacity: 1;
+}
+
+.name {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-family: var(--font-print);
+  font-size: clamp(26px, 2.5vw, 54px);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.facts,
+.days {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+/* The whole row is the way in: the link's box is stretched over it. */
+.stretch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.stretch:focus-visible {
+  outline: none;
+}
+
+.one:has(.stretch:focus-visible) {
+  outline: 2px solid var(--frost);
+  outline-offset: 4px;
+}
+
+/* Narrow: the soonest's picture and then the names, which all read at full strength, as nothing points at them. */
+@media (max-width: 860px) {
+  .section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The heading first, then the picture, then the names. */
+  .side {
+    display: contents;
+  }
+
+  .head {
+    order: -1;
+    margin-bottom: 0;
+  }
+
+  .show {
+    width: min(100%, 300px);
+  }
+
+  .one > * {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 480px) {
+  .one {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .show > div,
+  .one > * {
+    transition: none;
+  }
+}

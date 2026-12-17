@@ -389,6 +389,26 @@
   white-space: pre;
 }
 
+/* The idea typed on the way down, in the sun as it was there, on lines of its own under "Come
+   build": the longer it is the smaller it's set, so it keeps to two or three and to the middle. */
+.joinIdea {
+  display: block;
+  max-width: min(17em, 88vw);
+  margin: 0.06em auto 0;
+  color: var(--sun);
+  overflow-wrap: anywhere;
+}
+
+.joinIdea[data-length='middling'] {
+  font-size: max(0.66em, 30px);
+  line-height: 1.04;
+}
+
+.joinIdea[data-length='long'] {
+  font-size: max(0.5em, 27px);
+  line-height: 1.08;
+}
+
 /* With photos from past nights to show, the ask stands in the middle of their ring (see PhotoRing),
    the screen the ask already fills, and never shorter than the ring needs on a low screen. The
    ring's photos stack in with the words: the far half under the haze (16) and the words (20), the

@@ -28,7 +28,7 @@ export interface Competition {
 export const COMPETITIONS_INTRO: PageIntro = {
   path: '~/proto/pitch-competitions',
   title: 'Pitch competitions',
-  lede: "Contests where founders pitch an idea or a company to judges, often for prize money. The Business group goes to these together and practises the pitch first, and you don't need to have pitched before.",
+  lede: "Contests where founders pitch an idea or a company to judges, often for prize money. We practice the pitch together first, and you don't need to have pitched before.",
 }
 
 export const COMPETITIONS_PAGE = {
@@ -38,7 +38,7 @@ export const COMPETITIONS_PAGE = {
   official: 'Official page',
   /** "21 days left", "Closes today". */
   left: (days: number) => (days === 0 ? 'Closes today' : days === 1 ? '1 day left' : `${days} days left`),
-  outro: { text: "Going to one? Come to a pitch night and we'll help you practise.", link: { label: 'Events', href: '/events' } },
+  outro: { text: "Going to one? Come to a pitch night and we'll help you practice.", link: { label: 'Events', href: '/events' } },
 } as const
 
 export const COMPETITIONS: readonly Competition[] = [
