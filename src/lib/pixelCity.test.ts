@@ -5,7 +5,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CITY_PLACES, HOME_PLACE } from '../content/places.ts'
-import { BUILDING_FLOATS, cityModel, GROUND, groundAt, MAP, METRO, type GroundLevel } from './bostonMap.ts'
+import { BUILDING_FLOATS, cityModel, GROUND, groundAt, inside, KIND, MAP, METRO, type GroundLevel } from './bostonMap.ts'
+import { INK_NAMES, inkIndex } from '../dither-field/dither.ts'
 import { CITY_MARK, CITY_MARK_FLOATS, cityCellsOn, cityImage, cityMarks, HEIGHT, paintCity, windowsFor } from './cityLight.ts'
 import { chipPlaces, project, toVec, viewOf, type ChipsAt } from './pixelGlobe.ts'
 import { CITY_BEATS, CITY_MIX, cityCamera, cityFrame, cityPose, EARTH_KM, fromPlane, HOME_PIN, horizonOf, placesSeen, seeGround, toPlane, type Seen } from './pixelCity.ts'
@@ -170,8 +171,8 @@ test("the metro round the city is the map's: Boston its brightest, the sea dark,
 
 test('the campuses stand up round their pins, few buildings else, none in the water, the landmarks the tallest', () => {
   const city = cityModel()
-  // Only the campuses and the skyline's towers stand: hundreds of buildings, not the city's thousands.
-  assert.ok(city.count > 300 && city.count < 1000, `${city.count} buildings`)
+  // Only the campuses and the skyline's towers stand: a thousand or so buildings, not the city's tens of thousands.
+  assert.ok(city.count > 800 && city.count < 1400, `${city.count} buildings`)
   const near = CITY_PLACES.map(() => 0)
   let tallest = 0
   for (let b = 0; b < city.count; b++) {
@@ -372,4 +373,80 @@ test('the view the city settles on leans out toward the horizon, north up on a w
   assert.ok(phone.heading > 0 && phone.lean < wide.lean)
   const look = viewOf(fromPlane(...wide.pole))
   assert.ok(Math.abs(Math.hypot(...look.east) - 1) < 1e-9)
+})
+
+/** The building whose footprint a place is in, by its outer and inner rings, or -1. */
+function buildingAt(city: ReturnType<typeof cityModel>, lonLat: readonly [number, number]) {
+  const [e, n] = toPlane(lonLat)
+  for (let b = 0; b < city.count; b++) {
+    const o = b * BUILDING_FLOATS
+    if (city.buildings[o + 13]! > 0) continue
+    let within = false
+    for (let r = city.buildings[o + 6]!; r < city.buildings[o + 7]!; r++) {
+      const ring: [number, number][] = []
+      for (let p = city.rings[r]!; p < city.rings[r + 1]!; p++) ring.push([city.points[p * 2]!, city.points[p * 2 + 1]!])
+      if (inside(ring, e, n)) within = !within
+    }
+    if (within) return b
+  }
+  return -1
+}
+
+test("each campus's landmarks stand where they are: the Great Dome, the steeples, the river houses' towers", () => {
+  const city = cityModel()
+  // The Great Dome on Building 10, over Killian Court.
+  const dome = buildingAt(city, [-71.09199, 42.35966])
+  assert.ok(dome >= 0 && city.buildings[dome * BUILDING_FLOATS + 4] === KIND.dome, 'the Great Dome')
+  // Marsh Chapel's spire on Boston University's stretch of Commonwealth Avenue.
+  const chapel = buildingAt(city, [-71.10643, 42.35066])
+  assert.ok(chapel >= 0 && city.buildings[chapel * BUILDING_FLOATS + 4] === KIND.spire, "Marsh Chapel's spire")
+  // Towers stood on Harvard's roofs, each on the roof of the building it rises from, and the river
+  // houses' cupolas in their own inks: Lowell's blue, Dunster's red, Eliot's white.
+  const towers: { host: number; base: number; kind: number; ink: number }[] = []
+  for (let b = 0; b < city.count; b++) {
+    const o = b * BUILDING_FLOATS
+    const host = city.buildings[o + 13]! - 1
+    if (host < 0) continue
+    towers.push({ host, base: city.buildings[o + 12]!, kind: city.buildings[o + 4]!, ink: city.buildings[o + 14]! })
+    assert.ok(Math.abs(city.buildings[o + 12]! - city.buildings[host * BUILDING_FLOATS + 2]!) < 1e-6, 'a tower stands on its roof')
+    assert.equal(city.buildings[host * BUILDING_FLOATS + 11], 4, "a tower on one of Harvard's roofs")
+  }
+  assert.ok(towers.length >= 5, `${towers.length} towers`)
+  const cupolas = towers.filter((t) => t.kind === KIND.cupola).map((t) => INK_NAMES[t.ink])
+  assert.deepEqual(cupolas.sort(), ['cyan', 'red', 'white'])
+  // Lowell House, Dunster House and Memorial Hall are among Harvard's buildings.
+  for (const at of [[-71.11835, 42.37053], [-71.11586, 42.36835], [-71.11491, 42.37594]] as const) assert.ok(buildingAt(city, at) >= 0, `a building at ${at}`)
+})
+
+test('the campuses keep their lawns: Killian Court, Harvard Yard, Centennial Common', () => {
+  const city = cityModel()
+  assert.equal(groundAt(city, ...toPlane([-71.0916, 42.3592])), GROUND.lawn, 'Killian Court')
+  assert.equal(groundAt(city, ...toPlane([-71.11646, 42.37446])), GROUND.lawn, "Harvard Yard's Tercentenary Theatre")
+  assert.equal(groundAt(city, ...toPlane([-71.0904, 42.3371])), GROUND.lawn, 'Centennial Common')
+})
+
+test("the settled city's buildings are cells of their own, each a whole ink, and the ground under them is the ground's", () => {
+  const { width, height, top, bottom } = SCREENS[0]
+  const frame = cityFrame(width, top, bottom)
+  const camera = cityCamera(restOf(width, height), [40, 58], frame, 1)
+  const image = cityImage(width, height)
+  const marks = cityMarks()
+  paintCity(image, marks, { camera, width, height, grain: 1.5, mix: 1, windows: windowsFor(frame.k, frame.lean, 1.5), fade: 40 })
+  let cells = 0
+  let royal = 0
+  for (let k = 0; k < marks.count; k++) {
+    const o = k * CITY_MARK_FLOATS
+    if (marks.data[o + 2] !== CITY_MARK.ink) continue
+    const ink = marks.data[o + 3]!
+    assert.ok(Number.isInteger(ink) && ink >= 0 && ink < INK_NAMES.length, `ink ${ink}`)
+    cells++
+    if (ink === inkIndex('royal')) royal++
+  }
+  // Thousands of cells, the roofs' solid royal the most of them.
+  assert.ok(cells > 5000, `${cells} cells`)
+  assert.ok(royal > cells / 4, `${royal} of ${cells} royal`)
+  // Under them the picture holds the ground's light, which is never the roofs' full blue.
+  let full = 0
+  for (let k = 0; k < image.width * image.height; k++) if (image.data[k * 4 + 2]! > 0.99 && image.data[k * 4 + 1]! < 0.01) full++
+  assert.ok(full < 50, `${full} samples of roof left in the ground`)
 })
