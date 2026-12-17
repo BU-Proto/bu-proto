@@ -181,7 +181,6 @@ function useTilePrints(ref: React.RefObject<HTMLParagraphElement | null>) {
         live.inView = entry?.isIntersecting ?? false
         if (live.inView && live.printedFrom === null) {
           live.printedFrom = performance.now()
-          lead.setAttribute('data-printing', '')
         }
         if (live.inView && live.printedFrom !== null) {
           const printEnd = live.printedFrom + Math.max(...tiles.map((tile) => tile.startsAt)) + LEAD_TILE.printMs
@@ -213,7 +212,6 @@ function useTilePrints(ref: React.RefObject<HTMLParagraphElement | null>) {
     }
     seal.src = BRAND.seal
 
-    if (reduced) lead.setAttribute('data-printing', '')
     measure()
     sizes.observe(lead)
     watcher.observe(lead)
@@ -224,7 +222,6 @@ function useTilePrints(ref: React.RefObject<HTMLParagraphElement | null>) {
       sizes.disconnect()
       document.removeEventListener('visibilitychange', onVisibility)
       seal.onload = null
-      lead.removeAttribute('data-printing')
     }
   }, [ref])
 }
