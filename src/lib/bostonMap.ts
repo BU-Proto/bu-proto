@@ -1088,12 +1088,40 @@ function metroDensity(size: number, roads: Uint8Array): Float32Array {
   return dense
 }
 
+/**
+ * How far the metro's coast is generalized, in texels, as a map at its scale draws one: creeks and
+ * marsh channels narrower than twice `channels` fill in as land, and specks of land narrower than
+ * twice `specks` go under. Otherwise the shore's lit line, a texel wide, follows every channel of
+ * the South Shore's marshes in steps, and reads as a ragged scribble rather than a coast.
+ */
+const COAST_GENERALIZED = { channels: 2, specks: 1 } as const
+
+/** The sea with its narrow channels filled and its specks of land drowned (COAST_GENERALIZED). */
+function generalizedSea(sea: Uint8Array, size: number): Uint8Array {
+  const isSea = (s: number) => s === 1
+  const isLand = (s: number) => s === 0
+  const within = (mask: Uint8Array, near: (s: number) => boolean, reach: number) => {
+    const distance = distanceFrom(mask, size, near)
+    const out = new Uint8Array(size * size)
+    for (let k = 0; k < out.length; k++) out[k] = distance[k]! <= reach ? 1 : 0
+    return out
+  }
+  const invert = (mask: Uint8Array) => mask.map((value) => 1 - value)
+  // Shrink the sea and grow it back, so water too narrow to survive the shrinking is land.
+  const shrunk = invert(within(sea, isLand, COAST_GENERALIZED.channels))
+  const opened = within(shrunk, isSea, COAST_GENERALIZED.channels)
+  // Grow the sea and shrink it back, so land too narrow to survive the growing is sea.
+  const grown = within(opened, isSea, COAST_GENERALIZED.specks)
+  return invert(within(grown, isLand, COAST_GENERALIZED.specks))
+}
+
 function metroLevels(): GroundLevel[] {
   const size = Math.round((2 * METRO.half) / METRO.texel)
   const data = new Uint8Array(size * size * 3)
   const lines = new Uint8Array(size * size * 3)
-  // The sea, the same shore as the city's own ground has where the two meet.
-  const sea = seaOf(METRO.half, METRO.texel)
+  // The sea, the same shore as the city's own ground has where the two meet, drawn as a map at
+  // this scale draws a coast (generalizedSea).
+  const sea = generalizedSea(seaOf(METRO.half, METRO.texel), size)
   const toSea = distanceFrom(sea, size, (s) => s === 1)
   const toLand = distanceFrom(sea, size, (s) => s === 0)
   const roads = metroRoads(size)
