@@ -60,8 +60,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     feature: { eyebrow: 'Hi, we’re Proto', label: 'About us', to: '/about', image: '/nav/about.webp' },
     children: [
       { label: 'What we offer', to: '/about#offer', line: 'Build nights, hackathon trips and firesides' },
-      { label: 'The board', to: '/board', line: 'Who runs Proto, and the open seats' },
-      { label: 'Roles', to: '/roles', line: 'The roles open now, and how to apply' },
+      { label: 'The board and roles', to: '/board', line: 'Who runs Proto, and the roles open now' },
       { label: 'Founders Circle', to: '/founders', line: 'By application, for founders already building' },
     ],
   },
@@ -163,7 +162,7 @@ export const FOOTER = {
       title: 'Get involved',
       links: [
         { label: 'Join Proto', to: '/join' },
-        { label: 'Roles', to: '/roles' },
+        { label: 'Board and roles', to: '/board' },
         { label: 'Founders Circle', to: '/founders' },
       ],
     },
