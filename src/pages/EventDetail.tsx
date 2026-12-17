@@ -65,7 +65,8 @@ export function EventDetail() {
           nextLabel={EVENT_DETAIL.next}
           previous={previous && neighbour(previous)}
           next={next && neighbour(next)}
-          all={{ to: '/events', label: EVENT_DETAIL.allEvents }}
+          // Back to the events page with this one in view on its timeline (components/EventTimeline).
+          all={{ to: `/events#event-${event.id}`, label: EVENT_DETAIL.allEvents }}
         />
       </EventPage>
     </>
