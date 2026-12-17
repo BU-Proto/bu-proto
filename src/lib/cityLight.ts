@@ -14,19 +14,24 @@
 // their lit banks, and Fenway's field under its lights. Over that the print sets single cells
 // (cityCellsOn): the windows in rows a floor apart, white or cyan and now and then warm, the
 // streetlights' gold down the streets and in rows along the bridges, the glints on the water under
-// the banks, and red lights on the towers' roofs. Settled, the horizon is air: the city's far edge
-// goes into a haze, and over it the air is lit from under, most over the towns past it.
+// the banks, and red lights on the towers' roofs. Settled, the horizon is the curve of a small
+// planet: under it the far ground is read further out than the dome is wide (FAR_GROUND), so the
+// country's towns, roads and coast crowd into a band of haze along it, and over it a crisp line
+// of cyan and a thin band of lit air, brightest over the towns past it.
 //
-// The camera is lib/pixelCity's: the plane wrapped round a sphere and seen as the globe is seen,
-// at first the Earth itself, so while the globe comes down on Boston the city's light can take
-// over from the globe's in place (`mix`, the two lights mixed sample by sample, so its tone
-// changes in the dither's own order and nothing is scattered); then a dome a few kilometres across,
-// seen from a camera hanging over it, near things bigger than far ones. The ground is read from
-// the city's picture of its ground (lib/bostonMap) for each sample, as finely as the sample is
-// wide on the ground and no finer, between levels as it zooms, so nothing shimmers; the buildings
-// rise out of their footprints on it as the camera comes down, the far ones drawn first, each a
-// prism whose walls are lit by which way they face and how far off they are: far ones dark against
-// the horizon's glow, the middle distance brightest, the nearest dark and large. Their windows are
+// The camera is lib/pixelCity's: the plane wrapped round a sphere and seen as the globe is seen, at
+// first the Earth itself, so while the globe comes down on Boston the city's light can take over
+// from the globe's in place (`mix`, the two lights mixed sample by sample, so its tone changes in
+// the dither's own order and nothing is scattered); then a dome a few kilometres across, seen from
+// a camera hanging over it, near things bigger than far ones. The ground is read from the city's
+// picture of its ground (lib/bostonMap) for each sample, as finely as the sample is wide on the
+// ground and no finer, between levels as it zooms, so nothing shimmers; and past it, or where the
+// sample is wider than its streets, from the metro's and the country's pictures, each read where
+// its texels are about as wide as the sample (PICTURES), so from the globe down every frame has a
+// coast, towns and roads about a cell fine, which sharpen as the camera comes; the buildings rise
+// out of their footprints on it as the camera comes down, the far ones drawn first, each a prism
+// whose walls are lit by which way they face and how far off they are: far ones dark against the
+// horizon's glow, the middle distance brightest, the nearest dark and large. Their windows are
 // worked out in metres on their walls, a cell or two apart at the settled scale, and only those not
 // hidden behind a nearer building are kept.
 //
@@ -37,7 +42,7 @@
 import { BLUE_STEPS, bayerRank, inkIndex, inkOf, TILT } from '../dither-field/dither.ts'
 import type { LightImage } from '../dither-field/printLayer.ts'
 import { cool, warm } from '../dither-field/shapes.ts'
-import { BUILDING_FLOATS, cityModel, CORE, KIND, MAP, MARK, MARK_FLOATS, METRO, reachOf, type CityModel, type GroundLevel } from './bostonMap.ts'
+import { BUILDING_FLOATS, cityModel, CORE, COUNTRY, KIND, MAP, MARK, MARK_FLOATS, METRO, reachOf, type CityModel, type GroundLevel } from './bostonMap.ts'
 import type { CityCamera } from './pixelCity.ts'
 
 export type { LightImage }
@@ -53,6 +58,18 @@ export const HEIGHT = 1
  * the brightest, densest of them. One is the other's light at the same place, so it is a crossfade.
  */
 const HANDOFF = [1.5, 3] as const
+
+/**
+ * Past the city's own ground, the metro's picture and the country's round it (bostonMap's METRO and
+ * COUNTRY), each four times as coarse as the last: a sample reads the finest of them that reaches
+ * it, until a sample is `handoff[0]` levels coarser than its texel (nearly twice as wide as its
+ * texels), and by `handoff[1]` (four times, where the next picture's texel is the sample's) the next
+ * has taken over, so a road is always about a cell wide and the coast and the towns sharpen evenly
+ * as the camera comes down. Each picture's light runs out over the last `edge` of its half toward
+ * its square edge, and the outermost's over `rim` km toward a circle `reach` km round, past which
+ * the globe holds, so neither edge shows.
+ */
+const PICTURES = { handoff: [0.8, 2], edge: 0.12, reach: 3150, rim: 900 } as const
 
 /** The most samples the city's picture takes: a sample a cell on a big laptop's screen. */
 export const CITY_SAMPLES = 640_000
@@ -174,8 +191,6 @@ for (let k = 0; k < STEPS; k++) {
     WARM[k * 3 + i] = w[i]!
   }
 }
-/** The night's own faint light on the metro's sea (bostonMap's METRO.night): what the far-off brightening leaves as it is. */
-const NIGHT_BASE = cool(METRO.night[0])
 const at = (amount: number) => (amount <= 0 ? 0 : amount >= 1 ? (STEPS - 1) * 3 : ((amount * (STEPS - 1) + 0.5) | 0) * 3)
 
 const clamp01 = (t: number) => (t < 0 ? 0 : t > 1 ? 1 : t)
@@ -441,21 +456,77 @@ function sampleAt(image: LightImage, x: number, y: number) {
 }
 
 /**
- * The horizon, settled: the air over it is lit from under (`sky`, blue at the horizon's line with
- * nothing under it, and `city` more as bright as the metro's ground is just past the horizon
- * there, and `green` of that again in green), so the glow is brightest over the towns past the
- * horizon and darkest over the sea; and under it, the ground's last stretch (`deep` times the
- * glow's height) goes into the air, `veil` of it at the horizon taken over by the air's own light
- * (`air`), so the far city settles into a haze and not into a smear.
+ * The horizon, settled. Over it the air is lit from under, brightest over the towns past it and
+ * darkest over the sea (cityPast, as much as `city` more than `sky` with nothing under it): a crisp
+ * line of cyan along the curve of the ground, a cell high (`rim`, its cells, green and blue, whole
+ * so it prints solid), then a thin band of the air's own blue (`band`, its cells, its blue at its
+ * brightest, and the least share of that it keeps over the sea), then a faint haze thinning into
+ * the night over the glow's height (`haze`, its blue at its brightest), with no green in either, so
+ * the air over the horizon is a clean edge and not a scatter of cyan cells. Under it, the ground's
+ * last stretch (`deep` times the glow's height) goes into the air, `veil` of it at the horizon
+ * taken over by the air's own light (`air`), so the far country settles into a haze rather than
+ * ending in a smear.
  */
-const HORIZON = { sky: 0.22, city: 0.55, green: 0.12, deep: 2.2, veil: 0.6, air: { green: 0.02, blue: 0.3 } } as const
+const HORIZON = {
+  sky: 0.45,
+  city: 0.55,
+  rim: { cells: 1.1, green: 1, blue: 1 },
+  band: { cells: 3.5, blue: 1, least: 0.7 },
+  haze: 0.16,
+  deep: 2.2,
+  veil: 0.3,
+  air: { green: 0.02, blue: 0.3 },
+} as const
 
 /**
- * How lit the metro is past the horizon, 0 to 1, under a point of the screen (X, Y, in the dome's
- * radii from its middle, rho the square of how far out) over it: where the sight grazes the dome
- * in that direction, the metro's light there read coarsely, a kilometre or so a texel.
+ * The far ground, settled: the dome is a small planet, its horizon a few kilometres off, where from
+ * a real height the ground would run out tens of kilometres to the horizon, its towns and its coast
+ * crowding into the last band under it. So from `from` of the way from the ground under the camera
+ * to the horizon, the ground is read further and further out, as the square of the way on, until at
+ * the horizon it is `reach` km from the ground under the camera: the band under the horizon holds
+ * Route 128, Lowell, the North Shore and Cape Ann, each picture read as finely as a sample is wide
+ * there, so the far edge is the country's towns along its roads and its coast and not the city's
+ * lamps crowded into speckle. While the dome is still big, its horizon past `reach`, the ground is
+ * as it is. The streetlights thin out from `thin` of the way to where the far ground starts, and
+ * none stand on it.
  */
-function cityPast(city: CityModel, X: number, Y: number, rho: number, horizon: number) {
+const FAR_GROUND = { from: 0.78, reach: 120, thin: 0.6 } as const
+
+/**
+ * The far ground's stretch this frame (FAR_GROUND): where it starts and where the horizon is, km
+ * round the dome from the ground under the camera, how much it stretches, and where on the plane
+ * that ground under the camera is (east, north).
+ */
+const FAR = { from: 0, horizon: 1, stretch: 0, e: 0, n: 0 }
+
+/**
+ * A point of the plane (e, n) seen `depth` along the camera's axis (1 under the camera, `near` at
+ * the horizon), read as far out as the far ground runs there (FAR_GROUND), into FAR_AT; returns
+ * how much wider a sample is on the ground there for it.
+ */
+const FAR_AT = new Float64Array(2)
+function farOut(e: number, n: number, depth: number) {
+  FAR_AT[0] = e
+  FAR_AT[1] = n
+  if (!(FAR.stretch > 0)) return 1
+  const off = Math.acos(depth < 1 ? depth : 1) * F.R
+  if (off <= FAR.from) return 1
+  const t = (off - FAR.from) / (FAR.horizon - FAR.from)
+  const out = (FAR.from + (off - FAR.from) * (1 + FAR.stretch * t * t)) / off
+  FAR_AT[0] = FAR.e + (e - FAR.e) * out
+  FAR_AT[1] = FAR.n + (n - FAR.n) * out
+  // Stretched out along the way from the camera, and across it by as much as it is further out:
+  // a sample is as wide as the mean of the two, so the far ground is neither smeared nor speckled.
+  return Math.sqrt((1 + 3 * FAR.stretch * t * t) * out)
+}
+
+/**
+ * How lit the country is past the horizon, 0 to 1, under a point of the screen (X, Y, in the
+ * dome's radii from its middle, rho the square of how far out) over it: where the sight grazes
+ * the dome in that direction, as far out as the far ground runs there (FAR_GROUND), the light of
+ * the finest picture that reaches it, read coarsely, a kilometre or two a texel.
+ */
+function cityPast(pictures: readonly Picture[], X: number, Y: number, rho: number, horizon: number) {
   const toward = (horizon * 0.999) / Math.sqrt(rho)
   const x = X * toward
   const y = Y * toward
@@ -469,13 +540,18 @@ function cityPast(city: CityModel, X: number, Y: number, rho: number, horizon: n
   const pn = x * m * F.eN + y * m * F.nN + d * F.fN
   const s = Math.sqrt(pe * pe + pn * pn)
   const f = s > 1e-12 ? (angle(s, pu) / s) * F.R : F.R
-  groundLight(city.metro, METRO.half, F.pe + pe * f, F.pn + pn * f, PAST_LEVEL)
+  farOut(F.pe + pe * f, F.pn + pn * f, d)
+  const e = FAR_AT[0]!
+  const n = FAR_AT[1]!
+  const square = Math.max(Math.abs(e), Math.abs(n))
+  const picture = pictures.find((one) => square < one.half * (1 - PICTURES.edge)) ?? pictures[pictures.length - 1]!
+  groundLight(picture.levels, picture.half, e, n, Math.log2(PAST_TEXEL / picture.texel))
   return clamp01((GROUND_LIGHT[2]! + GROUND_LIGHT[1]! - PAST_DARK) / PAST_SPAN)
 }
-/** The metro's level read past the horizon (a texel 0.8 km), and the light there that counts as none of the city's and as all of it. */
-const PAST_LEVEL = 3
-const PAST_DARK = 0.14
-const PAST_SPAN = 0.3
+/** How coarsely the country is read past the horizon, km a texel, and the light there that counts as none of its and as all of it. */
+const PAST_TEXEL = 1.6
+const PAST_DARK = 0.3
+const PAST_SPAN = 0.4
 
 const WHITE = [0.95, 0.96, 0.97] as const
 const CABLE = [0, 0.3, 0.72] as const
@@ -575,6 +651,21 @@ function inkBuildings(image: LightImage, marks: CityMarks, light: CityLight, cit
     for (let k = j * W + built[0]!; k <= j * W + built[1]!; k++) if (ids[k] !== 0) put(data, k * 4, BUILT_OVER[0]!, BUILT_OVER[1]!, BUILT_OVER[2]!)
 }
 
+/** A picture of ground light round the city past its own ground: its levels, its half side and its texel, km, and that texel's log. */
+type Picture = { levels: readonly GroundLevel[]; half: number; texel: number; texelLog: number }
+/** The city's own ground's texel's log. */
+const CITY_TEXEL_LOG = Math.log2(MAP.texel)
+let picturesFor: CityModel | null = null
+let pictures: Picture[] = []
+/** The metro's picture and the country's, finest first, for the city they were made for. */
+function picturesOf(city: CityModel): Picture[] {
+  if (picturesFor !== city) {
+    pictures = [METRO, ...COUNTRY].map(({ half, texel }, p) => ({ levels: p === 0 ? city.metro : city.country[p - 1]!, half, texel, texelLog: Math.log2(texel) }))
+    picturesFor = city
+  }
+  return pictures
+}
+
 /**
  * The city as light, for the camera: its ground, its buildings and its glow over the horizon, into
  * `image`, and its single cells into `marks`. Placed over the whole screen; where the city's
@@ -633,16 +724,24 @@ export function paintCity(image: LightImage, marks: CityMarks, light: CityLight,
   const keep = 1 - near * near
   const horizon = 1 / Math.sqrt(keep)
   const glow = Math.max(grain * 5, Math.min(36, height * 0.045))
+  FAR.horizon = camera.R * Math.acos(near)
+  FAR.from = FAR_GROUND.from * FAR.horizon
+  FAR.stretch = near > 0 ? Math.max(0, (FAR_GROUND.reach - FAR.from) / (FAR.horizon - FAR.from) - 1) : 0
+  // The ground under the camera: along its axis from the dome's middle, on the plane.
+  const under = Math.hypot(F.fE, F.fN)
+  const underArc = under > 1e-12 ? (angle(under, F.fU) / under) * camera.R : 0
+  FAR.e = F.pe + F.fE * underArc
+  FAR.n = F.pn + F.fN * underArc
+  // The streetlights thin out toward the far ground and stop short of it, which is read further
+  // out than they stand: from `thin` of the way to where it starts, fewer and fewer.
+  const lampsFrom = FAR.stretch > 0 ? FAR_GROUND.thin * FAR.from : Infinity
   const globe = light.globe && light.mix < 1 ? light.globe : null
   const half = MAP.half
-  const edge = 12
-  const texel = MAP.texel
   const r = camera.r
   const R = camera.R
   const fadeFrom = height - light.fade
-  // Far off, the city is a patch of light in the night, brighter than its streets are close in, as
-  // a city seen from orbit is: its light comes down to its own as the camera comes in.
-  const far = 1 + 4.5 * (1 - smooth(Math.log(0.12), Math.log(12), Math.log(camera.k)))
+  const pictures = picturesOf(city)
+  const lastPicture = pictures.length - 1
 
   // The ground, a sample at a time: the point of the plane under it, and its light there.
   for (let j = 0; j < H; j++) {
@@ -657,11 +756,17 @@ export function paintCity(image: LightImage, marks: CityMarks, light: CityLight,
       if (disc < 0) {
         // Over the horizon: the air lit from under it, thinning into the night, brighter over
         // the towns past the horizon than over the sea.
-        const past = ((Math.sqrt(rho) - horizon) * r) / glow
-        if (past < 1 && light.mix >= 1) {
-          const lit = HORIZON.sky + HORIZON.city * cityPast(city, X, Y, rho, horizon)
-          const amount = lit * (1 - past) * (1 - past)
-          put(data, o, 0, amount * HORIZON.green, amount)
+        const above = (Math.sqrt(rho) - horizon) * r
+        if (above < glow && light.mix >= 1) {
+          const lit = HORIZON.sky + HORIZON.city * cityPast(pictures, X, Y, rho, horizon)
+          const cells = above / grain
+          const { rim, band } = HORIZON
+          if (cells < rim.cells) put(data, o, 0, rim.green, rim.blue)
+          else if (cells < band.cells) put(data, o, 0, 0, band.blue * (band.least + (1 - band.least) * lit) * (1 - (0.6 * (cells - rim.cells)) / (band.cells - rim.cells)))
+          else {
+            const fade = 1 - (above - band.cells * grain) / (glow - band.cells * grain)
+            put(data, o, 0, 0, HORIZON.haze * lit * fade * fade)
+          }
         } else data[o + 3] = 0
         continue
       }
@@ -674,18 +779,21 @@ export function paintCity(image: LightImage, marks: CityMarks, light: CityLight,
       const pn = ux * F.eN + uy * F.nN + d * F.fN
       const s = Math.sqrt(pe * pe + pn * pn)
       const f = s > 1e-12 ? (angle(s, pu) / s) * R : R
-      const e = F.pe + pe * f
-      const n = F.pn + pn * f
-      // How wide the sample is on the ground: wider the further off, and wider still where the
-      // ground is seen edge on toward the horizon.
-      const across = (scale * R * m) / (r * Math.max(0.06, d - near * 0.5))
+      // The far ground read further out (FAR_GROUND); and how wide the sample is on the ground:
+      // wider the further off, and wider still where the ground is seen edge on toward the
+      // horizon, or read further out.
+      const wider = farOut(F.pe + pe * f, F.pn + pn * f, d)
+      const e = FAR_AT[0]!
+      const n = FAR_AT[1]!
+      const across = ((scale * R * m) / (r * Math.max(0.06, d - near * 0.5))) * wider
       const out = Math.sqrt(e * e + n * n)
       let lr = 0
       let lg = 0
       let lb = 0
       // The city's own ground, its light thinning out past the core, and giving way to the
       // metro's where a sample is too wide on the ground for its streets (HANDOFF).
-      const level = Math.log2(across / texel) - 0.3
+      const wide = Math.log2(across) - 0.3
+      const level = wide - CITY_TEXEL_LOG
       const own = out < half ? 1 - smooth(HANDOFF[0], HANDOFF[1], level) : 0
       if (own > 0) {
         groundLight(city.levels, half, e, n, level)
@@ -693,25 +801,36 @@ export function paintCity(image: LightImage, marks: CityMarks, light: CityLight,
         lg = GROUND_LIGHT[1]! * own
         lb = GROUND_LIGHT[2]! * own
       }
-      // The metro round it, coming in as the city's thins out.
-      const metro = 1 - reachOf(e, n) * own
-      if (metro > 0 && out < METRO.half) {
-        groundLight(city.metro, METRO.half, e, n, Math.log2(across / METRO.texel) - 0.3)
-        lr += GROUND_LIGHT[0]! * metro
-        lg += GROUND_LIGHT[1]! * metro
-        lb += GROUND_LIGHT[2]! * metro
+      // The metro's and the country's round it, each as far as it reaches and while its texels are
+      // about as fine as the sample (PICTURES), the finest first, coming in as the city's thins out.
+      let rest = own > 0 ? 1 - reachOf(e, n) * own : 1
+      const square = Math.max(Math.abs(e), Math.abs(n))
+      for (let p = 0; p <= lastPicture && rest > 0.004; p++) {
+        const picture = pictures[p]!
+        const at = wide - picture.texelLog
+        const w =
+          rest *
+          (p === lastPicture
+            ? clamp01((PICTURES.reach - out) / PICTURES.rim)
+            : clamp01((picture.half - square) / (picture.half * PICTURES.edge)) * (1 - smooth(PICTURES.handoff[0], PICTURES.handoff[1], at)))
+        if (w <= 0) continue
+        groundLight(picture.levels, picture.half, e, n, at)
+        lr += GROUND_LIGHT[0]! * w
+        lg += GROUND_LIGHT[1]! * w
+        lb += GROUND_LIGHT[2]! * w
+        rest -= w
       }
-      // Far off, its lights brighter, but not the night's own faint light under them.
-      lr = Math.min(1, NIGHT_BASE[0]! + Math.max(0, lr - NIGHT_BASE[0]!) * far)
-      lg = Math.min(1, NIGHT_BASE[1]! + Math.max(0, lg - NIGHT_BASE[1]!) * far)
-      lb = Math.min(1, NIGHT_BASE[2]! + Math.max(0, lb - NIGHT_BASE[2]!) * far)
-      // The metro runs out round its edge, and the globe holds past it.
-      const inside = clamp01((METRO.half - 1 - out) / edge)
-      const w = light.mix * inside
+      // Past the country the globe holds; between, the two are mixed as the city's light comes
+      // over the globe's.
+      const ground = 1 - rest
+      const w = light.mix * ground
       if (w <= 0) {
         data[o + 3] = 0
         continue
       }
+      lr /= ground
+      lg /= ground
+      lb /= ground
       if (w < 1) {
         if (!globe) {
           // Without the globe's picture to mix into, the city's own thins out over the globe
@@ -740,13 +859,18 @@ export function paintCity(image: LightImage, marks: CityMarks, light: CityLight,
     standUp(image, marks, light, city)
   }
 
-  // The ground's marks: the streetlights, the glints on the water, the ballpark's lights.
+  // The ground's marks: the streetlights, the glints on the water, the ballpark's lights; the
+  // streetlights thinning out toward the far ground, which is read further out than they stand.
   if (standing)
     for (let k = 0; k < city.markCount; k++) {
       const o = k * MARK_FLOATS
       const kind = city.marks[o + 2]!
       see(city.marks[o]!, city.marks[o + 1]!, city.marks[o + 4]! * HEIGHT)
       if (SEEN[2]! <= near) continue
+      if (kind === MARK.lamp && lampsFrom < Infinity) {
+        const off = Math.acos(Math.min(1, SEEN[2]!)) * R
+        if (off > lampsFrom && (off - lampsFrom) / (FAR.from - lampsFrom) > city.marks[o + 3]!) continue
+      }
       const x = SEEN[0]!
       const y = SEEN[1]!
       const sample = sampleAt(image, x, y)
@@ -1209,7 +1333,7 @@ export function cityCovers(camera: CityCamera, width: number, height: number): b
   const r = camera.r
   const near = camera.near
   const keep = 1 - near * near
-  const reach = METRO.half - 9.5
+  const reach = PICTURES.reach - PICTURES.rim
   for (const [x, y] of [
     [0, 0],
     [width, 0],

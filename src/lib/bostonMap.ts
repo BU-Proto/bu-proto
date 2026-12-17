@@ -2,9 +2,11 @@
 // the map and kept. The river and its banks, the bridges, every street, the parks and the four
 // campuses' buildings are OpenStreetMap's (lib/bostonStreets, lib/bostonCampuses), traced from
 // above and baked in, and so is the shore of the harbor and the bay (lib/bostonCoast) and the
-// country round the city, its highways, main roads and towns (lib/bostonMetro); the few towers
-// that make the skyline Boston's are laid down here from their latitudes and longitudes. So the
-// city reads as Boston from above at night, as the map has it, without a picture of it.
+// country round the city, its highways, main roads and towns (lib/bostonMetro), and past it the
+// coast, the cities, towns and highways of New England and the continent, from Natural Earth and
+// OpenStreetMap (lib/bostonRegion); the few towers that make the skyline Boston's are laid down
+// here from their latitudes and longitudes. So the city reads as Boston from above at night, as
+// the map has it, without a picture of it.
 //
 // The Charles runs across the middle, broad between the BU Bridge and the Longfellow, narrow and
 // winding up past Harvard, with Storrow Drive and the Esplanade on its Boston bank and Memorial
@@ -23,14 +25,15 @@
 // a picture of light a texel every MAP.texel km, three amounts of light a texel as the print reads
 // them, with a halved copy for every level down that keeps its streets as lines (halvings), so
 // the camera far off reads it as crisply as up close; past it, the metro's picture (METRO) takes
-// over. The buildings are footprints, rings of points, each with a height and a tone, which
-// lib/cityLight stands up and lights. No DOM here.
+// over, and past that the country's (COUNTRY). The buildings are footprints, rings of points,
+// each with a height and a tone, which lib/cityLight stands up and lights. No DOM here.
 
 import { inkIndex, type InkName } from '../dither-field/dither.ts'
 import { cool } from '../dither-field/shapes.ts'
 import { CAMPUS_BUILDINGS, CAMPUS_LAWNS } from './bostonCampuses.ts'
 import { COAST_RINGS } from './bostonCoast.ts'
 import { METRO_PLACES, METRO_ROADS, METRO_UNIT } from './bostonMetro.ts'
+import { REGION_LAKES, REGION_LAND, REGION_PLACES, REGION_ROADS, REGION_UNIT, REGION_URBAN } from './bostonRegion.ts'
 import { ISLANDS, PARKS, STREET_UNIT, STREETS, WATER } from './bostonStreets.ts'
 import { toPlane } from './pixelCity.ts'
 
@@ -100,6 +103,8 @@ export type CityModel = {
   levels: GroundLevel[]
   /** The metro's light round it, as the ground's but METRO.half km either side, coarser (metroLevels). */
   metro: GroundLevel[]
+  /** The country's light round the metro, as the metro's: a picture and its levels for each of COUNTRY's, finest first (countryLevels). */
+  country: GroundLevel[][]
   /** What each texel of the finest level is (GROUND). */
   ground: Uint8Array
   buildings: Float32Array
@@ -889,18 +894,28 @@ function levelsOf(grid: Grid, round: Surroundings): GroundLevel[] {
 const KEEP_LINES = { first: 0.45, fade: 0.75 } as const
 
 /**
+ * The same for the metro's and the country's pictures, whose lines are few (highways, main roads,
+ * shores and towns' lights) and far apart: they keep most of a line's light at every level, so a
+ * road or a town is as bright read from a coarse level of one picture as from the next picture's
+ * own texels, and the web of light only gains lines as the camera comes down, never dims and
+ * comes back.
+ */
+const KEEP_FAR_LINES = { first: 0.8, fade: 0.92 } as const
+
+/**
  * A picture of ground light and its halvings, each texel the mean of the four under it; and where
  * `lines` (the same picture's lines alone, dark elsewhere) is given, each texel lifted toward the
- * brightest line under it (KEEP_LINES), so a level's lines are as crisp as its texels allow.
+ * brightest line under it (`keeping`, KEEP_LINES unless given), so a level's lines are as crisp as
+ * its texels allow.
  */
-function halvings(finest: GroundLevel, lines?: Uint8Array): GroundLevel[] {
+function halvings(finest: GroundLevel, lines?: Uint8Array, keeping: { first: number; fade: number } = KEEP_LINES): GroundLevel[] {
   const levels: GroundLevel[] = [finest]
   // The plain means of the picture and of its lines, and the brightest line under each texel, level by level.
   let mean: Uint8Array = finest.data
   let lineMean = lines
   let lineMost = lines
   let from = finest.size
-  let keep: number = KEEP_LINES.first
+  let keep: number = keeping.first
   while (from > 4) {
     const size = from >> 1
     const nextMean = new Uint8Array(size * size * 3)
@@ -924,7 +939,7 @@ function halvings(finest: GroundLevel, lines?: Uint8Array): GroundLevel[] {
     lineMean = nextLineMean
     lineMost = nextLineMost
     from = size
-    keep *= KEEP_LINES.fade
+    keep *= keeping.fade
   }
   return levels
 }
@@ -1168,7 +1183,285 @@ function metroLevels(): GroundLevel[] {
         if (line) lines[k * 3 + c] = data[k * 3 + c]!
       }
     }
-  return halvings({ size, texel: METRO.texel, data }, lines)
+  return halvings({ size, texel: METRO.texel, data }, lines, KEEP_FAR_LINES)
+}
+
+// The country round the metro, as it is seen from higher up at night (lib/bostonRegion): the coast
+// of New England and the continent, the big lakes, every city and town a cluster of lights as big
+// and bright as it has people, the built-up areas between them lit, the highways as lines of light
+// and the main roads fainter, and the sea dark under a lit shore. It is the same picture as the
+// metro's (metroLevels), drawn three times, each four times as coarse and four times as wide as the
+// last, so that coming down from the globe the camera always has a picture about as fine as the
+// screen, and the coast, the lights and the roads sharpen into the metro's as it comes
+// (lib/cityLight).
+
+/**
+ * The country's pictures, finest first: `half`, km either side of the plane's middle, and `texel`,
+ * km. The region reaches Portland, Hartford and the end of the Cape; the nation New York, Montreal,
+ * Washington and Nova Scotia; the continent the Gulf and Greenland.
+ */
+export const COUNTRY = [
+  { half: 200, texel: 0.4 },
+  { half: 800, texel: 1.6 },
+  { half: 3200, texel: 6.4 },
+] as const
+
+/**
+ * How the country is lit, as the metro is (METRO_LIGHT, whose roads, lights and shore it shares),
+ * from what the map has of it:
+ *
+ * - A town's lights spread round its middle, `reach[0]` km and `reach[1]` km more for the square
+ *   root of every hundred thousand who live there, as bright as `bright[0]` and `bright[1]` more
+ *   for each such root, to `bright[2]` at most; where the reach is under a texel the light is
+ *   spread over a texel, as much of it in all, so a small town is a faint glow and not lost.
+ * - The map's built-up areas are lit `urban` at the least, their edges softened over `urbanReach` km.
+ * - The roads light the ground round them (`roads`, over `roadReach` km), as the metro's do.
+ * - Built-up ground glows (`townGlow`): its blue climbs toward `blue` as `gain` times its density
+ *   to the `power`, and its busiest middles (`core`, from the first density to the second) take on
+ *   `green`; over it its own lights (`lights`), as many as `share` of the texels times its density
+ *   to the `power`, white where its density is over `white`, else cyan, royal and now and then
+ *   warm. The coarser the picture, the more a texel holds of a town, so the more it glows and the
+ *   more lights it holds: each of these goes by its density times `townGlow.near` at the metro's
+ *   texel, rising to the whole of it at the continent's. So a city seen from high up is a patch of
+ *   light with a bright heart, which opens up into its own lights and streets as the camera comes
+ *   down.
+ * - The highways are royal threads, a little dimmer the coarser the picture (`highwayDim` dimmer
+ *   at the continent's), so from high up the cities lead and the roads tie them together.
+ * - The main roads are kept within `mainFade` km and the highways within `highwayFade` km (the map
+ *   has them no further), each fading out over the stretch between the two, so the web thins out
+ *   into the country rather than stopping at a line.
+ * - A shore is lit `shoreLift` of the way where nobody lives, and the rest as it is built up, so
+ *   the coasts round the cities are bright lines and the empty north's are faint.
+ * - The open sea holds fewer glints than the metro's (`glints`, the share of its texels), as each
+ *   is a bigger texel.
+ * - The land is a little lighter than the sea, as it is seen to be from high up: its night light
+ *   (cool ramp) climbs from the metro's at the metro's texel to `land` at the continent's.
+ */
+const COUNTRY_LIGHT = {
+  reach: [0.6, 1],
+  bright: [0.08, 0.12, 0.62],
+  urban: 0.5,
+  urbanReach: 1.2,
+  roads: 0.9,
+  roadReach: 1.2,
+  townGlow: { blue: 0.72, gain: 1.8, power: 1.2, near: 0.3, green: 0.5, core: [0.25, 0.7] },
+  highwayDim: 0.4,
+  lights: { share: 0.5, power: 1.2, white: 0.6 },
+  mainFade: [450, 600],
+  highwayFade: [1800, 2400],
+  shoreLift: 0.35,
+  glints: 0.002,
+  land: 0.2,
+} as const
+
+/**
+ * The box, on the plane, where the metro's own shore holds (lib/bostonCoast's: 41.97 to 42.75 N,
+ * 71.62 to 70.48 W), kept `inset` km in from its edge. Within it the country draws the metro's
+ * shore rather than its own, so the two agree where one gives way to the other.
+ */
+const METRO_SHORE = { south: 41.97, west: -71.62, north: 42.75, east: -70.48, inset: 0.5 } as const
+
+/**
+ * 1 for every texel of a square picture (`half` km either side, a texel `texel` km) whose middle is
+ * inside an odd number of `rings`: each ring's sides are taken one at a time into the rows they
+ * cross, so the continent's long coast costs only the rows it spans.
+ */
+function oddMask(rings: readonly (readonly (readonly [number, number])[])[], half: number, texel: number): Uint8Array {
+  const size = Math.round((2 * half) / texel)
+  const rows: number[][] = Array.from({ length: size }, () => [])
+  for (const ring of rings)
+    for (let a = 0, b = ring.length - 1; a < ring.length; b = a++) {
+      const [ea, na] = ring[a]!
+      const [eb, nb] = ring[b]!
+      if (na === nb) continue
+      const j0 = Math.max(0, Math.floor((half - Math.max(na, nb)) / texel - 0.5))
+      const j1 = Math.min(size - 1, Math.ceil((half - Math.min(na, nb)) / texel - 0.5))
+      for (let j = j0; j <= j1; j++) {
+        const n = half - (j + 0.5) * texel
+        if (na > n === nb > n) continue
+        rows[j]!.push(ea + ((eb - ea) * (n - na)) / (nb - na))
+      }
+    }
+  const mask = new Uint8Array(size * size)
+  for (let j = 0; j < size; j++) {
+    const row = rows[j]!.sort((x, y) => x - y)
+    for (let c = 0; c + 1 < row.length; c += 2) {
+      const i0 = Math.max(0, Math.ceil((row[c]! + half) / texel - 0.5))
+      const i1 = Math.min(size - 1, Math.ceil((row[c + 1]! + half) / texel - 0.5) - 1)
+      for (let i = i0; i <= i1; i++) mask[j * size + i] = 1
+    }
+  }
+  return mask
+}
+
+/** The shore's rings (bostonCoast) on the plane. */
+const coastRings = () => COAST_RINGS.map((ring) => Array.from({ length: ring.length / 2 }, (_, p) => P([ring[2 * p]!, ring[2 * p + 1]!])))
+
+/** The sea, lakes and all, over one of the country's pictures: 1 where a texel is water, the metro's own shore within its box. */
+function countrySea(half: number, texel: number): Uint8Array {
+  const size = Math.round((2 * half) / texel)
+  const land = oddMask(linesOf(REGION_LAND, REGION_UNIT), half, texel)
+  const lakes = oddMask(linesOf(REGION_LAKES, REGION_UNIT), half, texel)
+  const near = oddMask(coastRings(), half, texel)
+  const [west, south] = P([METRO_SHORE.south, METRO_SHORE.west])
+  const [east, north] = P([METRO_SHORE.north, METRO_SHORE.east])
+  const inset = METRO_SHORE.inset
+  const sea = new Uint8Array(size * size)
+  for (let j = 0; j < size; j++) {
+    const n = half - (j + 0.5) * texel
+    for (let i = 0; i < size; i++) {
+      const e = -half + (i + 0.5) * texel
+      const k = j * size + i
+      const held = e > west + inset && e < east - inset && n > south + inset && n < north - inset
+      sea[k] = lakes[k] || !(held ? near[k] : land[k]) ? 1 : 0
+    }
+  }
+  return generalizedSea(sea, size)
+}
+
+/** The country's roads over one of its pictures: 0 none, 1 a main road, 2 a highway. */
+function countryRoads(half: number, texel: number): Uint8Array {
+  const size = Math.round((2 * half) / texel)
+  const roads = new Uint8Array(size * size)
+  const draw = (lines: [number, number][][], value: number) => {
+    for (const line of lines)
+      for (let s = 1; s < line.length; s++) {
+        const [ea, na] = line[s - 1]!
+        const [eb, nb] = line[s]!
+        const steps = Math.ceil(Math.hypot(eb - ea, nb - na) / (texel * 0.5))
+        for (let k = 0; k <= steps; k++) {
+          const i = Math.floor((ea + ((eb - ea) * k) / steps + half) / texel)
+          const j = Math.floor((half - (na + ((nb - na) * k) / steps)) / texel)
+          if (i >= 0 && j >= 0 && i < size && j < size) roads[j * size + i] = Math.max(roads[j * size + i]!, value)
+        }
+      }
+  }
+  draw(linesOf(REGION_ROADS.main, REGION_UNIT), 1)
+  draw(linesOf(REGION_ROADS.highway, REGION_UNIT), 2)
+  return roads
+}
+
+/** How built up the country is at each texel of one of its pictures, 0 to 1: its towns' lights, its built-up areas and its roads. */
+function countryDensity(half: number, texel: number, roads: Uint8Array): Float32Array {
+  const size = Math.round((2 * half) / texel)
+  const { reach, bright } = COUNTRY_LIGHT
+  const towns = new Float32Array(size * size)
+  const places = decode(REGION_PLACES)
+  let e = 0
+  let n = 0
+  for (let p = 0; p + 2 < places.length; p += 3) {
+    e += places[p]!
+    n += places[p + 1]!
+    const many = Math.sqrt(places[p + 2]! / 1000)
+    const r = reach[0] + reach[1] * many
+    // Under a texel across, the same light spread over one.
+    const spread = Math.max(r, texel * 0.7)
+    const top = Math.min(bright[2], bright[0] + bright[1] * many) * (r / spread) ** 2
+    const span = Math.ceil((2.2 * spread) / texel)
+    const ci = Math.floor((e + half) / texel)
+    const cj = Math.floor((half - n) / texel)
+    if (ci < -span || cj < -span || ci >= size + span || cj >= size + span) continue
+    for (let j = Math.max(0, cj - span); j <= Math.min(size - 1, cj + span); j++)
+      for (let i = Math.max(0, ci - span); i <= Math.min(size - 1, ci + span); i++) {
+        const de = -half + (i + 0.5) * texel - e
+        const dn = half - (j + 0.5) * texel - n
+        const lit = top * Math.exp(-(de * de + dn * dn) / (spread * spread))
+        const k = j * size + i
+        towns[k] = towns[k]! + lit - towns[k]! * lit
+      }
+  }
+  const urban = shareOf(oddMask(linesOf(REGION_URBAN, REGION_UNIT), half, texel), size, Math.max(1, Math.round(COUNTRY_LIGHT.urbanReach / texel)))
+  const mask = new Uint8Array(size * size)
+  for (let k = 0; k < mask.length; k++) mask[k] = roads[k]! > 0 ? 1 : 0
+  const share = shareOf(mask, size, Math.max(1, Math.round(COUNTRY_LIGHT.roadReach / texel)))
+  // A road lights as much ground round it whatever the texel, so a coarse texel's share counts for
+  // less.
+  const roadWeight = COUNTRY_LIGHT.roads * Math.min(1, COUNTRY[0].texel / texel)
+  const dense = new Float32Array(size * size)
+  for (let k = 0; k < dense.length; k++) {
+    const built = urban[k]! * COUNTRY_LIGHT.urban
+    const d = towns[k]! + built - towns[k]! * built
+    dense[k] = Math.min(1, d + roadWeight * share[k]! * (0.4 + d))
+  }
+  return dense
+}
+
+/** How far `value` is through `[from, to]`, eased at both ends, 0 to 1. */
+function fadeOver(value: number, [from, to]: readonly [number, number]) {
+  const t = Math.max(0, Math.min(1, (value - from) / (to - from)))
+  return t * t * (3 - 2 * t)
+}
+
+/** One of the country's pictures of light, and its levels, as the metro's (metroLevels). */
+function countryLevels(half: number, texel: number): GroundLevel[] {
+  const size = Math.round((2 * half) / texel)
+  const data = new Uint8Array(size * size * 3)
+  const lines = new Uint8Array(size * size * 3)
+  const sea = countrySea(half, texel)
+  const toSea = distanceFrom(sea, size, (s) => s === 1)
+  const toLand = distanceFrom(sea, size, (s) => s === 0)
+  const roads = countryRoads(half, texel)
+  const dense = countryDensity(half, texel, roads)
+  const sky = cool(METRO.night[0])
+  const { shore, reflection, cyan, warm, lamps } = METRO_LIGHT
+  const { mainFade, highwayFade, shoreLift, townGlow, lights: townLights } = COUNTRY_LIGHT
+  // How coarse the picture is, 0 at the metro's texel to 1 at the continent's (COUNTRY_LIGHT). The
+  // coarser, the more of it is the main roads' web, so the dimmer each of them is, and the fewer
+  // its highways' lamps.
+  const coarse = Math.log2(texel / METRO.texel) / Math.log2(COUNTRY[COUNTRY.length - 1]!.texel / METRO.texel)
+  const lineScale = Math.sqrt(METRO.texel / texel)
+  // How much of a town a texel holds, so how much it glows and how many lights it holds
+  // (COUNTRY_LIGHT).
+  const seen = COUNTRY_LIGHT.townGlow.near + (1 - COUNTRY_LIGHT.townGlow.near) * coarse
+  const ground = cool(METRO.night[1] + (COUNTRY_LIGHT.land - METRO.night[1]) * coarse)
+  const light = new Float64Array(3)
+  for (let j = 0; j < size; j++)
+    for (let i = 0; i < size; i++) {
+      const k = j * size + i
+      const out = Math.max(Math.abs(-half + (i + 0.5) * texel), Math.abs(half - (j + 0.5) * texel))
+      const grain = hash3(i, j, 45 + texel)
+      let line = false
+      if (sea[k]) {
+        const under = toLand[k]! <= reflection.length ? reflection[toLand[k]! - 1]! : 0
+        if (grain < COUNTRY_LIGHT.glints) lay(light, 0, 0.3, 0.55)
+        else lay(light, sky[0]!, sky[1]! + under * 0.2, sky[2]! + under)
+      } else {
+        const d = dense[k]!
+        // Past where the map has them, the roads fade into the country; and the coarser the
+        // picture, the dimmer they are against its towns (COUNTRY_LIGHT).
+        const highway = roads[k] === 2 ? (1 - fadeOver(out, highwayFade)) * (1 - COUNTRY_LIGHT.highwayDim * coarse) : 0
+        const main = roads[k] === 1 ? (1 - fadeOver(out, mainFade)) * lineScale : 0
+        const bank = toSea[k]! <= shore.length ? shore[toSea[k]! - 1]! : null
+        line = highway > 0 || main > 0 || toSea[k] === 1
+        // The ground under it all: dark, lit as the town round it is.
+        const lit = Math.min(1, townGlow.gain * seen * Math.pow(d, townGlow.power))
+        const blue = ground[2]! + (townGlow.blue - ground[2]!) * lit
+        const green = townGlow.green * fadeOver(d * seen, townGlow.core)
+        if (highway > 0) {
+          if (hash3(i, j, 46) < lamps * highway * lineScale) lay(light, 0.48, 0.48, 0.2)
+          else lay(light, 0, green + (METRO_LIGHT.highway.green * (1 - coarse) - green) * highway, blue + (METRO_LIGHT.highway.blue - blue) * highway)
+        } else if (main > 0) {
+          const fade = main * (0.55 + 0.45 * Math.min(1, d * 2))
+          lay(light, 0, green + (METRO_LIGHT.primary.green - green) * fade, blue + (METRO_LIGHT.primary.blue - blue) * fade)
+        } else if (bank) {
+          const lift = shoreLift + (1 - shoreLift) * Math.min(1, d * 2)
+          lay(light, 0, green + (bank.green - green) * lift, blue + (bank.blue - blue) * lift)
+        } else if (grain < townLights.share * seen * Math.pow(d, townLights.power)) {
+          // A light among the town's: white at its busy heart, else cyan, royal or now and then warm.
+          const which = hash3(i, j, 47)
+          line = true
+          if (which < warm) lay(light, 0.4, 0.4, 0.15)
+          else if (d * seen > townLights.white && which < 0.5) lay(light, 0.7, 0.75, 0.92)
+          else if (which < warm + cyan * 2) lay(light, 0, 0.5, 0.85)
+          else lay(light, 0, Math.max(green, 0.2), 0.8)
+        } else lay(light, ground[0]!, green, blue + 0.04 * (noise2(i / 9, j / 9, 31) - 0.5) * d)
+      }
+      for (let c = 0; c < 3; c++) {
+        data[k * 3 + c] = Math.round(Math.min(1, light[c]!) * 255)
+        if (line) lines[k * 3 + c] = data[k * 3 + c]!
+      }
+    }
+  return halvings({ size, texel, data }, lines, KEEP_FAR_LINES)
 }
 
 let model: CityModel | null = null
@@ -1401,6 +1694,7 @@ function buildCity(): CityModel {
   return {
     levels: levelsOf(grid, round),
     metro: metroLevels(),
+    country: COUNTRY.map(({ half, texel }) => countryLevels(half, texel)),
     ground: grid.cls,
     buildings: builder.data.subarray(0, builder.count * BUILDING_FLOATS),
     count: builder.count,

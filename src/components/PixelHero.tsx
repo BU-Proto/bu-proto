@@ -238,9 +238,10 @@ function whenIdle(step: (budget: number) => boolean) {
  *
  * Held on again, the copy, the pins and the arcs go, the weather drains away, and the globe turns
  * back west to Boston and comes down on it (lib/pixelCity), evenly in scale, as the light swings
- * round behind it and its night side comes up. Out of that night Boston's own light comes up in
- * place, mixed into the globe's sample by sample (lib/cityLight): first a web of streets, then the
- * river, the bridges and the campuses' footprints, until the campuses' buildings rise out of them
+ * round behind it and its night side comes up. Out of that night the country's lights come up round
+ * Boston in place, mixed into the globe's sample by sample (lib/cityLight), and sharpen as it comes:
+ * the continent's coast and cities, New England's towns and highways, the metro, then a web of
+ * streets, then the river, the bridges and the campuses' footprints, until the campuses' buildings rise out of them
  * and the ground bends into a little planet of its own, the horizon curving round under the copy,
  * the near buildings large and leaning out, the far skyline small along the horizon. Its windows come on, and the
  * four campuses' pins and chips come in one after another, nearest first: Northeastern, Boston
@@ -1333,7 +1334,7 @@ export function PixelHero() {
         run.chipIn[i] = pin.shown >= 0.5 ? 1 : 0
       }
       // On the way down, home's pin stays as the others and its chip go: one mark held on Boston
-      // through the dark as the camera comes down on it, until the city's light comes over the
+      // all the way as the camera comes down on it, until the city's light comes over the
       // globe's and the city's own pins carry it on (printCity).
       const cityOn = pose !== null && pose.mix > 0
       if (pose && marks.pins[0]) seeHome(pose, marks.pins[0], cityOn ? 0 : pose.home)
