@@ -5,9 +5,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { HOME_LEAD } from '../content/home.ts'
 import { INKS, INK_NAMES } from '../dither-field/dither.ts'
-import { isStill, joinsOn, LEAD_TILE, printTile, splitLastWord, tileGrain, tileWindow, type LeadTileName } from './leadTiles.ts'
+import { isStill, LEAD_TILE, printTile, splitLastWord, tileGrain, tileWindow, type LeadTileName } from './leadTiles.ts'
 
-const NAMES: LeadTileName[] = ['people', 'spark', 'pattern', 'mark', 'globe']
+const NAMES: LeadTileName[] = ['ask', 'idea', 'pattern', 'mark', 'globe']
 /** A cell's word back to its ink's name, or 'clear'. */
 const inkName = (word: number) => {
   if (word === 0) return 'clear'
@@ -74,13 +74,16 @@ test('every cell is one of the print inks', () => {
 })
 
 test('each tile is the picture it says it is', () => {
-  // The spark: white at its heart, gold round it, the night at its corners.
-  assert.equal(inkAt('spark', 46, 0.5, 0.5), 'white')
-  assert.ok(['gold', 'yellow'].includes(inkAt('spark', 46, 0.5 + 0.09, 0.5 + 0.09)))
-  assert.ok(['void', 'night', 'dusk'].includes(inkAt('spark', 46, 0.12, 0.88)))
-  // The people: dark heads against a lit screen.
-  assert.ok(['void', 'night'].includes(inkAt('people', 46, 0.5, 0.56)))
-  assert.ok(['cyan', 'white'].includes(inkAt('people', 46, 0.5, 0.3)))
+  // The idea: a gold filament in white glass, a dark screw base under it, on rose.
+  assert.ok(['gold', 'yellow'].includes(inkAt('idea', 46, 0.5, 0.4)))
+  assert.ok(['white', 'yellow'].includes(inkAt('idea', 46, 0.38, 0.3)))
+  assert.ok(['void', 'night', 'dusk'].includes(inkAt('idea', 46, 0.5, 0.76)))
+  assert.ok(['red', 'rose'].includes(inkAt('idea', 46, 0.1, 0.9)))
+  // The ask: a white bubble with a royal question mark, a royal answer bubble, on cyan.
+  assert.equal(inkAt('ask', 46, 0.66, 0.36), 'white')
+  assert.equal(inkAt('ask', 46, 0.4, 0.2 + 0.32 * 0.1), 'royal')
+  assert.equal(inkAt('ask', 46, 0.42, 0.84), 'royal')
+  assert.equal(inkAt('ask', 46, 0.9, 0.08), 'cyan')
   // The mark: royal where the seal is, white paper round it.
   const seal = (x: number, y: number) => (Math.abs(x - 0.5) < 0.2 && Math.abs(y - 0.5) < 0.2 ? 1 : 0)
   assert.equal(inkAt('mark', 46, 0.5, 0.5, seal), 'royal')
@@ -95,24 +98,24 @@ test('only the mark stands still', () => {
   assert.deepEqual(NAMES.filter(isStill), ['mark'])
 })
 
-test('a tile is kept with the word before it', () => {
+test('a print is kept with the word before it', () => {
   assert.deepEqual(splitLastWord('Building is easier with people'), ['Building is easier with ', 'people'])
-  assert.deepEqual(splitLastWord('to ask. Bring an idea '), ['to ask. Bring an ', 'idea'])
   assert.deepEqual(splitLastWord('alone'), ['', 'alone'])
-  assert.equal(joinsOn(', work on it'), true)
-  assert.equal(joinsOn('work on it'), false)
 })
 
-test('the lead keeps every fact of what Proto is, and reads as sentences without its tiles', () => {
-  let text = ''
-  for (const part of HOME_LEAD) if (typeof part === 'string') text += text && !joinsOn(part) ? ` ${part}` : part
-  for (const fact of ['people to ask', 'idea', 'learn to build', 'already making', 'Each week', 'other builders', 'any school or none'])
+test('the lead keeps every fact of what Proto is, reads as sentences without its prints, and zigzags them', () => {
+  const text = HOME_LEAD.map((line) => `${line.before} ${line.after}`).join(' ')
+  for (const fact of ['people to ask', 'idea', 'learn to build', 'already making', 'each week', 'other builders', 'any school or none'])
     assert.ok(text.includes(fact), `missing "${fact}" in: ${text}`)
-  assert.equal(text, 'Building is easier with people to ask. Bring an idea and learn to build it, or bring the thing you’re already making. Each week at Proto, work on it beside other builders, at any school or none.')
-  // Never two tiles in a row, and never a tile to open or close the lead.
-  HOME_LEAD.forEach((part, index) => {
-    if (typeof part === 'string') return
-    assert.equal(typeof HOME_LEAD[index - 1], 'string')
-    assert.equal(typeof HOME_LEAD[index + 1], 'string')
+  assert.equal(text, 'Building is easier with people to ask. Bring an idea and learn to build it, or bring the thing you’re already making. At Proto each week, work on it beside other builders, at any school or none.')
+  // One print a line, each a different one, always between words: toward the back of a line, then
+  // toward the front of the next, by turns.
+  assert.equal(new Set(HOME_LEAD.map((line) => line.tile)).size, HOME_LEAD.length)
+  const words = (text: string) => text.split(/\s+/).filter(Boolean).length
+  HOME_LEAD.forEach((line, index) => {
+    assert.ok(words(line.before) > 0 && words(line.after) > 0, `line ${index} puts its print at an end`)
+    const place = words(line.before) / (words(line.before) + words(line.after))
+    if (index % 2 === 0) assert.ok(place > 0.5, `line ${index}'s print should sit toward its back`)
+    else assert.ok(place < 0.5, `line ${index}'s print should sit toward its front`)
   })
 })

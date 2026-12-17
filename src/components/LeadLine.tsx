@@ -9,11 +9,11 @@ import { useEffect, useRef } from 'react'
 import { BRAND } from '../content/site'
 import type { HOME_LEAD } from '../content/home'
 import { TILT } from '../dither-field/dither'
-import { isStill, joinsOn, LEAD_TILE, phaseAt, printTile, splitLastWord, tileGrain, type LeadTileName, type MarkSampler, type PrintedTile } from '../lib/leadTiles'
+import { isStill, LEAD_TILE, phaseAt, printTile, splitLastWord, tileGrain, type LeadTileName, type MarkSampler, type PrintedTile } from '../lib/leadTiles'
 import { reducedMotion } from '../lib/useInView'
 import styles from './LeadLine.module.css'
 
-type Parts = typeof HOME_LEAD
+type Lines = typeof HOME_LEAD
 
 /** How the lead watches the screen: when it counts as in view (as the page's reveals do). */
 const WATCH = {
@@ -27,29 +27,25 @@ const WATCH = {
 const COS = Math.cos(TILT)
 const SIN = Math.sin(TILT)
 
-export function LeadLine({ parts, className }: { parts: Parts; className?: string }) {
+export function LeadLine({ lines, className }: { lines: Lines; className?: string }) {
   const ref = useRef<HTMLParagraphElement>(null)
   useTilePrints(ref)
 
   return (
     <p ref={ref} className={`${styles.lead} ${className ?? ''}`} data-reveal="rise">
-      {parts.map((part, index) => {
-        if (typeof part !== 'string') return null
-        const space = index > 0 && !joinsOn(part) ? ' ' : ''
-        const next = parts[index + 1]
-        if (next === undefined || typeof next === 'string') return space + part
-        // The word a tile follows stays on its line, so a tile never starts a line on its own.
-        const [before, word] = splitLastWord(part)
+      {lines.map((line, index) => {
+        // The print stays on one line with the word before it, so it never starts a line alone.
+        const [before, word] = splitLastWord(line.before)
         return (
-          <span key={index}>
-            {space + before}
+          <span key={index} className={styles.line}>
+            {before}
             <span className={styles.keep}>
-              {word}
-              {' '}
-              <span className={styles.tile} data-tile={next.tile} aria-hidden="true">
+              {word}{' '}
+              <span className={styles.tile} data-tile={line.tile} aria-hidden="true">
                 <canvas />
               </span>
-            </span>
+            </span>{' '}
+            {line.after}{' '}
           </span>
         )
       })}

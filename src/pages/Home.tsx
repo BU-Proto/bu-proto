@@ -196,7 +196,7 @@ export function Home() {
             between its words (components/LeadLine). */}
         <div className={lui.tight}>
           <div className={lui.wrap}>
-            <LeadLine parts={HOME_LEAD} />
+            <LeadLine lines={HOME_LEAD} />
           </div>
         </div>
         {/* The three ways in, what's on, and how it goes from showing up to shipping. */}

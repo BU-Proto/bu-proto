@@ -22,28 +22,30 @@ export const GLOBE_COPY = {
 } as const
 
 /**
- * The lead under the hero: one statement in short sentences, with small prints set between its
- * words like words themselves (components/LeadLine, lib/leadTiles). It says who Proto is for by
- * where they are with what they're making, whatever it is: someone with an idea who wants to learn
- * how to build it, and someone already making something. Each tile follows the word it pictures and
- * stays on that word's line; a run that opens on punctuation follows its tile with no space. Read
- * aloud, the tiles are skipped and the sentences read as written.
+ * The lead under the hero: one statement in short lines, each with a small print set between its
+ * words like a word itself (components/LeadLine, lib/leadTiles). It says who Proto is for by where
+ * they are with what they're making, whatever it is: someone with an idea who wants to learn how
+ * to build it, and someone already making something. On a wide screen each line is a line of its
+ * own, its print toward its front or toward its back by turns, never first or last, so the prints
+ * zigzag down the statement; on a narrow one the lines run on as one paragraph. Read aloud, the
+ * prints are skipped and the lines read as the sentences they are.
  */
 /** The prints the lead's tiles can hold (lib/leadTiles draws each). */
-export type LeadTileName = 'people' | 'spark' | 'pattern' | 'mark' | 'globe'
+export type LeadTileName = 'ask' | 'idea' | 'pattern' | 'mark' | 'globe'
 
-export const HOME_LEAD: readonly (string | { tile: LeadTileName })[] = [
-  'Building is easier with people',
-  { tile: 'people' },
-  'to ask. Bring an idea',
-  { tile: 'spark' },
-  'and learn to build it, or bring the thing',
-  { tile: 'pattern' },
-  'you’re already making. Each week at Proto',
-  { tile: 'mark' },
-  ', work on it beside other builders, at any school',
-  { tile: 'globe' },
-  'or none.',
+/** One line of the lead: the words before its print, the print, and the words after it. */
+export interface LeadLineSpec {
+  before: string
+  tile: LeadTileName
+  after: string
+}
+
+export const HOME_LEAD: readonly LeadLineSpec[] = [
+  { before: 'Building is easier with people', tile: 'ask', after: 'to ask.' },
+  { before: 'Bring an idea', tile: 'idea', after: 'and learn to build it,' },
+  { before: 'or bring the thing you’re', tile: 'pattern', after: 'already making.' },
+  { before: 'At Proto', tile: 'mark', after: 'each week, work on it' },
+  { before: 'beside other builders, at any school', tile: 'globe', after: 'or none.' },
 ]
 
 export type NoteIconName = 'grants' | 'handoff'

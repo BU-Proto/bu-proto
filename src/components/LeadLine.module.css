@@ -1,7 +1,7 @@
 /*
  * The opening lead: one statement, centred, in the print's title face at its regular weight and
  * tracked as tight as the section titles, set large with tight leading, its prints standing in
- * the line like words. Lines are balanced so none ends on a lone word.
+ * the lines like words. On a wide screen each line is its own line, sized so the longest fits.
  */
 .lead {
   /* A capital's height in the title face (Helvetica Neue's is 0.714 of the size); the tiles are a
@@ -9,11 +9,10 @@
   --cap: 0.714em;
   --tile: calc(var(--cap) * 1.1);
 
-  max-width: 19.5em;
   margin: 0 auto;
   color: var(--ink);
   font-family: var(--font-print);
-  font-size: clamp(30px, 4.1vw, 92px);
+  font-size: clamp(30px, 3.6vw, 84px);
   font-weight: 400;
   letter-spacing: -0.015em;
   line-height: 1.08;
@@ -21,7 +20,14 @@
   text-wrap: balance;
 }
 
-/* A tile and the word before it, kept on one line. */
+@media (min-width: 900px) {
+  .line {
+    display: block;
+    white-space: nowrap;
+  }
+}
+
+/* A print and the word beside it, kept on one line. */
 .keep {
   white-space: nowrap;
 }
