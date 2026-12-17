@@ -2,6 +2,7 @@ import { createBrowserRouter, redirect, RouterProvider } from 'react-router'
 import { adminRoutes } from './admin/routes'
 import { Layout } from './components/Layout'
 import { LoadError, PageLoading } from './components/RouteStates'
+import { BUSINESS_PLAYBOOK_HREF } from './content/businessGuides'
 import { PLAYBOOK_HREF } from './content/guides/links'
 import { ORGS } from './content/resourcesHub'
 import { fetchAbout, fetchBoardPage, fetchContent, fetchEventPage, fetchHome, fetchRolePage, fetchWinPage } from './lib/content'
@@ -21,6 +22,7 @@ import { NotFound } from './pages/NotFound'
 import { OrgPage } from './pages/OrgPage'
 import { PitchCompetitions } from './pages/PitchCompetitions'
 import { Playbook } from './pages/Playbook'
+import { Playbooks } from './pages/Playbooks'
 import { Privacy } from './pages/Privacy'
 import { Resources } from './pages/Resources'
 import { RoleDetail, RoleLoadError } from './pages/RoleDetail'
@@ -79,8 +81,9 @@ const router = createBrowserRouter([
       { path: 'engineering', loader: () => redirect('/events'), HydrateFallback: PageLoading },
       { path: 'business', loader: () => redirect('/events'), HydrateFallback: PageLoading },
       { path: 'pitch-competitions', Component: PitchCompetitions },
-      { path: 'business/playbook', Component: BusinessPlaybook },
-      { path: 'business/playbook/:slug', Component: BusinessGuide },
+      // The business playbook lived under the Business group; it's on the playbooks shelf now.
+      { path: 'business/playbook', loader: () => redirect(BUSINESS_PLAYBOOK_HREF), HydrateFallback: PageLoading },
+      { path: 'business/playbook/:slug', loader: ({ params }) => redirect(`${BUSINESS_PLAYBOOK_HREF}/${params.slug ?? ''}`), HydrateFallback: PageLoading },
       { path: 'founders', Component: Founders },
       { path: 'founders/apply', Component: FoundersApply },
       { path: 'wins', loader: () => redirect('/compete/wins'), HydrateFallback: PageLoading },
@@ -93,15 +96,22 @@ const router = createBrowserRouter([
         ErrorBoundary: WinLoadError,
       },
       { path: 'track-record', Component: TrackRecord },
-      // The hub: the playbook, then BU's programs for builders.
-      { path: 'resources', Component: Resources },
-      { path: 'resources/playbook', Component: Playbook },
+      // The playbooks shelf, then each playbook and its guides.
+      { path: 'playbooks', Component: Playbooks },
+      { path: 'playbooks/hackathons', Component: Playbook },
       {
-        path: 'resources/playbook/:slug',
+        path: 'playbooks/hackathons/:slug',
         // Lazy, so the guides' long text loads only when someone opens one.
         lazy: { Component: async () => (await import('./pages/Guide')).Guide },
         HydrateFallback: PageLoading,
       },
+      { path: 'playbooks/business', Component: BusinessPlaybook },
+      { path: 'playbooks/business/:slug', Component: BusinessGuide },
+      // The hub: BU's programs for builders, and a way to the playbooks.
+      { path: 'resources', Component: Resources },
+      // The hackathon playbook lived under the hub; old links follow it to the shelf.
+      { path: 'resources/playbook', loader: () => redirect(PLAYBOOK_HREF), HydrateFallback: PageLoading },
+      { path: 'resources/playbook/:slug', loader: ({ params }) => redirect(`${PLAYBOOK_HREF}/${params.slug ?? ''}`), HydrateFallback: PageLoading },
       // A BU program's page (/resources/spark, /resources/innovate). Anything else here is a guide
       // from before the playbook had its own page, so old links follow it there.
       {

@@ -52,7 +52,7 @@ export function welcomeDraft(
           [event.title, `${formatEventDate(event.date)}, ${event.time}`, event.place].filter((line) => line.trim()).join('\n'),
           `RSVP on the events page: ${origin}/events`,
         ]
-      : [`Nothing’s on the calendar yet; we’ll email you when it is. Until then, the playbook is the best place to start: ${origin}/resources/playbook`]),
+      : [`Nothing’s on the calendar yet; we’ll email you when it is. Until then, our playbooks are the best place to start: ${origin}/playbooks`]),
     'Questions? Just reply to this email.',
   ].join('\n\n')
   return { recipient: member, subject: 'Welcome to Proto', body, reason: { kind: 'member' } }

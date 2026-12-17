@@ -10,7 +10,7 @@ export const JOIN_PAGE = {
   /** The landing's picture, carried over: you bring a piece, and the page builds with your answers. */
   title: 'Bring your piece.',
   lede: "It's free, with no application, for anyone in Boston at any school or none. You don't need an idea, a team or any experience. Tell us who you are and where you are with what you're making.",
-  /** Under the puzzle once every answer is in, before it's sent: the landing's lines say the rest. */
+  /** Under the picture once every answer is in, before it's sent: the landing's lines say the rest. */
   ready: "It's ready. Send it in.",
 } as const
 

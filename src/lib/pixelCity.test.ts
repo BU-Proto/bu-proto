@@ -5,10 +5,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CITY_PLACES, HOME_PLACE } from '../content/places.ts'
-import { BUILDING_FLOATS, cityModel, GROUND, groundAt } from './bostonMap.ts'
+import { BUILDING_FLOATS, cityModel, COUNTRY, GROUND, groundAt, inside, KIND, MAP, METRO, type GroundLevel } from './bostonMap.ts'
+import { INK_NAMES, inkIndex } from '../dither-field/dither.ts'
 import { CITY_MARK, CITY_MARK_FLOATS, cityCellsOn, cityImage, cityMarks, HEIGHT, paintCity, windowsFor } from './cityLight.ts'
 import { chipPlaces, project, toVec, viewOf, type ChipsAt } from './pixelGlobe.ts'
-import { CITY_BEATS, CITY_MIX, cityCamera, cityFrame, cityPose, EARTH_KM, fromPlane, HOME_PIN, horizonOf, placesSeen, seeGround, toPlane, type Seen } from './pixelCity.ts'
+import { CITY_BEATS, cityCamera, cityFrame, cityPose, EARTH_KM, fromPlane, HOME_PIN, horizonOf, placesSeen, seeGround, toPlane, type Seen } from './pixelCity.ts'
 
 const place = (name: string) => {
   const found = CITY_PLACES.find((p) => p.name.startsWith(name))
@@ -81,10 +82,97 @@ test('the Charles runs between MIT and the Boston bank, and the campuses stand o
   assert.equal(groundAt(city, ...toPlane([-71.097, 42.3465])), GROUND.field)
 })
 
+/** How lit a texel of a picture of ground light is: its green and blue, as the print reads them toward cyan. */
+const litAt = (level: GroundLevel, half: number, e: number, n: number) => {
+  const i = Math.floor((e + half) / level.texel)
+  const j = Math.floor((half - n) / level.texel)
+  const o = (j * level.size + i) * 3
+  return (level.data[o + 1]! + level.data[o + 2]!) / 255
+}
+
+test('the ground reads as a city: its streets in order, its blocks dark between them, its banks lit', () => {
+  const city = cityModel()
+  const finest = city.levels[0]!
+  // Each class's typical light across the core, the median of its texels'.
+  const lights = new Map<number, number[]>()
+  for (let j = 0; j < finest.size; j += 3)
+    for (let i = 0; i < finest.size; i += 3) {
+      const e = -MAP.half + (i + 0.5) * finest.texel
+      const n = MAP.half - (j + 0.5) * finest.texel
+      if (Math.abs(e) > 3 || Math.abs(n) > 3) continue
+      const cls = city.ground[j * finest.size + i]!
+      if (!lights.has(cls)) lights.set(cls, [])
+      lights.get(cls)!.push(litAt(finest, MAP.half, e, n))
+    }
+  const median = (cls: number) => {
+    const all = (lights.get(cls) ?? []).sort((a, b) => a - b)
+    assert.ok(all.length > 0, `some ground of class ${cls}`)
+    return all[all.length >> 1]!
+  }
+  const order = [GROUND.water, GROUND.land, GROUND.street, GROUND.avenue, GROUND.road, GROUND.bridge].map(median)
+  for (let k = 1; k < order.length; k++) assert.ok(order[k]! > order[k - 1]!, `each class of ground brighter than the last: ${order.map((v) => v.toFixed(2))}`)
+  // The parks are darker than the streets round them, and green: not blocks.
+  assert.ok(median(GROUND.park) < median(GROUND.street))
+  // The Esplanade's edge along the Charles is lit, the river beside it dark.
+  const [ee, en] = toPlane([-71.0745, 42.3565])
+  let bank = 0
+  for (let k = 0; k < 40; k++) {
+    const n = en + k * 0.005
+    if (groundAt(city, ee, n) === GROUND.water) break
+    bank = Math.max(bank, litAt(finest, MAP.half, ee, n))
+  }
+  assert.ok(bank > order[2]!, 'the bank is a brighter line than a side street')
+})
+
+test('a coarser level of the ground keeps its streets as lines, not a blur', () => {
+  const city = cityModel()
+  const fine = city.levels[0]!
+  const coarse = city.levels[3]!
+  // Down Commonwealth Avenue through Back Bay: brighter than the mean of the texels it is drawn from.
+  let kept = 0
+  let mean = 0
+  const [ae, an] = toPlane([-71.0815, 42.3505])
+  for (let k = 0; k < 8; k++) {
+    const e = ae + k * coarse.texel
+    kept = Math.max(kept, litAt(coarse, MAP.half, e, an))
+    let sum = 0
+    for (let dj = 0; dj < 8; dj++) for (let di = 0; di < 8; di++) sum += litAt(fine, MAP.half, e - coarse.texel / 2 + (di + 0.5) * fine.texel, an - coarse.texel / 2 + (dj + 0.5) * fine.texel)
+    mean = Math.max(mean, sum / 64)
+  }
+  assert.ok(kept > mean * 1.1, `a street ${kept.toFixed(2)} over its texels' mean ${mean.toFixed(2)}`)
+})
+
+test("the metro round the city is the map's: Boston its brightest, the sea dark, the highways lit through the country", () => {
+  const { metro } = cityModel()
+  const finest = metro[0]!
+  const around = (e: number, n: number, r: number) => {
+    let sum = 0
+    let count = 0
+    for (let dn = -r; dn <= r; dn += 0.1)
+      for (let de = -r; de <= r; de += 0.1) {
+        sum += litAt(finest, METRO.half, e + de, n + dn)
+        count++
+      }
+    return sum / count
+  }
+  const [de, dn] = toPlane([-71.06, 42.358])
+  const boston = around(de, dn, 2)
+  // Out west in the country between Route 128 and Route 495, and out in Massachusetts Bay.
+  const country = around(...toPlane([-71.36, 42.4]), 2)
+  const bay = around(...toPlane([-70.75, 42.4]), 2)
+  assert.ok(boston > country * 1.3, `Boston ${boston.toFixed(2)} over the country ${country.toFixed(2)}`)
+  assert.ok(bay < country, 'the sea darker than the land')
+  // The Mass Pike runs west through the country as a line of light.
+  const [pe, pn] = toPlane([-71.42, 42.298])
+  let line = 0
+  for (let k = -12; k <= 12; k++) line = Math.max(line, litAt(finest, METRO.half, pe, pn + k * 0.05))
+  assert.ok(line > country * 2, `the highway ${line.toFixed(2)} through the country ${country.toFixed(2)}`)
+})
+
 test('the campuses stand up round their pins, few buildings else, none in the water, the landmarks the tallest', () => {
   const city = cityModel()
-  // Only the campuses and the skyline's towers stand: hundreds of buildings, not the city's thousands.
-  assert.ok(city.count > 300 && city.count < 1000, `${city.count} buildings`)
+  // Only the campuses and the skyline's towers stand: a thousand or so buildings, not the city's tens of thousands.
+  assert.ok(city.count > 800 && city.count < 1400, `${city.count} buildings`)
   const near = CITY_PLACES.map(() => 0)
   let tallest = 0
   for (let b = 0; b < city.count; b++) {
@@ -194,10 +282,9 @@ test('the city takes over from the globe on its night side, in the stretch\'s mi
     if (pose.mix > 0) assert.ok(pose.dusk > 0.9, `the city comes at ${k / 1000} on a dark globe`)
   }
   assert.ok(from > CITY_BEATS.zoom[0] && to < CITY_BEATS.dome[0], `${from} to ${to}`)
-  assert.ok(CITY_MIX[0] < CITY_MIX[1])
 })
 
-test("Boston's pin holds on Boston through the dark, the same pin all the way, until its streets are up", () => {
+test("Boston's pin holds on Boston all the way down, the same pin all the way, until its streets are up", () => {
   const [e, n] = toPlane(HOME_PLACE.at)
   const seen: Seen = { x: 0, y: 0, depth: 0, seen: false }
   for (const { width, height, top, bottom } of SCREENS) {
@@ -285,4 +372,183 @@ test('the view the city settles on leans out toward the horizon, north up on a w
   assert.ok(phone.heading > 0 && phone.lean < wide.lean)
   const look = viewOf(fromPlane(...wide.pole))
   assert.ok(Math.abs(Math.hypot(...look.east) - 1) < 1e-9)
+})
+
+/** The building whose footprint a place is in, by its outer and inner rings, or -1. */
+function buildingAt(city: ReturnType<typeof cityModel>, lonLat: readonly [number, number]) {
+  const [e, n] = toPlane(lonLat)
+  for (let b = 0; b < city.count; b++) {
+    const o = b * BUILDING_FLOATS
+    if (city.buildings[o + 13]! > 0) continue
+    let within = false
+    for (let r = city.buildings[o + 6]!; r < city.buildings[o + 7]!; r++) {
+      const ring: [number, number][] = []
+      for (let p = city.rings[r]!; p < city.rings[r + 1]!; p++) ring.push([city.points[p * 2]!, city.points[p * 2 + 1]!])
+      if (inside(ring, e, n)) within = !within
+    }
+    if (within) return b
+  }
+  return -1
+}
+
+test("each campus's landmarks stand where they are: the Great Dome, the steeples, the river houses' towers", () => {
+  const city = cityModel()
+  // The Great Dome on Building 10, over Killian Court.
+  const dome = buildingAt(city, [-71.09199, 42.35966])
+  assert.ok(dome >= 0 && city.buildings[dome * BUILDING_FLOATS + 4] === KIND.dome, 'the Great Dome')
+  // Marsh Chapel's spire on Boston University's stretch of Commonwealth Avenue.
+  const chapel = buildingAt(city, [-71.10643, 42.35066])
+  assert.ok(chapel >= 0 && city.buildings[chapel * BUILDING_FLOATS + 4] === KIND.spire, "Marsh Chapel's spire")
+  // Towers stood on Harvard's roofs, each on the roof of the building it rises from, and the river
+  // houses' cupolas in their own inks: Lowell's blue, Dunster's red, Eliot's white.
+  const towers: { host: number; base: number; kind: number; ink: number }[] = []
+  for (let b = 0; b < city.count; b++) {
+    const o = b * BUILDING_FLOATS
+    const host = city.buildings[o + 13]! - 1
+    if (host < 0) continue
+    towers.push({ host, base: city.buildings[o + 12]!, kind: city.buildings[o + 4]!, ink: city.buildings[o + 14]! })
+    assert.ok(Math.abs(city.buildings[o + 12]! - city.buildings[host * BUILDING_FLOATS + 2]!) < 1e-6, 'a tower stands on its roof')
+    assert.equal(city.buildings[host * BUILDING_FLOATS + 11], 4, "a tower on one of Harvard's roofs")
+  }
+  assert.ok(towers.length >= 5, `${towers.length} towers`)
+  const cupolas = towers.filter((t) => t.kind === KIND.cupola).map((t) => INK_NAMES[t.ink])
+  assert.deepEqual(cupolas.sort(), ['cyan', 'red', 'white'])
+  // Lowell House, Dunster House and Memorial Hall are among Harvard's buildings.
+  for (const at of [[-71.11835, 42.37053], [-71.11586, 42.36835], [-71.11491, 42.37594]] as const) assert.ok(buildingAt(city, at) >= 0, `a building at ${at}`)
+})
+
+test('the campuses keep their lawns: Killian Court, Harvard Yard, Centennial Common', () => {
+  const city = cityModel()
+  assert.equal(groundAt(city, ...toPlane([-71.0916, 42.3592])), GROUND.lawn, 'Killian Court')
+  assert.equal(groundAt(city, ...toPlane([-71.11646, 42.37446])), GROUND.lawn, "Harvard Yard's Tercentenary Theatre")
+  assert.equal(groundAt(city, ...toPlane([-71.0904, 42.3371])), GROUND.lawn, 'Centennial Common')
+})
+
+test("the settled city's buildings are cells of their own, each a whole ink, and the ground under them is the ground's", () => {
+  const { width, height, top, bottom } = SCREENS[0]
+  const frame = cityFrame(width, top, bottom)
+  const camera = cityCamera(restOf(width, height), [40, 58], frame, 1)
+  const image = cityImage(width, height)
+  const marks = cityMarks()
+  paintCity(image, marks, { camera, width, height, grain: 1.5, mix: 1, windows: windowsFor(frame.k, frame.lean, 1.5), fade: 40 })
+  let cells = 0
+  let royal = 0
+  for (let k = 0; k < marks.count; k++) {
+    const o = k * CITY_MARK_FLOATS
+    if (marks.data[o + 2] !== CITY_MARK.ink) continue
+    const ink = marks.data[o + 3]!
+    assert.ok(Number.isInteger(ink) && ink >= 0 && ink < INK_NAMES.length, `ink ${ink}`)
+    cells++
+    if (ink === inkIndex('royal')) royal++
+  }
+  // Thousands of cells, the roofs' solid royal the most of them.
+  assert.ok(cells > 5000, `${cells} cells`)
+  assert.ok(royal > cells / 4, `${royal} of ${cells} royal`)
+  // Under them the picture holds the ground's light, which is never the roofs' full blue.
+  let full = 0
+  for (let k = 0; k < image.width * image.height; k++) if (image.data[k * 4 + 2]! > 0.99 && image.data[k * 4 + 1]! < 0.01) full++
+  assert.ok(full < 50, `${full} samples of roof left in the ground`)
+})
+
+/** The mean light (green and blue) of a picture's finest level over a square `reach` km either side of a point of the plane. */
+function lightAround(level: GroundLevel, half: number, e: number, n: number, reach: number) {
+  const i0 = Math.max(0, Math.floor((e - reach + half) / level.texel))
+  const i1 = Math.min(level.size - 1, Math.floor((e + reach + half) / level.texel))
+  const j0 = Math.max(0, Math.floor((half - n - reach) / level.texel))
+  const j1 = Math.min(level.size - 1, Math.floor((half - n + reach) / level.texel))
+  let sum = 0
+  let count = 0
+  for (let j = j0; j <= j1; j++)
+    for (let i = i0; i <= i1; i++) {
+      const o = (j * level.size + i) * 3
+      sum += level.data[o + 1]! + level.data[o + 2]!
+      count++
+    }
+  return sum / count / 255
+}
+
+test('the country round the metro is its coast, its cities and its roads, each picture four times the last', () => {
+  const city = cityModel()
+  assert.equal(city.country.length, COUNTRY.length)
+  let last: { half: number; texel: number } = { half: METRO.half, texel: METRO.texel }
+  COUNTRY.forEach((picture, p) => {
+    assert.equal(picture.texel, last.texel * 4)
+    assert.ok(picture.half >= last.half * 4)
+    last = picture
+    const level = city.country[p]![0]!
+    assert.equal(level.size, Math.round((2 * picture.half) / picture.texel))
+    const reach = picture.texel * 6
+    // Boston is lit, more than the woods of New Hampshire; the open sea out past the Cape is darkest.
+    const boston = lightAround(level, picture.half, 0, 0, reach)
+    const woods = lightAround(level, picture.half, -60, 120, reach)
+    const sea = lightAround(level, picture.half, 150, -60, reach)
+    assert.ok(boston > woods * 1.3, `picture ${p}: Boston ${boston.toFixed(2)} against the woods' ${woods.toFixed(2)}`)
+    assert.ok(sea < woods, `picture ${p}: the sea ${sea.toFixed(2)} under the land's ${woods.toFixed(2)}`)
+    // New York is brighter than the country round it, where the picture reaches it.
+    if (picture.half > 300) assert.ok(lightAround(level, picture.half, -244, -178, reach) > woods * 1.3, `picture ${p}: New York`)
+  })
+})
+
+test('coming down from the globe, the scale grows evenly in its log, and no frame of the city is empty', () => {
+  const { width, height, top, bottom } = SCREENS[0]
+  const frame = cityFrame(width, top, bottom)
+  const rest = restOf(width, height)
+  // Evenly: the log of the scale is a straight line in the zoom's eased share.
+  const smoother = (t: number) => t * t * t * (t * (t * 6 - 15) + 10)
+  const [from, to] = CITY_BEATS.zoom
+  const k0 = Math.log(cityCamera(rest, [40, 58], frame, 0).k)
+  for (let q = from; q <= to; q += 0.01) {
+    const share = smoother((q - from) / (to - from))
+    const k = Math.log(cityCamera(rest, [40, 58], frame, q).k)
+    assert.ok(Math.abs(k - (k0 + (Math.log(frame.k) - k0) * share)) < 1e-9, `the scale at ${q.toFixed(2)}`)
+  }
+  // From when the country's light has come over the globe's to the settled city, every frame holds
+  // lights all over the ground: never a flat field with one blot of light. (Early on the globe's
+  // limb is still on the screen, past the ground.)
+  const image = cityImage(width, height)
+  const marks = cityMarks()
+  for (let q = CITY_BEATS.country[1]; q <= CITY_BEATS.dome[0]; q += 0.03) {
+    const pose = cityPose(rest, [40, 58], frame, q)
+    paintCity(image, marks, { camera: pose.camera, width, height, grain: 1.5, mix: pose.mix, windows: windowsFor(frame.k, frame.lean, 1.5), fade: 0 })
+    const across = image.width
+    let lit = 0
+    let covered = 0
+    const quarters = [0, 0, 0, 0]
+    for (let j = 0; j < image.height; j++)
+      for (let i = 0; i < across; i++) {
+        const o = (j * across + i) * 4
+        if (!(image.data[o + 3]! > 0)) continue
+        covered++
+        if (image.data[o + 1]! + image.data[o + 2]! > 0.6) {
+          lit++
+          quarters[(i < across / 2 ? 0 : 1) + (j < image.height / 2 ? 0 : 2)]!++
+        }
+      }
+    assert.ok(covered > image.width * image.height * 0.6, `${q.toFixed(2)}: the ground covers the screen`)
+    assert.ok(lit > covered * 0.01, `${q.toFixed(2)}: ${lit} lit of ${covered}`)
+    for (const quarter of quarters) assert.ok(quarter > 0, `${q.toFixed(2)}: lights in every quarter of the screen (${quarters})`)
+  }
+})
+
+test('the settled horizon is a crisp line of light along the curve of the ground', () => {
+  for (const { width, height, top, bottom } of SCREENS) {
+    const frame = cityFrame(width, top, bottom)
+    const camera = cityCamera(restOf(width, height), [40, 58], frame, 1)
+    const image = cityImage(width, height)
+    paintCity(image, cityMarks(), { camera, width, height, grain: 1.5, mix: 1, windows: windowsFor(frame.k, frame.lean, 1.5), fade: 40 })
+    // Down each column across the middle of the screen, the air over the horizon holds no green: the
+    // first green is the rim's, solid cyan.
+    let rim = 0
+    let columns = 0
+    for (let i = Math.floor(image.width * 0.3); i < image.width * 0.7; i += 7) {
+      columns++
+      for (let j = 0; j < image.height; j++) {
+        const o = (j * image.width + i) * 4
+        if (!(image.data[o + 3]! > 0) || image.data[o + 1]! < 0.3) continue
+        if (image.data[o + 1]! > 0.99 && image.data[o + 2]! > 0.99) rim++
+        break
+      }
+    }
+    assert.ok(rim > columns * 0.9, `${width}: the rim in ${rim} of ${columns} columns`)
+  }
 })

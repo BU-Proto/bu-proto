@@ -49,7 +49,7 @@ export const WIN_SHOWCASE = {
 
 /** The sheet the landing's latest wins sit on. */
 export const WIN_SHEET = {
-  title: 'Latest wins',
+  title: 'Wins',
   allWins: 'All wins',
   separator: ' • ',
   teamOf: (size: number) => `Team of ${size}`,

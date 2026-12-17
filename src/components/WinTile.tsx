@@ -1,13 +1,11 @@
-import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Win } from '../../shared/api'
 import { WIN_SHEET, WIN_SHOWCASE } from '../content/wins'
-import { asciiWord } from '../lib/glyphArt'
 import { reducedMotion, useInView } from '../lib/useInView'
 import { accoladeOf, hackathonName, teamParts } from './accolade'
 import { BuMark } from './BuMark'
-import { FitPicture } from './FitPicture'
-import motion from './motion/motion.module.css'
+import { FitPicture, PrintedName } from './FitPicture'
 import { SampleTag } from './SampleTag'
 import ui from './ui.module.css'
 import styles from './WinSheet.module.css'
@@ -138,17 +136,12 @@ function RollingTitle({ text }: { text: string }) {
 }
 
 /**
- * The cover (whole, if it's a phone screenshot or another shape far from the tile's: see
- * FitPicture), or the project's name set in the field's fine ramp when there's no photo yet.
+ * The cover as it is, whole and centred unless its shape is the tile's (see FitPicture), or the
+ * project's name set as type when there's no photo yet.
  */
 function Art({ win, alt, eager }: { win: Win; alt: string; eager: boolean }) {
-  const lines = useMemo(() => (win.photo ? null : asciiWord(win.project).join('\n')), [win.photo, win.project])
-  if (win.photo) return <FitPicture src={win.photo} alt={alt} loading={eager ? 'eager' : 'lazy'} />
-  return (
-    <pre className={`${motion.figure} ${styles.ascii}`} aria-hidden="true" data-trail-art>
-      {lines}
-    </pre>
-  )
+  if (win.photo) return <FitPicture src={win.photo} alt={alt} loading={eager ? 'eager' : 'lazy'} printed={false} />
+  return <PrintedName name={win.project} printed={false} />
 }
 
 /** "Built by Maya, Jordan and Priya", with the BU mark after each teammate from BU. */

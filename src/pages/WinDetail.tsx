@@ -36,7 +36,7 @@ export function WinDetail() {
     <DetailPage>
       <title>{`${win.project} · ${BRAND.fullName}`}</title>
 
-      <DetailOpener photo={win.photo} alt={`${win.project} at ${win.event}`}>
+      <DetailOpener photo={win.photo} alt={`${win.project} at ${win.event}`} printed={false}>
         <p className={detail.kicker} data-hue="rose" data-fog-clear>
           {win.placement}
           {filled(win.track) && (

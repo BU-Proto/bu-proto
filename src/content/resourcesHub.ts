@@ -13,7 +13,7 @@
 // this file, check their pages again and move CHECKED. Never add a fact you haven't read there.
 
 import { EVENT_COVERS, type CoverPhoto } from './covers'
-import { PLAYBOOK_HREF } from './guides/links'
+import { PLAYBOOKS_HREF } from './playbooks'
 import { SAPLING, winHref } from './guides/wins'
 import type { Link, PageIntro, TrackName } from './types'
 
@@ -472,9 +472,9 @@ export interface HubCard {
 
 export const PLAYBOOK_CARD: HubCard = {
   kicker: 'Ours',
-  title: 'The playbook',
-  line: 'Everything we wish we’d known before our first hackathon, written down.',
-  href: PLAYBOOK_HREF,
+  title: 'Our playbooks',
+  line: 'What we’ve learned building things, written down: hackathons, and the business side.',
+  href: PLAYBOOKS_HREF,
 }
 
 export const HUB_COPY = {

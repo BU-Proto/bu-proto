@@ -2,7 +2,7 @@
 // views from Wikimedia Commons. Each is credited on the page, as its licence requires. A cover
 // added in the portal always wins; swap these for Proto's own photos as they come in.
 
-import type { EventKind } from '../../shared/constants'
+import type { EventKind } from '../../shared/constants.ts'
 
 export interface CoverPhoto {
   src: string

@@ -61,10 +61,10 @@ export function lit(a: Light, b: Light): Light {
 }
 export const dim = (a: Light, by: number): Light => [a[0] * by, a[1] * by, a[2] * by]
 
-type Stop = readonly [at: number, red: number, green: number, blue: number]
+export type Stop = readonly [at: number, red: number, green: number, blue: number]
 
 /** A run of light through stops: the amount picks a place along it. */
-function ramp(stops: readonly Stop[]) {
+export function ramp(stops: readonly Stop[]) {
   return (amount: number): Light => {
     const a = clamp01(amount)
     let i = 0

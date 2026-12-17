@@ -268,20 +268,19 @@
   margin: 0;
 }
 
-.flyerImage {
-  display: block;
-  width: 100%;
-  height: 100%;
-  /* Until the picture's own shape is known it sits whole in a 4:5 slot. */
-  object-fit: contain;
+.flyerFrame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
   border-radius: var(--radius-media);
+  background: var(--navy);
   box-shadow:
     0 0 0 1px var(--slab-edge),
     var(--slab-shadow);
 }
 
-/* A little of the flyer's own colour around it: a blurred, dimmed copy of itself. Nothing else
-   on the page takes its colour. */
+/* A little light round the flyer, in the print's own cool inks: the flyer is printed in them, so a
+   glow of its true colours would clash with it. Nothing else on the page takes this light. */
 .glow {
   position: absolute;
   z-index: -1;
@@ -289,8 +288,8 @@
   left: -7%;
   width: 114%;
   height: 99%;
-  object-fit: cover;
-  filter: blur(44px) saturate(1.15);
+  background: radial-gradient(closest-side, rgb(var(--sky-deep-rgb) / 0.9), rgb(var(--iris-deep-rgb) / 0.5) 60%, transparent);
+  filter: blur(44px);
   opacity: 0.36;
 }
 
@@ -302,6 +301,7 @@
    write-up's first line shows under it on the first screen, never so short that it stops covering
    the field's drain behind it. */
 .frame {
+  position: relative;
   width: 100%;
   aspect-ratio: 2.7;
   min-height: 260px;
@@ -312,13 +312,6 @@
   box-shadow:
     0 0 0 1px var(--slab-edge),
     var(--slab-shadow);
-}
-
-.bannerImage {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 
 /* The event's own wide picture fills the same banner, cropped about its middle like a campus

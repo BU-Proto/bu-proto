@@ -74,14 +74,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
       { label: 'Wins', to: '/compete/wins', line: 'What Proto teams have won' },
     ],
   },
+  { label: 'Playbooks', to: '/playbooks', inPill: true },
   {
     label: 'Resources',
     to: '/resources',
     inPill: true,
     feature: { eyebrow: 'Guides and programs', label: 'All resources', to: '/resources', image: '/nav/resources.webp' },
     children: [
-      { label: 'Hackathon playbook', to: '/resources/playbook', line: 'Our guides to hackathons, start to finish' },
-      { label: 'Business playbook', to: '/business/playbook', line: 'Pitching, first customers and early funding' },
       { label: 'Pitch competitions', to: '/pitch-competitions', line: 'Where to pitch in Boston, and when' },
       { label: 'Around Boston', to: '/resources#boston-wide', line: 'Events across the city, open to anyone' },
       { label: 'Spark!', to: '/resources/spark', line: 'BU’s lab for building things, with mentors' },
@@ -150,6 +149,7 @@ export const FOOTER = {
         { label: 'About Proto', to: '/about' },
         { label: 'Events', to: '/events' },
         { label: 'Compete', to: '/compete' },
+        { label: 'Playbooks', to: '/playbooks' },
       ],
     },
     {

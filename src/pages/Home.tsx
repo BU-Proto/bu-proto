@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { Link, useLoaderData } from 'react-router'
 import { newestWins } from '../components/accolade'
-import { EventLine } from '../components/EventLine'
+import { EventTimeline } from '../components/EventTimeline'
+import { LeadLine } from '../components/LeadLine'
 import { ScrubWords } from '../components/motion/ScrubWords'
 import { LogoBand } from '../components/LogoBand'
 import { NightsScene } from '../components/NightsScene'
@@ -110,10 +111,6 @@ function useTextureStart(bandRef: RefObject<HTMLElement | null>, recordRef: RefO
  */
 export function Home() {
   const { events, hackathons, wins } = useLoaderData<HomeData>()
-  // The next event anyone can come to: invite-only nights stay on the calendar, not up top.
-  const nextEvent = events
-    .filter((event) => daysUntil(event.date) >= 0 && !event.inviteOnly)
-    .sort((a, b) => a.date.localeCompare(b.date))[0]
   const deadlines = hackathons
     .filter((hackathon) => daysUntil(hackathon.applyBy) >= 0)
     .sort((a, b) => a.applyBy.localeCompare(b.applyBy))
@@ -145,18 +142,17 @@ export function Home() {
       <div ref={heroBandRef} className={`${styles.bleed} ${styles.ink} ${styles.afterHero}`} data-field-cover>
         {/* The night carried on under it: glows in the colour of what's showing, the city's dots. */}
         <BandSky bandRef={heroBandRef} />
-        {/* The opening lead: who Proto is for, in two voices, the first sentence in full ink. */}
+        {/* The opening lead: who Proto is for, one centred statement with small prints set
+            between its words (components/LeadLine). */}
         <div className={lui.tight}>
           <div className={lui.wrap}>
-            <p className={lui.lead} data-reveal="rise">
-              {HOME_LEAD.open} <em>{HOME_LEAD.rest}</em>
-            </p>
+            <LeadLine lines={HOME_LEAD} />
           </div>
         </div>
         {/* The three ways in, then what's on. */}
         <WaysIn />
-        {/* What's on: the nights coming up, on one line down the page, lit as it's read. */}
-        <EventLine events={events} nextId={nextEvent?.id} />
+        {/* What's on: the next nights on the events page's timeline, its line drawn as it's read. */}
+        <EventTimeline events={events} variant="landing" />
       </div>
 
       {/* What you get here: a sum held on the live field, the field turning into a picture for each

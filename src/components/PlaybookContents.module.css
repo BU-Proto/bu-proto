@@ -278,3 +278,8 @@ a.entry:focus-visible {
     aspect-ratio: 16 / 9;
   }
 }
+
+/* A playbook short enough to end on the row of pictures needs no rule under it. */
+.tier:last-child {
+  border-bottom: 0;
+}

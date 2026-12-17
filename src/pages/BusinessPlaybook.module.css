@@ -1,47 +1,4 @@
-/* The Business playbook: guides as ruled rows, and guides as reading copy on the ground. */
-
-.guides {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.row {
-  display: grid;
-  justify-items: start;
-  gap: 6px;
-  padding: 20px 0;
-  border-top: 1px solid var(--rule);
-}
-
-.rowTitle {
-  font-size: clamp(20px, 2vw, 24px);
-  font-weight: 500;
-  letter-spacing: -0.015em;
-}
-
-.rowSummary {
-  max-width: 62ch;
-  color: var(--ink-soft);
-  line-height: 1.5;
-}
-
-.rowMeta {
-  color: var(--ink-dim);
-  font-size: 14px;
-}
-
-a.row:hover .rowTitle {
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-a.row:focus-visible {
-  outline: 2px solid var(--frost);
-  outline-offset: 2px;
-}
+/* A business guide as reading copy on the ground. The playbook's own page is PlaybookContents. */
 
 /* ---- One guide ---- */
 
@@ -157,4 +114,30 @@ a.row:focus-visible {
     grid-column: 1;
     text-align: left;
   }
+}
+
+/* The guide's photo, under its title, the width of the reading column. */
+.lead {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.lead img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 20px;
+  object-fit: cover;
+}
+
+.credit {
+  color: var(--ink-dim);
+  font-size: 12.5px;
+}
+
+.credit a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
