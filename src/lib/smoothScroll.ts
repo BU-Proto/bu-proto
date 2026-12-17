@@ -22,6 +22,12 @@ const SLACK_PX = 2
 /** Glides at a target that keeps moving after landing (pictures loading above it) before giving up. */
 const TRIES = 3
 
+/** A page opened at a #hash: how long to wait for the place it names, how long to hold it there, and
+    what says the person is steering now. */
+const OPEN_MS = 10_000
+const SETTLE_MS = 1200
+const STEERING = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
+
 /** Where to scroll: an element (to its top, less its scroll-margin), a spot, or a spot worked out
     again every frame for one that moves. */
 export type ScrollTarget = Element | number | (() => number)
@@ -228,6 +234,33 @@ export function useSmoothScroll() {
       document.removeEventListener('click', onClick, { capture: true })
       unmount()
     }
+  }, [])
+
+  // A page opened straight at a #hash (a shared link to /board#roles) loads its data before the place
+  // the hash names exists, after the router has looked for it: go there once it does, and stay on it
+  // while what's above settles, unless the person has started to scroll or the page came back to
+  // where they were on a reload.
+  useEffect(() => {
+    const { hash } = window.location
+    if (!hash) return
+    const open = { frame: 0, began: performance.now(), landed: 0 }
+    const stop = () => {
+      cancelAnimationFrame(open.frame)
+      for (const type of STEERING) window.removeEventListener(type, stop)
+    }
+    const look = (now: number) => {
+      const target = elementFor(hash)
+      if (target) {
+        if (!open.landed && window.scrollY > SLACK_PX) return stop()
+        open.landed ||= now
+        if (Math.abs(aimOf(target) - window.scrollY) > SLACK_PX) scrollPageTo(target, { instant: true })
+      }
+      if (open.landed ? now - open.landed > SETTLE_MS : now - open.began > OPEN_MS) return stop()
+      open.frame = requestAnimationFrame(look)
+    }
+    for (const type of STEERING) window.addEventListener(type, stop, { passive: true })
+    open.frame = requestAnimationFrame(look)
+    return stop
   }, [])
 
   // The router has just scrolled the new page into place (ScrollRestoration's layout effect runs

@@ -1,10 +1,9 @@
-/* Applications open, closing soon or closed, as on a departures board. */
+/* Applications open, closing soon or closed: a word with its lamp, as on a departures board. */
 .status {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   color: var(--ink-soft);
-  font-size: 13px;
 }
 
 .status::before {
@@ -17,21 +16,9 @@
 }
 
 .status[data-status='open'] {
-  color: var(--accent);
+  color: var(--hue);
 }
 
 .status[data-status='closing'] {
   color: var(--amber);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .status[data-status='closing']::before {
-    animation: lamp 1.6s ease-in-out infinite;
-  }
-}
-
-@keyframes lamp {
-  50% {
-    opacity: 0.3;
-  }
 }

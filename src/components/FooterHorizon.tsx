@@ -16,7 +16,9 @@ const HORIZON = {
   hush: 28,
   /** At or under this width the rim sits at rimNarrow, as Footer.module.css has it. */
   narrow: 560,
-  rimNarrow: 170,
+  rimNarrow: 120,
+  /** The planet's radius, in widths of the screen: wide enough that its crest stays near level. */
+  radius: 2.8,
 }
 
 /**
@@ -89,7 +91,7 @@ export function FooterHorizon({ watchFieldGeometry }: { watchFieldGeometry?: (li
       // The drain's depth and the rim's, set here on the footer for its words to keep clear of.
       const narrow = width <= HORIZON.narrow
       const drainDepth = Math.min(height, Math.round(Math.min(140, Math.max(96, width * 0.1))))
-      const rim = narrow ? HORIZON.rimNarrow : Math.round(Math.min(290, Math.max(210, width * 0.19)))
+      const rim = narrow ? HORIZON.rimNarrow : Math.round(Math.min(190, Math.max(130, width * 0.11)))
       const footer = canvas.parentElement
       footer?.style.setProperty('--drain', `${drainDepth}px`)
       footer?.style.setProperty('--rim', `${rim}px`)
@@ -129,7 +131,7 @@ export function FooterHorizon({ watchFieldGeometry }: { watchFieldGeometry?: (li
       state.drain = drain
       state.night = night
       // The planet: wide enough that only its crest shows, its top `rim` px down.
-      const r = Math.max(width * 1.3, 1100)
+      const r = Math.max(width * HORIZON.radius, 1100)
       const cx = width * 0.56
       const cy = rim + r
       // Room for as many samples as the globe takes (paintGlobe spreads them over the box).

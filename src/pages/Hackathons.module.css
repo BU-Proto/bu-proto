@@ -1,6 +1,6 @@
 /*
  * Hackathons as cards, the way MLH lists a season: the event's own art on top, then its listing,
- * then what we know about going. A month heading sits in the margin, as on /events.
+ * then what we know about going. A month heading sits in the margin.
  */
 .month {
   display: grid;
@@ -14,8 +14,9 @@
   top: var(--bar-clear);
   margin: 6px 0 0;
   color: var(--hue);
-  font-size: 17px;
-  font-weight: 500;
+  font-family: var(--font-print);
+  font-size: var(--lede-size);
+  font-weight: 400;
   text-shadow: var(--on-field-shadow);
 }
 
@@ -28,15 +29,25 @@
   list-style: none;
 }
 
+/* A wide screen: the same margin and three to a row, growing with the page rather than adding a fourth. */
+@media (min-width: 1240px) {
+  .month {
+    grid-template-columns: 15.25% minmax(0, 1fr);
+  }
+
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .card {
   position: relative;
   display: grid;
   grid-template-rows: auto 1fr;
   overflow: hidden;
   border: 1px solid var(--slab-edge);
-  border-radius: 18px;
+  border-radius: var(--radius);
   background: var(--navy);
-  box-shadow: var(--slab-shadow);
 }
 
 .card[data-linked='true']:hover {
@@ -48,44 +59,16 @@
 .art {
   position: relative;
   display: grid;
-  place-items: center;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  /* A step up from navy, so the card's top half doesn't sink into the harbor around it. */
-  background: color-mix(in srgb, var(--navy), var(--frost) 2%);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
 }
 
-/* No photo: harbor with a stretch of the frozen field, lit toward the middle in the trips' iris
-   with the field's core warming one corner, so the name has a ground of its own. */
-.art:not([data-photo])::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse 60% 70% at 50% 50%, rgb(var(--iris-deep-rgb) / 0.42), transparent 75%),
-    radial-gradient(ellipse 50% 60% at 100% 100%, rgb(var(--rose-deep-rgb) / 0.3), transparent 75%),
-    var(--texture) var(--offset, 0 0) / 576px 400px;
-}
-
-.photo {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-/* A soft shade under the logo, so a white or colour mark reads on any photo. */
-.art[data-photo]::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse 55% 65% at 50% 50%, rgb(var(--harbor-rgb) / 0.5), rgb(var(--harbor-rgb) / 0.12) 80%);
+.art > * {
+  grid-area: 1 / 1;
 }
 
 .logo {
-  position: relative;
-  z-index: 1;
+  justify-self: center;
   width: auto;
   /* The MLH files are small; past this they'd go soft. */
   max-width: min(46%, 136px);
@@ -93,21 +76,32 @@
   max-height: 62%;
   object-fit: contain;
   /* Most MLH logos are opaque squares; rounding them seats them on the photo like a badge. */
-  border-radius: 12px;
-  filter: drop-shadow(0 4px 16px rgb(var(--harbor-rgb) / 0.55));
+  border-radius: var(--radius-sm);
 }
 
-.wordmark {
-  position: relative;
-  z-index: 1;
-  max-width: 80%;
-  font-size: clamp(22px, 2.2vw, 28px);
-  font-weight: 300;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
+/* With no photo the name stands where the logo would, centred and no larger than one. Most of a
+   season has none, so its ground is a quiet violet and the real photos carry the page. */
+.art > [data-named] {
+  place-items: center;
+  background: color-mix(in srgb, var(--iris) 24%, var(--harbor));
+}
+
+.art > [data-named] p {
+  margin: 0 10%;
+  font-size: var(--name-size);
+  letter-spacing: -0.015em;
+  line-height: 1.05;
   text-align: center;
-  text-shadow: 0 2px 18px rgb(var(--harbor-rgb) / 0.8);
-  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.art > [data-named] span {
+  white-space: normal;
+}
+
+/* The logo goes with it. */
+.art > [data-named] + .logo {
+  display: none;
 }
 
 /* ---- The listing ---- */
@@ -116,15 +110,13 @@
   display: flex;
   flex-direction: column;
   padding: 16px 18px;
+  font-size: var(--small-size);
+  line-height: 1.45;
 }
 
-.name {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  line-height: 1.25;
+.body h3 {
   text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 /* The name's link covers the card, so a click anywhere opens the hackathon's site. */
@@ -147,27 +139,21 @@
 .card:has(.cardLink:hover) .cardLink {
   text-decoration: underline;
   text-decoration-thickness: 1px;
-  text-underline-offset: 4px;
+  text-underline-offset: 0.16em;
 }
 
 .when {
   margin: 6px 0 0;
-  font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 
-/* City and format, set apart by space and tone rather than a separator. */
+/* City and format, set apart by space rather than a separator. */
 .where {
   display: flex;
   flex-wrap: wrap;
   gap: 0 1em;
   margin: 2px 0 0;
   color: var(--ink-soft);
-  font-size: 14px;
-}
-
-.mode {
-  color: var(--ink-dim);
 }
 
 /* ---- What we know: apply-by, travel, who's going ---- */
@@ -177,19 +163,18 @@
   gap: 6px;
   margin: 14px 0 0;
   padding-top: 12px;
-  border-top: 1px dashed rgb(var(--frost-rgb) / 0.2);
-  font-size: 13.5px;
+  border-top: 1px solid var(--rule);
 }
 
 .facts div {
   display: grid;
-  grid-template-columns: 70px minmax(0, 1fr);
+  grid-template-columns: 4.6em minmax(0, 1fr);
   gap: 12px;
   align-items: baseline;
 }
 
 .facts dt {
-  color: var(--ink-dim);
+  color: var(--ink-soft);
 }
 
 .facts dd {
@@ -201,8 +186,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-.facts dd[data-covered='true'] {
-  color: var(--accent);
+.facts dd[data-covered='true'],
+.going {
+  color: var(--hue);
 }
 
 .facts dd[data-covered='false'] {
@@ -211,8 +197,6 @@
 
 .going {
   margin: 10px 0 0;
-  color: var(--accent);
-  font-size: 13.5px;
   font-weight: 500;
 }
 
@@ -221,17 +205,16 @@
   margin: auto 0 0;
   padding-top: 14px;
   overflow: hidden;
-  color: var(--ink-dim);
-  font-size: 12.5px;
+  color: var(--ink-soft);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .footnote {
-  max-width: 75ch;
+  max-width: 68ch;
   margin: 0;
   color: var(--ink-soft);
-  font-size: 13px;
+  font-size: var(--small-size);
   text-shadow: var(--on-field-shadow);
 }
 
@@ -247,7 +230,7 @@
   }
 
   /* One card a row: a wider, shorter banner so the list doesn't scroll forever. */
-  .art {
+  .art > .photo {
     aspect-ratio: 2 / 1;
   }
 }

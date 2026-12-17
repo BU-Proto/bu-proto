@@ -1,7 +1,6 @@
 /*
- * The Founders Circle's application, in the field's look: harbor, frost hairlines, and yellow for
- * what's yours (the field in focus, the button), with the site's rounded fields and sheet. A
- * smaller band of the 3D field sits under the top bar beside the title.
+ * The Founders Circle's application: a smaller band of its 3D field under the top bar beside the
+ * title, then the form straight on the ground. What you act on keeps the Circle's yellow.
  */
 
 /* ---- The top: a band of the field, up under the top bar, the title over its sky --------------- */
@@ -51,31 +50,30 @@
   }
 }
 
+/* Its top fades in, so it never starts on a line under the words. */
 @media (max-width: 899px) {
   .band {
-    top: 40%;
+    top: 30%;
+    -webkit-mask-image: linear-gradient(transparent, #000 38%, #000 66%, transparent);
+    mask-image: linear-gradient(transparent, #000 38%, #000 66%, transparent);
   }
 }
 
 .topText {
   position: absolute;
   top: calc(var(--bar-clear) + clamp(8px, 4vh, 48px));
-  right: 0;
-  left: 0;
+  right: var(--edge);
+  left: var(--edge);
   z-index: 1;
   display: grid;
   justify-items: start;
-  gap: 12px;
-  /* The same column as how it works and the sheet below, like the title on every inner page. The
-     band is full bleed, so the shell's side padding comes off here. */
-  width: min(980px, 100% - 2 * max(16px, env(safe-area-inset-left, 0px)));
-  margin-inline: auto;
+  gap: clamp(16px, 1.6vw, 28px);
   /* The words let the pointer through to the field under them. */
   pointer-events: none;
 }
 
 .topText > * {
-  max-width: 560px;
+  max-width: 30rem;
 }
 
 .title {
@@ -86,60 +84,48 @@
   text-shadow: 0 1px 12px rgb(var(--harbor-rgb) / 0.9);
 }
 
-/* ---- Below: the form, on a sheet --------------------------------------------------------------- */
+/* ---- Below: the form --------------------------------------------------------------------------- */
 
 .page {
-  width: min(980px, 100%);
-  margin-inline: auto;
-  padding: clamp(40px, 7vh, 72px) 0 clamp(64px, 10vh, 104px);
+  padding: clamp(40px, 7vh, 72px) max(0px, var(--edge) - 16px) var(--section-y);
 }
 
-/* Rounded like the site's other sheets (ui's .panel), in the Circle's black with a frost hairline
-   instead of the panels' navy and coloured light. */
 .sheet {
   display: grid;
   gap: 24px;
-  padding: clamp(20px, 3.4vw, 36px);
-  border: 1px solid rgb(var(--frost-rgb) / 0.12);
-  border-radius: 22px;
-  background: #081821;
 }
 
 .form {
-  gap: 20px 16px;
+  row-gap: clamp(32px, 5vh, 52px);
 }
 
-/* The site's own fields and labels, on the sheet's dark ground; yellow when in use. */
-.form :is(input:not([name='website']), textarea, [role='combobox']) {
-  border-color: rgb(var(--frost-rgb) / 0.16);
-  background: var(--harbor);
-  transition:
-    border-color 160ms ease,
-    box-shadow 160ms ease;
+/* A question that takes some writing: asked on the left in the print's face, answered on the right,
+   with a hairline over it like any row of the site's. */
+@media (min-width: 900px) {
+  .form > [data-wide] {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    column-gap: clamp(24px, 3vw, 56px);
+    padding-top: clamp(24px, 3.6vh, 40px);
+    border-top: 1px solid var(--rule);
+  }
+
+  .form > [data-wide] > label {
+    grid-row: 1 / span 3;
+    max-width: 18em;
+    color: var(--ink);
+    font-family: var(--font-print);
+    font-size: var(--name-size);
+    letter-spacing: -0.015em;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+
+  .form > [data-wide] > :not(label) {
+    grid-column: 2;
+  }
 }
 
-.form :is(input:not([name='website']), textarea, [role='combobox']):hover {
-  border-color: rgb(var(--frost-rgb) / 0.32);
-}
-
-.form :is(input:not([name='website']), textarea, [role='combobox']):focus-visible {
-  border-color: var(--sun);
-  outline: none;
-  box-shadow: 0 0 0 3px rgb(var(--sun-rgb) / 0.16);
-}
-
-/* The site's pill button, in yellow, turning white on hover. */
-.form button[type='submit'] {
-  border-color: var(--sun);
-  background: var(--sun);
-  color: var(--harbor);
-}
-
-.form button[type='submit']:not(:disabled):hover {
-  border-color: var(--frost);
-  background: var(--frost);
-}
-
-.privacy {
-  margin: 0;
+/* Sent, there's nothing more to say about what's done with the answers. */
+.sheet:has(> [role='status']) .privacy {
+  display: none;
 }

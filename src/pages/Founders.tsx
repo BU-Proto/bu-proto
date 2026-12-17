@@ -34,11 +34,12 @@ export function Founders() {
           <Decrypt text={FOUNDERS_INTRO.title} duration={1600} />
         </h1>
         <p className={`${ui.introLede} ${styles.heroLede}`}>{FOUNDERS_INTRO.lede}</p>
+        {/* The way in, large enough to see and to hit, then what it means for everything else. */}
         <p className={styles.status}>
-          <Link className={`${ui.textLink} ${styles.statusWord}`} to={FOUNDERS_STATUS.href}>
-            {FOUNDERS_STATUS.word}
+          <Link className={styles.wayIn} to={FOUNDERS_STATUS.href}>
+            <span className={styles.wayInWord}>{FOUNDERS_STATUS.word}</span>
           </Link>{' '}
-          {FOUNDERS_STATUS.text}
+          <span className={styles.rest}>{FOUNDERS_STATUS.text}</span>
         </p>
       </div>
     </header>

@@ -1,7 +1,7 @@
 // Copy for the Compete landing: a few words on hackathons, then a taste of each of Compete's pages
 // with the way in. The hackathons and wins themselves live in D1 and are edited in the portal.
 
-import type { Hue, Link, PageIntro } from './types'
+import type { Link, PageIntro } from './types'
 
 export const COMPETE_INTRO: PageIntro = {
   path: '~/proto/compete',
@@ -19,55 +19,52 @@ export const HACKATHON_FACTS = [
 /** Above the title on each of Compete's pages, back to the landing. */
 export const COMPETE_CRUMB: Link = { label: 'Compete', href: '/compete' }
 
+/** The row at the top of the hackathons page: Compete's own pages, and its playbook. */
+export const COMPETE_TABS = [
+  { label: 'Overview', href: '/compete' },
+  { label: 'Hackathons', href: '/compete/hackathons' },
+  { label: 'Wins', href: '/compete/wins' },
+  { label: 'Playbook', href: '/playbooks/hackathons' },
+  { label: 'Travel fund', href: '/compete/travel-fund' },
+] as const satisfies readonly Link[]
+
+export const COMPETE_TABS_LABEL = 'Compete’s pages'
+
 export interface CompeteSection {
   id: 'hackathons' | 'travel-fund' | 'wins'
   to: string
-  /** The verb, set small by the number. */
-  step: string
   title: string
   text: string
   /** The way into its page. */
   more: string
-  /** Iris for the trips, sky for the everyday help, rose for the peak. */
-  hue: Hue
 }
 
 export const COMPETE_SECTIONS = {
   hackathons: {
     id: 'hackathons',
     to: '/compete/hackathons',
-    step: 'Go',
     title: 'Hackathons you can apply to',
-    text: 'Applications still open, the soonest deadline first, and how many of us are going to each.',
+    text: 'The next ones coming up, soonest first.',
     more: 'Every upcoming hackathon',
-    hue: 'iris',
   },
   fund: {
     id: 'travel-fund',
     to: '/compete/travel-fund',
-    step: 'Get there',
     title: 'A travel fund, coming soon',
     text: 'Help paying for the bus, the train or the gas.',
     more: 'How the fund will work',
-    hue: 'sky',
   },
   wins: {
     id: 'wins',
     to: '/compete/wins',
-    step: 'Win',
     title: 'What we’ve won',
     text: 'Every prize a Proto team has brought home goes on the record.',
     more: 'Every win',
-    hue: 'rose',
   },
 } as const satisfies Record<string, CompeteSection>
 
 export const COMPETE_COPY = {
-  daysLeft: (days: number) => (days === 0 ? 'Last day' : days === 1 ? 'day left' : 'days left'),
-  applyBy: 'Apply by',
   going: (count: number) => `${count} of us going`,
-  nobodyYet: 'None of us yet',
-  travelCovered: 'Travel covered',
   noTrips: 'Nothing open to apply to right now. New hackathons go up as soon as they’re planned.',
   amount: '$50–500',
   offerLine: 'toward getting there, paid before you go. Travel only, for any Proto member.',

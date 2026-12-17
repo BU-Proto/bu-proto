@@ -39,52 +39,41 @@ function PitchRow({ id, title, note, children }: { id: string; title: string; no
   return (
     <section className={styles.row} aria-labelledby={id}>
       <div className={styles.rowLead}>
-        <h2 id={id} className={styles.rowTitle}>
+        <h2 id={id} className={ui.name}>
           {title}
         </h2>
-        {note && <p className={styles.rowNote}>{note}</p>}
+        {note && <p className={styles.text}>{note}</p>}
       </div>
       {children}
     </section>
   )
 }
 
-/** Steps, numbered in the margin the way a seat's first month is. */
-function Steps({ items }: { items: readonly string[] }) {
+/** What a row says: one line as a sentence, more as a list, numbered in the margin when they're steps. */
+function Points({ items, steps = false }: { items: readonly string[]; steps?: boolean }) {
+  if (items.length === 1) return <p className={styles.point}>{items[0]}</p>
+  const List = steps ? 'ol' : 'ul'
   return (
-    <ol className={styles.points}>
-      {items.map((item, index) => (
-        <li key={item} className={styles.step}>
-          <span className={styles.stepNumber} aria-hidden="true">
-            {index + 1}
-          </span>
+    <List className={`${styles.points} ${steps ? styles.steps : ''}`}>
+      {items.map((item) => (
+        <li key={item} className={styles.point}>
           {item}
         </li>
       ))}
-    </ol>
+    </List>
   )
 }
 
 /**
  * The headed sections of a role's write-up ("What you'd do", "Who it suits"), set as the same
- * ruled rows a board seat's pitch is: a line on its own as a sentence, more as a list.
+ * ruled rows a board seat's pitch is. Lines typed with numbers keep them.
  */
 function WriteUpPitch({ sections }: { sections: readonly PitchSection[] }) {
   return (
-    <div className={styles.pitch}>
+    <div>
       {sections.map((section, index) => (
         <PitchRow key={section.heading} id={`role-part-${index}`} title={section.heading}>
-          {section.items.length === 1 ? (
-            <p className={styles.fit}>{section.items[0]}</p>
-          ) : section.ordered ? (
-            <Steps items={section.items} />
-          ) : (
-            <ul className={styles.points}>
-              {section.items.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          )}
+          <Points items={section.items} steps={section.ordered} />
         </PitchRow>
       ))}
     </div>
@@ -92,41 +81,32 @@ function WriteUpPitch({ sections }: { sections: readonly PitchSection[] }) {
 }
 
 /**
- * What a board seat is, between the role's head and its form, as one ruled sheet on the same
- * columns as the form under it: what you'd own and get, the first month as the bar for taking it,
- * and who it suits.
+ * What a board seat is, between the role's head and its form, on the same columns as the form under
+ * it: what you'd own and get, the first month as the bar for taking it, and who it suits.
  */
 function SeatPitch({ seat }: { seat: Seat }) {
   // Each row only when the portal has something for it: a new role can start with just a headline.
   return (
-    <div className={styles.pitch}>
+    <div>
       {seat.own.length > 0 && (
         <PitchRow id="seat-own" title={SEAT_SECTIONS.own}>
-          <ul className={styles.points}>
-            {seat.own.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
+          <Points items={seat.own} />
         </PitchRow>
       )}
       {seat.get.length > 0 && (
         <PitchRow id="seat-get" title={SEAT_SECTIONS.get}>
-          <ul className={styles.points}>
-            {seat.get.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
+          <Points items={seat.get} />
         </PitchRow>
       )}
       {seat.firstMonth.length > 0 && (
         <PitchRow id="seat-month" title={SEAT_SECTIONS.firstMonth.title} note={SEAT_SECTIONS.firstMonth.text}>
-          <Steps items={seat.firstMonth} />
+          <Points items={seat.firstMonth} steps />
         </PitchRow>
       )}
       {seat.fit && (
         <PitchRow id="seat-fit" title={SEAT_SECTIONS.fit}>
           {/* The data finishes the heading's sentence; set on its own line, it starts one. */}
-          <p className={styles.fit}>{seat.fit.charAt(0).toUpperCase() + seat.fit.slice(1)}</p>
+          <Points items={[seat.fit.charAt(0).toUpperCase() + seat.fit.slice(1)]} />
         </PitchRow>
       )}
     </div>
@@ -135,8 +115,8 @@ function SeatPitch({ seat }: { seat: Seat }) {
 
 /**
  * One role: what it is and what it takes, the write-up (its headed sections as ruled rows), what
- * the seat is (for the board seats), then the application on a sheet of its own. Once it's filled or its apply-by day has passed, the
- * page stays up without the form.
+ * the seat is (for the board seats), then the application on a sheet of its own. Once it's filled or its apply-by day has
+ * passed, the page stays up without the form.
  */
 export function RoleDetail() {
   const { role, roles } = useLoaderData<RolePageData>()
@@ -164,16 +144,17 @@ export function RoleDetail() {
     <article className={`${ui.page} ${styles.page}`}>
       <title>{`${role.title} · ${BRAND.fullName}`}</title>
 
-      <header className={styles.head} data-ground-after="">
-        <Link className={styles.back} to="/board#roles" data-fog-clear>
-          <span aria-hidden="true">←</span> {ROLE_PAGE.back}
+      <header className={ui.intro} data-ground-after="">
+        <Link className={ui.introCrumb} to="/board#roles" data-fog-clear>
+          <span aria-hidden="true">← </span>
+          {ROLE_PAGE.back}
         </Link>
         <h1 className={`${ui.introTitle} ${styles.title}`} data-fog-clear>
           {role.title}
           <SampleTag show={role.placeholder} />
         </h1>
         {lede && (
-          <p className={styles.lede} data-fog-clear>
+          <p className={ui.introLede} data-fog-clear>
             {lede}
           </p>
         )}
@@ -229,9 +210,9 @@ export function RoleDetail() {
               {ROLE_FORM.title}
             </h2>
             <p className={styles.applyFor}>{role.title}</p>
-            <p className={styles.applyText}>{ROLE_FORM.text}</p>
-            <p className={styles.applyText}>{ROLE_FORM.again}</p>
-            <PrivacyNote text={ROLE_FORM.privacy} className={styles.privacy} />
+            <p className={styles.text}>{ROLE_FORM.text}</p>
+            <p className={styles.text}>{ROLE_FORM.again}</p>
+            <PrivacyNote text={ROLE_FORM.privacy} />
           </div>
           <Form
             // A different role is a different form: nothing typed for one carries to the next.
@@ -284,14 +265,16 @@ export function RoleDetail() {
           </Form>
         </section>
       ) : (
-        <section className={styles.closed} aria-labelledby="closed-title">
+        <section className={styles.row} aria-labelledby="closed-title">
           <h2 id="closed-title" className={ui.sectionTitle}>
             {role.filled ? ROLE_PAGE.filled.title : ROLE_PAGE.closed.title}
           </h2>
-          <p className={styles.applyText}>{role.filled ? ROLE_PAGE.filled.text : ROLE_PAGE.closed.text(formatDay(role.applyBy))}</p>
-          <Link className={ui.primary} to="/board#roles">
-            {role.filled ? ROLE_PAGE.filled.back : ROLE_PAGE.closed.back}
-          </Link>
+          <div className={styles.rowLead}>
+            <p className={styles.text}>{role.filled ? ROLE_PAGE.filled.text : ROLE_PAGE.closed.text(formatDay(role.applyBy))}</p>
+            <Link className={ui.primary} to="/board#roles">
+              {role.filled ? ROLE_PAGE.filled.back : ROLE_PAGE.closed.back}
+            </Link>
+          </div>
         </section>
       )}
 
@@ -300,7 +283,7 @@ export function RoleDetail() {
           <h2 id="other-roles" className={ui.sectionTitle}>
             {ROLE_PAGE.others}
           </h2>
-          <RoleList roles={others} compact />
+          <RoleList roles={others} />
         </section>
       )}
     </article>

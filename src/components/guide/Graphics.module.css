@@ -12,13 +12,12 @@
   margin: 0;
   font-size: 19px;
   font-weight: 500;
-  letter-spacing: -0.01em;
 }
 
 .caption {
   max-width: 62ch;
   color: var(--ink-soft);
-  font-size: 14px;
+  font-size: var(--small-size);
   line-height: 1.55;
   text-wrap: pretty;
 }
@@ -65,7 +64,7 @@
   padding-left: 6px;
   border-left: 1px solid rgb(var(--frost-rgb) / 0.4);
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--small-size);
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
@@ -74,7 +73,7 @@
 .tick {
   position: absolute;
   bottom: 4px;
-  color: var(--ink-dim);
+  color: var(--ink-soft);
   font-family: var(--font-mono);
   font-size: 11px;
   transform: translateX(-50%);
@@ -107,16 +106,16 @@
 }
 
 .phaseHead .mono {
-  color: var(--ink-dim);
+  color: var(--ink-soft);
 }
 
 .phaseName {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .phaseNote {
   color: var(--ink-soft);
-  font-size: 14px;
+  font-size: var(--small-size);
   line-height: 1.45;
   text-wrap: pretty;
 }
@@ -133,7 +132,6 @@
   height: 14px;
   border-radius: 7px;
   background: var(--accent);
-  box-shadow: 0 0 18px rgb(var(--sun-rgb) / 0.35);
   transform: translateY(-50%);
 }
 
@@ -168,7 +166,7 @@
   position: absolute;
   padding: 4px 0 0 7px;
   border-left: 1px dashed rgb(var(--frost-rgb) / 0.35);
-  font-size: 13px;
+  font-size: var(--small-size);
   white-space: nowrap;
 }
 
@@ -220,7 +218,7 @@
   left: 0;
   padding-bottom: 4px;
   color: var(--accent);
-  font-size: 13px;
+  font-size: var(--small-size);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -229,7 +227,7 @@
   display: flex;
   height: 44px;
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
 }
 
 .segment {
@@ -238,8 +236,8 @@
   border-right: 2px solid rgb(var(--navy-rgb) / 0.9);
   background: rgb(var(--sun-rgb) / 0.42);
   color: var(--on-light);
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--small-size);
+  font-weight: 500;
   text-shadow: none;
 }
 
@@ -254,7 +252,7 @@
 .clockTicks {
   position: relative;
   height: 16px;
-  color: var(--ink-dim);
+  color: var(--ink-soft);
   font-family: var(--font-mono);
   font-size: 11px;
 }
@@ -285,7 +283,7 @@
   gap: 4px 12px;
   align-items: baseline;
   padding: 7px 0;
-  font-size: 15px;
+  font-size: var(--small-size);
   line-height: 1.5;
 }
 
@@ -299,11 +297,11 @@
 
 .legendNumber {
   color: var(--accent);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .legend strong {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 /* ---- The shape of a hackathon ---- */
@@ -332,7 +330,7 @@
   left: 0;
   right: 0;
   height: 2px;
-  background: rgb(var(--frost-rgb) / 0.3);
+  background: var(--rule);
 }
 
 .stop[data-long='true']::before {
@@ -340,7 +338,6 @@
   height: 6px;
   border-radius: 3px;
   background: var(--accent);
-  box-shadow: 0 0 18px rgb(var(--sun-rgb) / 0.35);
 }
 
 .stop:last-child::before {
@@ -360,12 +357,12 @@
 }
 
 .stopName {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .stopNote {
   color: var(--ink-soft);
-  font-size: 13.5px;
+  font-size: var(--small-size);
   line-height: 1.45;
   text-wrap: pretty;
 }
@@ -380,13 +377,13 @@
 .matrix {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: var(--small-size);
 }
 
 .matrix th,
 .matrix td {
   padding: 9px 8px;
-  border-bottom: 1px solid rgb(var(--frost-rgb) / 0.14);
+  border-bottom: 1px solid var(--rule);
   text-align: center;
 }
 
@@ -412,7 +409,7 @@
 
 .matrix tfoot .mono {
   color: var(--accent);
-  font-size: 13px;
+  font-size: var(--small-size);
 }
 
 .dot {
@@ -421,7 +418,6 @@
   height: 12px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 12px rgb(var(--sun-rgb) / 0.5);
   vertical-align: middle;
 }
 
@@ -506,26 +502,26 @@
   height: auto;
   margin-bottom: 8px;
   aspect-ratio: 3 / 2;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   object-fit: cover;
   transition: transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .indexName {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: var(--text-size);
+  font-weight: 500;
   line-height: 1.25;
 }
 
 .indexMeta {
-  font-size: 13.5px;
+  font-size: var(--small-size);
   line-height: 1.35;
   text-wrap: pretty;
 }
 
 .indexEvent {
   color: var(--ink-soft);
-  font-size: 13px;
+  font-size: var(--small-size);
 }
 
 .indexLink:hover .indexName {
@@ -711,7 +707,7 @@
   left: 0;
   right: -18px;
   height: 2px;
-  background: rgb(var(--frost-rgb) / 0.28);
+  background: var(--rule);
 }
 
 .pathStep:last-child::before {
@@ -734,7 +730,6 @@
 
 .pathStep[data-status='real'] .pathMark {
   background: var(--accent);
-  box-shadow: 0 0 14px rgb(var(--sun-rgb) / 0.55);
 }
 
 .pathStep[data-status='faked'] .pathMark {
@@ -746,12 +741,12 @@
 }
 
 .pathName {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .pathStatus {
   color: var(--ink-soft);
-  font-size: 14px;
+  font-size: var(--small-size);
 }
 
 .pathStep[data-status='real'] .pathStatus {
@@ -766,7 +761,7 @@
 
 .pathNote {
   color: var(--ink-soft);
-  font-size: 14px;
+  font-size: var(--small-size);
   line-height: 1.45;
   text-wrap: pretty;
 }
@@ -814,13 +809,13 @@
 
   .roles tr {
     padding: 12px 0 6px;
-    border-bottom: 1px solid rgb(var(--frost-rgb) / 0.14);
+    border-bottom: 1px solid var(--rule);
   }
 
   .roles tbody th {
     padding: 0 0 6px;
     border: 0;
-    font-size: 15px;
+    font-size: var(--small-size);
   }
 
   .roles td {
@@ -833,7 +828,7 @@
 
   .roles td::before {
     content: attr(data-phase);
-    color: var(--ink-dim);
+    color: var(--ink-soft);
   }
 
   .roles td[data-shared='true']::before {

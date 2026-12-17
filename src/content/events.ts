@@ -47,8 +47,6 @@ export const NEXT_EVENT = {
  * what's already happened, down one line that lights as it's read.
  */
 export const EVENT_TIMELINE = {
-  /** The small line at the top of the page, beside the printed mark the line starts from. */
-  mark: '~/proto/events',
   upcoming: 'Coming up',
   past: 'Already happened',
   /** The one word of state beside an event's name (lib/timeline's timelineTag). */
@@ -59,8 +57,7 @@ export const EVENT_TIMELINE = {
     thisWeek: 'This week',
     photos: 'Photos',
   } satisfies Record<TimelineTag, string>,
-  details: 'Details',
-  /** The nights beside the timeline that come round again, for a screen reader. */
+  /** The nights over the timeline that come round again, for a screen reader. */
   beats: 'Nights that come round again',
   /** Past events show the latest few; this opens the rest. */
   earlier: (n: number) => (n === 1 ? 'Show 1 more' : `Show ${n} more`),

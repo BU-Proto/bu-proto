@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
+import { CoverOpener, CoverPage } from '../components/CoverOpener'
 import { AuthorName, AuthorPhoto, Byline } from '../components/Byline'
-import { DetailOpener, DetailPage } from '../components/DetailPage'
 import { Graphic } from '../components/guide/Graphics'
 import ui from '../components/ui.module.css'
 import { BRAND } from '../content/site'
@@ -485,9 +485,9 @@ export function Guide() {
   const { image, authors, updated } = entry.lead
 
   return (
-    <DetailPage>
+    <CoverPage>
       <title>{`${entry.title} · ${BRAND.fullName}`}</title>
-      <DetailOpener photo={image.src} alt={image.alt}>
+      <CoverOpener key={entry.slug} photo={image.src} alt={image.alt}>
         <p className={styles.kicker} data-fog-clear>
           <Link to={PLAYBOOK_HREF}>{PLAYBOOK_INTRO.title}</Link>
           <span className={styles.kickerCount}>
@@ -506,7 +506,7 @@ export function Guide() {
         <p className={styles.leadCredit} data-fog-clear>
           <Credit image={image} />
         </p>
-      </DetailOpener>
+      </CoverOpener>
 
       <div className={styles.layout}>
         <nav className={styles.contents} aria-labelledby="contents">
@@ -551,6 +551,6 @@ export function Guide() {
 
         <UpNext index={index} />
       </div>
-    </DetailPage>
+    </CoverPage>
   )
 }

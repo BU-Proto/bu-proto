@@ -1,10 +1,8 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type InputHTMLAttributes } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type InputHTMLAttributes, type KeyboardEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { FieldIssue, Form } from '../components/Form'
 import { JoinPiece } from '../components/JoinPiece'
-import lui from '../components/landing.module.css'
 import motion from '../components/motion/motion.module.css'
-import { RevealWords } from '../components/motion/RevealWords'
 import { useReveal } from '../components/motion/useReveal'
 import { PrivacyNote } from '../components/PrivacyNote'
 import ui from '../components/ui.module.css'
@@ -17,9 +15,6 @@ import { ideaFrom } from '../lib/idea'
 import { scrollPageTo } from '../lib/smoothScroll'
 import { FIELDS, SKILLS, TRACKS, YEARS } from '../../shared/constants'
 import styles from './Join.module.css'
-
-/** A row's number, as the landing numbers its rows: 01, 02. */
-const rowNumber = (index: number) => String(index + 1).padStart(2, '0')
 
 /** A year as one word on its row: "First year" is First, "Grad student" Grad; "Not a student" stays whole. */
 const yearWord = (year: string) => year.replace(/^(\S+) (year|student)$/, '$1')
@@ -40,57 +35,94 @@ const TRACK_CHOICES: readonly Choice[] = TRACKS.map((track) => ({
 const SKILL_CHOICES: readonly Choice[] = SKILLS.map((skill) => ({ value: skill, word: skill }))
 const FIELD_CHOICES: readonly Choice[] = FIELDS.map((field) => ({ value: field, word: field }))
 
+/** A long answer stays one paragraph, as a line of text does: Enter sends the form, pasted breaks become spaces. */
+const oneParagraph = {
+  onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    event.currentTarget.form?.requestSubmit()
+  },
+  onInput: (event: FormEvent<HTMLTextAreaElement>) => {
+    const area = event.currentTarget
+    if (!/[\r\n]/.test(area.value)) return
+    const caret = area.selectionStart
+    area.value = area.value.replace(/\r\n|[\r\n]/g, ' ')
+    area.setSelectionRange(caret, caret)
+  },
+}
+
+interface TextRowProps {
+  name: string
+  label: string
+  placeholder: string
+  note?: string
+  maxLength: number
+  /** The answer may run past a line: the row grows with it. */
+  grows?: boolean
+  defaultValue?: string
+}
+
 /**
- * A row to type in: its number, its label, and the answer large on the row's own hairline, with a
- * line under it for an optional row to say so.
+ * A row to type in: its label, and the answer large on the row's own hairline, with a line under it
+ * for an optional row to say so.
  */
-function TextRow({
-  index,
-  name,
-  label,
-  note,
-  ...input
-}: { index: number; name: string; label: string; note?: string } & InputHTMLAttributes<HTMLInputElement>) {
+function TextRow({ name, label, note, grows, ...input }: TextRowProps & Omit<InputHTMLAttributes<HTMLInputElement>, keyof TextRowProps>) {
+  const id = useId()
   return (
     <FieldIssue name={name}>
-      {(issue, issueId) => (
-        <label className={styles.row}>
-          <span className={styles.num} aria-hidden="true">
-            {rowNumber(index)}
-          </span>
-          <span className={styles.label}>{label}</span>
-          <input
-            className={styles.input}
-            name={name}
-            aria-invalid={issue ? true : undefined}
-            aria-describedby={issue ? issueId : undefined}
-            {...input}
-          />
-          {note && <span className={styles.note}>{note}</span>}
-          {issue && (
-            <span id={issueId} className={styles.issue}>
-              {issue}
-            </span>
-          )}
-        </label>
-      )}
+      {(issue, issueId) => {
+        const control = {
+          id,
+          name,
+          className: styles.input,
+          'aria-invalid': issue ? true : undefined,
+          'aria-describedby': [issue && issueId, note && `${id}-note`].filter(Boolean).join(' ') || undefined,
+        }
+        return (
+          <div className={styles.row}>
+            <label className={styles.label} htmlFor={id}>
+              {label}
+            </label>
+            {grows ? (
+              <textarea
+                {...control}
+                {...oneParagraph}
+                rows={1}
+                placeholder={input.placeholder}
+                maxLength={input.maxLength}
+                defaultValue={input.defaultValue}
+              />
+            ) : (
+              <input {...control} {...input} />
+            )}
+            {note && (
+              <span id={`${id}-note`} className={styles.note}>
+                {note}
+              </span>
+            )}
+            {issue && (
+              <span id={issueId} className={styles.issue}>
+                {issue}
+              </span>
+            )}
+          </div>
+        )
+      }}
     </FieldIssue>
   )
 }
 
 /**
- * A row to pick from: the choices as words along the row, the one picked lit (in its own colour
- * if it has one), with room under them for a line about it. Radios underneath, so the keyboard
- * and the form's own checks work as they do anywhere.
+ * A row to pick from: the choices as words along the row, the one picked lit and underlined (in its
+ * own colour if it has one), with room under them for a line about it. Radios underneath, so the
+ * keyboard and the form's own checks work as they do anywhere.
  */
 function ChoiceRow({
-  index,
   name,
   label,
   choices,
   note,
 }: {
-  index: number
   name: string
   label: string
   choices: readonly Choice[]
@@ -101,10 +133,14 @@ function ChoiceRow({
   return (
     <FieldIssue name={name}>
       {(issue, issueId) => (
-        <div className={styles.row} role="radiogroup" aria-labelledby={labelId} aria-describedby={issue ? issueId : undefined}>
-          <span className={styles.num} aria-hidden="true">
-            {rowNumber(index)}
-          </span>
+        <div
+          className={styles.row}
+          role="radiogroup"
+          aria-labelledby={labelId}
+          aria-required="true"
+          aria-invalid={issue ? true : undefined}
+          aria-describedby={issue ? issueId : undefined}
+        >
           <span id={labelId} className={styles.label}>
             {label}
           </span>
@@ -144,12 +180,12 @@ interface Answers {
 const NOTHING: Answers = { name: false, email: false, field: false, year: false, track: '', skill: false }
 
 /**
- * Joining, told with the landing's picture: you bring a piece. The scene is on the left and the
+ * Joining, told with the landing's picture: you bring a piece. The scene is under the title and the
  * sign-up beside it, plain ruled rows with words to pick. Name, email and year each cut another
  * drawing into the record (the year once the field is picked too), the track or the skill builds
  * it, the other sets it off with a light round its rim, and sending it strikes the hub in its
  * middle: "You're in." School and what you're building are optional and move nothing. Under
- * that, what a member gets. All on the landing's dark ground, in its type.
+ * that, what a member gets. All on the landing's dark ground.
  */
 export function Join() {
   const [answers, setAnswers] = useState<Answers>(NOTHING)
@@ -214,18 +250,18 @@ export function Join() {
         <div className={styles.inner} data-sent={sent ? '' : undefined}>
           {sent ? (
             <div ref={thanksRef} className={styles.head} role="status" tabIndex={-1}>
-              <h1 className={styles.title}>{JOIN_THANKS.title}</h1>
-              <p className={styles.lede}>{JOIN_THANKS.text(sent.firstName)}</p>
-              <p className={styles.more}>
-                <Link className={ui.textLink} to={JOIN_THANKS.link.href}>
+              <h1 className={ui.introTitle}>{JOIN_THANKS.title}</h1>
+              <div className={styles.thanks}>
+                <p className={styles.thanksText}>{JOIN_THANKS.text(sent.firstName)}</p>
+                <Link className={`${ui.textLink} ${styles.more}`} to={JOIN_THANKS.link.href}>
                   {JOIN_THANKS.link.label}
                 </Link>
-              </p>
+              </div>
             </div>
           ) : (
             <div className={styles.head}>
-              <h1 className={styles.title}>{JOIN_PAGE.title}</h1>
-              <p className={styles.lede}>{JOIN_PAGE.lede}</p>
+              <h1 className={ui.introTitle}>{JOIN_PAGE.title}</h1>
+              <p className={ui.introLede}>{JOIN_PAGE.lede}</p>
             </div>
           )}
 
@@ -246,7 +282,6 @@ export function Join() {
                 actions={<PrivacyNote text={JOIN_FORM.privacy} className={styles.privacy} />}
               >
                 <TextRow
-                  index={0}
                   name="name"
                   label={JOIN_FORM.name.label}
                   placeholder={JOIN_FORM.name.placeholder}
@@ -255,7 +290,6 @@ export function Join() {
                   required
                 />
                 <TextRow
-                  index={1}
                   name="email"
                   label={JOIN_FORM.email.label}
                   placeholder={JOIN_FORM.email.placeholder}
@@ -267,7 +301,6 @@ export function Join() {
                   required
                 />
                 <TextRow
-                  index={2}
                   name="school"
                   label={JOIN_FORM.school.label}
                   placeholder={JOIN_FORM.school.placeholder}
@@ -275,16 +308,16 @@ export function Join() {
                   autoComplete="organization"
                   maxLength={120}
                 />
-                <ChoiceRow index={3} name="field" label={JOIN_FORM.field} choices={FIELD_CHOICES} />
-                <ChoiceRow index={4} name="year" label={JOIN_FORM.year} choices={YEAR_CHOICES} />
-                <ChoiceRow index={5} name="track" label={JOIN_FORM.track} choices={TRACK_CHOICES} note={trackNote} />
-                <ChoiceRow index={6} name="skill" label={JOIN_FORM.skill} choices={SKILL_CHOICES} />
+                <ChoiceRow name="field" label={JOIN_FORM.field} choices={FIELD_CHOICES} />
+                <ChoiceRow name="year" label={JOIN_FORM.year} choices={YEAR_CHOICES} />
+                <ChoiceRow name="track" label={JOIN_FORM.track} choices={TRACK_CHOICES} note={trackNote} />
+                <ChoiceRow name="skill" label={JOIN_FORM.skill} choices={SKILL_CHOICES} />
                 <TextRow
-                  index={7}
                   name="building"
                   label={JOIN_FORM.building.label}
                   placeholder={JOIN_FORM.building.placeholder}
                   note={JOIN_FORM.building.note}
+                  grows
                   defaultValue={idea || undefined}
                   maxLength={500}
                 />
@@ -296,18 +329,16 @@ export function Join() {
 
       {/* What a member gets, ruled rows under the landing's heading. */}
       <section className={styles.get} aria-labelledby="perks">
-        <header className={lui.sectionHead}>
-          <h2 id="perks" className={lui.sectionTitle} data-reveal="words">
-            <RevealWords text={PERKS_INTRO.title} />
+        <header className={ui.sectionHead} data-reveal="rise">
+          <h2 id="perks" className={ui.sectionTitle}>
+            {PERKS_INTRO.title}
           </h2>
-          <div className={lui.sectionAside} data-reveal="rise" style={{ '--d': '220ms' } as CSSProperties}>
-            <p className={lui.sectionLede}>{PERKS_INTRO.lede}</p>
-          </div>
+          <p className={ui.sectionLede}>{PERKS_INTRO.lede}</p>
         </header>
-        <ul className={styles.perks}>
+        <ul className={ui.rows}>
           {PERKS.map((perk, index) => (
             <li key={perk.title} className={styles.perk} data-reveal="rise" style={{ '--d': `${index * 70}ms` } as CSSProperties}>
-              <h3 className={styles.perkTitle}>{perk.title}</h3>
+              <h3 className={ui.name}>{perk.title}</h3>
               <p className={styles.perkText}>{perk.text}</p>
             </li>
           ))}

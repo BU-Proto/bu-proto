@@ -10,8 +10,7 @@
 .featuredImage {
   display: block;
   overflow: hidden;
-  border-radius: 26px;
-  box-shadow: 0 30px 80px -40px rgb(var(--harbor-rgb) / 0.7);
+  border-radius: var(--radius-media);
 }
 
 .featuredImage img {
@@ -28,23 +27,23 @@
   justify-items: start;
   gap: 16px;
   padding-bottom: 6px;
-  text-shadow: var(--on-field-shadow);
 }
 
 .featuredLabel {
   margin: 0;
   color: var(--accent);
-  font-size: 15px;
+  font-size: var(--small-size);
   font-weight: 500;
 }
 
 .featuredTitle {
   margin: 0;
-  font-size: clamp(36px, 4.6vw, 64px);
-  font-weight: 500;
-  letter-spacing: -0.04em;
-  line-height: 0.98;
+  font-size: clamp(40px, 4.6vw, 88px);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1;
   text-wrap: balance;
+  font-family: var(--font-print);
 }
 
 .featuredTitle a:hover {
@@ -62,8 +61,8 @@
 .featuredLine {
   max-width: 40ch;
   margin: 0;
-  font-size: 18px;
-  font-weight: 300;
+  font-size: var(--lede-size);
+  font-weight: 400;
   line-height: 1.45;
   text-wrap: pretty;
 }
@@ -93,7 +92,7 @@
   margin: 0;
   padding: 0 0 clamp(20px, 3vw, 30px);
   list-style: none;
-  border-bottom: 1px solid rgb(var(--frost-rgb) / 0.22);
+  border-bottom: 1px solid var(--rule);
 }
 
 .card {
@@ -105,7 +104,7 @@
 .cardImage {
   display: block;
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: var(--radius-media);
 }
 
 .cardImage img {
@@ -118,11 +117,12 @@
 }
 
 .cardTitle {
-  font-size: clamp(21px, 2vw, 26px);
+  font-size: var(--name-size);
   font-weight: 400;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
   line-height: 1.15;
   text-wrap: balance;
+  font-family: var(--font-print);
 }
 
 a.card:hover .cardTitle {
@@ -134,7 +134,7 @@ a.card:hover .cardTitle {
 a.card:focus-visible {
   outline: 2px solid var(--frost);
   outline-offset: 4px;
-  border-radius: 16px;
+  border-radius: var(--radius-media);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -159,7 +159,7 @@ a.card:focus-visible {
   gap: 18px;
   height: 100%;
   padding: 20px 0;
-  border-bottom: 1px solid rgb(var(--frost-rgb) / 0.14);
+  border-bottom: 1px solid var(--rule);
 }
 
 .thumb {
@@ -167,7 +167,7 @@ a.card:focus-visible {
   width: 100%;
   height: auto;
   aspect-ratio: 3 / 2;
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   object-fit: cover;
   transition: transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -178,15 +178,16 @@ a.card:focus-visible {
 }
 
 .title {
-  font-size: clamp(19px, 1.8vw, 23px);
+  font-size: clamp(20px, 1.6vw, 30px);
   font-weight: 400;
   letter-spacing: -0.015em;
   line-height: 1.2;
+  font-family: var(--font-print);
 }
 
 .line {
   color: var(--ink-soft);
-  font-size: 14.5px;
+  font-size: var(--small-size);
   line-height: 1.45;
   text-wrap: pretty;
 }
@@ -200,7 +201,7 @@ a.entry:hover .title {
 a.entry:focus-visible {
   outline: 2px solid var(--frost);
   outline-offset: 2px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -219,9 +220,12 @@ a.entry:focus-visible {
 
 .soonTitle {
   margin: 0;
-  color: var(--ink-soft);
-  font-size: 14px;
-  font-weight: 500;
+  color: var(--ink);
+  font-size: var(--name-size);
+  font-weight: 400;
+  font-family: var(--font-print);
+  letter-spacing: -0.015em;
+  line-height: 1.2;
 }
 
 .soonList {
@@ -240,12 +244,12 @@ a.entry:focus-visible {
 
 .soonName {
   color: var(--ink-soft);
-  font-size: 16px;
+  font-size: var(--text-size);
 }
 
 .soonList .line {
-  color: var(--ink-dim);
-  font-size: 13.5px;
+  color: var(--ink-soft);
+  font-size: var(--small-size);
 }
 
 @media (max-width: 860px) {
@@ -270,7 +274,7 @@ a.entry:focus-visible {
   }
 
   .featuredImage {
-    border-radius: 18px;
+    border-radius: var(--radius-media);
   }
 
   /* Stacked on a phone, so the pictures go wider and shorter to keep the list moving. */

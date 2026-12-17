@@ -1,16 +1,10 @@
-/*
- * The board as a masthead: a full portrait per seat, then name, role and links set plainly on the
- * field below it. Open seats keep the same shape with an empty frame, so the board reads as one
- * table with gaps in it. Nothing is boxed but the frames, so the copy carries the on-field shadow.
- */
+/* The board: plain portraits in a wall, each with its name and role, over the list of open roles. */
 
 .contact {
   display: grid;
-  gap: 10px;
-  margin-top: 6px;
+  gap: 12px;
   color: var(--ink-soft);
-  font-size: 15px;
-  line-height: 1.55;
+  font-size: var(--text-size);
   text-shadow: var(--on-field-shadow);
 }
 
@@ -22,175 +16,47 @@
   color: var(--ink);
 }
 
-/* The members, then any open seats. */
-.board {
+.wall {
   display: grid;
-  gap: clamp(28px, 5vh, 44px);
-  padding-top: clamp(16px, 4vh, 40px);
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(48px, 7vh, 72px) clamp(24px, 3.4vw, 44px);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, clamp(240px, 21vw, 420px)), 1fr));
+  gap: clamp(36px, 5vh, 64px) clamp(12px, 1.4vw, 28px);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.seat {
+.member {
   display: grid;
-  grid-template-rows: auto 1fr;
   align-content: start;
-  gap: 20px;
+  gap: 16px;
   min-width: 0;
 }
 
-.portrait,
-.empty {
-  position: relative;
-  aspect-ratio: 4 / 5;
-  overflow: hidden;
-  border-radius: 6px;
-}
-
-.portrait {
-  display: grid;
-  place-items: center;
-  /* What shows with no photo, and under one while it loads: frosted glass that takes its colour
-     from the field behind it, deepening toward ink, with the field's cerulean at the top and its
-     raspberry at the foot. */
-  background:
-    radial-gradient(110% 70% at 20% 0%, rgb(var(--sky-deep-rgb) / 0.3), transparent 70%),
-    radial-gradient(90% 60% at 90% 100%, rgb(var(--rose-deep-rgb) / 0.24), transparent 70%),
-    linear-gradient(180deg, rgb(var(--frost-rgb) / 0.14), rgb(var(--navy-rgb) / 0.42));
-  -webkit-backdrop-filter: blur(28px) saturate(140%);
-  backdrop-filter: blur(28px) saturate(140%);
-  box-shadow:
-    0 30px 70px -40px rgb(var(--harbor-rgb) / 0.8),
-    inset 0 0 0 1px rgb(var(--frost-rgb) / 0.12);
-}
-
-.portrait img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-/*
- * An open seat's frame: a dashed edge with the frozen field gathered just inside it and nothing
- * where the face would be. A dark wash keeps the live field from showing through as a picture.
- */
-.empty {
-  border: 1px dashed rgb(var(--frost-rgb) / 0.5);
-  /* The field's light gathered at the foot of the frame, where someone would stand. */
-  background: radial-gradient(80% 50% at 50% 100%, rgb(var(--iris-deep-rgb) / 0.26), transparent 75%), rgb(var(--harbor-rgb) / 0.6);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-}
-
-.empty::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: var(--texture) 0 0 / 576px 400px;
-  -webkit-mask-image: radial-gradient(ellipse 58% 52% at 50% 46%, transparent 40%, #000 92%);
-  mask-image: radial-gradient(ellipse 58% 52% at 50% 46%, transparent 40%, #000 92%);
-}
-
-.initials {
-  color: rgb(var(--frost-rgb) / 0.9);
-  font-size: clamp(56px, 7vw, 96px);
-  font-weight: 200;
-  text-shadow: 0 2px 30px rgb(var(--harbor-rgb) / 0.3);
-  letter-spacing: -0.04em;
-  line-height: 1;
-}
-
 .text {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: 6px;
-  text-shadow: var(--on-field-shadow);
-}
-
-.name {
-  margin: 0;
-  font-size: clamp(24px, 2.4vw, 30px);
-  font-weight: 300;
-  letter-spacing: -0.025em;
-  line-height: 1.1;
-  text-wrap: balance;
-}
-
-/* The sample tag sits on the name's baseline rather than floating at cap height. */
-.name > span {
-  vertical-align: 0.2em;
-}
-
-.role {
-  margin: 0;
-  color: rgb(var(--frost-rgb) / 0.86);
-  font-size: 15px;
-}
-
-/* Where a member's role goes, an open seat says it's open, in the page's one accent. */
-.status {
-  margin: 0;
-  color: var(--sun);
-  font-size: 15px;
+  overflow-wrap: anywhere;
 }
 
 .detail {
-  max-width: 34ch;
-  margin: 4px 0 14px;
+  max-width: 44ch;
+  margin: 0;
   color: var(--ink-soft);
-  font-size: 15px;
+  font-size: var(--text-size);
   line-height: 1.5;
   text-wrap: pretty;
-}
-
-/* Pushed to the foot of the seat, so the buttons line up across a row whatever the copy's length. */
-.pick {
-  margin-top: auto;
-}
-
-.pick:focus-visible {
-  outline: 2px solid var(--frost);
-  outline-offset: 3px;
 }
 
 .links {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 20px;
-  margin: 8px 0 0;
+  gap: 8px 24px;
+  margin: 6px 0 0;
   padding: 0;
-  font-size: 14px;
+  font-size: var(--text-size);
   list-style: none;
-}
-
-.link {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding-block: 2px;
-  border-bottom: 1px solid rgb(var(--frost-rgb) / 0.32);
-  color: var(--ink);
-  font-weight: 500;
-}
-
-.link:hover {
-  border-bottom-color: var(--frost);
-}
-
-.link:focus-visible {
-  outline: 2px solid var(--frost);
-  outline-offset: 3px;
-  border-radius: 2px;
 }
 
 .glyph {
@@ -199,35 +65,35 @@
   height: 14px;
 }
 
-@media (max-width: 960px) {
-  .grid {
+/* One or two people: their words stand beside the portrait, at its foot. */
+@media (min-width: 1000px) {
+  .wall[data-few] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(32px, 6vw, 120px);
+  }
+
+  .wall[data-few] .member {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: clamp(20px, 2vw, 40px);
+  }
+
+  .wall[data-few] .text {
+    container-type: inline-size;
+    align-content: end;
+  }
+
+  /* As large as a heading, or as its longest word lets it be. */
+  .wall[data-few] h3 {
+    font-size: clamp(var(--name-size), 170cqi / var(--letters), var(--heading-size));
   }
 }
 
-/* Two narrow portraits stop reading as faces below this, so phones get one, capped in width. */
-@media (max-width: 520px) {
-  .grid {
-    grid-template-columns: minmax(0, 1fr);
+@media (max-width: 720px) {
+  .wall:not([data-few]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .seat {
-    max-width: 420px;
-  }
-
-  /* Full-height empty frames would make a phone scroll past three blanks, so open seats shrink to
-     a small frame beside their copy. Members keep the full portrait. */
-  .vacancy {
-    grid-template-columns: 84px minmax(0, 1fr);
-    grid-template-rows: auto;
-    gap: 18px;
-  }
-
-  .vacancy .empty {
-    border-radius: 4px;
-  }
-
-  .vacancy .pick {
-    margin-top: 0;
+  .links {
+    row-gap: 22px;
   }
 }

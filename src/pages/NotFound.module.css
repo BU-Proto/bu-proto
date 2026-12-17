@@ -1,47 +1,53 @@
-.links {
+/* The 404's directory: a main page to a row, at the left, and the pages under it at the right. */
+
+.page {
+  padding-bottom: var(--section-y);
+}
+
+.row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0 clamp(24px, 4vw, 48px);
-  max-width: 820px;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: baseline;
+  gap: 4px var(--col-gap);
+}
+
+.under {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 clamp(20px, 2.4vw, 44px);
   margin: 0;
   padding: 0;
   list-style: none;
-  text-shadow: var(--on-field-shadow);
+}
+
+.under .link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink-soft);
+  font-size: var(--lede-size);
+}
+
+.under .link:hover {
+  color: var(--ink);
 }
 
 .link {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 0;
-  border-bottom: 1px solid rgb(var(--frost-rgb) / 0.3);
-  font-size: 20px;
-  font-weight: 300;
-  letter-spacing: -0.015em;
+  justify-self: start;
 }
 
-.route {
-  color: var(--ink-soft);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: 0;
-}
-
-.link:hover .label {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 5px;
+.link:hover {
+  text-decoration: underline 1px;
+  text-underline-offset: 0.2em;
 }
 
 .link:focus-visible {
   outline: 2px solid var(--frost);
-  outline-offset: 2px;
-  border-radius: 4px;
+  outline-offset: 4px;
 }
 
-@media (max-width: 640px) {
-  .links {
+@media (max-width: 700px) {
+  .row {
     grid-template-columns: minmax(0, 1fr);
   }
 }

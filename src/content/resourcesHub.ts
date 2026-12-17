@@ -24,7 +24,7 @@ export const HUB_PATH = '/resources'
 export const HUB_INTRO: PageIntro = {
   path: '~/proto/resources',
   title: 'Resources',
-  lede: 'Our playbook for hackathons, the two places at BU we send people when a project needs more, and what’s open to anyone around Boston, at any school or none.',
+  lede: 'Our playbooks, the two places at BU we send people when a project needs more, and what’s open to anyone around Boston, at any school or none.',
 }
 
 /** Someone else's program or event, described from its own page. */

@@ -95,7 +95,13 @@ const router = createBrowserRouter([
         // Detail pages: like LoadError, but a missing or unpublished row gets a not-found state.
         ErrorBoundary: WinLoadError,
       },
-      { path: 'track-record', Component: TrackRecord },
+      // The wins are its last line; without them the page still stands.
+      {
+        path: 'track-record',
+        Component: TrackRecord,
+        loader: ({ request }) => fetchContent('wins', request.signal).catch(() => []),
+        HydrateFallback: PageLoading,
+      },
       // The playbooks shelf, then each playbook and its guides.
       { path: 'playbooks', Component: Playbooks },
       { path: 'playbooks/hackathons', Component: Playbook },

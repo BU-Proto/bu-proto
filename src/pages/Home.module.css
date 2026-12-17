@@ -16,15 +16,9 @@
 
 /* The landing's measure: the page's column on a laptop, growing with the screen past it, so a big
    screen gets bigger sections rather than one narrow column with empty sides. Everything on the
-   landing that keeps to --maxw keeps to this. */
+   landing that keeps to --maxw keeps to this. Its type and space are every page's (index.css). */
 .landing {
   --maxw: clamp(1176px, 80vw, 2240px);
-  /* One size for every section's title, one for its lede, one space between sections and one
-     gap under a heading, so the sections read as one page rather than a stack of parts. */
-  --title-size: clamp(44px, 5.4vw, 120px);
-  --lede-size: clamp(16px, 1.1vw, 22px);
-  --section-y: clamp(96px, 13vh, 168px);
-  --head-gap: clamp(36px, 5.5vh, 64px);
 }
 
 /* The page column, inside a full-bleed band. */

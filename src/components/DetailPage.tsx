@@ -1,6 +1,6 @@
-// The pieces the detail pages are built from (/wins/:id, the guides, and parts of /events/:id,
-// which lays out its own opening and write-up), so they read as one family: the opener, the
-// write-up and its side column, the photos, the previous / next bar and the not-found state.
+// The pieces the detail pages are built from (/wins/:id, /events/:id), so they read as one family;
+// a win and a guide open on a cover (CoverOpener), an event lays out its own opening: the write-up and its
+// side column, the photos, the previous / next bar and the not-found state.
 
 import type { ReactNode } from 'react'
 import { isRouteErrorResponse, Link, useRouteError } from 'react-router'
@@ -8,7 +8,6 @@ import { BRAND } from '../content/site'
 import { ApiError } from '../lib/api'
 import { parseEventProse, type ProseBlock } from '../lib/eventProse'
 import { BuMark } from './BuMark'
-import { FitPicture } from './FitPicture'
 import { Gallery } from './Gallery'
 import { LoadError } from './RouteStates'
 import { SampleTag } from './SampleTag'
@@ -16,44 +15,12 @@ import ui from './ui.module.css'
 import styles from './DetailPage.module.css'
 
 export function DetailPage({ children }: { children: ReactNode }) {
-  return <article className={styles.page}>{children}</article>
-}
-
-/**
- * The first screen: the cover photo edge to edge, printed in the field's inks and grain (see
- * FitPicture), or the name set huge on the field when there's none. `hugeName: false` keeps the photo-size title without a photo, for names that run to a
- * sentence (event titles), where the huge setting would fill the screen on its own.
- */
-export function DetailOpener({
-  photo,
-  alt,
-  hugeName = true,
-  printed = true,
-  children,
-}: {
-  photo: string | null | undefined
-  alt: string
-  hugeName?: boolean
-  /** Whether the cover is printed in the site's inks (FitPicture's printed); a win's is shown as it is. */
-  printed?: boolean
-  children: ReactNode
-}) {
-  const kind = photo ? styles.withPhoto : `${styles.typeOnly} ${hugeName ? styles.hugeName : ''}`
-  return (
-    <header className={`${styles.opener} ${kind}`}>
-      {photo && (
-        <div className={styles.cover}>
-          <FitPicture src={photo} alt={alt} loading="eager" printed={printed} />
-        </div>
-      )}
-      <div className={styles.openerText}>{children}</div>
-    </header>
-  )
+  return <article className={`${ui.page} ${styles.page}`}>{children}</article>
 }
 
 export function DetailTitle({ children, sample }: { children: ReactNode; sample: boolean }) {
   return (
-    <h1 className={styles.title} data-fog-clear>
+    <h1 className={ui.introTitle} data-fog-clear>
       {children}
       <SampleTag show={sample} />
     </h1>
@@ -84,22 +51,27 @@ export function Prose({ text }: { text: string }) {
       {sections.map((section, index) => (
         <div key={index} className={styles.part}>
           {section.heading && (
-            <h3 className={styles.partHeading} data-fog-clear>
+            <h3 className={ui.name} data-fog-clear>
               {section.heading}
             </h3>
           )}
-          {section.blocks.map((block, blockIndex) =>
-            block.kind === 'paragraph' && isLabel(block.text.trim()) && blockIndex < section.blocks.length - 1 ? (
-              <h4 key={blockIndex} className={styles.partLabel} data-fog-clear>
-                {block.text.trim()}
-              </h4>
-            ) : (
-              <ProseBlockView key={blockIndex} block={block} />
-            ),
-          )}
+          <ProseBlocks blocks={section.blocks} />
         </div>
       ))}
     </div>
+  )
+}
+
+/** One part of a write-up, under whatever heading it has. */
+export function ProseBlocks({ blocks }: { blocks: readonly ProseBlock[] }) {
+  return blocks.map((block, index) =>
+    block.kind === 'paragraph' && isLabel(block.text.trim()) && index < blocks.length - 1 ? (
+      <h4 key={index} className={styles.partLabel} data-fog-clear>
+        {block.text.trim()}
+      </h4>
+    ) : (
+      <ProseBlockView key={index} block={block} />
+    ),
   )
 }
 
@@ -139,13 +111,32 @@ function ProseBlockView({ block }: { block: ProseBlock }) {
   }
 
   return (
-    <ul className={styles.proseList}>
+    <ul className={styles.speakers} role="list">
       {block.people.map((person, index) => (
         <li key={index} data-fog-clear>
-          {person.role ? `${person.name}, ${person.role}` : person.name}
+          {person.name}
+          {person.role && <span>{person.role}</span>}
         </li>
       ))}
     </ul>
+  )
+}
+
+/** Parts told apart by a hairline, each with its heading at the left and what it says at the right (an event's page). */
+export function DetailRows({ children }: { children: ReactNode }) {
+  return <div className={styles.rows}>{children}</div>
+}
+
+export function DetailRow({ id, title, children }: { id: string; title?: string | null; children: ReactNode }) {
+  return (
+    <section className={styles.rowPart} aria-labelledby={title ? id : undefined}>
+      {title && (
+        <h2 id={id} className={ui.name} data-fog-clear>
+          {title}
+        </h2>
+      )}
+      <div className={`${styles.prose} ${styles.part}`}>{children}</div>
+    </section>
   )
 }
 
@@ -195,10 +186,10 @@ export interface Person {
   bu?: boolean
 }
 
-/** A ruled list of names, each linking out when there's somewhere to go. */
+/** A list of names, each linking out when there's somewhere to go. */
 export function PeopleList({ people }: { people: readonly Person[] }) {
   return (
-    <ul className={styles.ruled}>
+    <ul className={styles.people}>
       {people.map((person, i) => (
         <li key={`${person.name}-${i}`}>
           {person.href ? <OutLink href={person.href}>{person.name}</OutLink> : <span data-fog-clear>{person.name}</span>}
@@ -233,18 +224,6 @@ export function DetailGallery({ title, images, label }: { title: string; images:
   )
 }
 
-/** A smaller glass panel of its own, for a part that reads after the photos. */
-export function DetailPanel({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  return (
-    <section className={`${ui.panelDeep} ${styles.panel}`} aria-labelledby={id}>
-      <h2 id={id} className={ui.sectionTitle} data-fog-clear>
-        {title}
-      </h2>
-      {children}
-    </section>
-  )
-}
-
 export interface Neighbour {
   to: string
   name: string
@@ -258,14 +237,14 @@ interface DetailNavProps {
   previousLabel: string
   nextLabel: string
   all: { to: string; label: string }
-  /** The names at reading size, two lines at most, for pages whose names run to a sentence (events). */
-  quiet?: boolean
+  /** The names set large, for names of a word or two (wins). An event's runs to a sentence. */
+  large?: boolean
 }
 
 /** The bar at the foot of the page: the one before, the way back to the list, the one after. */
-export function DetailNav({ label, previous, next, previousLabel, nextLabel, all, quiet }: DetailNavProps) {
+export function DetailNav({ label, previous, next, previousLabel, nextLabel, all, large }: DetailNavProps) {
   return (
-    <nav className={`${styles.neighbours} ${quiet ? styles.quiet : ''}`} aria-label={label}>
+    <nav className={styles.neighbours} data-large={large ? '' : undefined} aria-label={label}>
       {previous ? <NeighbourLink item={previous} label={previousLabel} direction="previous" /> : <span />}
       <Link className={`${ui.textLink} ${styles.all}`} to={all.to} data-fog-clear>
         {all.label}
@@ -283,7 +262,7 @@ function NeighbourLink({ item, label, direction }: { item: Neighbour; label: str
         {label}
         {direction === 'next' && <span aria-hidden="true"> →</span>}
       </span>
-      <span className={styles.neighbourName}>{item.name}</span>
+      <span className={`${ui.name} ${styles.neighbourName}`}>{item.name}</span>
       <span className={styles.neighbourMeta}>{item.meta}</span>
     </Link>
   )

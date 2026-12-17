@@ -7,7 +7,10 @@ export type HackathonStatus = 'open' | 'closing' | 'closed'
 
 export const STATUS_LABEL: Record<HackathonStatus, string> = { open: 'Open', closing: 'Closing soon', closed: 'Closed' }
 
-/** Where applications stand: closing soon in the last two weeks before apply-by. */
+/**
+ * Where applications stand: closing soon in the last two weeks before apply-by. Only for a real
+ * deadline (lib/nextHackathons' standingOf says whether there is one).
+ */
 export function statusOf(hackathon: Pick<Hackathon, 'applyBy'>): HackathonStatus {
   const days = daysUntil(hackathon.applyBy)
   if (days < 0) return 'closed'

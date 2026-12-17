@@ -1,19 +1,16 @@
-import { useMemo, useState, type CSSProperties } from 'react'
 import { useLoaderData } from 'react-router'
 import type { Hackathon } from '../../shared/api'
+import { CompeteTabs } from '../components/CompeteTabs'
+import { HackathonName } from '../components/HackathonName'
 import { PageIntro } from '../components/PageIntro'
-import { SampleTag } from '../components/SampleTag'
+import { Picture } from '../components/Picture'
 import { Status } from '../components/Status'
 import ui from '../components/ui.module.css'
-import { COMPETE_CRUMB } from '../content/compete'
 import { CARD, HACKATHONS_EMPTY, HACKATHONS_INTRO, MODE_LABEL, TRAVEL_NOTE } from '../content/hackathons'
 import { formatDay, formatMonth, formatRange } from '../lib/dates'
-import { glyphTexture, hash } from '../lib/glyphArt'
 import { statusOf, upcomingHackathons } from '../lib/hackathons'
+import { standingOf } from '../lib/nextHackathons'
 import styles from './Hackathons.module.css'
-
-/** Frost, a little brighter than the page texture, so a card without a photo still has a ground. */
-const FALLBACK_INK = 'rgba(246, 251, 255, 0.16)'
 
 /** "hackrpi.com" from its URL, so the card says where it goes. */
 function hostOf(href: string): string {
@@ -30,80 +27,56 @@ function placeLine(hackathon: Hackathon): string[] {
   return [hackathon.location, MODE_LABEL[hackathon.mode]]
 }
 
-function HackathonCard({ hackathon, texture }: { hackathon: Hackathon; texture: string }) {
+/**
+ * The card's first fact: the day to apply by and where applications stand, when that day is a real
+ * one. A listing from MLH has none, so its card says how soon it starts instead.
+ */
+function Standing({ hackathon }: { hackathon: Hackathon }) {
+  const standing = standingOf(hackathon)
+  if (standing.to === 'now' || standing.to === 'start') {
+    return (
+      <div>
+        <dt>{standing.to === 'now' ? CARD.started : CARD.starts}</dt>
+        <dd>{standing.to === 'now' ? CARD.now : CARD.startsIn(standing.days)}</dd>
+      </div>
+    )
+  }
+  return (
+    <div>
+      <dt>{CARD.applyBy}</dt>
+      <dd>
+        {formatDay(hackathon.applyBy)}
+        <Status status={statusOf(hackathon)} />
+      </dd>
+    </div>
+  )
+}
+
+function HackathonCard({ hackathon }: { hackathon: Hackathon }) {
   const host = hackathon.href ? hostOf(hackathon.href) : ''
   const [place, mode] = placeLine(hackathon)
-  // Each fallback card shows a different stretch of the frozen field, so a row of them isn't a
-  // row of copies.
-  const offset = `${Math.round(hash(hackathon.id, 3) * 595)}px ${Math.round(hash(3, hackathon.id) * 400)}px`
-  // MLH renames its images now and then, so an imported link can go dead: fall back, don't break.
-  const [failed, setFailed] = useState({ photo: false, logo: false })
-  const photo = failed.photo ? null : hackathon.photo
-  const logo = failed.logo ? null : hackathon.logo
 
   return (
     <li className={styles.card} data-linked={host !== ''} data-fog-clear="box">
-      <div
-        className={styles.art}
-        data-photo={photo ? '' : undefined}
-        style={{ '--texture': texture ? `url(${texture})` : 'none', '--offset': offset } as CSSProperties}
-        aria-hidden="true"
-      >
-        {photo && (
-          <img
-            className={styles.photo}
-            src={photo}
-            alt=""
-            width={640}
-            height={360}
-            loading="lazy"
-            decoding="async"
-            onError={() => setFailed((current) => ({ ...current, photo: true }))}
-          />
-        )}
-        {/* No logo to show: the name stands in for one, so the card isn't a blank ground. */}
-        {!logo && <span className={styles.wordmark}>{hackathon.name}</span>}
-        {logo && (
-          <img
-            className={styles.logo}
-            src={logo}
-            alt=""
-            width={200}
-            height={200}
-            loading="lazy"
-            decoding="async"
-            onError={() => setFailed((current) => ({ ...current, logo: true }))}
-          />
-        )}
+      {/* The name is under it, so the art is only for the eye. MLH renames its images now and then:
+          a photo that has gone leaves the name on a flat ink (Picture), and its logo with it. */}
+      <div className={styles.art} aria-hidden="true">
+        <Picture className={styles.photo} src={hackathon.photo} alt="" name={hackathon.name} shape={16 / 9} />
+        {hackathon.logo && <img className={styles.logo} src={hackathon.logo} alt="" loading="lazy" decoding="async" onError={({ currentTarget }) => (currentTarget.hidden = true)} />}
       </div>
 
       <div className={styles.body}>
-        <h3 className={styles.name}>
-          {host ? (
-            // Stretched over the card: a click anywhere opens the hackathon's own site.
-            <a className={styles.cardLink} href={hackathon.href} target="_blank" rel="noopener noreferrer">
-              {hackathon.name}
-              <span className={ui.srOnly}> {CARD.newTab}</span>
-            </a>
-          ) : (
-            hackathon.name
-          )}
-          <SampleTag show={hackathon.placeholder} />
+        <h3 className={ui.name}>
+          <HackathonName hackathon={hackathon} className={styles.cardLink} />
         </h3>
         <p className={styles.when}>{formatRange(hackathon.starts, hackathon.ends)}</p>
         <p className={styles.where}>
           <span>{place}</span>
-          {mode && <span className={styles.mode}>{mode}</span>}
+          {mode && <span>{mode}</span>}
         </p>
 
         <dl className={styles.facts}>
-          <div>
-            <dt>{CARD.applyBy}</dt>
-            <dd>
-              {formatDay(hackathon.applyBy)}
-              <Status status={statusOf(hackathon)} />
-            </dd>
-          </div>
+          <Standing hackathon={hackathon} />
           <div>
             <dt>{CARD.travel}</dt>
             <dd data-covered={hackathon.travelCovered}>{hackathon.travelCovered ? CARD.covered : CARD.notConfirmed}</dd>
@@ -119,10 +92,8 @@ function HackathonCard({ hackathon, texture }: { hackathon: Hackathon; texture: 
 
 /** Upcoming hackathons as cards, grouped by the month they start in. Part of Compete. */
 export function Hackathons() {
-  const hackathons = useLoaderData<Hackathon[]>()
-  const texture = useMemo(() => glyphTexture(FALLBACK_INK), [])
   const months = new Map<string, Hackathon[]>()
-  for (const hackathon of upcomingHackathons(hackathons)) {
+  for (const hackathon of upcomingHackathons(useLoaderData<Hackathon[]>())) {
     const month = formatMonth(hackathon.starts)
     months.set(month, [...(months.get(month) ?? []), hackathon])
   }
@@ -130,7 +101,8 @@ export function Hackathons() {
   return (
     // The trips are the month's beat, so the page is in iris (see the palette in index.css).
     <div className={ui.page} data-hue="iris">
-      <PageIntro intro={HACKATHONS_INTRO} crumb={COMPETE_CRUMB} />
+      <CompeteTabs />
+      <PageIntro intro={HACKATHONS_INTRO} />
 
       {months.size === 0 && (
         <p className={ui.panel} data-fog-clear>
@@ -143,9 +115,9 @@ export function Hackathons() {
           <h2 className={styles.monthName} data-fog-clear>
             {month}
           </h2>
-          <ul className={styles.grid}>
+          <ul className={styles.grid} role="list">
             {items.map((hackathon) => (
-              <HackathonCard key={hackathon.id} hackathon={hackathon} texture={texture} />
+              <HackathonCard key={hackathon.id} hackathon={hackathon} />
             ))}
           </ul>
         </section>

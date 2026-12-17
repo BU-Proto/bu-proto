@@ -19,3 +19,10 @@ export function nextHackathons(hackathons: readonly Hackathon[], count: number):
 export function countdownOf({ applyBy, starts }: Pick<Hackathon, 'applyBy' | 'starts'>): { to: 'deadline' | 'start'; days: number } {
   return { to: applyBy < starts ? 'deadline' : 'start', days: Math.max(0, daysUntil(applyBy < starts ? applyBy : starts)) }
 }
+
+/** Where any upcoming hackathon stands: under way, past its real deadline, or what its days count to. */
+export function standingOf(hackathon: Pick<Hackathon, 'applyBy' | 'starts'>): { to: 'now' } | { to: 'closed' } | ReturnType<typeof countdownOf> {
+  if (daysUntil(hackathon.starts) < 0) return { to: 'now' }
+  if (daysUntil(hackathon.applyBy) < 0) return { to: 'closed' }
+  return countdownOf(hackathon)
+}

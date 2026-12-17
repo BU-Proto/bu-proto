@@ -13,21 +13,9 @@
   margin-top: calc(-1 * (var(--bar-top) + var(--bar-h)) - 6px);
   margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
   margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
-  /* Black room under the field before the footer, so the footer never peeks in on the first screen. */
-  margin-bottom: clamp(140px, 22vh, 240px);
-}
-
-/* Under the scene its black runs on and goes into the page's ground over the room before the
-   footer, so the scene never ends on a straight edge above the footer's night. */
-.hero::after {
-  content: '';
-  position: absolute;
-  top: 100%;
-  right: 0;
-  left: 0;
-  height: clamp(140px, 22vh, 240px);
-  background: linear-gradient(#000, var(--harbor));
-  pointer-events: none;
+  /* Room under the field before the footer. */
+  margin-bottom: var(--run-out);
+  --run-out: clamp(64px, 11vh, 120px);
 }
 
 /* A mark with no size at the field's top edge, where the site's background ends (see Layout). */
@@ -47,8 +35,8 @@
   left: var(--edge);
   z-index: 1;
   display: grid;
-  gap: 14px;
-  max-width: min(560px, calc(100% - 2 * var(--edge)));
+  gap: clamp(16px, 1.6vw, 28px);
+  max-width: min(40rem, calc(100% - 2 * var(--edge)));
   pointer-events: none;
 }
 
@@ -64,18 +52,49 @@
   text-shadow: 0 1px 12px rgb(var(--harbor-rgb) / 0.9);
 }
 
-/* The status line, as on the fund's page: the one word in yellow, then what it means. The word is
-   underlined, the site's text link: it's the way to the application. */
+/* The status: the way to the application, in the Circle's yellow at the size of a name, then the
+   line about everything else. */
 .status {
-  max-width: 62ch;
-  margin: 4px 0 0;
-  color: var(--ink);
-  font-size: 16px;
-  line-height: 1.55;
+  display: grid;
+  justify-items: start;
+  margin: 0;
+  font-size: var(--lede-size);
+  line-height: 1.45;
   text-shadow: 0 1px 12px rgb(var(--harbor-rgb) / 0.9);
 }
 
-.statusWord {
+.wayIn {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
   color: var(--sun);
-  font-weight: 500;
+  font-family: var(--font-print);
+  font-size: var(--name-size);
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+}
+
+.wayInWord {
+  padding-bottom: 0.18em;
+  border-bottom: 2px solid var(--sun);
+}
+
+.wayIn:hover {
+  color: var(--ink);
+}
+
+.wayIn:focus-visible {
+  outline: 2px solid var(--frost);
+  outline-offset: 4px;
+  border-radius: var(--radius-sm);
+}
+
+.rest {
+  color: var(--ink-soft);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wayIn {
+    transition: color 0.35s var(--ease-out);
+  }
 }

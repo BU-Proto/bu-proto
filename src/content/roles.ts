@@ -15,10 +15,6 @@ export const ROLES_JUMP = (count: number) =>
   count === 0 ? 'Open roles ↓' : `${count} ${count === 1 ? 'role' : 'roles'} open now ↓`
 
 export const ROLES_LIST = {
-  /** "4 roles open" */
-  title: (count: number) => `${count} ${count === 1 ? 'role' : 'roles'} open`,
-  /** The line each role ends on, set on a dashed rule like a blank on a sign-up sheet. */
-  cta: 'Put your name down',
   /** Said of a role with no apply-by day of its own. */
   untilFilled: 'Open until filled',
 } as const

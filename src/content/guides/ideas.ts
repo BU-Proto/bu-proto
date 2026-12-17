@@ -105,7 +105,7 @@ export const IDEAS: GuideDoc = {
         'Developer tools are judged by other builders, and builders feel the pain you’re solving. If the judge has hit the problem themselves, you don’t need to convince them it’s real.',
         {
           list: [
-            'Show it working on real code, ideally code the judge recognises.',
+            'Show it working on real code, ideally code the judge recognizes.',
             'Dev tools are hard to demo because they’re invisible. Give it a visual: a dashboard, a graph, an editor panel.',
             'Ship it the way developers use things: an API, a CLI, an extension. Not just a website about it.',
           ],

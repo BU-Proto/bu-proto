@@ -1,18 +1,17 @@
 import { useLoaderData } from 'react-router'
+import { accoladeOf, prizeOf } from '../components/accolade'
+import { CoverOpener, CoverPage } from '../components/CoverOpener'
 import {
   AsideSection,
   DetailGallery,
   DetailLoadError,
   DetailNav,
-  DetailOpener,
-  DetailPage,
   DetailTitle,
   PeopleList,
   Prose,
   WriteUp,
   WriteUpSection,
 } from '../components/DetailPage'
-import detail from '../components/DetailPage.module.css'
 import ui from '../components/ui.module.css'
 import { BRAND } from '../content/site'
 import { WIN_DETAIL, WIN_NOT_FOUND } from '../content/wins'
@@ -31,45 +30,44 @@ export function WinDetail() {
   const team = [...(win.team ?? [])].sort((a, b) => Number(Boolean(b.bu)) - Number(Boolean(a.bu)))
   const stack = win.stack ?? []
   const hasAside = team.length > 0 || stack.length > 0 || filled(win.funding)
+  const { hackathon, note } = accoladeOf(win)
 
   return (
-    <DetailPage>
+    <CoverPage>
       <title>{`${win.project} · ${BRAND.fullName}`}</title>
 
-      <DetailOpener photo={win.photo} alt={`${win.project} at ${win.event}`} printed={false}>
-        <p className={detail.kicker} data-hue="rose" data-fog-clear>
-          {win.placement}
-          {filled(win.track) && (
-            <span className={detail.kickerNote} data-fog-clear>
-              {win.track}
-            </span>
-          )}
-        </p>
-        <DetailTitle sample={win.placeholder}>{win.project}</DetailTitle>
-        {filled(win.blurb) && (
-          <p className={detail.lede} data-fog-clear>
-            {win.blurb}
+      <CoverOpener key={win.id} photo={win.photo} alt={`${win.project} at ${hackathon}`}>
+        <div className={styles.opener}>
+          <p className={`${ui.sectionTitle} ${styles.prize}`} data-hue="rose" data-fog-clear>
+            {prizeOf(win)}
+            {note && <span>{note}</span>}
           </p>
-        )}
-        <p className={detail.note} data-fog-clear>
-          {win.event}
-          {win.date && `, ${formatMonth(win.date)}`}
-        </p>
-        {(win.github || win.devpost) && (
-          <div className={detail.actions}>
-            {win.devpost && (
-              <a className={ui.primary} href={win.devpost} target="_blank" rel="noopener noreferrer" data-fog-clear="box">
-                {WIN_DETAIL.devpost} <span aria-hidden="true">↗</span>
-              </a>
-            )}
-            {win.github && (
-              <a className={ui.secondary} href={win.github} target="_blank" rel="noopener noreferrer" data-fog-clear="box">
-                {WIN_DETAIL.github} <span aria-hidden="true">↗</span>
-              </a>
-            )}
-          </div>
-        )}
-      </DetailOpener>
+          <DetailTitle sample={win.placeholder}>{win.project}</DetailTitle>
+          {filled(win.blurb) && (
+            <p className={`${ui.introLede} ${styles.blurb}`} data-fog-clear>
+              {win.blurb}
+            </p>
+          )}
+          <p className={styles.where} data-fog-clear>
+            {win.event}
+            {win.date && `, ${formatMonth(win.date)}`}
+          </p>
+          {(win.github || win.devpost) && (
+            <div className={styles.actions}>
+              {win.devpost && (
+                <a className={ui.primary} href={win.devpost} target="_blank" rel="noopener noreferrer" data-fog-clear="box">
+                  {WIN_DETAIL.devpost} <span aria-hidden="true">↗</span>
+                </a>
+              )}
+              {win.github && (
+                <a className={ui.secondary} href={win.github} target="_blank" rel="noopener noreferrer" data-fog-clear="box">
+                  {WIN_DETAIL.github} <span aria-hidden="true">↗</span>
+                </a>
+              )}
+            </div>
+          )}
+        </div>
+      </CoverOpener>
 
       <WriteUp
         main={
@@ -126,13 +124,14 @@ export function WinDetail() {
 
       <DetailNav
         label="More wins"
+        large
         previousLabel={WIN_DETAIL.previous}
         nextLabel={WIN_DETAIL.next}
-        previous={previous && { to: winPath(previous), name: previous.project, meta: previous.placement }}
-        next={next && { to: winPath(next), name: next.project, meta: next.placement }}
+        previous={previous && { to: winPath(previous), name: previous.project, meta: prizeOf(previous) }}
+        next={next && { to: winPath(next), name: next.project, meta: prizeOf(next) }}
         all={{ to: '/compete/wins', label: WIN_DETAIL.allWins }}
       />
-    </DetailPage>
+    </CoverPage>
   )
 }
 

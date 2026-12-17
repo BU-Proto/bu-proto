@@ -228,12 +228,8 @@
 }
 
 .eyebrow {
-  color: var(--ink-dim, rgb(255 255 255 / 0.58));
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
+  color: var(--ink-soft, rgb(255 255 255 / 0.78));
   line-height: 1.4;
-  text-transform: uppercase;
 }
 
 .foot {
@@ -257,7 +253,7 @@
   image-rendering: pixelated;
 }
 
-/* A card for each page under the item: its name, its line on what's there, smaller and dimmer
+/* A card for each page under the item: its name, its line on what's there, smaller and softer
    under it, and a chevron on. */
 .row {
   align-items: center;
@@ -271,7 +267,7 @@
 }
 
 .line {
-  color: var(--ink-dim, rgb(255 255 255 / 0.58));
+  color: var(--ink-soft, rgb(255 255 255 / 0.78));
   font-size: 12px;
   line-height: 1.3;
 }

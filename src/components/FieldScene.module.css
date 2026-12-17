@@ -1,5 +1,5 @@
 /*
- * The 3D field's frame: the field filling it, and two small mono lines at the bottom (where the
+ * The 3D field's frame: the field filling it, and two small lines at the bottom (where the
  * pointer is, and what you can do). The flat drawing sits underneath until the 3D one has drawn.
  * The sides fade to harbor, so the field never stops at the column's edge.
  */
@@ -59,7 +59,7 @@
 
 .hud {
   position: absolute;
-  inset: clamp(10px, 2vw, 20px);
+  inset: 0 var(--edge) clamp(20px, 2.6vw, 48px);
   opacity: 0;
   pointer-events: none;
   transition: opacity 900ms ease 1.6s;
@@ -72,17 +72,15 @@
 .line {
   position: absolute;
   margin: 0;
-  color: var(--ink-dim);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  color: var(--ink-soft);
+  font-size: var(--small-size);
+  line-height: 1.45;
   white-space: pre;
 }
 
 .where {
-  bottom: 6px;
-  left: 28px;
+  bottom: 0;
+  left: 0;
   display: flex;
   gap: 14px;
   font-variant-numeric: tabular-nums;
@@ -94,8 +92,8 @@
 }
 
 .hint {
-  right: 28px;
-  bottom: 6px;
+  right: 0;
+  bottom: 0;
   transition: opacity 600ms ease;
 }
 
@@ -117,11 +115,10 @@
   }
 }
 
-/* A find, named for a few seconds over the readout: how rare it is in yellow, then what it is. The
-   rarest two get a glow. */
+/* A find, named for a few seconds over the readout: how rare it is in yellow, then what it is. */
 .find {
-  bottom: 28px;
-  left: 28px;
+  bottom: 1.8em;
+  left: 0;
   display: flex;
   gap: 12px;
   color: var(--ink-soft);
@@ -130,10 +127,6 @@
 
 .findTier {
   color: var(--sun);
-}
-
-.findTier:is([data-tier='epic'], [data-tier='legendary']) {
-  text-shadow: 0 0 10px rgb(var(--sun-rgb) / 0.8);
 }
 
 @keyframes found {
@@ -164,8 +157,12 @@
   }
 
   .hint {
-    right: 28px;
-    left: 28px;
+    left: 0;
     white-space: normal;
+  }
+
+  /* Over the hint's two lines. */
+  .find {
+    bottom: 3.4em;
   }
 }

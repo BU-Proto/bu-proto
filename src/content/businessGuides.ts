@@ -108,7 +108,7 @@ export const BUSINESS_GUIDES: readonly BusinessGuide[] = [
         ],
       },
       {
-        heading: 'Practise out loud',
+        heading: 'Practice out loud',
         blocks: [
           {
             p: 'A pitch that reads well on paper often runs long and sounds stiff when spoken. Say it out loud, with a timer, from the first run.',
@@ -149,7 +149,7 @@ export const BUSINESS_GUIDES: readonly BusinessGuide[] = [
       },
     ],
     atProto: {
-      text: 'Practise at a Proto pitch night, in front of people who build, then take it to a competition.',
+      text: 'Practice at a Proto pitch night, in front of people who build, then take it to a competition.',
       links: [
         { label: 'Pitch nights', href: '/events' },
         { label: 'Pitch competitions', href: '/pitch-competitions' },

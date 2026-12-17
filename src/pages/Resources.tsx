@@ -71,7 +71,7 @@ export function Resources() {
     <div className={ui.page}>
       <PageIntro intro={HUB_INTRO} />
 
-      <section className={styles.sheet} aria-label={HUB_COPY.cardsLabel}>
+      <section aria-label={HUB_COPY.cardsLabel}>
         <ul className={styles.cards}>
           {CARDS.map((card) => (
             <li key={card.href}>

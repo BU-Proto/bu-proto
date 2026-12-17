@@ -1,5 +1,5 @@
 // Copy for the board page (the open roles at its foot have theirs in roles.ts). Who's on it comes from the roles in the portal: every president and
-// board role, with whoever holds it, and the open ones (not filled) as seats to apply for. Names
+// board role, with whoever holds it. Names
 // and titles are never typed here, so renaming a role or adding someone changes the page.
 
 import { CONTACT_EMAIL } from './legal'
@@ -17,10 +17,5 @@ export const BOARD_CONTACT = {
   linkedin: 'Follow Proto on LinkedIn',
 } as const
 
-/** Read out above the seats (screen readers only). */
+/** Read out above the portraits (screen readers only). */
 export const BOARD_HEADING = 'Who’s on the board'
-
-export const OPEN_SEAT = {
-  status: 'Seat open',
-  cta: 'Apply for this seat',
-} as const

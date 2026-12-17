@@ -2,6 +2,7 @@
 // fact here is one the rest of the site already states (the landing, join, board, fund and
 // playbook copy); say nothing new about Proto here that isn't true there first.
 
+import { BUILD_NIGHT_COVERS, EVENT_COVERS, HACKATHON_COVER, type CoverPhoto } from './covers'
 import type { Hue, Link } from './types'
 
 export const ABOUT_INTRO = {
@@ -30,39 +31,51 @@ export interface Offer {
   where: Link
   /** Not running yet: said first, in the "not yet" colour. */
   soon?: string
-  /** The rhythm's beats keep the colour they have on the landing: the bigger the night, the warmer. */
-  hue?: Hue
+}
+
+/** One of the nights: in the colour it has on the landing, with a credited picture of campus. */
+export interface Night extends Offer {
+  hue: Hue
+  photo: CoverPhoto
 }
 
 export const OFFER = {
   id: 'offer',
   title: 'What we offer',
   lede: 'Each of these has a page of its own. Here’s what it is and where to find it.',
-  items: [
+  /** The nights: the bigger, the warmer. */
+  nights: [
     {
       name: 'Build nights',
       text: 'Thursdays, 6 to 8 PM at Spark!, open to everyone, with food. It opens with a quick round of what everyone’s working on and what they need, and a pitch deck or a round of customer calls counts as much as code. Bring a project or just come.',
       where: { label: 'Events', href: '/events' },
       hue: 'sky',
+      photo: BUILD_NIGHT_COVERS[1]!,
     },
     {
       name: 'Hackathon trips and teams',
       text: 'About once a month we go to a hackathon as a group, with team matching and a veteran for your first one.',
       where: { label: 'Upcoming hackathons', href: '/compete/hackathons' },
       hue: 'iris',
+      photo: HACKATHON_COVER,
     },
     {
       name: 'Firesides',
       text: 'Every two weeks. A founder or investor talks, and you can ask them questions.',
       where: { label: 'Firesides', href: '/events#firesides' },
       hue: 'iris',
+      photo: EVENT_COVERS.Fireside,
     },
     {
       name: 'Demo night',
       text: 'Each semester. Show a prototype, a startup idea or a pitch, finished or not.',
       where: { label: 'Events', href: '/events' },
       hue: 'rose',
+      photo: EVENT_COVERS['Demo night'],
     },
+  ] satisfies Night[],
+  /** Everything else, each with a page of its own. */
+  rest: [
     {
       name: 'Pitch nights',
       text: 'Practice a pitch in front of people who build, then take it to a competition. Our business playbook covers customers, pitching and money.',

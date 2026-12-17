@@ -54,18 +54,15 @@ export function hackathonName(event: string): string {
   return name.replace(/([a-z])(20\d\d)\b/i, '$1 $2')
 }
 
-/**
- * The showcase's order: the most recent win leads on its own, whatever it won, so the page opens
- * on what's new. Every other win follows in the order the portal gives them.
- */
-export function showcaseOrder(wins: readonly Win[]): { featured: Win[]; rest: Win[] } {
-  const featured = newestWins(wins, 1)
-  return { featured, rest: wins.filter((win) => !featured.includes(win)) }
-}
-
 /** The latest wins: newest first by the hackathon's date, undated ones after, in the given order. */
 export function newestWins(wins: readonly Win[], count: number): Win[] {
   return [...wins].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, count)
+}
+
+/** A win's prize in a line, its placement first: "1st Place, Best Web API". */
+export function prizeOf(win: Win): string {
+  const { rank, prize } = accoladeOf(win)
+  return [rank, prize].filter(Boolean).join(', ')
 }
 
 export type TeamPart = { kind: 'name'; text: string; bu: boolean } | { kind: 'text'; text: string }

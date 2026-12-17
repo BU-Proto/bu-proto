@@ -1,94 +1,49 @@
-/* One ruled row per wall, straight on the field: what the wall is on the left, the logos on the right. */
-.walls {
+/* One ruled row per kind: what it is at the left, the logos at the right. */
+.row {
   display: grid;
-  border-top: 1px solid rgb(var(--frost-rgb) / 0.4);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px clamp(32px, 6vw, 120px);
+  align-items: center;
+  padding-block: calc(var(--section-y) * 0.6);
+  border-top: 1px solid var(--rule);
 }
 
-.wall {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.5fr);
-  gap: 16px clamp(28px, 5vw, 72px);
-  align-items: center;
-  padding: clamp(24px, 4vh, 36px) 0;
-  border-bottom: 1px solid rgb(var(--frost-rgb) / 0.4);
-  text-shadow: var(--on-field-shadow);
+/* The first stands in the foot of the field, where a rule would cross its light. */
+.row:first-child {
+  border-top: 0;
 }
 
 .head {
   display: grid;
-  gap: 4px;
+  gap: 12px;
 }
 
-.title {
-  margin: 0;
-  font-size: clamp(22px, 2.4vw, 28px);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
-}
-
-.text {
-  max-width: 44ch;
+.head p {
+  max-width: 54ch;
   margin: 0;
   color: var(--ink-soft);
+  font-size: var(--lede-size);
   text-wrap: pretty;
 }
 
-/* Logos turn white, as in the band, so every brand sits in the same voice over the gradient. */
 .logos {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px clamp(28px, 4vw, 56px);
+  gap: 28px clamp(36px, 5vw, 96px);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.logo {
-  display: flex;
-  align-items: center;
-  height: 44px;
-}
-
-.logo a {
-  display: contents;
-}
-
-.logo a:focus-visible > * {
-  outline: 2px solid var(--frost);
-  outline-offset: 4px;
-  border-radius: 4px;
-}
-
-.logo img {
-  max-height: 100%;
-  width: auto;
-  filter: brightness(0) invert(1) drop-shadow(0 1px 8px rgb(var(--harbor-rgb) / 0.45));
-}
-
-.wordmark {
-  font-size: clamp(22px, 2.6vw, 32px);
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  white-space: nowrap;
-}
-
-.logo a:hover .wordmark {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 6px;
-}
-
-.empty {
+.all {
+  align-self: end;
   margin: 0;
-  color: var(--ink-soft);
-  font-style: italic;
+  font-size: var(--lede-size);
 }
 
 @media (max-width: 760px) {
-  .wall {
+  .row {
     grid-template-columns: minmax(0, 1fr);
-    align-items: start;
   }
 }

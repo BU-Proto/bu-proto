@@ -5,7 +5,7 @@ import { HOME_LINES } from '../content/home'
 import { WINS_EMPTY } from '../content/wins'
 import { nameLines } from '../lib/namePlate'
 import { winPath } from '../lib/paths'
-import { accoladeOf, newestWins } from './accolade'
+import { accoladeOf, newestWins, prizeOf, teamParts } from './accolade'
 import { NextHackathons } from './NextHackathons'
 import { SampleTag } from './SampleTag'
 import ui from './ui.module.css'
@@ -55,34 +55,49 @@ function Plate({ win, onShape }: { win: Win; onShape?: (shape: number) => void }
   )
 }
 
-const prizeOf = (win: Win) => {
-  const { rank, prize } = accoladeOf(win)
-  return [rank, prize].filter(Boolean).join(', ')
-}
-
-function Words({ win }: { win: Win }) {
+/** A win's words. On the wins' own page it also says who built it (`team`), and stands a heading higher. */
+function Words({ win, team }: { win: Win; team: boolean }) {
+  const Name = team ? 'h2' : 'h3'
   return (
     <div className={styles.words}>
-      <h3 className={styles.name}>
+      <Name className={styles.name}>
         <Link className={styles.stretch} to={winPath(win)}>
           {win.project}
         </Link>
         <SampleTag show={win.placeholder} />
-      </h3>
+      </Name>
       <p className={styles.prize}>{prizeOf(win)}</p>
       <p className={styles.where}>{accoladeOf(win).hackathon}</p>
+      {team && win.team.length > 0 && (
+        <p className={`${ui.small} ${styles.team}`}>
+          {teamParts(win.team, 6)
+            .map(({ text }) => text)
+            .join('')}
+        </p>
+      )}
     </div>
   )
 }
 
 /** One win on the wall, as wide in its row as its picture's shape asks. */
-function Brick({ win }: { win: Win }) {
+function Brick({ win, team }: { win: Win; team: boolean }) {
   const [grow, setGrow] = useState(1.5)
   return (
     <li className={styles.item} style={{ '--grow': grow } as CSSProperties}>
       <Plate win={win} onShape={setGrow} />
-      <Words win={win} />
+      <Words win={win} team={team} />
     </li>
+  )
+}
+
+/** One row of the wall: every picture the same height. */
+export function WinRow({ wins, team = false }: { wins: readonly Win[]; team?: boolean }) {
+  return (
+    <ol className={styles.row} role="list" data-reveal="rise">
+      {wins.map((win) => (
+        <Brick key={win.id} win={win} team={team} />
+      ))}
+    </ol>
   )
 }
 
@@ -113,11 +128,7 @@ export function WinPrints({ wins, hackathons }: { wins: readonly Win[]; hackatho
         ) : (
           <div className={styles.wall}>
             {rows.map((row, index) => (
-              <ol key={index} className={styles.row} role="list" data-reveal="rise">
-                {row.map((win) => (
-                  <Brick key={win.id} win={win} />
-                ))}
-              </ol>
+              <WinRow key={index} wins={row} />
             ))}
           </div>
         )}

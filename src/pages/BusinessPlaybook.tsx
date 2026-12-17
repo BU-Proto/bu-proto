@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import { Link, useParams } from 'react-router'
-import { type ContentsEntry, PlaybookContents } from '../components/PlaybookContents'
+import { PageIntro } from '../components/PageIntro'
 import ui from '../components/ui.module.css'
 import { BUSINESS_GUIDES, BUSINESS_PLAYBOOK, BUSINESS_PLAYBOOK_HREF, businessGuidePath, type GuideBlock } from '../content/businessGuides'
 import { PLAYBOOKS_CRUMB } from '../content/playbooks'
@@ -8,40 +8,27 @@ import { BRAND } from '../content/site'
 import { NotFound } from './NotFound'
 import styles from './BusinessPlaybook.module.css'
 
-const ENTRIES: readonly ContentsEntry[] = BUSINESS_GUIDES.map((guide) => ({
-  title: guide.title,
-  line: guide.summary,
-  href: businessGuidePath(guide),
-  image: guide.image,
-}))
-
-const COPY = {
-  featured: BUSINESS_PLAYBOOK.featured,
-  readGuide: BUSINESS_PLAYBOOK.readGuide,
-  stillWriting: '',
-  contents: BUSINESS_PLAYBOOK.contents,
-}
-
 /**
- * The business playbook, /playbooks/business: laid out like the hackathon playbook, the first
- * guide large and the rest as a row of pictures, each with its reading time.
+ * The business playbook, /playbooks/business: a short intro, then each guide as a ruled row with
+ * its title, its line and its reading time.
  */
 export function BusinessPlaybook() {
-  const lead = BUSINESS_GUIDES[0]
   return (
-    <PlaybookContents
-      intro={BUSINESS_PLAYBOOK.intro}
-      crumb={PLAYBOOKS_CRUMB}
-      guides={ENTRIES}
-      meta={
-        lead && (
-          <p className={styles.byline} data-fog-clear>
-            {BUSINESS_PLAYBOOK.byline}, {BUSINESS_PLAYBOOK.minutes(lead.minutes)}
-          </p>
-        )
-      }
-      copy={COPY}
-    />
+    <div className={ui.page}>
+      <PageIntro intro={BUSINESS_PLAYBOOK.intro} crumb={PLAYBOOKS_CRUMB} />
+
+      <ol className={styles.guides}>
+        {BUSINESS_GUIDES.map((guide) => (
+          <li key={guide.slug} data-fog-clear="box">
+            <Link to={businessGuidePath(guide)} className={styles.row}>
+              <span className={styles.rowTitle}>{guide.title}</span>
+              <span className={styles.rowSummary}>{guide.summary}</span>
+              <span className={styles.rowMeta}>{BUSINESS_PLAYBOOK.minutes(guide.minutes)}</span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </div>
   )
 }
 
@@ -89,18 +76,6 @@ export function BusinessGuide() {
             {BUSINESS_PLAYBOOK.byline}, {BUSINESS_PLAYBOOK.minutes(guide.minutes)}
           </p>
         </header>
-
-        <figure className={styles.lead}>
-          <img src={guide.image.src} alt={guide.image.alt} fetchPriority="high" />
-          {'author' in guide.image.credit && (
-            <figcaption className={styles.credit}>
-              {BUSINESS_PLAYBOOK.photoBy} {guide.image.credit.author},{' '}
-              <a href={guide.image.credit.source} target="_blank" rel="noopener noreferrer">
-                {guide.image.credit.license} {BUSINESS_PLAYBOOK.viaCommons}
-              </a>
-            </figcaption>
-          )}
-        </figure>
 
         {guide.sections.map((section) => (
           <section key={section.heading} className={styles.section}>

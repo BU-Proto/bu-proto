@@ -1,0 +1,39 @@
+/* A plain picture, or a name on a flat ink where there is none (Picture.tsx). */
+
+.frame {
+  overflow: hidden;
+  aspect-ratio: var(--shape);
+  background: var(--navy);
+}
+
+.frame[data-rounded] {
+  border-radius: var(--radius-media);
+}
+
+.frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.frame[data-named] {
+  container-type: inline-size;
+  display: grid;
+  align-items: end;
+  background: var(--sun-deep);
+}
+
+/* Its longest line fills most of the frame's width, up to a size. */
+.name {
+  margin: 7cqi;
+  font-family: var(--font-print);
+  font-size: min(80cqi / (var(--letters) * 0.56), 22cqi);
+  letter-spacing: -0.035em;
+  line-height: 0.95;
+}
+
+.name span {
+  display: block;
+  white-space: nowrap;
+}

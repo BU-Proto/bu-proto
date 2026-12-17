@@ -62,6 +62,10 @@ const KNOWN_HEADINGS = new Set([
   'who should come',
 ])
 
+/** The headings Devpost gives every project's write-up, which a win's page pastes in. */
+const DEVPOST_HEADING =
+  /^(?:inspiration|what it does|how (?:we|i) built it|challenges (?:we|i) ran into|accomplishments that (?:we're|i'm) proud of|what (?:we|i) learned|what's next(?: for .+)?|built with)$/i
+
 /** Under these headings a "Name, role" line is a person. */
 const PEOPLE_HEADING = /^(speakers?|guests?|panelists?|panel|moderators?|judges?|mentors?|featuring)$/i
 
@@ -81,7 +85,8 @@ const NAME_MAX_WORDS = 5
 
 const squash = (value: string) => value.replace(/\s+/g, ' ').trim()
 const wordCount = (value: string) => value.split(/\s+/).filter(Boolean).length
-const isKnownHeading = (heading: string) => KNOWN_HEADINGS.has(heading.toLowerCase())
+const isDevpostHeading = (line: string) => DEVPOST_HEADING.test(line.replaceAll('’', "'"))
+const isKnownHeading = (heading: string) => KNOWN_HEADINGS.has(heading.toLowerCase()) || isDevpostHeading(heading)
 
 /** The same text, give or take spacing, capitals and a closing full stop. */
 const sameText = (a: string, b: string) => {
@@ -123,6 +128,8 @@ function readFact(line: string): { key: string; value: string } | null {
 
 function headingShape(line: string): string | null {
   const bare = line.replace(/:$/, '').trim()
+  // However long the project's name is in "What's next for …".
+  if (isDevpostHeading(bare)) return bare
   if (bare.length === 0 || bare.length > HEADING_MAX_CHARS || wordCount(bare) > HEADING_MAX_WORDS) return null
   // A capital first, and nothing a sentence, a link or a "Name, role" line would have.
   if (!/^[A-Z]/.test(bare) || /[.,;:!|@/]/.test(bare) || HOSTED_BY.test(bare)) return null

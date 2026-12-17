@@ -1214,7 +1214,8 @@ export function mountField(host: HTMLElement, { onReady, onApply, readout, label
   const phone = window.innerWidth < 700
   const renderer = new THREE.WebGLRenderer({ antialias: !phone, powerPreference: 'high-performance' })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, phone ? PHONE.pixelRatio : 2))
-  renderer.setClearColor(0x000000, 1)
+  // The page's own ground, so the scene never ends on an edge.
+  renderer.setClearColor(new THREE.Color(css.getPropertyValue('--harbor').trim() || '#0c1d27'), 1)
   renderer.outputColorSpace = THREE.SRGBColorSpace
   const canvas = renderer.domElement
   // Sideways drags turn the camera; up and down still scroll the page.

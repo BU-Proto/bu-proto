@@ -76,6 +76,8 @@
 
 .words {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: 4px;
   padding-top: 16px;
 }
@@ -102,6 +104,10 @@
 
 .where {
   color: var(--ink-soft);
+}
+
+.team {
+  margin: 0;
 }
 
 .stretch::after {

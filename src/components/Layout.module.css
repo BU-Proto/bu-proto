@@ -134,12 +134,35 @@
   mask-image: linear-gradient(transparent, #000 30%, #000 46%, transparent);
 }
 
-/* The landing keeps to the field's own colours, header and footer too: no yellow. What's acted on
-   (a link's rule, a button as it's pressed, a focus ring, the loading line) is iris there. */
-.shell[data-ground='home'] {
+/* The site keeps to the field's own colours, header and footer too: what's acted on (a link's rule,
+   a button as it's pressed, a focus ring, the loading line) is iris. The Founders Circle keeps its yellow. */
+.shell:not([data-ground='circle']) {
   --act: var(--iris);
   --act-rgb: var(--iris-rgb);
   --accent: var(--iris);
+}
+
+/* Pages line up under the logo, so what scrolls up the page would run through its name: harbor comes
+   in behind the bar once the page has moved. The landing's scenes handle their own top. */
+@supports (animation-timeline: scroll()) {
+  .shell:not([data-ground='home'])::after {
+    content: '';
+    position: fixed;
+    z-index: 4;
+    inset: 0 0 auto;
+    height: calc(var(--bar-clear) + 12px);
+    background: linear-gradient(var(--harbor) 74%, rgb(var(--harbor-rgb) / 0));
+    pointer-events: none;
+    animation: bar-ground linear both;
+    animation-timeline: scroll(root);
+    animation-range: 12px 72px;
+  }
+}
+
+@keyframes bar-ground {
+  from {
+    opacity: 0;
+  }
 }
 
 /* The Founders Circle's pages keep to the dark ground and yellow, so no colours are caught under the seam. */

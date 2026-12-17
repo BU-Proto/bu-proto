@@ -4,45 +4,36 @@
   display: grid;
   /* minmax(0, …) so a wide child (a scrolling table) can't push the page past the screen. */
   grid-template-columns: minmax(0, 1fr);
-  gap: 28px;
-  width: 100%;
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: clamp(28px, 6vh, 64px) 0 48px;
+  gap: var(--head-gap);
+  /* The width of the screen less --edge at each side, so a page's title starts under the logo. The
+     shell already keeps 16px (or the safe area) of it. */
+  padding: clamp(28px, 6vh, 64px) var(--page-edge) 48px;
+  --page-edge: max(0px, var(--edge) - 16px);
 }
 
 /*
  * A sheet of navy for anything that has to be read or filled in. Nearly opaque, so the field
- * behind it is only a hint at the edges and small text never sits on a bright patch; the blur
- * only softens what little shows through.
+ * behind it is only a hint and small text never sits on a bright patch. For forms and what has to
+ * stand apart from the field, not for lists (DESIGN.md).
  */
 .panel {
   position: relative;
   padding: clamp(18px, 2.6vw, 28px);
   border: 1px solid var(--slab-edge);
-  border-radius: 22px;
-  /* The field's light reaching the sheet's top edge: cerulean in one corner, the core's raspberry
-     in the other, both gone well before the text. Every sheet has the same light. */
-  background:
-    radial-gradient(60% 50% at 0% 0%, rgb(var(--sky-deep-rgb) / 0.16), transparent 70%),
-    radial-gradient(50% 44% at 100% 0%, rgb(var(--rose-deep-rgb) / 0.12), transparent 70%), rgb(var(--navy-rgb) / 0.9);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  box-shadow: var(--slab-shadow);
+  border-radius: var(--radius);
+  background: rgb(var(--navy-rgb) / 0.94);
 }
 
 /* The same sheet, fully opaque, for dense text and tables. */
 .panelDeep {
   composes: panel;
-  background:
-    radial-gradient(60% 50% at 0% 0%, rgb(var(--sky-deep-rgb) / 0.16), transparent 70%),
-    radial-gradient(50% 44% at 100% 0%, rgb(var(--rose-deep-rgb) / 0.12), transparent 70%), var(--navy);
+  background: var(--navy);
 }
 
 .inset {
   padding: 14px 16px;
   border: 1px solid var(--rule);
-  border-radius: 16px;
+  border-radius: var(--radius-media);
   background: rgb(var(--harbor-rgb) / 0.55);
 }
 
@@ -52,22 +43,59 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 8px 24px;
-  margin-bottom: 18px;
+  margin-bottom: var(--head-gap);
+  font-size: var(--lede-size);
 }
 
 .sectionTitle {
   margin: 0;
-  text-shadow: 0 2px 24px rgb(var(--harbor-rgb) / 0.35);
-  font-size: clamp(22px, 2.6vw, 30px);
+  font-family: var(--font-print);
+  font-size: var(--heading-size);
   font-weight: 400;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+/* The name of a thing in a list: a win, a hackathon, a role. */
+.name {
+  margin: 0;
+  font-family: var(--font-print);
+  font-size: var(--name-size);
+  font-weight: 400;
+  letter-spacing: -0.015em;
   line-height: 1.1;
 }
 
+/* Rows told apart by a hairline, the way every list of things is set. */
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows > li {
+  padding-block: clamp(14px, 2.2vh, 24px);
+  border-top: 1px solid var(--rule);
+}
+
+.rows > li:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+
+/* Dates, places and captions. */
+.small {
+  color: var(--ink-soft);
+  font-size: var(--small-size);
+  line-height: 1.45;
+}
+
 .sectionLede {
-  max-width: 52ch;
+  max-width: 54ch;
   margin: 0;
   color: var(--ink-soft);
+  font-size: var(--lede-size);
+  line-height: 1.45;
   text-wrap: pretty;
   text-shadow: var(--on-field-shadow);
 }
@@ -88,9 +116,10 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 11px 18px;
+  min-height: 44px;
+  padding: 0 22px;
   border-radius: 999px;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -100,12 +129,10 @@
   border: 1px solid var(--frost);
   background: var(--frost);
   color: var(--navy);
-  box-shadow: 0 10px 30px -14px rgb(var(--harbor-rgb) / 0.7);
   text-shadow: none;
 }
 
-/* Pressing toward it turns it yellow, the colour of acting: the same as a link in our emails. A
-   page can set its own colour of acting in --act (the landing's is iris). */
+/* Pressing toward it turns it the colour of acting, --act (iris; the Founders Circle's is yellow). */
 .primary:not(:disabled):hover {
   border-color: var(--act, var(--sun));
   background: var(--act, var(--sun));
@@ -113,9 +140,7 @@
 
 .secondary {
   border: 1px solid var(--glass-edge);
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  background: none;
 }
 
 .secondary:hover {
@@ -136,7 +161,7 @@
   outline-offset: 2px;
 }
 
-/* The text stays ink; the rule under it is yellow, the colour of acting, or the colour of the
+/* The text stays ink; the rule under it is the colour of acting, or the colour of the
    thing it leads to when it sits inside something with a hue ("All wins" under the record). */
 .textLink {
   display: inline-flex;
@@ -144,6 +169,23 @@
   gap: 4px;
   border-bottom: 1px solid rgb(var(--hue-rgb, var(--act-rgb, var(--sun-rgb))) / 0.62);
   font-weight: 500;
+}
+
+/* On a touch screen the line of text is easy to miss, so it takes a tap from 44px round it. */
+@media (pointer: coarse) {
+  .textLink,
+  .introCrumb {
+    position: relative;
+  }
+
+  .textLink::before,
+  .introCrumb::before {
+    content: '';
+    position: absolute;
+    inset: 50% -6px auto;
+    height: 44px;
+    transform: translateY(-50%);
+  }
 }
 
 .textLink:hover {
@@ -175,8 +217,30 @@
   position: relative;
   isolation: isolate;
   display: grid;
-  gap: 16px;
-  max-width: 820px;
+  gap: clamp(16px, 1.6vw, 28px);
+  max-width: min(100%, 64rem);
+}
+
+.introHead,
+.introSide {
+  display: grid;
+  justify-items: start;
+  gap: inherit;
+  min-width: 0;
+}
+
+/* Spread: the title at the left margin, the lede and what's under it at the right one. */
+@media (min-width: 1000px) {
+  .intro[data-spread] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 26em);
+    align-items: end;
+    gap: clamp(32px, 6vw, 120px);
+    max-width: none;
+  }
+
+  .intro[data-spread] > * {
+    gap: clamp(16px, 1.6vw, 28px);
+  }
 }
 
 /* The hero's pool of harbor, behind an inner page's title and lede: wider than the words and gone
@@ -195,7 +259,7 @@
   justify-self: start;
   margin-bottom: -6px;
   color: var(--ink-soft);
-  font-size: 14px;
+  font-size: var(--small-size);
   font-weight: 500;
   text-decoration: none;
   text-shadow: var(--on-field-shadow);
@@ -207,10 +271,11 @@
 
 .introTitle {
   margin: 0;
-  font-size: clamp(42px, 6.4vw, 84px);
-  font-weight: 300;
-  letter-spacing: -0.035em;
-  line-height: 0.98;
+  font-family: var(--font-print);
+  font-size: var(--title-size);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1;
   text-wrap: balance;
   text-shadow: 0 2px 30px rgb(var(--harbor-rgb) / 0.4);
 }
@@ -219,8 +284,18 @@
   max-width: 54ch;
   margin: 0;
   color: var(--ink-soft);
-  font-size: 16px;
-  line-height: 1.55;
+  font-size: var(--lede-size);
+  line-height: 1.45;
   text-wrap: pretty;
   text-shadow: var(--on-field-shadow);
+}
+
+/* A phone's lede crosses the whole screen, and the field's specks with it: its own ground goes
+   with the words there. */
+@media (max-width: 640px) {
+  .introLede {
+    justify-self: start;
+    background: rgb(var(--harbor-rgb) / 0.78);
+    box-shadow: 0 0 10px 8px rgb(var(--harbor-rgb) / 0.78);
+  }
 }

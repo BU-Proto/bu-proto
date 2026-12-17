@@ -1,61 +1,53 @@
-import { LogoBand } from '../components/LogoBand'
+import { Link, useLoaderData } from 'react-router'
+import type { Win } from '../../shared/api'
+import { Mark } from '../components/LogoBand'
 import { PageIntro } from '../components/PageIntro'
+import { WinTally } from '../components/WinTally'
 import ui from '../components/ui.module.css'
-import { EMPTY_WALL, LOGO_WALLS, TRACK_RECORD_INTRO } from '../content/trackRecord'
+import { LOGO_WALLS, TRACK_RECORD_INTRO, TRACK_WINS } from '../content/trackRecord'
 import styles from './TrackRecord.module.css'
 
 /**
- * The logo wall, one ruled row per kind. Only real, verified logos (see content/trackRecord.ts),
- * so most rows start empty and say so in a line rather than drawing fake slots.
+ * Who we work with and where people have worked, one ruled row a kind, then the wins in a sentence.
+ * Only real, verified logos (see content/trackRecord.ts): a kind with none yet isn't shown.
  */
 export function TrackRecord() {
+  // Real wins only, so the record is never counted from samples.
+  const wins = useLoaderData<Win[]>().filter((win) => !win.placeholder)
+
   return (
     <div className={ui.page}>
       <PageIntro intro={TRACK_RECORD_INTRO} />
-      <LogoBand showLink={false} />
 
-      <div className={styles.walls}>
-        {LOGO_WALLS.map((wall, index) => (
-          <section key={wall.id} className={styles.wall} aria-labelledby={`wall-${index}`}>
+      <div>
+        {LOGO_WALLS.filter((wall) => wall.logos.length > 0).map((wall) => (
+          <section key={wall.id} className={styles.row} aria-labelledby={`wall-${wall.id}`}>
             <div className={styles.head}>
-              <h2 id={`wall-${index}`} className={styles.title} data-fog-clear>
+              <h2 id={`wall-${wall.id}`} className={ui.sectionTitle}>
                 {wall.title}
               </h2>
-              <p className={styles.text} data-fog-clear>
-                {wall.text}
-              </p>
+              <p>{wall.text}</p>
             </div>
-
-            {wall.logos.length > 0 ? (
-              <ul className={styles.logos}>
-                {wall.logos.map((logo) => {
-                  const mark = logo.src ? (
-                    <img src={logo.src} alt={logo.name} loading="lazy" />
-                  ) : (
-                    <span className={styles.wordmark} data-fog-clear>
-                      {logo.name}
-                    </span>
-                  )
-                  return (
-                    <li key={logo.name} className={styles.logo}>
-                      {logo.href ? (
-                        <a href={logo.href} target="_blank" rel="noreferrer">
-                          {mark}
-                        </a>
-                      ) : (
-                        mark
-                      )}
-                    </li>
-                  )
-                })}
-              </ul>
-            ) : (
-              <p className={styles.empty} data-fog-clear>
-                {EMPTY_WALL}
-              </p>
-            )}
+            <ul className={styles.logos}>
+              {wall.logos.map((logo) => (
+                <li key={logo.name}>
+                  <Mark logo={logo} />
+                </li>
+              ))}
+            </ul>
           </section>
         ))}
+
+        {wins.length > 0 && (
+          <div className={styles.row}>
+            <WinTally wins={wins} />
+            <p className={styles.all}>
+              <Link className={ui.textLink} to={TRACK_WINS.href}>
+                {TRACK_WINS.label}
+              </Link>
+            </p>
+          </div>
+        )}
       </div>
     </div>
   )

@@ -2,17 +2,16 @@ import type { ReactNode } from 'react'
 import { Link, useLoaderData } from 'react-router'
 import type { Hackathon, Win } from '../../shared/api'
 import { newestWins } from '../components/accolade'
-import { AccoladePlates } from '../components/Accolades'
+import { placeOf, standingLine } from '../components/hackathonLine'
+import { HackathonName } from '../components/HackathonName'
 import { PageIntro } from '../components/PageIntro'
-import { SampleTag } from '../components/SampleTag'
-import { Status } from '../components/Status'
+import { WinRow } from '../components/WinPrints'
 import ui from '../components/ui.module.css'
-import { WinTally } from '../components/WinTally'
 import { COMPETE_COPY, COMPETE_INTRO, COMPETE_SECTIONS, HACKATHON_FACTS, type CompeteSection } from '../content/compete'
 import { ROUTE, STATUS } from '../content/grants'
-import { MODE_LABEL } from '../content/hackathons'
-import { daysUntil, formatDay, formatRange } from '../lib/dates'
-import { statusOf, upcomingHackathons } from '../lib/hackathons'
+import { CARD } from '../content/hackathons'
+import { formatRange } from '../lib/dates'
+import { nextHackathons } from '../lib/nextHackathons'
 import styles from './Compete.module.css'
 
 export interface CompeteData {
@@ -20,48 +19,18 @@ export interface CompeteData {
   wins: Win[]
 }
 
-/** Where it is and how it's run. "Online" once, not as both the city and the format. */
-const placeOf = (hackathon: Hackathon) =>
-  hackathon.mode === 'online' ? MODE_LABEL.online : `${hackathon.location} · ${MODE_LABEL[hackathon.mode]}`
-
-/** A hackathon's name, out to its own site when it has one. */
-function HackathonName({ hackathon, className }: { hackathon: Hackathon; className?: string }) {
+/** One of Compete's pages, previewed: its title with the way in across from it, then a taste of the page itself. */
+function Preview({ section, children }: { section: CompeteSection; children: ReactNode }) {
   return (
-    <span className={className}>
-      {hackathon.href ? (
-        <a className={styles.stretch} href={hackathon.href} target="_blank" rel="noopener noreferrer">
-          {hackathon.name}
-        </a>
-      ) : (
-        hackathon.name
-      )}
-      <SampleTag show={hackathon.placeholder} />
-    </span>
-  )
-}
-
-/**
- * One of Compete's pages, previewed: its number and step in its colour, a title in the landing's
- * print, a line on what's there and the way in across from it, then a taste of the page itself.
- */
-function Preview({ section, index, children }: { section: CompeteSection; index: number; children: ReactNode }) {
-  return (
-    <section className={styles.section} aria-labelledby={`${section.id}-title`} data-hue={section.hue}>
+    <section className={styles.section} aria-labelledby={`${section.id}-title`}>
       <header className={styles.head}>
-        <div className={styles.headText}>
-          <p className={styles.step} data-fog-clear>
-            <span className={styles.number}>{String(index + 1).padStart(2, '0')}</span> {section.step}
-          </p>
-          <h2 id={`${section.id}-title`} className={styles.title} data-fog-clear>
-            {section.title}
-          </h2>
-          <p className={styles.text} data-fog-clear>
-            {section.text}
-          </p>
-        </div>
-        <Link className={styles.more} to={section.to}>
-          {section.more} <span aria-hidden="true">→</span>
+        <h2 id={`${section.id}-title`} className={ui.sectionTitle}>
+          {section.title}
+        </h2>
+        <Link className={ui.textLink} to={section.to}>
+          {section.more}
         </Link>
+        <p className={styles.text}>{section.text}</p>
       </header>
       {children}
     </section>
@@ -69,91 +38,61 @@ function Preview({ section, index, children }: { section: CompeteSection; index:
 }
 
 /** How many hackathons the list shows before the way to the rest. */
-const OPEN_LIST = 6
+const OPEN_LIST = 5
 
-/**
- * The hackathons still open to apply to, the soonest deadline first: the days left large in the
- * section's colour, then the hackathon, then how many of us are going, so you can see who you'd
- * be going with.
- */
+/** The next hackathons that can still be applied to: the dates large, then where, then what's left before it. */
 function OpenHackathons({ hackathons }: { hackathons: readonly Hackathon[] }) {
-  const open = upcomingHackathons(hackathons)
-    .filter((hackathon) => daysUntil(hackathon.applyBy) >= 0)
-    .toSorted((a, b) => a.applyBy.localeCompare(b.applyBy) || a.starts.localeCompare(b.starts))
-    .slice(0, OPEN_LIST)
+  const open = nextHackathons(hackathons, OPEN_LIST)
   if (open.length === 0) return <p className={styles.quiet}>{COMPETE_COPY.noTrips}</p>
 
   return (
-    <ol className={styles.open}>
-      {open.map((hackathon) => {
-        const days = daysUntil(hackathon.applyBy)
-        return (
-          <li key={hackathon.id} className={styles.openRow}>
-            <p className={styles.left}>
-              {days > 0 && <span className={styles.leftDays}>{days}</span>}
-              <span className={styles.leftUnit}>{COMPETE_COPY.daysLeft(days)}</span>
+    <ol className={ui.rows} role="list">
+      {open.map((hackathon) => (
+        <li key={hackathon.id} className={styles.hackathon} data-hue="iris">
+          <p className={`${ui.name} ${styles.dates}`}>{formatRange(hackathon.starts, hackathon.ends)}</p>
+          <div>
+            <h3 className={ui.name}>
+              <HackathonName hackathon={hackathon} className={styles.stretch} />
+            </h3>
+            <p className={styles.facts}>
+              <span>{placeOf(hackathon)}</span>
+              {hackathon.travelCovered && <span>{CARD.travelCovered}</span>}
             </p>
-            <div className={styles.openWhat}>
-              <h3 className={styles.openName}>
-                <HackathonName hackathon={hackathon} />
-              </h3>
-              <p className={styles.openWhen}>
-                {formatRange(hackathon.starts, hackathon.ends)} · {placeOf(hackathon)}
-              </p>
-              <p className={styles.openApply}>
-                {COMPETE_COPY.applyBy} {formatDay(hackathon.applyBy)} <Status status={statusOf(hackathon)} />
-                {hackathon.travelCovered && <span className={styles.covered}>{COMPETE_COPY.travelCovered}</span>}
-              </p>
-            </div>
-            <p className={styles.going} data-none={hackathon.buGoing === 0 || undefined}>
-              {hackathon.buGoing > 0 && (
-                <span className={styles.heads} aria-hidden="true">
-                  {'●'.repeat(Math.min(hackathon.buGoing, 8))}
-                </span>
-              )}
-              {hackathon.buGoing > 0 ? COMPETE_COPY.going(hackathon.buGoing) : COMPETE_COPY.nobodyYet}
-            </p>
-          </li>
-        )
-      })}
+          </div>
+          <p className={styles.standing}>
+            {standingLine(hackathon)}
+            {hackathon.buGoing > 0 && <span className={styles.going}>{COMPETE_COPY.going(hackathon.buGoing)}</span>}
+          </p>
+        </li>
+      ))}
     </ol>
   )
 }
 
-/** The fund's offer in one figure, the way it'll work as four stops, and the list to join meanwhile. */
+/** The fund's offer in one figure, what it's for and the list to join meanwhile, then how it'll work as four stops. */
 function FundTaste() {
   return (
-    <div className={styles.fund}>
-      <div className={styles.offer}>
+    <>
+      <div className={styles.fund}>
         <p className={styles.amount}>{COMPETE_COPY.amount}</p>
-        <p className={styles.offerLine}>{COMPETE_COPY.offerLine}</p>
-        <p className={styles.soon}>
-          <strong>{STATUS.word}</strong> {STATUS.text}{' '}
+        <div className={styles.offer}>
+          <p>{COMPETE_COPY.offerLine}</p>
+          <p className={styles.soon}>
+            <strong>{STATUS.word}</strong> {STATUS.text}
+          </p>
           <Link className={ui.textLink} to="/compete/travel-fund#interest">
             {COMPETE_COPY.joinList}
           </Link>
-        </p>
+        </div>
       </div>
-      <ol className={styles.stops}>
+      <ol className={styles.stops} role="list">
         {ROUTE.stops.map((stop, index) => (
-          <li key={stop.title} className={styles.stop}>
-            <span className={styles.stopNumber}>{index + 1}</span>
-            <span className={styles.stopTitle}>{stop.title}</span>
+          <li key={stop.title} className={ui.name}>
+            <span className={styles.stopNumber}>{index + 1}</span> {stop.title}
           </li>
         ))}
       </ol>
-    </div>
-  )
-}
-
-/** The running record in one sentence, then the newest few prizes. */
-function WinsTaste({ wins }: { wins: readonly Win[] }) {
-  if (wins.length === 0) return <p className={styles.quiet}>{COMPETE_COPY.noWins}</p>
-  return (
-    <div className={styles.wins}>
-      <WinTally wins={wins} />
-      <AccoladePlates wins={newestWins(wins, 3)} />
-    </div>
+    </>
   )
 }
 
@@ -168,25 +107,31 @@ export function Compete() {
     <div className={ui.page}>
       <PageIntro intro={COMPETE_INTRO} />
 
-      <ul className={styles.facts} aria-label="What a hackathon is">
+      <ul className={styles.what} aria-label="What a hackathon is">
         {HACKATHON_FACTS.map((fact) => (
-          <li key={fact.unit} className={styles.fact}>
-            <span className={styles.figure}>
-              {fact.figure} <small>{fact.unit}</small>
-            </span>
-            <span className={styles.factText}>{fact.text}</span>
+          <li key={fact.unit}>
+            <p className={styles.figure} data-fog-clear>
+              {fact.figure} {fact.unit}
+            </p>
+            <p className={styles.factText} data-fog-clear>{fact.text}</p>
           </li>
         ))}
       </ul>
 
-      <Preview section={COMPETE_SECTIONS.hackathons} index={0}>
+      <Preview section={COMPETE_SECTIONS.hackathons}>
         <OpenHackathons hackathons={hackathons} />
       </Preview>
-      <Preview section={COMPETE_SECTIONS.fund} index={1}>
+      <Preview section={COMPETE_SECTIONS.fund}>
         <FundTaste />
       </Preview>
-      <Preview section={COMPETE_SECTIONS.wins} index={2}>
-        <WinsTaste wins={wins} />
+      <Preview section={COMPETE_SECTIONS.wins}>
+        {wins.length === 0 ? (
+          <p className={styles.quiet}>{COMPETE_COPY.noWins}</p>
+        ) : (
+          <div data-hue="rose">
+            <WinRow wins={newestWins(wins, 3)} />
+          </div>
+        )}
       </Preview>
     </div>
   )

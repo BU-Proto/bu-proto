@@ -1,71 +1,50 @@
-/*
- * The events page: the timeline (its own styles are EventTimeline.module.css) in a column on the
- * left, and on a wide screen the nights that come round again beside it on the right, held in view
- * under the top bar as the timeline scrolls past. Narrower, they follow the timeline.
- */
-.page {
-  grid-template-columns: minmax(0, 1fr);
-  gap: clamp(48px, 8vh, 96px);
+/* What's over the events page's timeline; the timeline's own styles are EventTimeline.module.css. */
+
+.subscribe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+  font-size: var(--text-size);
+  text-shadow: var(--on-field-shadow);
 }
 
-@media (min-width: 1100px) {
-  .page {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 280px);
-    column-gap: clamp(48px, 6vw, 112px);
-  }
-}
-
+/* The two nights that come round again, side by side. */
 .beats {
   display: grid;
-  align-content: start;
-  gap: 36px;
-}
-
-@media (min-width: 1100px) {
-  .beats {
-    position: sticky;
-    /* Level with the page's title at first, then held just under the top bar. */
-    top: var(--bar-clear);
-    align-self: start;
-    padding-top: 40px;
-  }
-}
-
-/* Narrower, the beats sit side by side under the timeline, where they still read as an aside. */
-@media (min-width: 640px) and (max-width: 1099px) {
-  .beats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 40px;
-  }
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px clamp(32px, 6vw, 120px);
+  margin-bottom: calc(var(--section-y) - var(--head-gap));
 }
 
 .beat {
   display: grid;
-  gap: 6px;
-  padding-top: 14px;
-  /* Its own colour, the rule over it the same as its node's light on the timeline. */
-  border-top: 1px solid rgb(var(--hue-rgb) / 0.6);
-  scroll-margin-top: var(--bar-clear);
+  align-content: start;
+  gap: 8px;
+  padding-top: clamp(14px, 2.2vh, 24px);
+  border-top: 1px solid var(--rule);
+  scroll-margin-top: calc(var(--bar-clear) + 24px);
+}
+
+.beat h2 {
+  color: var(--hue);
 }
 
 .beat p {
+  max-width: 60ch;
   margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--text-size);
+  line-height: 1.5;
   text-wrap: pretty;
 }
 
-.beatTitle {
-  color: var(--hue);
-  font-family: var(--font-print);
-  font-size: 19px;
-  letter-spacing: -0.015em;
-}
-
-.beatText {
-  color: var(--ink-soft);
-  font-size: 14px;
-  line-height: 1.55;
-}
-
-.beatText a {
+.beat a {
   color: var(--ink);
+}
+
+@media (max-width: 720px) {
+  .beats {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
