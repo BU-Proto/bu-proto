@@ -10,7 +10,8 @@
 // Drive on its Cambridge one. The campuses are what stand up: Northeastern round Centennial Common
 // on Huntington Avenue, Boston University strung along Commonwealth Avenue by the river, MIT's
 // main group round the Great Dome and Killian Court, and Harvard Yard with the river houses below
-// it, each building its real footprint and height. The rest of the city lies flat as streets and
+// it, each building its real footprint and height, their landmarks crowned (CROWNS) and their
+// lawns and quads green among them. The rest of the city lies flat as streets and
 // blocks, with only its skyline's few towers standing over it, so the campuses carry the picture.
 //
 // Everything is on the city's plane (lib/pixelCity PLANE): kilometres east and north. The ground is
@@ -19,8 +20,9 @@
 // close. The buildings are footprints, rings of points, each with a height and a tone, which
 // lib/cityLight stands up and lights. No DOM here.
 
+import { inkIndex, type InkName } from '../dither-field/dither.ts'
 import { cool } from '../dither-field/shapes.ts'
-import { CAMPUS_BUILDINGS } from './bostonCampuses.ts'
+import { CAMPUS_BUILDINGS, CAMPUS_LAWNS } from './bostonCampuses.ts'
 import { COAST_RINGS } from './bostonCoast.ts'
 import { ISLANDS, PARKS, STREET_UNIT, STREETS, WATER } from './bostonStreets.ts'
 import { toPlane } from './pixelCity.ts'
@@ -46,6 +48,8 @@ export const GROUND = {
   roof: 9,
   /** A campus building's roof, lit as it is once it stands (lib/cityLight), so it rises out of its own footprint. */
   campus: 10,
+  /** A campus's lawn or quad. */
+  lawn: 11,
 } as const
 
 /** What a building is, beyond its walls and roof: the marks and shapes it carries. */
@@ -61,15 +65,19 @@ export const KIND = {
   spire: 4,
   /** Glass, all of it catching the light: 200 Clarendon. */
   glass: 5,
+  /** A lantern on a tower: a few cells of its own ink, a point over them. Harvard's bell towers. */
+  cupola: 6,
 } as const
 
 /**
  * A building's numbers, BUILDING_FLOATS of them: the middle of its footprint (e, n), its height
  * (km, as built), its tone (0 to 1), its kind and a hash; its first ring and the ring after its last
  * (CityModel's rings); where what stands on its roof stands (e, n) and how big it is, km (a dome's
- * radius, a spire's height); and which campus it is, by CITY_PLACES' order counted from 1, or 0.
+ * radius, a spire's height); which campus it is, by CITY_PLACES' order counted from 1, or 0; how
+ * high its foot is, km, above the ground (a tower stood on another building's roof), and that
+ * building, counted from 1, or 0; and the ink of what crowns it (dither's INK_NAMES), for a cupola.
  */
-export const BUILDING_FLOATS = 12
+export const BUILDING_FLOATS = 15
 
 /**
  * The marks the ground holds, MARK_FLOATS each: where (e, n, km), what (MARK), a hash, and how
@@ -146,19 +154,39 @@ const STREETS_BOX = { west: -3.7, south: -3.6, east: 4.1, north: 3.7, blend: 0.6
 const FENWAY = { at: [42.3462, -71.0975] as LL, reach: 0.12, facing: 52 }
 
 /**
- * What stands on the campuses' roofs, where it stands, and how big it is, km (a dome's radius, a
- * spire's height over the roof): the Great Dome over Killian Court, Memorial Church's steeple over
- * Harvard Yard and Marsh Chapel's over Marsh Plaza; and a red light on the tallest towers, Mather
- * House's, the Center for Computing and Data Sciences' and the Student Village's. Each is set on the
- * building whose footprint it is in.
+ * What stands on a campus's roof: where (the building whose footprint it is in carries it), what
+ * kind, and how big, km (a dome's radius, a spire's height over the roof or the tower it is on, a
+ * cupola's height); for a cupola its ink; and for a tower of its own stood on the roof, its side and
+ * how tall it is over the roof, km, and which way its sides run (degrees from east).
  */
-const CROWNS: readonly { at: LL; kind: number; size: number }[] = [
-  { at: [42.35966, -71.09199], kind: KIND.dome, size: 0.02 },
-  { at: [42.37491, -71.11628], kind: KIND.spire, size: 0.034 },
-  { at: [42.35066, -71.10643], kind: KIND.spire, size: 0.016 },
+type Crown = { at: LL; kind: number; size: number; ink?: InkName; tower?: { side: number; tall: number; angle?: number } }
+
+/**
+ * The campuses' landmarks, as the eye knows them from the river: the Great Dome over Killian Court
+ * and the Green Building's radar dome; Memorial Church's steeple over Harvard Yard, Memorial Hall's
+ * tower north of it, and the river houses' bell towers, Lowell's blue cupola, Dunster's red one and
+ * Eliot's white; Marsh Chapel's spire over Marsh Plaza; and a red light on the tallest towers:
+ * Mather House's, the Center for Computing and Data Sciences', the Student Village's and Boston
+ * University's Law Tower. The domes, towers and cupolas are a little bigger than built, so they
+ * read from the camera's height.
+ */
+const CROWNS: readonly Crown[] = [
+  // MIT: the Great Dome on Building 10, and the Green Building's white radar dome.
+  { at: [42.35966, -71.09199], kind: KIND.dome, size: 0.024 },
+  { at: [42.36032, -71.08937], kind: KIND.dome, size: 0.008 },
+  // Harvard: Memorial Church's steeple on its tower, Memorial Hall's tower, the river houses' towers.
+  { at: [42.37491, -71.11628], kind: KIND.spire, size: 0.026, tower: { side: 0.009, tall: 0.02 } },
+  { at: [42.37594, -71.11491], kind: KIND.spire, size: 0.012, tower: { side: 0.012, tall: 0.034, angle: 8 } },
+  { at: [42.37053, -71.11835], kind: KIND.cupola, size: 0.008, ink: 'cyan', tower: { side: 0.01, tall: 0.024, angle: 30 } },
+  { at: [42.36835, -71.11586], kind: KIND.cupola, size: 0.008, ink: 'red', tower: { side: 0.01, tall: 0.02, angle: 30 } },
+  { at: [42.37025, -71.12090], kind: KIND.cupola, size: 0.008, ink: 'white', tower: { side: 0.01, tall: 0.02, angle: 30 } },
+  // Boston University: Marsh Chapel's spire.
+  { at: [42.35066, -71.10643], kind: KIND.spire, size: 0.02 },
+  // The red lights on the tallest towers.
   { at: [42.36797, -71.11518], kind: KIND.tower, size: 0 },
-  { at: [42.34997, -71.10290], kind: KIND.tower, size: 0 },
-  { at: [42.35325, -71.11780], kind: KIND.tower, size: 0 },
+  { at: [42.34997, -71.1029], kind: KIND.tower, size: 0 },
+  { at: [42.35325, -71.1178], kind: KIND.tower, size: 0 },
+  { at: [42.35106, -71.10717], kind: KIND.tower, size: 0 },
 ]
 
 /** The campuses' buildings, in CITY_PLACES' order: their keys in lib/bostonCampuses. */
@@ -230,6 +258,19 @@ function linesOf(code: string): [number, number][][] {
     }
     return points
   })
+}
+
+/** A ring in lib/bostonCampuses' code (its length, then its points as steps, m), as points on the plane, km. */
+function ringOf(ints: readonly number[]): [number, number][] {
+  const ring: [number, number][] = []
+  let x = 0
+  let y = 0
+  for (let p = 0, at = 1; p < ints[0]!; p++) {
+    x += ints[at++]!
+    y += ints[at++]!
+    ring.push([x / 1000, y / 1000])
+  }
+  return ring
 }
 
 // Hashes and noise.
@@ -467,8 +508,12 @@ class Builder {
   rings: number[] = []
   count = 0
   pointCount = 0
-  /** A building of outline `rings` (outer ones anticlockwise, courtyards clockwise), `tall` km high, of `campus` (0 for none). */
-  add(rings: readonly (readonly (readonly [number, number])[])[], tall: number, tone: number, kind: number, seed: number, campus: number) {
+  /**
+   * A building of outline `rings` (outer ones anticlockwise, courtyards clockwise), `tall` km high,
+   * of `campus` (0 for none); standing `base` km up, on the roof of building `host` (counted from 1),
+   * if it is a tower on another's roof.
+   */
+  add(rings: readonly (readonly (readonly [number, number])[])[], tall: number, tone: number, kind: number, seed: number, campus: number, base = 0, host = 0) {
     if ((this.count + 1) * BUILDING_FLOATS > this.data.length) {
       const grown = new Float32Array(this.data.length * 2)
       grown.set(this.data)
@@ -516,6 +561,9 @@ class Builder {
     this.data[o + 9] = n
     this.data[o + 10] = 0
     this.data[o + 11] = campus
+    this.data[o + 12] = base
+    this.data[o + 13] = host
+    this.data[o + 14] = 0
   }
 }
 
@@ -564,10 +612,12 @@ const reachOf = (e: number, n: number) => {
  * How light the ground is, on the cool ramp: the blocks between the streets, and what share of
  * their texels in the core hold a lit window; the side streets, the avenues and the highways and
  * bridges, each a step brighter than the last and kept low, so the campuses stand out of them;
- * the parks' green, the least of it, so their trees are dark; and the campuses' roofs, green and
- * blue as the print's own inks (lib/cityLight lights them the same once they stand).
+ * the parks' green, the least of it, so their trees are dark; the campuses' roofs, royal as
+ * lib/cityLight lights them once they stand; and the campuses' lawns, green and blue in amounts the
+ * dither lays in order, a quarter of their cells reef among dusk and night, so a quad reads as
+ * grass, faintly, and never as a scatter.
  */
-const CITY_GROUND = { blocks: 0.05, lit: 0.008, street: 0.15, avenue: 0.27, road: 0.34, park: 0.05, campus: [0.12, 1] } as const
+const CITY_GROUND = { blocks: 0.05, lit: 0.008, street: 0.15, avenue: 0.27, road: 0.34, park: 0.05, campus: [0, 1], lawn: [0.5, 0.5] } as const
 
 /** The light of a texel by what it is, into `out` (three amounts, 0 to 1). */
 function groundLight(cls: number, tone: number, e: number, n: number, k: number, out: Float64Array) {
@@ -623,6 +673,11 @@ function groundLightNear(cls: number, tone: number, e: number, n: number, k: num
       out[0] = 0
       out[1] = CITY_GROUND.campus[0]
       out[2] = CITY_GROUND.campus[1]
+      return
+    case GROUND.lawn:
+      out[0] = 0
+      out[1] = CITY_GROUND.lawn[0]
+      out[2] = CITY_GROUND.lawn[1]
       return
     case GROUND.roof: {
       // A roof from above, and what light its windows give the street round it.
@@ -844,6 +899,8 @@ function buildCity(): CityModel {
   // The parks, the ponds in them kept.
   for (const ring of linesOf(PARKS)) fillOutline(cls, ring, GROUND.park, onLand)
   for (const park of FAR_PARKS) fillPolygon(cls, path(park), GROUND.park, onLand)
+  // The campuses' lawns and quads.
+  for (const lawn of CAMPUS_LAWNS.split(' ')) fillOutline(cls, ringOf(decode(lawn)), GROUND.lawn, onLand)
 
   // Fenway Park: the field, a quarter turn wide from home plate, its stands round it.
   {
@@ -922,10 +979,12 @@ function buildCity(): CityModel {
       stamp(grid, rings, tone, GROUND.campus)
     }
   })
-  // What stands on their roofs, on the building it stands in.
+  // What stands on their roofs, on the building it stands in: a dome or a spire on its roof, or a
+  // tower of its own stood on the roof and crowned.
+  const hosts = builder.count
   for (const crown of CROWNS) {
     const [e, n] = P(crown.at)
-    for (let b = 0; b < builder.count; b++) {
+    for (let b = 0; b < hosts; b++) {
       const o = b * BUILDING_FLOATS
       let within = false
       for (let r = builder.data[o + 6]!; r < builder.data[o + 7]!; r++) {
@@ -936,10 +995,16 @@ function buildCity(): CityModel {
         if (inside(ring, e, n)) within = !within
       }
       if (!within) continue
-      builder.data[o + 4] = crown.kind
-      builder.data[o + 8] = e
-      builder.data[o + 9] = n
-      builder.data[o + 10] = crown.size
+      let c = o
+      if (crown.tower) {
+        const { side, tall } = crown.tower
+        builder.add([corners(e, n, crown.tower.angle ?? 0, side / 2, side / 2)], tall, 1, crown.kind, hash3(b, 3, 77), builder.data[o + 11]!, builder.data[o + 2]!, b + 1)
+        c = (builder.count - 1) * BUILDING_FLOATS
+      } else builder.data[c + 4] = crown.kind
+      builder.data[c + 8] = e
+      builder.data[c + 9] = n
+      builder.data[c + 10] = crown.size
+      builder.data[c + 14] = inkIndex(crown.ink ?? 'white')
       break
     }
   }
