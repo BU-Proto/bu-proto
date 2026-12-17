@@ -166,7 +166,7 @@ export const INVOLVED = {
   pick: 'Open roles',
   /** With nothing open, or when the roles couldn't load: what's said, and the way to the list. */
   none: 'Every role is taken for now. Tell us what you’d run.',
-  roles: { label: 'See the roles', href: '/roles' } satisfies Link,
+  roles: { label: 'See the roles', href: '/board#roles' } satisfies Link,
   /** `leaders` is who holds the president roles in the portal, or null before anyone does. */
   who: (leaders: { names: string; title: string } | null) =>
     [

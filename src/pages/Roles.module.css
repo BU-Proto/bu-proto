@@ -1,8 +1,35 @@
-/* The roles page: the intro, the sign-up sheet on solid ground under it, then where to go when
-   what you'd do isn't on the sheet. */
+/* The open roles at the foot of the board page: a heading and how the team works, the sign-up
+   sheet, then where to go when what you'd do isn't on the sheet. */
 
-.page {
-  gap: clamp(40px, 7vh, 72px);
+.roles {
+  display: grid;
+  gap: clamp(28px, 5vh, 48px);
+  margin-top: clamp(72px, 12vh, 140px);
+  padding-top: clamp(28px, 4vh, 44px);
+  border-top: 1px solid var(--rule);
+  scroll-margin-top: var(--bar-clear);
+}
+
+.head {
+  display: grid;
+  gap: 14px;
+  max-width: 760px;
+}
+
+.lede {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 16px;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.count {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 15px;
+  font-weight: 500;
 }
 
 .open {
@@ -54,18 +81,22 @@
   padding-bottom: clamp(16px, 4vh, 40px);
 }
 
+.elseTitle {
+  margin: 0;
+  font-size: clamp(22px, 2.2vw, 30px);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+
 .elseText {
   display: grid;
   gap: 12px;
+  margin: 0;
   max-width: 56ch;
   color: var(--ink-soft);
   font-size: 16px;
   line-height: 1.55;
   text-wrap: pretty;
-}
-
-.elseText p {
-  margin: 0;
 }
 
 .elseText a {

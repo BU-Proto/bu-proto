@@ -24,7 +24,6 @@ import { Playbook } from './pages/Playbook'
 import { Privacy } from './pages/Privacy'
 import { Resources } from './pages/Resources'
 import { RoleDetail, RoleLoadError } from './pages/RoleDetail'
-import { Roles } from './pages/Roles'
 import { Terms } from './pages/Terms'
 import { Wins } from './pages/Wins'
 import { TrackRecord } from './pages/TrackRecord'
@@ -130,8 +129,8 @@ const router = createBrowserRouter([
         HydrateFallback: PageLoading,
       },
       { path: 'board', Component: Board, loader: ({ request }) => fetchBoardPage(request.signal), ...dataRoute },
-      // The parts of Proto that need someone, and each one's page with its application.
-      { path: 'roles', Component: Roles, loader: ({ request }) => fetchContent('roles', request.signal), ...dataRoute },
+      // The open roles are at the board page's foot now; each still has its own page with its application.
+      { path: 'roles', loader: () => redirect('/board#roles'), HydrateFallback: PageLoading },
       {
         path: 'roles/:slug',
         Component: RoleDetail,

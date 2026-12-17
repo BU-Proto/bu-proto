@@ -165,7 +165,7 @@ export function RoleDetail() {
       <title>{`${role.title} · ${BRAND.fullName}`}</title>
 
       <header className={styles.head} data-ground-after="">
-        <Link className={styles.back} to="/roles" data-fog-clear>
+        <Link className={styles.back} to="/board#roles" data-fog-clear>
           <span aria-hidden="true">←</span> {ROLE_PAGE.back}
         </Link>
         <h1 className={`${ui.introTitle} ${styles.title}`} data-fog-clear>
@@ -289,7 +289,7 @@ export function RoleDetail() {
             {role.filled ? ROLE_PAGE.filled.title : ROLE_PAGE.closed.title}
           </h2>
           <p className={styles.applyText}>{role.filled ? ROLE_PAGE.filled.text : ROLE_PAGE.closed.text(formatDay(role.applyBy))}</p>
-          <Link className={ui.primary} to="/roles">
+          <Link className={ui.primary} to="/board#roles">
             {role.filled ? ROLE_PAGE.filled.back : ROLE_PAGE.closed.back}
           </Link>
         </section>
@@ -308,5 +308,5 @@ export function RoleDetail() {
 }
 
 export function RoleLoadError() {
-  return <DetailLoadError copy={ROLE_NOT_FOUND} to="/roles" />
+  return <DetailLoadError copy={ROLE_NOT_FOUND} to="/board#roles" />
 }
