@@ -229,6 +229,26 @@
   padding-bottom: clamp(40px, 6vh, 72px);
 }
 
+/* The band's head: the harbor coming in over the field above, the mirror of its foot, so the
+   sum's last picture goes down into the dark and is not cut off on a line. It hangs off the band's
+   top, outside the band's own box, so the field doesn't take it for a cover. */
+.bandHead {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: clamp(160px, 34vh, 360px);
+  margin-bottom: -1px;
+  background: linear-gradient(
+    rgb(var(--harbor-rgb) / 0) 0%,
+    rgb(var(--harbor-rgb) / 0.2) 26%,
+    rgb(var(--harbor-rgb) / 0.5) 52%,
+    rgb(var(--harbor-rgb) / 0.82) 78%,
+    rgb(var(--harbor-rgb)) 100%
+  );
+  pointer-events: none;
+}
+
 /* The band's foot: the harbor fading out onto the field below, eased so there's no line where it
    starts or ends. It hangs off the band's bottom (top: 100%), so it is outside the band's box and
    the field doesn't take it for a cover, and it draws as the field shows through it. */

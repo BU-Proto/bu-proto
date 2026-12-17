@@ -263,10 +263,13 @@
 
 /* Under the held screen, its night thins out cell by cell into the page's own harbor as the page
    lets go: the cells are printed over the harbor itself. */
+.seamGround {
+  background: var(--harbor);
+}
+
 .seam {
   display: block;
   width: 100%;
-  background: var(--harbor);
   image-rendering: pixelated;
 }
 

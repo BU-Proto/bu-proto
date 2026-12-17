@@ -1,0 +1,211 @@
+/*
+ * The landing's sections under the sum (see LandingLines), set the way the sum is (NightsScene):
+ * a name and a count small over them, then lines large in the print's face with a sign before
+ * each. They stand on the harbor band, out to the same edge as the hero's words and the sum's, so
+ * the page keeps one left edge from top to bottom.
+ */
+
+.section {
+  /* The sum's own line size (NightsScene's --term), so the sign column here is as wide as the
+     sum's and the lines' words start where the sum's words do. Keep the two in step. */
+  --sum-term: clamp(27px, min(5.6vw, 8.2svh, (100svh - 9vw - 190px) / 6.62), 108px);
+  --sign: calc(var(--sum-term) * 0.72);
+  /* A line here: smaller than the sum's, which has a screen to itself. */
+  --line: clamp(26px, 3.4vw, 64px);
+  display: grid;
+  gap: clamp(18px, 3vh, 32px);
+  /* Half a section's room above and below, so two running stand a section apart. */
+  padding: calc(var(--section-y, 96px) * 0.6) var(--edge);
+}
+
+/* The section's name and its count, small, over the lines: the sum's own heading. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px clamp(16px, 2vw, 32px);
+  color: var(--ink-soft);
+  font-size: var(--lede-size, 17px);
+}
+
+.title {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.count {
+  margin: 0;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- The lines ---- */
+
+.lines {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A line: its sign in the sum's column, its words, and what's said of it at the right; under
+   them, smaller, the rest. A hairline over each, and under the last. */
+.line {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--sign) minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: clamp(4px, 0.8vh, 8px) 0;
+  padding-block: clamp(18px, 3vh, 34px);
+  border-top: 1px solid rgb(var(--frost-rgb) / 0.14);
+}
+
+.line:last-child {
+  border-bottom: 1px solid rgb(var(--frost-rgb) / 0.14);
+}
+
+.sign,
+.name,
+.aside {
+  font-family: var(--font-print);
+  font-size: var(--line);
+  letter-spacing: -0.015em;
+  line-height: 1.05;
+}
+
+/* The sign takes the thing's colour, as the sum's do. */
+.sign {
+  color: var(--hue, var(--ink));
+  font-weight: 300;
+}
+
+.name {
+  min-width: 0;
+  text-wrap: balance;
+  transition: transform 0.5s var(--ease-out, ease);
+}
+
+/* The whole line is the way in: the link's box is stretched over it. */
+.stretch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.stretch:focus-visible {
+  outline: none;
+}
+
+.line:has(.stretch:focus-visible) {
+  outline: 2px solid var(--frost);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+/* What's said of it at the right, in its colour: the night's day, where the win was won. */
+.aside {
+  max-width: 18ch;
+  color: var(--hue, var(--ink));
+  font-size: calc(var(--line) * 0.62);
+  text-align: right;
+  text-wrap: balance;
+}
+
+.meta,
+.asideMeta {
+  color: var(--ink-soft);
+  font-size: var(--lede-size, 17px);
+  line-height: 1.45;
+}
+
+.meta {
+  grid-column: 2;
+  text-wrap: pretty;
+}
+
+/* What kind of thing it is, first in the line under it, in its colour: the night's kind, the prize. */
+.kind {
+  color: var(--hue, var(--ink));
+}
+
+.asideMeta {
+  grid-column: 3;
+  color: var(--ink-dim);
+  text-align: right;
+}
+
+/* The room between a line's words and what's said of it at the right. */
+.aside,
+.asideMeta {
+  padding-left: clamp(16px, 3vw, 48px);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .line:hover .name {
+    transform: translateX(clamp(6px, 0.8vw, 14px));
+  }
+}
+
+.line:hover .stretch {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.14em;
+}
+
+/* ---- The way to the rest, and nothing yet ---- */
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px clamp(20px, 3vw, 48px);
+  margin: clamp(4px, 1vh, 12px) 0 0;
+  padding-left: var(--sign);
+  font-size: var(--lede-size, 17px);
+}
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  max-width: 44em;
+  padding-left: var(--sign);
+}
+
+.emptyTitle {
+  margin: 0;
+  font-family: var(--font-print);
+  font-size: var(--line);
+  letter-spacing: -0.015em;
+  line-height: 1.05;
+}
+
+.emptyText {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--lede-size, 17px);
+  line-height: 1.5;
+}
+
+/* ---- Narrow screens: the words on a line of their own, what's said of them under ---- */
+
+@media (max-width: 720px) {
+  .line {
+    grid-template-columns: var(--sign) minmax(0, 1fr);
+  }
+
+  .aside,
+  .meta,
+  .asideMeta {
+    grid-column: 2;
+    max-width: none;
+    padding-left: 0;
+    text-align: left;
+  }
+
+  .aside {
+    font-size: var(--lede-size, 17px);
+    letter-spacing: 0;
+    line-height: 1.45;
+  }
+}

@@ -1763,7 +1763,12 @@ export function PixelHero() {
           </div>
         </div>
       </div>
-      <canvas ref={seamRef} className={styles.seam} aria-hidden="true" />
+      {/* The seam's harbor is its wrapper's, not the canvas's own: an opaque ground on the canvas
+          itself left a black box in the field at the seam's mirror image down the screen, wherever
+          the field showed there (it does now: the sum comes straight after, on the live field). */}
+      <div className={styles.seamGround}>
+        <canvas ref={seamRef} className={styles.seam} aria-hidden="true" />
+      </div>
     </section>
   )
 }

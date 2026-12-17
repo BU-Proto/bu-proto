@@ -84,7 +84,7 @@ export function NightsScene({ title, start, total, nights, openingRef, closingRe
   useEffect(() => {
     // Where the scene and the closing band's middle are down the page and how big the screen is,
     // read only when they may have changed, so a scroll is a sum and not a read of the layout.
-    const page = { top: 0, hold: 0, opening: -Infinity, closing: Infinity, ask: Infinity, vw: 0, vh: 0, stale: true, frame: 0 }
+    const page = { top: 0, hold: 0, opening: -Infinity, closing: Infinity, ask: Infinity, vw: 0, vh: 0, stale: true, frame: 0, scrolled: false, assert: 0 }
     const last: { picture: Picture | undefined; reveal: string; line: number; added: boolean } = { picture: undefined, reveal: '', line: 0, added: false }
 
     const run = () => {
@@ -119,11 +119,12 @@ export function NightsScene({ title, start, total, nights, openingRef, closingRe
       }
 
       // With no opening band, nothing is the scene's until it's within a screen of coming up: the
-      // page above has the field, so hand it back once on the way up and touch nothing more.
+      // page above has the field, so hand its picture back once on the way up and touch nothing
+      // more. The page above is still on the screen then, holding the field down to its night
+      // itself (the landing's hero), so what's shown of the field is left as it is.
       if (!openingRef && y < -page.vh && !dawn) {
         if (last.picture !== undefined || last.reveal) {
           setFieldShape(null)
-          setFieldReveal(null)
           last.picture = undefined
           last.reveal = ''
         }
@@ -155,8 +156,9 @@ export function NightsScene({ title, start, total, nights, openingRef, closingRe
         // The first picture is gone: from here on the field is the scene's.
         line = Math.min(lines - 1, Math.max(0, Math.floor(y / hold)))
         const t = clamp01((y - line * hold) / hold)
-        // The first comes up as the scene comes up the screen; the last stays up as it leaves.
-        const rise = line === 0 ? smooth(0.15, 1, (y + page.vh) / page.vh) : smooth(0, RISE, t)
+        // The first comes up as the scene comes up the screen, or, straight under a page that is
+        // still leaving the screen, once the scene has it to itself; the last stays up as it leaves.
+        const rise = line === 0 && openingRef ? smooth(0.15, 1, (y + page.vh) / page.vh) : smooth(0, RISE, t)
         const fall = line === lines - 1 ? 1 : 1 - smooth(FALL, 1, t)
         level = rise * fall
         // The total stands on the page's own picture.
@@ -169,9 +171,19 @@ export function NightsScene({ title, start, total, nights, openingRef, closingRe
       // Only when it changes, so the field isn't asked to redraw for a scroll that changed nothing.
       const reveal = level >= 0.999 ? null : { level, x: page.vw * source.x, y: page.vh * source.y }
       const key = reveal ? `${reveal.level.toFixed(4)},${Math.round(reveal.x)},${Math.round(reveal.y)}` : ''
-      if (key !== last.reveal) {
+      // The page above lets go of the field a frame or two after it leaves the screen, which is as
+      // the scene comes up into its place and before its first picture is up: through there, say
+      // what's shown of the field again for a few frames after each scroll, so the last word on it
+      // is the scene's.
+      if (page.scrolled && !openingRef && !dawn && line === 0 && y < hold * RISE) page.assert = 24
+      page.scrolled = false
+      if (key !== last.reveal || page.assert > 0) {
         last.reveal = key
         setFieldReveal(reveal)
+      }
+      if (page.assert > 0) {
+        page.assert--
+        schedule()
       }
       if (line !== last.line || added !== last.added) {
         last.line = line
@@ -195,12 +207,16 @@ export function NightsScene({ title, start, total, nights, openingRef, closingRe
     // The page above can grow (fonts, data) without either of them changing size.
     sizes.observe(document.body)
     run()
-    window.addEventListener('scroll', schedule, { passive: true })
+    const onScroll = () => {
+      page.scrolled = true
+      schedule()
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', remeasure)
     return () => {
       cancelAnimationFrame(page.frame)
       sizes.disconnect()
-      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', remeasure)
       setFieldShape(null)
       setFieldReveal(null)

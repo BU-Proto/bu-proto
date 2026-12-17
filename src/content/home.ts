@@ -288,3 +288,23 @@ export const NIGHTS: { title: string; start: string; total: string; nights: read
     },
   ],
 }
+
+/**
+ * The landing under the sum: what's on next and what it has come to, each set as lines like the
+ * sum's own (components/LandingLines). The next nights carry the sum's plus, the wins its equals.
+ */
+export const HOME_LINES = {
+  nights: {
+    title: 'What’s on',
+    /** Beside the title, once there are more coming than the landing shows. */
+    count: (shown: number, total: number) => `Next ${shown} of ${total}`,
+    all: 'All events',
+  },
+  wins: {
+    title: 'Wins',
+    count: (shown: number, total: number) => `${shown} newest of ${total}`,
+    all: 'All wins',
+    /** The next hackathon to apply to, at the foot of the wins: the way to the next one. */
+    next: (name: string, day: string) => `Next to go for: ${name}, apply by ${day}`,
+  },
+} as const
