@@ -123,11 +123,11 @@ export interface Beat {
   hue: Hue
 }
 
-/** How a person's time at Proto goes, drawn as the ASCII journey on the landing. */
+/** How a person's time at Proto goes, told beside the landing's journey picture (lib/journeyScene). */
 export const JOURNEY = {
   /** The section's heading for screen readers; on screen the four steps are the heading. */
   title: 'Show up. Team up. Build. Ship.',
-  /** Each step, what happens, and under the scene what its picture shows: a puzzle, one piece each. */
+  /** Each step, what happens, and under the picture what it shows: a square of light, one piece each. */
   steps: [
     {
       name: 'Show up',
@@ -150,8 +150,6 @@ export const JOURNEY = {
       scene: "It's the piece something bigger was missing.",
     },
   ],
-  /** Beside the steps, until the scene has been played with: how to. */
-  hint: { pointer: 'Move through the scene, or click it', touch: 'Tap the scene' },
 } as const
 
 export const RHYTHM_INTRO = {
