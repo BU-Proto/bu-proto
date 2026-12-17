@@ -400,6 +400,9 @@ interface DiscLook {
   flash: number
 }
 
+/** The most CSS px a side the picture is drawn at: no screen's picture is near it. */
+const MOST_CSS_PX = 4096
+
 export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOptions): JourneyScene | null {
   const context = canvas.getContext('2d')
   if (!context) return null
@@ -500,7 +503,9 @@ export function createJourneyScene(canvas: HTMLCanvasElement, options: JourneyOp
   function resize() {
     const width = canvas.clientWidth
     const height = canvas.clientHeight
-    if (!width || !height) return
+    // A canvas past any screen's size is a layout gone wrong (a style half-applied while the page
+    // reloads, say): drawn, its buffers alone could take the tab's whole memory, so it waits.
+    if (!width || !height || width > MOST_CSS_PX || height > MOST_CSS_PX) return
     size.width = width
     size.height = height
     size.dpr = window.devicePixelRatio || 1
