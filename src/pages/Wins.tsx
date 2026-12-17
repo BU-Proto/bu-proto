@@ -40,7 +40,7 @@ export function Wins() {
   const wins = useLoaderData<Win[]>()
 
   return (
-    <div className={`${ui.page} ${styles.page}`} data-hue="rose">
+    <div className={`${ui.page} ${ui.column} ${styles.page}`} data-hue="rose">
       <PageIntro intro={WINS_INTRO} crumb={COMPETE_CRUMB}>
         <WinTally wins={wins} />
       </PageIntro>

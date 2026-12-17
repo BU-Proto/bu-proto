@@ -19,7 +19,7 @@ export function Events() {
   const upcoming = splitTimeline(events, isoToday()).upcoming.flatMap((month) => month.events)
 
   return (
-    <div className={ui.page}>
+    <div className={`${ui.page} ${ui.column}`}>
       <PageIntro intro={EVENTS_INTRO}>
         <Subscribe />
       </PageIntro>
