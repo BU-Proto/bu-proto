@@ -1,6 +1,5 @@
 // Copy shared by every page: the brand, the navigation and build night's time and place.
 
-import type { GroupName } from './events.ts'
 import type { Sampleable } from './types.ts'
 
 export const BRAND = {
@@ -66,32 +65,31 @@ export const NAV_ITEMS: readonly NavItem[] = [
       { label: 'Founders Circle', to: '/founders', line: 'By application, for founders already building' },
     ],
   },
-  { label: 'Events', to: '/events', inPill: true },
   {
-    label: 'Groups',
-    to: '/engineering',
+    label: 'Compete',
+    to: '/compete',
     inPill: true,
-    // Its own page is the Engineering group's, which the first card under it already opens; the
-    // large card leads to the calendar instead, where both groups' nights are marked.
-    feature: { eyebrow: 'Everyone welcome', label: 'Group nights', to: '/events', image: '/nav/groups.webp' },
     children: [
-      { label: 'Engineering', to: '/engineering', line: 'Code and hardware, hackathons and hack nights' },
-      { label: 'Business', to: '/business', line: 'Pitching, customers and funding' },
+      { label: 'Upcoming hackathons', to: '/compete/hackathons', line: 'Where we’re headed next, and when applications close' },
+      { label: 'Travel fund', to: '/compete/travel-fund', line: 'Help getting there, coming soon' },
+      { label: 'Wins', to: '/compete/wins', line: 'What Proto teams have won' },
     ],
   },
-  { label: 'Wins', to: '/wins', inPill: true },
   {
     label: 'Resources',
     to: '/resources',
     inPill: true,
     feature: { eyebrow: 'Guides and programs', label: 'All resources', to: '/resources', image: '/nav/resources.webp' },
     children: [
-      { label: 'The playbook', to: '/resources/playbook', line: 'Our guides to hackathons, start to finish' },
+      { label: 'Hackathon playbook', to: '/resources/playbook', line: 'Our guides to hackathons, start to finish' },
+      { label: 'Business playbook', to: '/business/playbook', line: 'Pitching, first customers and early funding' },
+      { label: 'Pitch competitions', to: '/pitch-competitions', line: 'Where to pitch in Boston, and when' },
       { label: 'Around Boston', to: '/resources#boston-wide', line: 'Events across the city, open to anyone' },
       { label: 'Spark!', to: '/resources/spark', line: 'BU’s lab for building things, with mentors' },
       { label: 'Innovate@BU', to: '/resources/innovate', line: 'Funding and mentors to launch a venture' },
     ],
   },
+  { label: 'Events', to: '/events', inPill: true },
   { label: 'Track Record', to: '/track-record' },
   { label: 'Join', to: '/join' },
 ]
@@ -119,8 +117,6 @@ export interface ScheduleSlot {
   duration: string
 }
 
-/** The group's own night: whose it is, and that everyone is welcome. */
-export const groupInvite = (group: GroupName) => `${group} group, everyone welcome`
 
 /** Build night's room and times aren't booked yet. */
 export const SCHEDULE: { location: string; slots: readonly ScheduleSlot[] } & Sampleable = {
@@ -154,15 +150,12 @@ export const FOOTER = {
       links: [
         { label: 'About Proto', to: '/about' },
         { label: 'Events', to: '/events' },
-        { label: 'Engineering', to: '/engineering' },
-        { label: 'Business', to: '/business' },
-        { label: 'Hackathons', to: '/hackathons' },
+        { label: 'Compete', to: '/compete' },
       ],
     },
     {
       title: 'Our record',
       links: [
-        { label: 'Wins', to: '/wins' },
         { label: 'Track record', to: '/track-record' },
       ],
     },
@@ -171,7 +164,6 @@ export const FOOTER = {
       links: [
         { label: 'Join Proto', to: '/join' },
         { label: 'Roles', to: '/roles' },
-        { label: 'Grants', to: '/grants' },
         { label: 'Founders Circle', to: '/founders' },
       ],
     },

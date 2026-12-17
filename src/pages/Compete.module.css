@@ -1,0 +1,395 @@
+/*
+ * The Compete landing. Nothing boxed: after a few words on hackathons, each of Compete's pages
+ * gets a section of its own on the ground, opened by a hairline in its colour, a numbered step
+ * and a title in the landing's print, with the way in across from it and a taste of the page
+ * below: the next trip, the fund's offer, the newest wins.
+ */
+
+/* ---- What a hackathon is, in three numbers ---------------------------------------------------- */
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px clamp(24px, 4vw, 64px);
+  margin: clamp(8px, 2vh, 24px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fact {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding-top: 18px;
+  border-top: 1px solid var(--rule);
+}
+
+.figure {
+  font-family: var(--font-print);
+  font-size: clamp(44px, 4.4vw, 76px);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--on-field-shadow);
+}
+
+.figure small {
+  color: var(--ink-soft);
+  font-family: var(--font-ui);
+  font-size: 17px;
+  letter-spacing: 0;
+}
+
+.factText {
+  max-width: 34ch;
+  color: var(--ink-soft);
+  font-size: 15px;
+  line-height: 1.5;
+  text-shadow: var(--on-field-shadow);
+}
+
+/* ---- A section: one of Compete's pages, previewed -------------------------------------------- */
+
+.section {
+  position: relative;
+  display: grid;
+  gap: clamp(28px, 4.5vh, 48px);
+  margin-top: clamp(80px, 13vh, 150px);
+  padding-top: clamp(24px, 3.5vh, 36px);
+}
+
+/* The hairline that opens it, in its colour and fading out across the page. */
+.section::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, var(--hue), rgb(var(--hue-rgb) / 0.12) 70%, transparent);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px clamp(32px, 6vw, 120px);
+}
+
+.headText {
+  display: grid;
+  gap: 12px;
+  max-width: 760px;
+}
+
+.step {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.number {
+  color: var(--hue);
+  font-variant-numeric: tabular-nums;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-print);
+  font-size: clamp(40px, 4.8vw, 88px);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 0.98;
+  text-wrap: balance;
+  text-shadow: var(--on-field-shadow);
+}
+
+.text {
+  max-width: 52ch;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 17px;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+/* The way in, across from the title: plain words in the section's colour, the arrow nudging over. */
+.more {
+  color: var(--hue);
+  font-size: 16px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.more span {
+  display: inline-block;
+  transition: transform 0.2s ease;
+}
+
+.more:hover span {
+  transform: translateX(4px);
+}
+
+.more:focus-visible {
+  outline: 2px solid var(--hue);
+  outline-offset: 4px;
+}
+
+.quiet {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+/* A link over its whole row. */
+.stretch {
+  color: inherit;
+  text-decoration: none;
+}
+
+.stretch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.stretch:focus-visible {
+  outline: none;
+}
+
+.stretch:focus-visible::after {
+  outline: 2px solid var(--hue);
+  outline-offset: 4px;
+}
+
+/* ---- Go: the next trip, then the few after it ------------------------------------------------- */
+
+.trips {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  align-items: start;
+  gap: 32px clamp(32px, 6vw, 104px);
+}
+
+.next {
+  position: relative;
+  display: grid;
+  gap: 10px;
+}
+
+.kicker {
+  margin: 0;
+  color: var(--hue);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.nextName {
+  margin: 0;
+  font-family: var(--font-print);
+  font-size: clamp(48px, 5.4vw, 96px);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 0.95;
+}
+
+.nextWhen {
+  margin: 4px 0 0;
+  font-size: 18px;
+}
+
+.nextFacts {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  color: var(--ink-soft);
+  font-size: 15px;
+  list-style: none;
+}
+
+.nextFacts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.later {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.laterRow {
+  position: relative;
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr) auto;
+  grid-template-areas:
+    'when name status'
+    'when where status';
+  align-items: baseline;
+  gap: 2px 18px;
+  padding: 16px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.laterRow:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+
+.laterRow:hover .laterName {
+  color: var(--hue);
+}
+
+.laterWhen {
+  grid-area: when;
+  color: var(--hue);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.laterName {
+  grid-area: name;
+  font-size: 22px;
+  letter-spacing: -0.01em;
+  transition: color 0.2s ease;
+}
+
+.laterWhere {
+  grid-area: where;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.laterStatus {
+  grid-area: status;
+  font-size: 14px;
+}
+
+/* ---- Get there: the offer in one figure, the four stops --------------------------------------- */
+
+.fund {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  align-items: end;
+  gap: 32px clamp(32px, 6vw, 104px);
+}
+
+.offer {
+  display: grid;
+  gap: 10px;
+}
+
+.amount {
+  margin: 0;
+  color: var(--hue);
+  font-family: var(--font-print);
+  font-size: clamp(64px, 7.6vw, 140px);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+
+.offerLine {
+  max-width: 34ch;
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.45;
+}
+
+.soon {
+  max-width: 48ch;
+  margin: 8px 0 0;
+  color: var(--ink-soft);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+/* Amber, the site's colour for "not yet". */
+.soon strong {
+  color: var(--amber);
+  font-weight: 500;
+}
+
+/* The four stops in a row, joined by a line in the section's colour. */
+.stops {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stop {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  padding-top: 18px;
+}
+
+.stop::before {
+  content: '';
+  position: absolute;
+  inset: 0 -16px auto 0;
+  height: 1px;
+  background: rgb(var(--hue-rgb) / 0.45);
+}
+
+.stop:last-child::before {
+  right: 0;
+}
+
+.stopNumber {
+  color: var(--hue);
+  font-family: var(--font-print);
+  font-size: 34px;
+  line-height: 1;
+}
+
+.stopTitle {
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+/* ---- Win: the tally, then the newest prizes --------------------------------------------------- */
+
+.wins {
+  display: grid;
+  gap: clamp(32px, 5vh, 56px);
+}
+
+@media (max-width: 860px) {
+  .facts,
+  .trips,
+  .fund {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stops {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 28px;
+  }
+
+  .stop::before {
+    right: 0;
+  }
+
+  .laterRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'when status'
+      'name name'
+      'where where';
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .more span,
+  .laterName {
+    transition: none;
+  }
+}

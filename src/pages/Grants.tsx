@@ -2,11 +2,11 @@ import type { CSSProperties } from 'react'
 import { Field, Form } from '../components/Form'
 import { inputClass } from '../components/formFields'
 import { AsciiFigure } from '../components/motion/AsciiFigure'
-import { GroupTabs } from '../components/GroupTabs'
 import { PageIntro } from '../components/PageIntro'
 import { PrivacyNote } from '../components/PrivacyNote'
 import { Select } from '../components/Select'
 import ui from '../components/ui.module.css'
+import { COMPETE_CRUMB } from '../content/compete'
 import { GRANTS_INTRO, INTEREST, PLAN, ROUTE, STATUS } from '../content/grants'
 import { api } from '../lib/api'
 import { asciiDrawing, hash } from '../lib/glyphArt'
@@ -86,8 +86,7 @@ export function Grants() {
 
   return (
     <div className={styles.page}>
-      <GroupTabs slug="engineering" />
-      <PageIntro intro={GRANTS_INTRO}>
+      <PageIntro intro={GRANTS_INTRO} crumb={COMPETE_CRUMB}>
         {/* Said once, before anything else: there is no money yet. */}
         <p className={styles.status} data-fog-clear>
           <strong className={styles.statusWord}>{STATUS.word}</strong> {STATUS.text}{' '}

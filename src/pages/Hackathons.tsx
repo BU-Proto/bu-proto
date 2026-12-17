@@ -1,15 +1,15 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { useLoaderData } from 'react-router'
 import type { Hackathon } from '../../shared/api'
-import { GroupTabs } from '../components/GroupTabs'
 import { PageIntro } from '../components/PageIntro'
 import { SampleTag } from '../components/SampleTag'
 import { Status } from '../components/Status'
 import ui from '../components/ui.module.css'
+import { COMPETE_CRUMB } from '../content/compete'
 import { CARD, HACKATHONS_EMPTY, HACKATHONS_INTRO, MODE_LABEL, TRAVEL_NOTE } from '../content/hackathons'
-import { daysUntil, formatDay, formatMonth, formatRange } from '../lib/dates'
+import { formatDay, formatMonth, formatRange } from '../lib/dates'
 import { glyphTexture, hash } from '../lib/glyphArt'
-import { statusOf } from '../lib/hackathons'
+import { statusOf, upcomingHackathons } from '../lib/hackathons'
 import styles from './Hackathons.module.css'
 
 /** Frost, a little brighter than the page texture, so a card without a photo still has a ground. */
@@ -117,14 +117,12 @@ function HackathonCard({ hackathon, texture }: { hackathon: Hackathon; texture: 
   )
 }
 
-/** Upcoming hackathons as cards, grouped by the month they start in. */
+/** Upcoming hackathons as cards, grouped by the month they start in. Part of Compete. */
 export function Hackathons() {
   const hackathons = useLoaderData<Hackathon[]>()
   const texture = useMemo(() => glyphTexture(FALLBACK_INK), [])
   const months = new Map<string, Hackathon[]>()
-  for (const hackathon of hackathons
-    .filter((item) => daysUntil(item.ends) >= 0)
-    .toSorted((a, b) => a.starts.localeCompare(b.starts) || a.id - b.id)) {
+  for (const hackathon of upcomingHackathons(hackathons)) {
     const month = formatMonth(hackathon.starts)
     months.set(month, [...(months.get(month) ?? []), hackathon])
   }
@@ -132,8 +130,7 @@ export function Hackathons() {
   return (
     // The trips are the month's beat, so the page is in iris (see the palette in index.css).
     <div className={ui.page} data-hue="iris">
-      <GroupTabs slug="engineering" />
-      <PageIntro intro={HACKATHONS_INTRO} />
+      <PageIntro intro={HACKATHONS_INTRO} crumb={COMPETE_CRUMB} />
 
       {months.size === 0 && (
         <p className={ui.panel} data-fog-clear>

@@ -1,0 +1,116 @@
+/* The colours the glows are drawn in, registered so a change of hue eases across rather than
+   jumping (a plain custom property can't be transitioned). */
+@property --glow-a {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --glow-b {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+/* One screen, held at the top of the band as it scrolls past, behind everything in it (the band is
+   isolated, so -1 stays inside it). It takes no room: the band's content starts where it does. */
+.sky {
+  --glow-a: rgb(var(--iris-deep-rgb) / 0.24);
+  --glow-b: rgb(var(--sky-rgb) / 0.08);
+
+  position: sticky;
+  top: 0;
+  z-index: -1;
+  height: 100vh;
+  height: 100lvh;
+  margin-bottom: -100vh;
+  margin-bottom: -100lvh;
+  overflow: hidden;
+  opacity: var(--sky-in, 0);
+  pointer-events: none;
+  transition:
+    --glow-a 1.4s ease,
+    --glow-b 1.4s ease;
+}
+
+.sky[data-glow='sky'] {
+  --glow-a: rgb(var(--sky-deep-rgb) / 0.26);
+  --glow-b: rgb(var(--lagoon-rgb) / 0.08);
+}
+
+.sky[data-glow='iris'] {
+  --glow-a: rgb(var(--iris-deep-rgb) / 0.26);
+  --glow-b: rgb(var(--sky-rgb) / 0.07);
+}
+
+.sky[data-glow='rose'] {
+  --glow-a: rgb(var(--rose-deep-rgb) / 0.2);
+  --glow-b: rgb(var(--iris-deep-rgb) / 0.12);
+}
+
+.sky[data-glow='lagoon'] {
+  --glow-a: rgb(var(--sky-deep-rgb) / 0.18);
+  --glow-b: rgb(var(--lagoon-rgb) / 0.08);
+}
+
+.glow,
+.grid,
+.stars {
+  position: absolute;
+  inset: 0;
+}
+
+/* Two soft lights, the main one behind the copy, the other off to the side; they sway a little as
+   the page goes by. */
+.glow {
+  background:
+    radial-gradient(52% 46% at calc(32% + var(--sway, 0%)) 42%, var(--glow-a), transparent 72%),
+    radial-gradient(38% 34% at calc(84% - var(--sway, 0%)) 70%, var(--glow-b), transparent 72%);
+}
+
+/* The city's dither grid carried on: a dot to every 8px, seen only where the glows fall. */
+.grid {
+  background-image: radial-gradient(circle, rgb(var(--lagoon-rgb) / 0.55) 0.9px, transparent 1.3px);
+  background-position: 0 var(--drift, 0px);
+  background-size: 8px 8px;
+  opacity: 0.32;
+  -webkit-mask-image:
+    radial-gradient(48% 42% at calc(32% + var(--sway, 0%)) 42%, #000, transparent 75%),
+    radial-gradient(34% 30% at calc(84% - var(--sway, 0%)) 70%, rgb(0 0 0 / 0.7), transparent 75%);
+  mask-image:
+    radial-gradient(48% 42% at calc(32% + var(--sway, 0%)) 42%, #000, transparent 75%),
+    radial-gradient(34% 30% at calc(84% - var(--sway, 0%)) 70%, rgb(0 0 0 / 0.7), transparent 75%);
+}
+
+/* A few stray stars, as under the city, drifting slower than the page: scattered dots in tiles of
+   three different sizes laid over each other, so no repeat lines up into a pattern. */
+.stars {
+  background-image:
+    radial-gradient(circle at 12% 18%, rgb(var(--frost-rgb) / 0.7) 0.9px, transparent 1.4px),
+    radial-gradient(circle at 63% 9%, rgb(var(--lagoon-rgb) / 0.6) 0.9px, transparent 1.4px),
+    radial-gradient(circle at 87% 61%, rgb(var(--frost-rgb) / 0.5) 0.8px, transparent 1.3px),
+    radial-gradient(circle at 34% 77%, rgb(var(--sky-rgb) / 0.55) 0.9px, transparent 1.4px),
+    radial-gradient(circle at 71% 36%, rgb(var(--frost-rgb) / 0.6) 0.8px, transparent 1.3px),
+    radial-gradient(circle at 8% 58%, rgb(var(--iris-rgb) / 0.55) 0.9px, transparent 1.4px),
+    radial-gradient(circle at 44% 93%, rgb(var(--frost-rgb) / 0.4) 0.7px, transparent 1.2px),
+    radial-gradient(circle at 23% 41%, rgb(var(--lagoon-rgb) / 0.5) 0.8px, transparent 1.3px),
+    radial-gradient(circle at 91% 14%, rgb(var(--frost-rgb) / 0.45) 0.8px, transparent 1.3px);
+  background-position: 0 var(--drift, 0px);
+  background-size:
+    433px 389px,
+    433px 389px,
+    433px 389px,
+    587px 641px,
+    587px 641px,
+    587px 641px,
+    719px 503px,
+    719px 503px,
+    719px 503px;
+  opacity: 0.8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sky {
+    transition: none;
+  }
+}

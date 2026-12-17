@@ -1,52 +1,28 @@
-import { useLoaderData, useSearchParams } from 'react-router'
+import { useLoaderData } from 'react-router'
 import type { Win } from '../../shared/api'
 import { showcaseOrder } from '../components/accolade'
 import { AccoladeFeatures, AccoladePlates } from '../components/Accolades'
-import { GroupTabs } from '../components/GroupTabs'
 import { PageIntro } from '../components/PageIntro'
 import { WinTally } from '../components/WinTally'
 import { WonAtBand } from '../components/WonAtBand'
 import ui from '../components/ui.module.css'
-import { WIN_FILTERS, WIN_SHOWCASE, WINS_EMPTY, WINS_EMPTY_KIND, WINS_FILTER_LABEL, WINS_INTRO } from '../content/wins'
-import { filterWins } from '../lib/winFilter'
-import { Link } from 'react-router'
+import { COMPETE_CRUMB } from '../content/compete'
+import { WIN_SHOWCASE, WINS_EMPTY, WINS_INTRO } from '../content/wins'
 import styles from './Wins.module.css'
 
-/** The record, the schools it was won at, then the most recent win across the window's width, then every other prize. */
+/** The record, the schools it was won at, then the most recent win across the window's width, then every other prize. Part of Compete. */
 export function Wins() {
-  const all = useLoaderData<Win[]>()
-  // A group's tabs link here filtered by kind, so a filtered page shows the group it came from.
-  // An unknown kind, like an old ?group= link, shows every win.
-  const param = useSearchParams()[0].get('kind')
-  const filter = WIN_FILTERS.find((entry) => entry.param !== null && entry.param === param) ?? WIN_FILTERS[0]
-  const wins = filterWins(all, filter.param)
+  const wins = useLoaderData<Win[]>()
   const { featured, rest } = showcaseOrder(wins)
-  const group = filter.group
 
   return (
     <div className={ui.page}>
-      {group && <GroupTabs slug={group} />}
-      <PageIntro intro={WINS_INTRO} />
-      <WinTally wins={all} />
-      <WonAtBand wins={all} />
-      <nav className={styles.filters} aria-label={WINS_FILTER_LABEL} data-fog-clear="box">
-        <ul className={styles.filterList}>
-          {WIN_FILTERS.map((entry) => (
-            <li key={entry.label}>
-              <Link
-                to={entry.param ? `/wins?kind=${entry.param}` : '/wins'}
-                className={styles.filter}
-                aria-current={entry === filter ? 'page' : undefined}
-              >
-                {entry.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <PageIntro intro={WINS_INTRO} crumb={COMPETE_CRUMB} />
+      <WinTally wins={wins} />
+      <WonAtBand wins={wins} />
       {wins.length === 0 ? (
         <p className={ui.panel} data-fog-clear>
-          {filter.param ? WINS_EMPTY_KIND[filter.param] : WINS_EMPTY}
+          {WINS_EMPTY}
         </p>
       ) : (
         <div className={styles.showcase}>

@@ -48,7 +48,7 @@ export const OFFER = {
     {
       name: 'Hackathon trips and teams',
       text: 'About once a month we go to a hackathon as a group, with team matching and a veteran for your first one.',
-      where: { label: 'Hackathons', href: '/hackathons' },
+      where: { label: 'Upcoming hackathons', href: '/compete/hackathons' },
       hue: 'iris',
     },
     {
@@ -64,9 +64,9 @@ export const OFFER = {
       hue: 'rose',
     },
     {
-      name: 'Engineering and Business',
-      text: 'Two groups with nights of their own: code and hardware, or customers, pitching and money. Everyone is welcome at both.',
-      where: { label: 'The groups', href: '/engineering' },
+      name: 'Pitch nights',
+      text: 'Practise a pitch in front of people who build, then take it to a competition. Our business playbook covers customers, pitching and money.',
+      where: { label: 'Business playbook', href: '/business/playbook' },
     },
     {
       name: 'The playbook',
@@ -76,7 +76,7 @@ export const OFFER = {
     {
       name: 'Wins and track record',
       text: 'What people built and took home, from hackathon prizes to pitch competitions, launches and funding, and where Proto people have worked.',
-      where: { label: 'Wins', href: '/wins' },
+      where: { label: 'Wins', href: '/compete/wins' },
     },
     {
       name: 'Startup programs',
@@ -87,7 +87,7 @@ export const OFFER = {
       name: 'Hackathon travel fund',
       soon: 'Coming soon.',
       text: 'Small travel grants, planned so the cost of getting there is never the reason you skip a hackathon. It isn’t funded yet, so nobody can apply.',
-      where: { label: 'About the fund', href: '/grants' },
+      where: { label: 'About the fund', href: '/compete/travel-fund' },
     },
   ] satisfies Offer[],
 } as const

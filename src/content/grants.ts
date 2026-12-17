@@ -4,7 +4,7 @@
 import type { PageIntro } from './types'
 
 export const GRANTS_INTRO: PageIntro = {
-  path: '~/proto/grants',
+  path: '~/proto/compete/travel-fund',
   title: 'A travel fund for getting to hackathons',
   lede: 'Small, fast travel grants, so the cost of getting there is never the reason you skip a hackathon.',
 }

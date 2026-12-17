@@ -5,7 +5,7 @@ import type { HackathonMode } from '../../shared/api'
 import type { PageIntro } from './types'
 
 export const HACKATHONS_INTRO: PageIntro = {
-  path: '~/proto/hackathons',
+  path: '~/proto/compete/hackathons',
   title: 'Upcoming hackathons',
   lede: 'Where we’re headed next, when applications close and how many of us are going. You don’t have to code to go: every team needs someone to own the pitch, the users and the design. Each card opens the hackathon’s own site.',
 }

@@ -108,26 +108,12 @@ export const KIND_HUE: Record<EventKind, Hue> = {
   'Demo night': 'rose',
 }
 
-/** The name a group goes by, in KIND_GROUP, the "everyone welcome" line and the group pages. */
-export type GroupName = 'Engineering' | 'Business'
-
-/**
- * The kinds that are a group's own night. Everyone else is welcome too, and the page says so
- * ("Engineering group, everyone welcome"); every other kind is for the whole community.
- */
-export const KIND_GROUP: Partial<Record<EventKind, GroupName>> = {
-  'Hack night': 'Engineering',
-  'Why hackathons': 'Engineering',
-  'Prep night': 'Engineering',
-  'Pitch night': 'Business',
-}
-
 /** Nothing scheduled: say what's coming and how to hear about it first. */
 export const EVENTS_EMPTY = {
   title: 'Nothing on the calendar yet',
   text: 'This semester’s build nights, firesides and demo night are being planned now. Join Proto and we’ll email you before the first one.',
   join: { label: 'Join Proto', href: '/join' },
-  hackathons: { label: 'See upcoming hackathons', href: '/hackathons' },
+  hackathons: { label: 'See upcoming hackathons', href: '/compete/hackathons' },
 } as const
 
 export const RSVP = {

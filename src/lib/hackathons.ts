@@ -13,3 +13,10 @@ export function statusOf(hackathon: Pick<Hackathon, 'applyBy'>): HackathonStatus
   if (days < 0) return 'closed'
   return days <= 14 ? 'closing' : 'open'
 }
+
+/** The hackathons that haven't ended yet, soonest first. */
+export function upcomingHackathons(hackathons: readonly Hackathon[]): Hackathon[] {
+  return hackathons
+    .filter((item) => daysUntil(item.ends) >= 0)
+    .toSorted((a, b) => a.starts.localeCompare(b.starts) || a.id - b.id)
+}

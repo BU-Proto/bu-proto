@@ -22,7 +22,7 @@ function Head({ id, allWins = false }: { id: string; allWins?: boolean }) {
       </h2>
       {allWins && (
         <div className={styles.all} data-reveal="rise" style={after(220)}>
-          <Link className={ui.textLink} to="/wins">
+          <Link className={ui.textLink} to="/compete/wins">
             {WIN_SHEET.allWins}
           </Link>
         </div>
