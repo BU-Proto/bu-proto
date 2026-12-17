@@ -4,23 +4,21 @@
 //
 // The picture's light is read as the print reads any light (dither-field/dither.ts): a lattice of
 // small square cells turned TILT, each cell one flat ink, toned only by the 8 × 8 matrix. How
-// bright a place in the picture is picks how far along the print's cool ramp it goes (night, dusk,
-// royal, then cyan among the royal, then white), the ramp the planet's face is printed in; where
-// the picture is warm (a red brick, a sunset, a skin tone) it leans that far toward the warm ramp,
-// a few rose and gold cells among the blue, never more; where it is green (a tree, a train, a chart's
-// bars) it leans toward the sea's own steps under the cyan, kelp, reef and shoal, so a green thing
-// stands apart from a red one of the same brightness instead of both going royal. Its tones are first spread a little over
-// the ramp's whole length, so a dark screenshot still has its words in white and a pale card its
-// logo in deep blue, and the brightest white is held under the ramp's top, so a white card is a
-// cyan-and-white plate and not a lamp on the page.
+// bright a place in the picture is picks how far along the footer's dawn it goes (DAWN): the night
+// and royal of the sky over the planet, then magenta and rose where the red air comes into the
+// blue, red, gold and yellow down to the white of the day, so every cover is a plate of the same
+// dawn the page ends on. Its tones are first spread a little over the ramp's whole length, so a
+// dark screenshot still has its words in gold and white and a pale card its logo in deep blue,
+// and the brightest white is held under the ramp's top, so a white card is a yellow-and-white
+// plate and not a lamp on the page.
 //
 // The cells are the field's own size on screen (its grain, at its device px), so a cover has the
 // same grain as the sky round it. Everything here is pure numbers: coverPrint.worker.ts draws the
 // picture small and hands its pixels here, off the page's thread.
 
-import { BLUE_STEPS, blueShare, cellInk, INKS, latticeOf } from '../dither-field/dither.ts'
+import { cellInk, INKS, latticeOf } from '../dither-field/dither.ts'
 import { FIELD_MAX_DPR, PRINT_GRAIN } from '../dither-field/printLayer.ts'
-import { cool, warm } from '../dither-field/shapes.ts'
+import { ramp } from '../dither-field/shapes.ts'
 
 /** How a picture is set in the print. */
 export const COVER_PRINT = {
@@ -33,7 +31,7 @@ export const COVER_PRINT = {
   levelsStrength: 0.6,
   /** The least spread of tones a picture is stretched from, so a flat one is not blown up to noise. */
   levelsMinSpan: 0.25,
-  /** How far along the cool ramp the brightest place goes: under 1, so white is cyan and white, not white alone. */
+  /** How far along the dawn the brightest place goes: under 1, so white is yellow and white, not white alone. */
   top: 0.92,
   /**
    * The tone a picture's average is brought toward, 0–1, so the plates sit at one brightness on
@@ -46,15 +44,6 @@ export const COVER_PRINT = {
   key: 0.45,
   lift: 0.55,
   dim: 0.86,
-  /**
-   * Warmth: how far red is over blue (0–1 of the full range) for a place to lean all the way it
-   * can toward the warm ramp, and how far that is, as a share of the way from cool to warm.
-   */
-  warmFull: 0.45,
-  warmShare: 0.3,
-  /** The same for green: how far green is over both red and blue to lean all the way toward the sea's steps, and how far that is. */
-  greenFull: 0.3,
-  greenShare: 0.55,
 } as const
 
 /** How a cover fills its frame (FitPicture). */
@@ -150,23 +139,29 @@ export function toneOf(pixels: Uint8ClampedArray): Tone {
   return { low, high, bend: Math.max(COVER_PRINT.lift, bend), exposure: 1 }
 }
 
-// The two ramps, read once into tables, so a place's light is a look-up.
+/**
+ * The footer's dawn, as the print's light, from the dark up: night, dusk and royal; red coming in
+ * over the royal (magenta and pink among it); rose and red as the blue goes; gold and yellow as
+ * green comes in; and white with blue's return.
+ */
+const DAWN = ramp([
+  [0, 0, 0, 0],
+  [0.14, 0, 0, 0.32],
+  [0.3, 0, 0, 0.62],
+  [0.42, 0.38, 0, 0.72],
+  [0.52, 0.72, 0, 0.5],
+  [0.62, 0.9, 0.12, 0.16],
+  [0.72, 0.95, 0.52, 0.08],
+  [0.82, 0.97, 0.8, 0.36],
+  [0.92, 0.98, 0.9, 0.78],
+  [1, 0.985, 0.91, 0.95],
+])
+
+// The dawn, read once into a table, so a place's light is a look-up.
 const RAMP_STEPS = 1024
 const RAMP_TOP = RAMP_STEPS - 1
-const COOL = new Float32Array(RAMP_STEPS * 3)
-const WARM = new Float32Array(RAMP_STEPS * 3)
-const SEA = new Float32Array(RAMP_STEPS * 3)
-/**
- * The sea's steps, as the print's light: green comes on early while blue stays short of royal (so
- * kelp, reef and shoal, the inks with green and without blue's last step), and only near the top
- * does blue reach royal, which with green is cyan.
- */
-const sea = (amount: number) => [0, Math.min(1, amount * 1.1), amount < 0.7 ? amount * 0.75 : 0.525 + (amount - 0.7) * 1.4]
-for (let k = 0; k < RAMP_STEPS; k++) {
-  COOL.set(cool(k / RAMP_TOP), k * 3)
-  WARM.set(warm(k / RAMP_TOP), k * 3)
-  SEA.set(sea(k / RAMP_TOP), k * 3)
-}
+const DAWN_TABLE = new Float32Array(RAMP_STEPS * 3)
+for (let k = 0; k < RAMP_STEPS; k++) DAWN_TABLE.set(DAWN(k / RAMP_TOP), k * 3)
 
 /**
  * The light a pixel prints as, each of red, green and blue 0–1 as dither.ts reads them, into `out`
@@ -175,17 +170,9 @@ for (let k = 0; k < RAMP_STEPS; k++) {
 export function printLight(r: number, g: number, b: number, tone: Tone, out: Float32Array, at: number) {
   const amount = COVER_PRINT.top * tone.exposure * Math.pow(spread(lumaOf(r, g, b), tone.low, tone.high), tone.bend)
   const k = Math.round(amount * RAMP_TOP) * 3
-  const warmth = COVER_PRINT.warmShare * clamp01((r - b) / 255 / COVER_PRINT.warmFull)
-  const greenness = COVER_PRINT.greenShare * clamp01((g - Math.max(r, b)) / 255 / COVER_PRINT.greenFull)
-  const cold = 1 - warmth - greenness
-  const red = COOL[k]! * cold + WARM[k]! * warmth + SEA[k]! * greenness
-  const green = COOL[k + 1]! * cold + WARM[k + 1]! * warmth + SEA[k + 1]! * greenness
-  const blue = COOL[k + 2]! * cold + WARM[k + 2]! * warmth + SEA[k + 2]! * greenness
-  // The print's rule for two lights on one spot (shapes.ts lit): where red meets blue at its full
-  // step, green comes on with them, so a warm place in the blue is white or rose, never magenta.
-  out[at] = red
-  out[at + 1] = Math.max(green, Math.min(red, blueShare(blue, BLUE_STEPS)))
-  out[at + 2] = blue
+  out[at] = DAWN_TABLE[k]!
+  out[at + 1] = DAWN_TABLE[k + 1]!
+  out[at + 2] = DAWN_TABLE[k + 2]!
 }
 
 /**

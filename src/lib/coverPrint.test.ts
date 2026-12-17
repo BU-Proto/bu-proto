@@ -87,30 +87,29 @@ test('every px of a print is one of the field’s inks, in square cells of its g
     }
 })
 
-test('dark prints as the night and light as cyan and white, never magenta', () => {
+test('dark prints as the night and light as the dawn’s gold and white', () => {
   const plate = (grey: number) => {
     const source = picture(40, 30, (x) => (x < 20 ? [grey, grey, grey] : [255 - grey, 255 - grey, 255 - grey]))
     return inkCounts(printCover(source, 40, 30, 120, 90, 3))
   }
   const counts = plate(0)
   assert.ok(share(counts, ['void', 'dust', 'night', 'dusk', 'pale']) > 0.45, 'the black half is the night')
-  assert.ok(share(counts, ['cyan', 'white', 'shoal']) > 0.2, 'the white half is cyan and white')
-  assert.equal(counts.get('magenta') ?? 0, 0)
+  assert.ok(share(counts, ['gold', 'yellow', 'white']) > 0.2, 'the white half is gold, yellow and white')
 })
 
-test('a warm place leans warm and a green one toward the sea, where a grey of the same brightness stays cool', () => {
-  const light = (r: number, g: number, b: number) => {
+test('the mids go through the footer’s dawn, from royal through rose and red to gold', () => {
+  const light = (grey: number) => {
     const out = new Float32Array(3)
-    printLight(r, g, b, PLAIN, out, 0)
+    printLight(grey, grey, grey, PLAIN, out, 0)
     return out
   }
-  const grey = light(140, 140, 140)
-  const brick = light(200, 120, 90)
-  const leaf = light(70, 180, 70)
-  assert.ok(brick[0]! > grey[0]! + 0.1, 'warm brings red in')
-  assert.ok(leaf[1]! > grey[1]!, 'green brings the sea’s green in')
-  assert.ok(leaf[2]! < grey[2]! + 0.05, 'without raising blue to royal')
-  for (const value of [...grey, ...brick, ...leaf]) assert.ok(value >= 0 && value <= 1)
+  const dark = light(70)
+  const mid = light(140)
+  const bright = light(200)
+  assert.ok(dark[2]! > dark[0]!, 'the darks are blue')
+  assert.ok(mid[0]! > 0.5 && mid[1]! < 0.3, 'the mids are rose and red')
+  assert.ok(bright[0]! > 0.9 && bright[1]! > 0.4, 'the lights are gold and yellow')
+  for (const value of [...dark, ...mid, ...bright]) assert.ok(value >= 0 && value <= 1)
 })
 
 test('a dark picture is lifted and a bright one turned down toward the key, each kept in order', () => {
@@ -126,7 +125,7 @@ test('a dark picture is lifted and a bright one turned down toward the key, each
     const out = new Float32Array(6)
     printLight(40, 40, 40, tone, out, 0)
     printLight(220, 220, 220, tone, out, 3)
-    assert.ok(out[2]! < out[5]!, 'its darks stay darker than its lights')
+    assert.ok(out[0]! + out[1]! + out[2]! < out[3]! + out[4]! + out[5]!, 'its darks stay darker than its lights')
   }
 })
 
