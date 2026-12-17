@@ -214,7 +214,9 @@ export function Layout() {
         <main className={styles.main}>
           <Outlet context={outlet} />
         </main>
-        <Footer watchFieldGeometry={outlet.watchFieldGeometry} simple={pathname === '/'} />
+        {/* A page that ends on the field's own dawn (the landing, About) has the ask as its last
+            screen, so its footer is only the links at that screen's foot, with no horizon. */}
+        <Footer watchFieldGeometry={outlet.watchFieldGeometry} simple={GROUNDS[groundFor(pathname).name].reach === 'full'} />
       </div>
       <ScrollRestoration />
       <ScrollCounter />

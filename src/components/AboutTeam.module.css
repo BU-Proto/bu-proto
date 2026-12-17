@@ -1,0 +1,48 @@
+/* Who runs Proto, as one large sentence (see AboutTeam): the words in the soft ink, the people's
+   names in full ink, a name with a link ruled under in the colour of acting. Centred, as wide as
+   it reads well. */
+
+.sentence {
+  max-width: 30em;
+  margin: 0 auto;
+  color: var(--ink-soft);
+  font-size: clamp(26px, 3.2vw, 64px);
+  font-weight: 300;
+  letter-spacing: -0.035em;
+  line-height: 1.14;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* A big board: a size down, so it's still a few lines. */
+.sentence[data-long] {
+  font-size: clamp(22px, 2.4vw, 46px);
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.name {
+  color: var(--ink);
+}
+
+.link {
+  border-bottom: 1px solid rgb(var(--iris-rgb) / 0.62);
+  transition: border-color 0.3s ease;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--frost);
+  outline-offset: 4px;
+}
+
+@media (hover: hover) {
+  .link:hover {
+    border-bottom-color: var(--iris);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link {
+    transition: none;
+  }
+}
