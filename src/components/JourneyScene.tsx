@@ -12,9 +12,9 @@ const HUES = ['sky', 'iris', 'rose', 'frost'] as const
 
 /**
  * Left alone on the section, how long the story rests on each step before moving on by itself (ms):
- * Build long enough for the mark to be built week by week and the light to cross it; Ship longer,
- * for the bigger picture to gather, the square to settle into its gap, the light to run out from it
- * and cross it once.
+ * Team up long enough for the others' drawings to be cut; Build for the record to turn and the
+ * pulsar map to be cut week by week and the light to cross it; Ship longer, for the light to run in,
+ * the mark to be struck, the sun to come up and the light to cross the record once.
  */
 const AUTO_MS = [4200, 4500, 4700, 7000] as const
 
@@ -35,11 +35,11 @@ function storyAt(q: number): number {
 /**
  * Show up, team up, build, ship: one scene that holds the screen while the page scrolls past it.
  * On the left, on the page's own column and line, the four steps as an index, the one it's on lit
- * and told; on the right, the picture of it printed in the field's cells (see lib/journeyScene):
- * your piece of the landing's light, the others' clicking in round it, the four built into the
- * Proto mark, and that going into the gap in a bigger picture and finishing it. Under the picture,
- * a line saying what it shows. Clicking the picture goes on to the next step. Screen readers get
- * the steps.
+ * and told; on the right, the picture of it printed in the field's cells (see lib/journeyScene): a
+ * blank record over the Earth's edge, like the one the Voyagers carry, the others' drawings cut
+ * into it as a gold ring sweeps round it, the pulsar map cut week by week as it turns to face us,
+ * and the Proto mark struck in its middle. Under the picture, a line saying what it shows. Clicking
+ * the picture goes on to the next step. Screen readers get the steps.
  */
 export function JourneyScene() {
   const outlet = useOutletContext<LayoutOutlet | undefined>()
