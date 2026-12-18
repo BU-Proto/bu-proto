@@ -7,8 +7,8 @@ import styles from './Footer.module.css'
 
 /**
  * Over the horizon: the page goes out into the night and the landing's planet rises in it
- * (FooterHorizon), and on its dark face, at the page's two margins, who we are and the site's pages,
- * then the ways to reach us and the legal pages under a hairline. Each link to a page of the site marks itself current on that
+ * (FooterHorizon), and on its dark face, centred, who we are, every page of the site in one run,
+ * and the ways to reach us under it. Each link to a page of the site marks itself current on that
  * page (exactly that page, not the pages under it).
  *
  * `simple` (the landing): the last screen is the ask on its own dawn, so the footer is only its
@@ -68,7 +68,7 @@ export function Footer({
               </li>
             )}
             {LEGAL_LINKS.map((item) => (
-              <li key={item.href} className={styles.legal}>
+              <li key={item.href}>
                 <NavLink to={item.href} end>
                   {item.label}
                 </NavLink>

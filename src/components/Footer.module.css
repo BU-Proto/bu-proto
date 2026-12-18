@@ -2,20 +2,21 @@
  * Over the horizon. The footer runs the screen's full width, out past the shell's own margins and
  * down to the page's foot, and its ground is printed (FooterHorizon): the page's ground drains into
  * the night over its top `--drain`, and the planet's lit edge rises `--rim` down from its top. The
- * words stand on the planet's dark face, from one of the page's margins to the other.
+ * words stand on the planet's dark face, centred.
  */
 .footer {
   --drain: clamp(96px, 10vw, 140px);
-  --rim: clamp(130px, 11vw, 190px);
+  --rim: clamp(210px, 19vw, 290px);
   position: relative;
   isolation: isolate;
+  margin-top: clamp(40px, 6vw, 80px);
   margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
   margin-bottom: calc(-1 * max(16px, env(safe-area-inset-bottom, 0px)));
   margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
   /* Under the drain, the night's own ground, should the print not have come yet. */
   background: linear-gradient(transparent var(--drain), var(--harbor) var(--drain));
   color: var(--ink-soft);
-  font-size: var(--small-size);
+  font-size: 15px;
 }
 
 .horizon {
@@ -28,19 +29,20 @@
   pointer-events: none;
 }
 
-/* The planet curves away to either side, so the words start far enough under its crest to be on the
-   dark at the margins too. */
-.footer .face {
+.face {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: clamp(32px, 5vh, 56px) clamp(32px, 6vw, 120px);
-  padding: calc(var(--rim) + clamp(170px, 16vw, 300px)) var(--edge) max(28px, calc(env(safe-area-inset-bottom, 0px) + 16px));
+  justify-items: center;
+  gap: clamp(40px, 5vw, 64px);
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: calc(var(--rim) + clamp(150px, 13vw, 200px)) max(24px, env(safe-area-inset-right, 0px)) max(36px, calc(env(safe-area-inset-bottom, 0px) + 20px));
+  text-align: center;
   text-shadow: 0 1px 12px rgb(var(--harbor-rgb) / 0.6);
 }
 
 .about {
   display: grid;
-  align-content: start;
+  justify-items: center;
   gap: 14px;
 }
 
@@ -55,47 +57,40 @@
 }
 
 .line {
-  max-width: 44ch;
+  max-width: 52ch;
   margin: 0;
-  line-height: 1.45;
-  text-wrap: pretty;
+  line-height: 1.5;
+  text-wrap: balance;
 }
 
 .pages,
 .contact {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.footer .pages {
+.pages {
+  gap: 12px 30px;
+  max-width: 980px;
+}
+
+.foot {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9em, 1fr));
-  gap: 0 24px;
+  justify-items: center;
+  gap: 12px;
+  color: var(--ink-dim);
+  font-size: 13px;
 }
 
-.footer .foot {
-  grid-column: 1 / -1;
-  padding-top: 10px;
-  border-top: 1px solid var(--rule);
-}
-
-.footer .contact {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 clamp(20px, 2.4vw, 40px);
-}
-
-/* The legal pages keep to the right margin. */
-.footer .contact li:not(.legal) + .legal {
-  margin-left: auto;
+.contact {
+  gap: 10px 24px;
 }
 
 .footer a {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3em;
-  min-height: 36px;
   color: inherit;
   text-decoration: none;
 }
@@ -108,11 +103,13 @@
 /* The page you're on, marked the way the menu sheet marks it: brighter, with the accent dot. */
 .footer a[aria-current='page']::after {
   content: '';
+  display: inline-block;
   width: 5px;
   height: 5px;
-  margin-left: 4px;
+  margin-left: 7px;
   border-radius: 50%;
   background: var(--accent);
+  vertical-align: middle;
 }
 
 .footer a:focus-visible {
@@ -147,36 +144,18 @@
 }
 
 .simple .face {
-  display: grid;
-  justify-items: center;
   gap: 14px;
-  max-width: 1080px;
-  margin: 0 auto;
   padding: 8px 0 max(8px, env(safe-area-inset-bottom, 0px));
-  text-align: center;
   text-shadow:
     0 1px 2px rgb(var(--harbor-rgb) / 0.9),
     0 0 14px rgb(var(--harbor-rgb) / 0.7);
 }
 
-.simple :is(.pages, .contact) {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
 .simple .pages {
   gap: 8px 26px;
-  max-width: 980px;
-}
-
-.simple .contact {
-  gap: 10px 24px;
 }
 
 .simple .foot {
-  display: grid;
-  justify-items: center;
   gap: 8px;
   color: var(--ink-soft);
   font-size: 12.5px;
@@ -192,19 +171,9 @@
 }
 
 .simple a:focus-visible {
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   outline: 2px solid var(--frost);
   outline-offset: 3px;
-}
-
-@media (max-width: 860px) {
-  .footer .face {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .footer a {
-    min-height: 44px;
-  }
 }
 
 @media (max-width: 560px) {
@@ -221,19 +190,15 @@
   }
 
   .footer {
-    --rim: 120px;
+    --rim: 170px;
+    font-size: 14px;
   }
 
-  .footer .face {
+  .face {
     padding-top: calc(var(--rim) + 170px);
   }
 
-  .footer .pages {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  /* Two rows: ways to reach us, then the legal pages. */
-  .footer .contact li:not(.legal) + .legal {
-    margin-left: 0;
+  .pages {
+    gap: 10px 22px;
   }
 }
