@@ -95,7 +95,7 @@ export function About() {
             <p className={ui.sectionLede}>{PROGRAMS.lede}</p>
           </header>
 
-          <ul className={`${ui.rows} ${styles.nights}`}>
+          <ul className={styles.nights}>
             {PROGRAMS.nights.map((night) => (
               <NightRow key={night.name} night={night} next={data ? nextFor(night.name, data.events) : undefined} />
             ))}
@@ -205,14 +205,17 @@ function Row({ id, title, children }: { id: string; title: string; children: Rea
 }
 
 /**
- * One kind of night, as a row: how often, set large in its colour, at the left; what it is, when
- * the next one is (from the calendar) and the way to it in the middle; its picture at the right.
+ * One kind of night: its picture and how often, set large in its colour, in the left half; what it
+ * is, when the next one is (from the calendar) and the way to it in the right half.
  * The whole row is the link.
  */
 function NightRow({ night, next }: { night: Program; next: ReturnType<typeof nextFor> }) {
   return (
     <li className={styles.night} data-hue={night.hue} data-reveal="rise">
-      <p className={styles.cadence}>{night.when}</p>
+      <div className={styles.nightSide}>
+        <ProgramMark program={night.name} hue={night.hue} />
+        <p className={styles.cadence}>{night.when}</p>
+      </div>
       <div className={styles.nightBody}>
         <h3 className={ui.name}>
           <Link className={styles.stretch} to={night.where.href}>
@@ -230,7 +233,6 @@ function NightRow({ night, next }: { night: Program; next: ReturnType<typeof nex
         )}
         <span className={styles.where}>{night.where.label}</span>
       </div>
-      <ProgramMark program={night.name} hue={night.hue} className={styles.nightMark} />
     </li>
   )
 }

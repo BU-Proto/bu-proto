@@ -1,6 +1,6 @@
 /*
  * The about page. Its title and lede stand on the field; after them, on harbor: the idea in four
- * large lines, then each section told apart by space and a hairline. Wide sections spread across
+ * large lines, then each section told apart by space alone, with no rules. Wide sections spread across
  * the page (four figures, the nights as rows, four things in between, three steps), and the short
  * ones are one line of the page, their title at the left and their words at the right.
  */
@@ -18,8 +18,7 @@
 }
 
 .section {
-  padding-block: calc(var(--section-y) * 0.6);
-  border-top: 1px solid var(--rule);
+  padding-block: calc(var(--section-y) * 0.7);
   scroll-margin-top: calc(var(--bar-clear) - 24px);
 }
 
@@ -82,8 +81,6 @@
   display: grid;
   align-content: start;
   gap: 12px;
-  padding-top: 20px;
-  border-top: 1px solid var(--rule);
 }
 
 .figureMark {
@@ -104,20 +101,30 @@
 
 /* ---- Everything we run ------------------------------------------------------------------------ */
 
-/* A night: how often at the left, in its colour; what it is in the middle; its picture at the right. */
+/* The nights: one under another, told apart by space. */
+.nights {
+  display: grid;
+  gap: clamp(40px, 6vh, 72px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A night: its picture and how often, in its colour, in the left half; what it is in the right. */
 .night {
-  --mark-size: clamp(96px, 9vw, 160px);
+  --mark-size: clamp(80px, 7vw, 128px);
 
   position: relative;
   display: grid;
-  grid-template-columns: calc(50% - var(--gap) / 2) minmax(0, 1fr) auto;
+  grid-template-columns: calc(50% - var(--gap) / 2) minmax(0, 1fr);
   align-items: start;
   gap: 16px var(--gap);
 }
 
-/* A little more room than a plain list's rows: each night has its picture. */
-.nights > .night {
-  padding-block: clamp(24px, 3.6vh, 40px);
+.nightSide {
+  display: flex;
+  align-items: center;
+  gap: clamp(20px, 2.4vw, 40px);
 }
 
 .cadence {
@@ -163,15 +170,11 @@
   font-weight: 500;
 }
 
-.nightMark {
-  align-self: center;
-}
-
 .betweenTitle {
   margin: calc(var(--section-y) * 0.45) 0 24px;
 }
 
-/* What's in between: four across, each under its picture, a hairline over each. */
+/* What's in between: four across, each under its picture. */
 .between {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -189,8 +192,6 @@
   align-content: start;
   justify-items: start;
   gap: 8px;
-  padding-top: 24px;
-  border-top: 1px solid var(--rule);
 }
 
 .part p {
@@ -229,8 +230,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px var(--gap);
-  padding-block: calc(var(--section-y) * 0.6);
-  border-top: 1px solid var(--rule);
+  padding-block: calc(var(--section-y) * 0.7);
 }
 
 .rowBody {
@@ -277,8 +277,6 @@
   align-content: start;
   justify-items: start;
   gap: 12px;
-  padding-top: 20px;
-  border-top: 1px solid var(--rule);
 }
 
 .number {
@@ -307,18 +305,12 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .night {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .cadence {
-    grid-column: 1 / -1;
-  }
 }
 
 @media (max-width: 900px) {
   .row,
-  .steps {
+  .steps,
+  .night {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -330,7 +322,7 @@
   }
 
   .night {
-    --mark-size: 80px;
+    --mark-size: 64px;
   }
 
   .links {
