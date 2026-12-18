@@ -2,8 +2,16 @@
 
 import { daysUntil } from './dates'
 
-/** The kind only adds something when the title doesn't already say it ("Hack night" vs "Weekly hack night"). */
+/** The kind only adds something when the title doesn't already say it ("Build night" vs "Weekly build night"). */
 export const kindAddsInfo = (kind: string, title: string) => !title.toLowerCase().includes(kind.toLowerCase())
+
+const LUMA_UPLOADS = 'https://images.lumacdn.com/uploads/'
+
+/** Imported covers stay on Luma's servers; its CDN sends them at the width they're shown. */
+export function coverUrl(photo: string, width: number) {
+  if (!photo.startsWith(LUMA_UPLOADS)) return photo
+  return `https://images.lumacdn.com/cdn-cgi/image/format=auto,width=${width},quality=80/uploads/${photo.slice(LUMA_UPLOADS.length)}`
+}
 
 /** Over once the day has gone by; an event tonight is still on. */
 export const isPast = (date: string) => daysUntil(date) < 0

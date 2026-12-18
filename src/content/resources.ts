@@ -1,6 +1,6 @@
 // The playbook index: every guide's title and one line. A written guide has a slug, and its text
-// lives in `./guides`, loaded only on its own page. The playbook sits under the resources hub
-// (`./resourcesHub.ts`), at /resources/playbook.
+// lives in `./guides`, loaded only on its own page. The playbook sits on the playbooks shelf
+// (`./playbooks.ts`), at /playbooks/hackathons.
 
 import { type Author, PLAYBOOK_AUTHORS } from './guides/authors'
 import { guideHref, PLAYBOOK_HREF, SLUGS } from './guides/links'
@@ -12,9 +12,9 @@ import type { PageIntro } from './types'
 export { PLAYBOOK_HREF }
 
 export const PLAYBOOK_INTRO: PageIntro = {
-  path: '~/proto/resources/playbook',
-  title: 'The playbook',
-  lede: 'Everything we wish we’d known before our first hackathon, written down.',
+  path: '~/proto/playbooks/hackathons',
+  title: 'The hackathon playbook',
+  lede: 'Ten guides from Proto teams that have won hackathons: picking an idea, splitting the work, the demo and the write-up.',
 }
 
 export const CONTENTS_LABEL = 'Contents'
@@ -22,7 +22,7 @@ export const CONTENTS_LABEL = 'Contents'
 export interface Guide {
   title: string
   line: string
-  /** Set once the guide is written: its page is `/resources/playbook/<slug>`. */
+  /** Set once the guide is written: its page is `/playbooks/hackathons/<slug>`. */
   slug?: string
   /** The written guide's lead photo, its byline and when it last changed. */
   lead?: {
@@ -102,9 +102,9 @@ export const GUIDES: readonly Guide[] = [
   },
   {
     title: 'Winning projects, broken down',
-    line: 'Our ten wins: the angle, the track each one aimed at and what made the demo work.',
+    line: 'Ten of our wins: the angle, the track each one aimed at and what made the demo work.',
     slug: SLUGS.breakdowns,
-    lead: lead(commons(EVENT_COVERS['Hack night'])),
+    lead: lead(commons(EVENT_COVERS['Build night'])),
   },
   { title: 'Starter templates', line: 'Repos that get you from zero to a deployed app in ten minutes.' },
   { title: 'Free credits', line: 'Student credits for cloud, APIs and AI models, and how to claim them.' },
@@ -117,7 +117,7 @@ export function guidePath(guide: Guide): string | undefined {
 
 /** Copy around a guide page. The guides themselves live in `./guides`. */
 export const GUIDE_PAGE = {
-  pathRoot: '~/proto/resources/playbook',
+  pathRoot: '~/proto/playbooks/hackathons',
   contentsLabel: 'On this page',
   sections: (n: number) => `${n} sections`,
   exampleLabel: 'From our wins',

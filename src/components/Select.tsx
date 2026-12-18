@@ -232,7 +232,7 @@ export function Select<T extends string>({
       return
     }
 
-    const page = Math.max(1, Math.floor((listRef.current?.clientHeight ?? 0) / 40) - 1)
+    const page = Math.max(1, Math.floor((listRef.current?.clientHeight ?? 0) / 44) - 1)
     const moves: Record<string, number> = {
       ArrowDown: active + 1,
       ArrowUp: active - 1,

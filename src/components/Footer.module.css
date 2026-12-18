@@ -1,113 +1,239 @@
+/*
+ * Over the horizon. The footer runs the screen's full width, out past the shell's own margins and
+ * down to the page's foot, and its ground is printed (FooterHorizon): the page's ground drains into
+ * the night over its top `--drain`, and the planet's lit edge rises `--rim` down from its top. The
+ * words stand on the planet's dark face, from one of the page's margins to the other.
+ */
 .footer {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: 28px 48px;
-  align-items: start;
-  width: 100%;
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 28px 32px;
-  border: 1px solid rgb(var(--frost-rgb) / 0.12);
-  border-radius: 22px;
-  /* Navy enough to read its small print over the brightest part of the field. */
-  background: rgb(var(--navy-rgb) / 0.88);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+  --drain: clamp(96px, 10vw, 140px);
+  --rim: clamp(130px, 11vw, 190px);
+  position: relative;
+  isolation: isolate;
+  margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
+  margin-bottom: calc(-1 * max(16px, env(safe-area-inset-bottom, 0px)));
+  margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+  /* Under the drain, the night's own ground, should the print not have come yet. */
+  background: linear-gradient(transparent var(--drain), var(--harbor) var(--drain));
   color: var(--ink-soft);
-  font-size: 13px;
-  text-shadow: 0 1px 2px rgb(var(--harbor-rgb) / 0.4);
+  font-size: var(--small-size);
+}
+
+.horizon {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* The planet curves away to either side, so the words start far enough under its crest to be on the
+   dark at the margins too. */
+.footer .face {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(32px, 5vh, 56px) clamp(32px, 6vw, 120px);
+  padding: calc(var(--rim) + clamp(170px, 16vw, 300px)) var(--edge) max(28px, calc(env(safe-area-inset-bottom, 0px) + 16px));
+  text-shadow: 0 1px 12px rgb(var(--harbor-rgb) / 0.6);
 }
 
 .about {
   display: grid;
-  gap: 10px;
   align-content: start;
-  max-width: 36ch;
+  gap: 14px;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   margin: 0;
   color: var(--ink);
-  font-size: 15px;
+  font-size: 22px;
   font-weight: 500;
 }
 
 .line {
+  max-width: 44ch;
   margin: 0;
-  color: var(--ink-soft);
-  line-height: 1.5;
+  line-height: 1.45;
+  text-wrap: pretty;
 }
 
-.note {
-  margin: 4px 0 0;
-  color: var(--ink-dim);
-  font-size: 11.5px;
-  line-height: 1.5;
-}
-
-.columns {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, max-content));
-  justify-content: end;
-  gap: 24px 48px;
-}
-
-.title {
-  margin: 0 0 10px;
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.links {
-  display: grid;
-  gap: 8px;
+.pages,
+.contact {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.links a:hover,
-.links a[aria-current='page'] {
+.footer .pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9em, 1fr));
+  gap: 0 24px;
+}
+
+.footer .foot {
+  grid-column: 1 / -1;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+
+.footer .contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 clamp(20px, 2.4vw, 40px);
+}
+
+/* The legal pages keep to the right margin. */
+.footer .contact li:not(.legal) + .legal {
+  margin-left: auto;
+}
+
+.footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  min-height: 36px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.footer a:hover,
+.footer a[aria-current='page'] {
   color: var(--ink);
 }
 
 /* The page you're on, marked the way the menu sheet marks it: brighter, with the accent dot. */
-.links a[aria-current='page']::after {
+.footer a[aria-current='page']::after {
   content: '';
-  display: inline-block;
   width: 5px;
   height: 5px;
-  margin-left: 7px;
+  margin-left: 4px;
   border-radius: 50%;
   background: var(--accent);
-  vertical-align: middle;
 }
 
-.links a:focus-visible {
+.footer a:focus-visible {
+  border-radius: var(--radius-sm);
   outline: 2px solid var(--frost);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
-@media (max-width: 900px) {
-  .footer {
+/*
+ * The landing's footer: only the links, in two quiet rows at the foot of the ask's screen, straight
+ * on the field's dawn, with a soft shadow under the words so they read on its brightest cells.
+ */
+.simple {
+  position: relative;
+  isolation: isolate;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+/* The dawn goes down into the night under the links: from nothing well above them to most of the
+   ground at the foot, the screen's full width, so they read on its brightest cells. */
+.simple::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: -160px;
+  right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
+  bottom: calc(-1 * max(16px, env(safe-area-inset-bottom, 0px)));
+  left: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+  background: linear-gradient(rgb(var(--harbor-rgb) / 0), rgb(var(--harbor-rgb) / 0.62) 55%, rgb(var(--harbor-rgb) / 0.86));
+  pointer-events: none;
+}
+
+.simple .face {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 8px 0 max(8px, env(safe-area-inset-bottom, 0px));
+  text-align: center;
+  text-shadow:
+    0 1px 2px rgb(var(--harbor-rgb) / 0.9),
+    0 0 14px rgb(var(--harbor-rgb) / 0.7);
+}
+
+.simple :is(.pages, .contact) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.simple .pages {
+  gap: 8px 26px;
+  max-width: 980px;
+}
+
+.simple .contact {
+  gap: 10px 24px;
+}
+
+.simple .foot {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+}
+
+.simple a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.simple a:hover {
+  color: var(--ink);
+}
+
+.simple a:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--frost);
+  outline-offset: 3px;
+}
+
+@media (max-width: 860px) {
+  .footer .face {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .columns {
-    justify-content: start;
+  .footer a {
+    min-height: 44px;
   }
 }
 
 @media (max-width: 560px) {
-  .footer {
-    padding: 24px 22px;
+  .simple {
+    font-size: 13px;
   }
 
-  .columns {
+  .simple .pages {
+    gap: 6px 16px;
+  }
+
+  .simple .foot {
+    font-size: 11.5px;
+  }
+
+  .footer {
+    --rim: 120px;
+  }
+
+  .footer .face {
+    padding-top: calc(var(--rim) + 170px);
+  }
+
+  .footer .pages {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Two rows: ways to reach us, then the legal pages. */
+  .footer .contact li:not(.legal) + .legal {
+    margin-left: 0;
   }
 }

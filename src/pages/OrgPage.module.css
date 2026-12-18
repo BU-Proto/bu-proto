@@ -44,7 +44,7 @@
   gap: 10px;
   margin: 0 0 14px;
   color: var(--on-field-soft);
-  font-size: 15px;
+  font-size: var(--small-size);
 }
 
 .crumbs a {
@@ -60,17 +60,18 @@
 
 .name {
   margin: 0;
-  font-size: clamp(46px, 6.4vw, 88px);
-  font-weight: 500;
-  letter-spacing: -0.045em;
-  line-height: 0.96;
+  font-size: var(--title-size);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1;
+  font-family: var(--font-print);
 }
 
 .lede {
   max-width: 34em;
   margin: clamp(14px, 2.2vh, 20px) 0 0;
-  font-size: clamp(17px, 1.5vw, 20px);
-  line-height: 1.5;
+  font-size: var(--lede-size);
+  line-height: 1.45;
   text-wrap: pretty;
 }
 
@@ -97,19 +98,20 @@
 
 .facts dt {
   color: var(--on-field-soft);
-  font-size: 14px;
+  font-size: var(--small-size);
 }
 
 .facts dd {
   margin: 2px 0 0;
-  font-size: 16px;
+  font-size: var(--text-size);
   font-weight: 500;
-  letter-spacing: -0.005em;
   line-height: 1.4;
 }
 
+/* Solid, since it stands where the field is brightest. */
 .site {
   flex: none;
+  background: var(--harbor);
   text-shadow: none;
 }
 
@@ -119,15 +121,15 @@
   justify-content: space-between;
   gap: 2px 24px;
   margin: 10px 2px 0;
-  color: var(--ink-dim);
-  font-size: 12.5px;
+  color: var(--ink-soft);
+  font-size: var(--small-size);
   line-height: 1.45;
   text-shadow: none;
 }
 
 .credit a {
   text-decoration: underline;
-  text-decoration-color: rgb(var(--frost-rgb) / 0.3);
+  text-decoration-color: var(--rule);
   text-underline-offset: 2px;
 }
 
@@ -153,7 +155,7 @@
   max-width: 38em;
   margin-top: clamp(18px, 2.8vh, 26px);
   color: var(--on-field-soft);
-  font-size: 16.5px;
+  font-size: var(--text-size);
   line-height: 1.6;
   text-wrap: pretty;
 }
@@ -203,9 +205,6 @@
   object-fit: cover;
   object-position: 0% 50%;
   background: var(--navy);
-  box-shadow:
-    0 0 0 1px var(--slab-edge),
-    var(--slab-shadow);
 }
 
 /* Innovate@BU: the text is the intro, so the field drains away behind the photo under it. */
@@ -227,9 +226,6 @@
   object-fit: cover;
   object-position: 50% 55%;
   background: var(--navy);
-  box-shadow:
-    0 0 0 1px var(--slab-edge),
-    var(--slab-shadow);
 }
 
 /* ---- What it is ---- */
@@ -256,11 +252,26 @@
   gap: 24px clamp(28px, 4vw, 56px);
 }
 
+/* The text's side of it: what it is, then its own numbers two by two, as tall as the notes beside. */
+.aboutMain {
+  display: grid;
+  gap: clamp(36px, 6vh, 56px);
+  min-width: 0;
+}
+
+.aboutMain .figures {
+  margin-top: 0;
+}
+
+.aboutMain .figures dl {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(28px, 4vh, 40px) clamp(24px, 4vw, 56px);
+}
+
 /* The first paragraph is the statement; what follows it reads a tone softer. */
 .aboutText {
   max-width: 34em;
-  font-size: clamp(18px, 1.55vw, 21px);
-  letter-spacing: -0.01em;
+  font-size: var(--lede-size);
   line-height: 1.55;
   text-wrap: pretty;
 }
@@ -278,14 +289,13 @@
   display: grid;
   gap: 22px;
   margin: 0;
-  font-size: 16px;
+  font-size: var(--text-size);
   line-height: 1.6;
 }
 
 .aboutNotes dt {
   font-size: 17px;
   font-weight: 500;
-  letter-spacing: -0.01em;
 }
 
 .aboutNotes dd {
@@ -306,17 +316,18 @@
 
 .blockTitle {
   margin: 0;
-  font-size: clamp(24px, 2.6vw, 32px);
+  font-size: var(--heading-size);
   font-weight: 400;
-  letter-spacing: -0.025em;
-  line-height: 1.1;
+  letter-spacing: -0.015em;
+  line-height: 1.05;
+  font-family: var(--font-print);
 }
 
 .blockLine {
   max-width: 52ch;
   margin: 0;
   color: var(--ink-soft);
-  font-size: 16px;
+  font-size: var(--text-size);
   line-height: 1.55;
 }
 
@@ -344,21 +355,23 @@
 }
 
 .want {
-  font-size: clamp(19px, 2vw, 25px);
-  letter-spacing: -0.02em;
-  line-height: 1.25;
+  font-size: var(--name-size);
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  font-family: var(--font-print);
+  font-weight: 400;
 }
 
 .go {
   color: var(--ink-soft);
-  font-size: 16px;
+  font-size: var(--text-size);
   transition: color 150ms;
 }
 
 .need:hover .want {
   text-decoration: underline;
   text-decoration-thickness: 1px;
-  text-decoration-color: rgb(var(--mint-rgb) / 0.7);
+  text-decoration-color: rgb(var(--sun-rgb) / 0.7);
   text-underline-offset: 6px;
 }
 
@@ -385,29 +398,30 @@
 
 .programName {
   margin: 0;
-  font-size: 20px;
-  font-weight: 500;
+  font-size: var(--name-size);
+  font-weight: 400;
   letter-spacing: -0.015em;
-  line-height: 1.25;
+  line-height: 1.15;
+  font-family: var(--font-print);
 }
 
 .when {
   margin: 0;
-  color: var(--ink-dim);
-  font-size: 15px;
+  color: var(--ink-soft);
+  font-size: var(--small-size);
 }
 
 .programText {
   margin: 4px 0 8px;
   color: var(--ink-soft);
-  font-size: 16px;
+  font-size: var(--text-size);
   line-height: 1.6;
   text-wrap: pretty;
 }
 
 .program > a,
 .step > a {
-  font-size: 14.5px;
+  font-size: var(--small-size);
 }
 
 /* ---- Spark!: a year at the lab ---- */
@@ -440,10 +454,11 @@
 
 .everyLabel {
   color: var(--hue, var(--ink-soft));
-  font-size: clamp(26px, 2.8vw, 36px);
-  font-weight: 300;
-  letter-spacing: -0.035em;
+  font-size: clamp(28px, 2.7vw, 48px);
+  font-weight: 400;
+  letter-spacing: -0.015em;
   line-height: 1.05;
+  font-family: var(--font-print);
 }
 
 /* A year drawn as marks: a tick a week, a tick a month, a bar a semester, a dot for each of two
@@ -482,7 +497,7 @@
 
 .cadencePrograms {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 32px clamp(28px, 4vw, 48px);
 }
 
@@ -498,7 +513,6 @@
   border-radius: var(--radius-media);
   object-fit: cover;
   background: var(--navy);
-  box-shadow: 0 0 0 1px var(--slab-edge);
 }
 
 /* Where to keep up with it: one line of ways in, under everything it runs. */
@@ -508,7 +522,7 @@
   align-items: baseline;
   gap: 8px 28px;
   margin: clamp(48px, 8vh, 80px) 0 0;
-  font-size: 16px;
+  font-size: var(--text-size);
 }
 
 .followLabel {
@@ -519,7 +533,7 @@
   max-width: 60ch;
   margin: clamp(36px, 6vh, 52px) 0 0;
   color: var(--ink-soft);
-  font-size: 16px;
+  font-size: var(--text-size);
   line-height: 1.6;
 }
 
@@ -539,6 +553,18 @@
     top: 0;
     left: 0;
     width: 38%;
+  }
+
+  /* On one line, so its foot clears the second step. */
+  .climbBlock .blockTitle {
+    font-size: clamp(26px, 2.3vw, 44px);
+    white-space: nowrap;
+  }
+
+  .climbBlock .blockLine {
+    max-width: 30ch;
+    font-size: var(--small-size);
+    line-height: 1.45;
   }
 
   .climbBlock .climb {
@@ -567,9 +593,7 @@
   border-width: 1px 0 1px 1px;
   border-top-left-radius: 18px;
   /* The field's light on each tread, a little stronger with every step up. */
-  background:
-    linear-gradient(to bottom, rgb(var(--hue-deep-rgb) / calc(0.07 + var(--step) * 0.04)), transparent 150px),
-    var(--navy);
+  background: linear-gradient(to bottom, rgb(var(--hue-deep-rgb) / calc(0.07 + var(--step) * 0.04)), transparent 150px), var(--navy);
   box-shadow: inset 0 1px 0 rgb(var(--frost-rgb) / 0.08);
 }
 
@@ -587,31 +611,32 @@
   margin-bottom: 12px;
   color: var(--hue);
   font-size: 44px;
-  font-weight: 300;
-  letter-spacing: -0.05em;
-  line-height: 0.86;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 0.9;
   font-variant-numeric: tabular-nums;
+  font-family: var(--font-print);
 }
 
 .step .programName {
-  font-size: 18px;
+  font-size: 17px;
 }
 
 .stake {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--small-size);
   font-weight: 500;
 }
 
 .step .programText {
   margin: 4px 0 2px;
-  font-size: 15px;
+  font-size: var(--small-size);
   line-height: 1.55;
 }
 
 .step .when {
   margin-bottom: 8px;
-  font-size: 14px;
+  font-size: var(--small-size);
 }
 
 /* What isn't a step: the rest of what's there, as text in columns under the flight. */
@@ -621,9 +646,11 @@
 
 .asidesTitle {
   margin: 0 0 22px;
-  font-size: 20px;
-  font-weight: 500;
+  font-size: var(--name-size);
+  font-weight: 400;
   letter-spacing: -0.015em;
+  font-family: var(--font-print);
+  line-height: 1.15;
 }
 
 .asideList {
@@ -633,7 +660,7 @@
 }
 
 .asideList .programName {
-  font-size: 18px;
+  font-size: 17px;
 }
 
 /* ---- Its own numbers ---- */
@@ -659,13 +686,18 @@
 
 .figures dd {
   order: -1;
+  font-family: var(--font-print);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  font-size: var(--title-size);
+  line-height: 1;
 }
 
 .figures dd {
   margin: 0;
   color: var(--hue);
   font-size: clamp(40px, 5vw, 64px);
-  font-weight: 300;
+  font-weight: 400;
   letter-spacing: -0.045em;
   line-height: 0.95;
   font-variant-numeric: tabular-nums;
@@ -674,14 +706,14 @@
 .figures dt {
   max-width: 16em;
   color: var(--ink-soft);
-  font-size: 15.5px;
+  font-size: var(--text-size);
   line-height: 1.4;
 }
 
 .figuresFrom {
   margin: 18px 0 0;
-  color: var(--ink-dim);
-  font-size: 13.5px;
+  color: var(--ink-soft);
+  font-size: var(--small-size);
 }
 
 /* ---- Also at BU ---- */
@@ -690,13 +722,13 @@
 .others {
   margin-top: clamp(64px, 10vh, 104px);
   padding-top: clamp(28px, 4.4vh, 40px);
-  border-top: 1px solid rgb(var(--frost-rgb) / 0.3);
+  border-top: 1px solid var(--rule);
 }
 
 .othersTitle {
   margin: 0 0 16px;
   color: var(--ink-soft);
-  font-size: 15px;
+  font-size: var(--small-size);
   font-weight: 400;
 }
 
@@ -715,16 +747,17 @@
 }
 
 .otherTitle {
-  font-size: clamp(22px, 2.4vw, 28px);
-  font-weight: 500;
-  letter-spacing: -0.025em;
+  font-size: var(--name-size);
+  font-weight: 400;
+  letter-spacing: -0.015em;
   line-height: 1.15;
+  font-family: var(--font-print);
 }
 
 .otherLine {
   max-width: 40ch;
   color: var(--ink-soft);
-  font-size: 15.5px;
+  font-size: var(--text-size);
   line-height: 1.5;
 }
 
@@ -737,8 +770,8 @@
 .note {
   max-width: 72ch;
   margin: clamp(40px, 6vh, 56px) 0 0;
-  color: var(--ink-dim);
-  font-size: 13.5px;
+  color: var(--ink-soft);
+  font-size: var(--small-size);
   line-height: 1.55;
 }
 
@@ -758,7 +791,7 @@
     margin-top: 0;
     margin-left: calc(var(--step) * 12px);
     border-width: 1px;
-    border-radius: 16px;
+    border-radius: var(--radius-media);
     box-shadow: var(--slab-shadow);
   }
 
@@ -792,6 +825,7 @@
     --lift: 0px;
     grid-template-columns: minmax(0, 1fr);
     row-gap: 28px;
+    margin-bottom: max(0px, calc(var(--drain-h, 0px) * 0.4 - 32px));
   }
 
   .plate img {
@@ -804,6 +838,10 @@
   }
 
   .cadence {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cadencePrograms {
     grid-template-columns: minmax(0, 1fr);
   }
 

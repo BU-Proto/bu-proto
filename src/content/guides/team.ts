@@ -14,7 +14,7 @@ export const TEAM: GuideDoc = {
       id: 'size',
       title: 'Three or four people',
       body: [
-        'Nine of our ten wins were teams of three or four. That’s the size most events allow, and it’s the size that works: enough hands for a front end, a back end and the hard part, few enough that everyone knows what everyone else is doing.',
+        'Almost all of our wins were teams of three or four. That’s the size most events allow, and it’s the size that works: enough hands for a front end, a back end and the hard part, few enough that everyone knows what everyone else is doing.',
         {
           list: [
             [{ strong: 'Two' }, ' can win, but one of you ends up doing the pitch, the design and the write-up on top of half the code.'],
@@ -32,7 +32,7 @@ export const TEAM: GuideDoc = {
         'The best time to form a team is the week before. The second best is the team-forming session at the start, and plenty of good teams come out of it.',
         {
           checklist: [
-            'Come to a Proto hack night before the event. The Build track does team matching, and a team that has eaten pizza together once has a head start.',
+            'Come to a Proto build night before the event. The Build track does team matching, and a team that has eaten pizza together once has a head start.',
             'Post in the event’s Slack or Discord before it starts: what you build, what you want to build, and which prizes you’re looking at.',
             'Look for someone who finishes things. A shipped side project, however small, says more than a long list of languages.',
             'Aim for a mix: someone happy in the interface, someone happy with data and servers, and someone who will talk to judges without being asked.',
@@ -90,7 +90,7 @@ export const TEAM: GuideDoc = {
           checklist: [
             'Write down the data shapes that cross between layers, with one real example of each. A shared JSON file in the repo is enough.',
             'Put the front end on that example data straight away, so it can be built before the back end exists.',
-            'One repo, one main branch that always runs, and short-lived branches merged often. Merging every few hours beats one big merge at 4 AM.',
+            'One repo, one main branch that always runs, and short-lived branches merged often. Merge every few hours so you don’t end up with one big merge at 4 AM.',
             'Decide where it’s deployed in the first hour, and deploy something ugly before dinner.',
             'Keep one shared note with the plan, the checkpoints and the open questions, so a teammate who was asleep can catch up in a minute.',
           ],
@@ -98,7 +98,7 @@ export const TEAM: GuideDoc = {
         },
         {
           figure: winImage(FLOWCAST, '005/690/068/datas/original.png', 'Three phone screens from Flowcast, each showing the 3D campus map with a different time and panel'),
-          caption: 'Flowcast’s phone screens. The team designed the interface in Figma before writing code, and the colours and type from that file became shared design tokens, so the dashboard and the 3D map look like one product.',
+          caption: 'Flowcast’s phone screens. The team designed the interface in Figma before writing code, and the colors and type from that file became shared design tokens, so the dashboard and the 3D map look like one product.',
           shape: 'tall',
         },
         ['More on getting the skeleton deployed early is in ', guideLink(SLUGS.shipping, 'Shipping fast'), '.'],
@@ -122,7 +122,7 @@ export const TEAM: GuideDoc = {
       id: 'when-it-goes-wrong',
       title: 'When it goes wrong',
       body: [
-        'Something will. The teams that win aren’t the ones where nothing goes wrong. They’re the ones that notice early and change the plan.',
+        'Something will, on every team. Notice it early and change the plan while there’s still time.',
         {
           list: [
             [{ strong: 'Two people want different ideas.' }, ' Go back to the prize list and the demo moment. Whichever idea has the clearer three minutes wins, and the decision stays made.'],
@@ -137,7 +137,7 @@ export const TEAM: GuideDoc = {
             text: 'The team dropped their first plan, built on Meta Ray-Bans, because the glasses were too hard to charge and would have taken too long, and started the brainstorm again on sticky notes. Changing course early is a team decision, and it’s cheaper on Friday night than on Saturday.',
           },
         },
-        ['For how the team’s work fits together hour by hour, see ', guideLink(SLUGS.win, 'How to win a hackathon'), ', and every team behind our wins is listed on ', { label: 'the wins page', href: '/wins' }, '.'],
+        ['For how the team’s work fits together hour by hour, see ', guideLink(SLUGS.win, 'How to win a hackathon'), ', and every team behind our wins is listed on ', { label: 'the Compete page', href: '/compete/wins' }, '.'],
       ],
     },
   ],

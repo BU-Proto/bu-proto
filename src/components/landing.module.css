@@ -40,31 +40,58 @@
   }
 }
 
-/* ---- Type, in the site's own voice ---- */
+/* ---- A section's heading: the same in every section ----
+   The title on the left; on the right a short lede with the section's one link under it, sitting
+   on the title's baseline. Sizes come from the landing's tokens (Home.module.css .landing). */
 
-.h2 {
-  max-width: 16ch;
-  margin: 0;
-  font-size: clamp(36px, 5vw, 68px);
-  font-weight: 300;
-  letter-spacing: -0.035em;
-  line-height: 1.02;
-  text-wrap: balance;
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px clamp(32px, 6vw, 120px);
 }
 
-/* The big opening paragraph. The second voice in the soft ink. */
-.lead {
+.sectionTitle {
+  font-family: var(--font-print);
   margin: 0;
-  font-size: clamp(26px, 3.2vw, 42px);
-  font-weight: 300;
-  letter-spacing: -0.025em;
-  line-height: 1.18;
+  font-size: var(--title-size, clamp(44px, 5.4vw, 120px));
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 0.95;
+}
+
+.sectionAside {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  width: min(100%, 24em);
+  font-size: var(--lede-size, clamp(16px, 1.1vw, 22px));
+}
+
+.sectionLede {
+  margin: 0;
+  font-family: var(--font-print);
+  letter-spacing: -0.005em;
+  color: var(--ink-soft);
+  line-height: 1.5;
   text-wrap: pretty;
 }
 
-.lead em {
-  color: var(--ink-dim);
-  font-style: normal;
+/* ---- Type, in the site's own voice ----
+   The landing's titles and subtitles are set in the hero tagline's face ("Anyone can build
+   anything"): the print's Helvetica (--font-print) at its regular weight, tracked as tight as the
+   tagline, so the page opens, runs and closes in one voice. Body copy stays in the UI face. */
+
+.h2 {
+  font-family: var(--font-print);
+  max-width: 16ch;
+  margin: 0;
+  font-size: clamp(36px, 5vw, 68px);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.02;
+  text-wrap: balance;
 }
 
 .body {
@@ -130,10 +157,11 @@
 }
 
 .stepTitle {
+  font-family: var(--font-print);
   margin: 0;
   font-size: clamp(22px, 2vw, 28px);
   font-weight: 400;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
   line-height: 1.15;
 }
 

@@ -1,0 +1,21 @@
+/* The startup playbook. Its contents page is the shared PlaybookContents and a guide takes the
+   hackathon guide's layout (Guide.module.css); these are the few things that are its own. */
+
+/* Who wrote it and how long it takes, under a guide's line. */
+.byline {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--small-size);
+}
+
+/* A guide here has no standfirst, so its first section starts the text without a rule over it. */
+.doc > section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.atProtoLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}

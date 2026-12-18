@@ -7,21 +7,22 @@
 // moveUploadsToR2 (run by the daily cron) moves it a batch at a time, leaving uploads rows as a
 // record with no bytes and dropping the résumé parts.
 
-export const PICTURE_TYPES = {
+/** The kinds of picture kept: the ones the portal's shrinking makes (lib/pictures reads more). */
+export const UPLOAD_TYPES = {
   jpg: 'image/jpeg',
   png: 'image/png',
   webp: 'image/webp',
 } as const
-export type PictureExtension = keyof typeof PICTURE_TYPES
+export type UploadExtension = keyof typeof UPLOAD_TYPES
 
-export const pictureKey = (key: string, extension: PictureExtension) => `pictures/${key}.${extension}`
+export const pictureKey = (key: string, extension: UploadExtension) => `pictures/${key}.${extension}`
 export const resumeKey = (applicationId: number) => `resumes/${applicationId}.pdf`
 
 /** D1 hands a BLOB back as an array of bytes; the local one as a buffer. Either becomes bytes. */
 export const blobBytes = (value: ArrayBuffer | number[]) => (value instanceof ArrayBuffer ? new Uint8Array(value) : Uint8Array.from(value))
 
 const extensionOf = (contentType: string) =>
-  (Object.keys(PICTURE_TYPES) as PictureExtension[]).find((extension) => PICTURE_TYPES[extension] === contentType) ?? null
+  (Object.keys(UPLOAD_TYPES) as UploadExtension[]).find((extension) => UPLOAD_TYPES[extension] === contentType) ?? null
 
 /** Copies one picture still held in D1 into R2, then empties its bytes in D1. */
 export async function movePicture(env: Env, row: { key: string; content_type: string; bytes: ArrayBuffer | number[] }) {

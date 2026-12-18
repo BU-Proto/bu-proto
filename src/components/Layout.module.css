@@ -1,25 +1,26 @@
-/* Carries the page's light (a filter) and the dim between pages, so the canvas itself stays put. */
+/* Carries the dim between pages, so the canvas itself stays put. */
 .fieldLight {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  transition:
-    opacity 520ms cubic-bezier(0.2, 0.7, 0.2, 1),
-    filter 900ms cubic-bezier(0.3, 0.6, 0.2, 1);
+  transition: opacity 520ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 .fieldLight[data-dimmed] {
   opacity: 0.12;
-  transition-duration: 200ms, 900ms;
+  transition-duration: 200ms;
 }
 
+/* Drawn at most two device px to a CSS px; on a denser screen each of its px is stretched whole, so
+   every cell stays one flat ink and meets the hero's printed cells with no soft edge. */
 .field {
   position: absolute;
   inset: 0;
   display: block;
   width: 100%;
   height: 100%;
+  image-rendering: pixelated;
 }
 
 .shell {
@@ -57,8 +58,9 @@
 }
 
 /*
- * A thin mint line across the top while the next page loads. It waits a beat before showing, so
- * quick loads never flash it, then creeps most of the way across and holds until the page lands.
+ * A thin line in the accent across the top while the next page loads. It waits a beat before
+ * showing, so quick loads never flash it, then creeps most of the way across and holds until the
+ * page lands.
  */
 .shell > .progress {
   position: fixed;
@@ -67,8 +69,8 @@
   left: 0;
   width: 100%;
   height: 2px;
-  background: var(--mint);
-  box-shadow: 0 0 10px rgb(var(--mint-rgb) / 0.6);
+  background: var(--accent);
+  box-shadow: 0 0 10px rgb(var(--act-rgb, var(--sun-rgb)) / 0.6);
   transform: scaleX(0);
   transform-origin: left;
   opacity: 0;
@@ -88,9 +90,9 @@
 
 /*
  * The page's own ground, scrolling with it. On the landing it's off (the landing draws its own).
- * Elsewhere the field shows behind the header, then drains into solid harbor through the field's
- * own characters (GlyphEdge's drain strip hangs off this layer's top edge), starting under the
- * page's intro.
+ * Elsewhere the field shows behind the header, then goes out into solid harbor: this layer's top
+ * edge is the field's floor (data-field-floor), which the field dims down to cell by cell, starting
+ * under the page's intro.
  */
 .ground {
   position: absolute;
@@ -130,6 +132,42 @@
     radial-gradient(34% 56% at 94% 30%, rgb(var(--lagoon-rgb) / 0.18), transparent 72%);
   -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 46%, transparent);
   mask-image: linear-gradient(transparent, #000 30%, #000 46%, transparent);
+}
+
+/* The site keeps to the field's own colours, header and footer too: what's acted on (a link's rule,
+   a button as it's pressed, a focus ring, the loading line) is iris. The Founders Circle keeps its yellow. */
+.shell:not([data-ground='circle']) {
+  --act: var(--iris);
+  --act-rgb: var(--iris-rgb);
+  --accent: var(--iris);
+}
+
+/* Pages line up under the logo, so what scrolls up the page would run through its name: harbor comes
+   in behind the bar once the page has moved. The landing's scenes handle their own top. */
+@supports (animation-timeline: scroll()) {
+  .shell:not([data-ground='home'])::after {
+    content: '';
+    position: fixed;
+    z-index: 4;
+    inset: 0 0 auto;
+    height: calc(var(--bar-clear) + 12px);
+    background: linear-gradient(var(--harbor) 74%, rgb(var(--harbor-rgb) / 0));
+    pointer-events: none;
+    animation: bar-ground linear both;
+    animation-timeline: scroll(root);
+    animation-range: 12px 72px;
+  }
+}
+
+@keyframes bar-ground {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The Founders Circle's pages keep to the dark ground and yellow, so no colours are caught under the seam. */
+.shell[data-ground='circle'] .ground::before {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

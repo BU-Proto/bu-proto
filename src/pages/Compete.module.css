@@ -1,0 +1,223 @@
+/*
+ * The Compete landing, straight on the ground: what a hackathon is in three figures, then each of
+ * Compete's pages previewed under a title with the way in across from it.
+ */
+
+.what,
+.stops {
+  display: grid;
+  gap: 24px var(--col-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.what {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.what > li,
+.stops > li {
+  padding-top: clamp(14px, 2.2vh, 24px);
+  border-top: 1px solid var(--rule);
+}
+
+.figure {
+  margin: 0 0 8px;
+  font-family: var(--font-print);
+  font-size: var(--heading-size);
+  letter-spacing: -0.015em;
+  line-height: 1.05;
+}
+
+.factText {
+  max-width: 36ch;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--text-size);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+/* ---- A section: one of Compete's pages, previewed ---- */
+
+.section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--head-gap);
+  /* The page's own gap makes up the rest. */
+  margin-top: calc(var(--section-y) - var(--head-gap));
+}
+
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 12px 24px;
+  font-size: var(--lede-size);
+}
+
+.text {
+  grid-column: 1 / -1;
+  max-width: 54ch;
+  margin: 0;
+  color: var(--ink-soft);
+  line-height: 1.45;
+}
+
+.quiet {
+  max-width: 24em;
+  margin: 0;
+  color: var(--ink-soft);
+  font-family: var(--font-print);
+  font-size: var(--name-size);
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+/* ---- The hackathons ---- */
+
+.hackathon {
+  position: relative;
+  display: grid;
+  grid-template-columns: 22% minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px var(--col-gap);
+}
+
+.dates {
+  color: var(--hue);
+}
+
+.facts,
+.standing {
+  margin: 0;
+  font-size: var(--text-size);
+  line-height: 1.5;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.2em;
+  margin-top: 4px;
+  color: var(--ink-soft);
+}
+
+.standing {
+  text-align: right;
+}
+
+.going {
+  display: block;
+  color: var(--hue);
+}
+
+/* The name's link covers its row. */
+.stretch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.stretch:focus-visible {
+  outline: none;
+}
+
+.hackathon:has(.stretch:focus-visible) {
+  outline: 2px solid var(--frost);
+  outline-offset: 4px;
+}
+
+.hackathon:hover .stretch {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.16em;
+}
+
+/* ---- The fund ---- */
+
+.fund {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px clamp(32px, 6vw, 120px);
+}
+
+.amount {
+  margin: 0;
+  font-family: var(--font-print);
+  font-size: calc(var(--title-size) * 1.5);
+  letter-spacing: -0.02em;
+  line-height: 0.9;
+  white-space: nowrap;
+}
+
+.offer {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  max-width: 26em;
+  font-size: var(--lede-size);
+  line-height: 1.45;
+}
+
+.offer p {
+  margin: 0;
+}
+
+.soon {
+  color: var(--ink-soft);
+}
+
+/* Amber, the site's colour for "not yet". */
+.soon strong {
+  color: var(--amber);
+  font-weight: 500;
+}
+
+.stops {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.stopNumber {
+  margin-right: 0.3em;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 860px) {
+  .what {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stops {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hackathon {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .standing {
+    text-align: left;
+  }
+
+  .going {
+    display: inline;
+    margin-left: 1.2em;
+  }
+}
+
+/* A phone: the way in goes under its section's words. */
+@media (max-width: 720px) {
+  .head {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+
+  .head > a {
+    order: 1;
+    min-height: 44px;
+  }
+}

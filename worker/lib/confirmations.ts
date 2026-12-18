@@ -1,5 +1,6 @@
 // The emails the public forms send back: a welcome for a new member, and a confirmation for an
-// RSVP, the fund list, a board seat and an application for a role. Each is sent from waitUntil after the form has answered, and never
+// RSVP, the fund list, a board seat, an application for a role and one for the Founders Circle.
+// Each is sent from waitUntil after the form has answered, and never
 // throws, so a slow or failing Resend can't hold up or undo a sign-up. The portal previews and
 // test-sends them through the same builders, so what it shows is what people get.
 
@@ -13,9 +14,9 @@ import { owners } from './session'
 /** What each track is for, said back to someone who just picked it. */
 const TRACK_LINES: Record<string, string> = {
   Start: 'You picked Start: workshops and first-hackathon squads, so your first weekend isn’t a solo one.',
-  Build: 'You picked Build: hack nights and teams for the hackathons on our list, aiming to place.',
-  Launch: 'You picked Launch: for projects you want to keep going after the weekend.',
-  'Not sure yet': 'You haven’t picked a track yet, which is fine. Come to a hack night and see what fits.',
+  Build: 'You picked Build: build nights and teams for the hackathons on our list, aiming to place.',
+  Launch: 'You picked Launch: for startup ideas and projects you want to keep going after the weekend, whether you code or not.',
+  'Not sure yet': 'You haven’t picked a track yet, which is fine. Come to a build night and see what fits.',
 }
 
 /** One automatic email before rendering: who it's for, what it says and why they get it. */
@@ -26,11 +27,11 @@ interface Draft {
   reason: EmailReason
 }
 
-/** The next published event, for the welcome email's "come to" line. */
+/** The next published event anyone can RSVP to, for the welcome email's "come to" line. */
 export async function nextEvent(env: Env): Promise<EventDetails | null> {
   return env.DB.prepare(
     `SELECT title, date, time, place FROM events
-     WHERE published = 1 AND placeholder = 0 AND date >= ? ORDER BY date, id LIMIT 1`,
+     WHERE published = 1 AND placeholder = 0 AND invite_only = 0 AND date >= ? ORDER BY date, id LIMIT 1`,
   )
     .bind(bostonToday())
     .first<EventDetails>()
@@ -43,15 +44,15 @@ export function welcomeDraft(
 ): Draft {
   const body = [
     'Welcome to Proto, {{name}}',
-    'You’re on the list. We’re BU students who build things and take them to hackathons, and from now on you’ll hear about our hack nights, trips and demo nights here.',
+    'You’re on the list. Proto is for anyone in Boston who builds things, at any school or none, and from now on you’ll hear about our build nights, firesides, hackathon trips and demo nights here.',
     TRACK_LINES[member.track] ?? TRACK_LINES['Not sure yet'],
     ...(event
       ? [
-          'The next thing on the calendar, no experience needed, just bring a laptop:',
+          'The next thing on the calendar, no experience needed:',
           [event.title, `${formatEventDate(event.date)}, ${event.time}`, event.place].filter((line) => line.trim()).join('\n'),
           `RSVP on the events page: ${origin}/events`,
         ]
-      : [`Nothing’s on the calendar yet; we’ll email you when it is. Until then, the playbook is the best place to start: ${origin}/resources/playbook`]),
+      : [`Nothing’s on the calendar yet; we’ll email you when it is. Until then, our playbooks are the best place to start: ${origin}/playbooks`]),
     'Questions? Just reply to this email.',
   ].join('\n\n')
   return { recipient: member, subject: 'Welcome to Proto', body, reason: { kind: 'member' } }
@@ -69,7 +70,7 @@ export function rsvpDraft(rsvp: { name: string; email: string }, event: EventDet
 export function fundDraft(person: { name: string; email: string }): Draft {
   const body = [
     'You’re on the grants list, {{name}}',
-    'Thanks for telling us about your project. Proto microgrants are coming soon, and nobody can apply yet. You’re on the list, so you’ll hear first when they open.',
+    'Thanks for telling us about your trip. Proto’s hackathon travel fund is coming soon, and nobody can apply yet. You’re on the list, so you’ll hear first when it opens.',
     'If you want to tell us more in the meantime, reply to this email.',
   ].join('\n\n')
   return { recipient: person, subject: 'You’re on the Proto grants list', body, reason: { kind: 'fund' } }
@@ -116,7 +117,7 @@ export function boardDraft(person: BoardInterest): Draft {
   const body = [
     'Thanks for throwing your hat in, {{name}}',
     `We've got your note about ${seat}. Andres and Jose read every one, and we'll reach out if it's a fit.`,
-    'In the meantime, the best way to get a feel for Proto is to come to a hack night.',
+    'In the meantime, the best way to get a feel for Proto is to come to a build night.',
     'Anything to add? Just reply to this email.',
   ].join('\n\n')
   return { recipient: person, subject: 'We got your board note', body, reason: { kind: 'board' } }
@@ -157,7 +158,7 @@ export function applicationDraft(person: { name: string; email: string }, roleTi
   const body = [
     'We’ve got your application, {{name}}',
     `Thanks for putting your name down for ${roleTitle}. Everyone who runs Proto is a student doing it around class, so give us a little time: we read every application, and we’ll write to your BU email if it’s a fit.`,
-    'In the meantime, the best way to get a feel for Proto is to come to a hack night.',
+    'In the meantime, the best way to get a feel for Proto is to come to a build night.',
     'Want to send a newer résumé? Send the form again with the same email and we’ll keep the newer one, or just reply to this email.',
   ].join('\n\n')
   return { recipient: person, subject: `We got your application: ${roleTitle}`, body, reason: { kind: 'role' } }
@@ -183,4 +184,26 @@ function applicationNoticeDrafts(env: Env, origin: string, application: Applicat
 export async function sendApplicationEmails(env: Env, origin: string, application: ApplicationNotice) {
   await sendDraft(env, applicationDraft(application, application.roleTitle), origin, 'application')
   for (const notice of applicationNoticeDrafts(env, origin, application)) await sendDraft(env, notice, origin, 'application')
+}
+
+/** A Founders Circle application as the confirmation needs it: who sent it, and for what. */
+export interface FounderNotice {
+  name: string
+  email: string
+  company: string
+}
+
+export function foundersDraft(person: FounderNotice, origin: string): Draft {
+  const body = [
+    'We got your application, {{name}}',
+    `Thanks for telling us about ${person.company.trim()}. Founders Circle is a small group inside Proto for founders who are already building something real.`,
+    "We read every application, and we invite some applicants to a short call to hear more. If we'd like to talk, we'll write to this address.",
+    `In the meantime, the rest of Proto is open to anyone. What's coming up: ${origin}/events`,
+    'Anything to add? Just reply to this email.',
+  ].join('\n\n')
+  return { recipient: person, subject: 'We got your Founders Circle application', body, reason: { kind: 'founders' } }
+}
+
+export async function sendFounderConfirmation(env: Env, origin: string, person: FounderNotice) {
+  await sendDraft(env, foundersDraft(person, origin), origin, 'founders')
 }

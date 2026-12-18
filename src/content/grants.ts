@@ -4,9 +4,9 @@
 import type { PageIntro } from './types'
 
 export const GRANTS_INTRO: PageIntro = {
-  path: '~/proto/grants',
-  title: 'Microgrants for getting to hackathons',
-  lede: 'Small, fast travel grants, so the cost of getting there is never the reason you skip a hackathon.',
+  path: '~/proto/compete/travel-fund',
+  title: 'A travel fund for getting to hackathons',
+  lede: 'Small travel grants to help pay for the bus, train, gas or flight to a hackathon.',
 }
 
 /** Said once, at the top, before anything else: there is no money yet. */
@@ -30,13 +30,13 @@ export const PLAN = {
   from: 'Boston',
   to: 'Your hackathon',
   headline: '$50 to $500 toward getting there, paid before you go.',
-  caveat: { lead: 'A plan, not a promise.', text: 'The amounts firm up once the fund is funded.' },
+  caveat: { lead: 'This is still a plan.', text: 'The amounts could change once there’s money in the fund.' },
   facts: [
     {
       title: 'Travel only, for now',
       text: 'A bus or train, gas for a carpool, a ride, or a flight. Other costs may come later, but that isn’t promised.',
     },
-    { title: 'Any BU student', text: 'From your very first hackathon onward.' },
+    { title: 'Any Proto member', text: 'At any school or none, from your very first hackathon onward.' },
   ] satisfies Fact[],
 } as const
 
@@ -66,7 +66,7 @@ export const ROUTE = {
     },
     {
       title: 'Demo what you built',
-      text: 'The one thing we ask back, at a hack night or demo night. It doesn’t have to win, or work.',
+      text: 'The one thing we ask back, at a build night or demo night. It doesn’t have to win, or work.',
     },
   ] satisfies Stop[],
 } as const
@@ -74,7 +74,7 @@ export const ROUTE = {
 /** The interest list. Page copy for the schema's fields, trip first, then who you are. */
 export const INTEREST = {
   title: 'Tell us you’d use it',
-  lede: 'This isn’t an application. Leave your details and we’ll email you when there’s news. The list also shows sponsors there’s real demand.',
+  lede: 'This isn’t an application, and it’s open to anyone. Leave your details and we’ll email you when there’s news. The list also shows sponsors there’s real demand.',
   fields: {
     target: { label: 'Which hackathon', placeholder: 'HackMIT' },
     spend: {
@@ -83,7 +83,7 @@ export const INTEREST = {
     },
     amount: { label: 'Rough amount', placeholder: 'Pick a range' },
     name: { label: 'Name' },
-    email: { label: 'BU email', placeholder: 'you@bu.edu' },
+    email: { label: 'Email', placeholder: 'you@example.com' },
     year: { label: 'Year', placeholder: 'Pick one' },
   },
   submit: 'Add me to the list',

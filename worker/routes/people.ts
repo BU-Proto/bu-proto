@@ -3,11 +3,14 @@ import {
   FUND_STATUSES,
   TRACKS,
   applicationPatch,
+  founderApplicationPatch,
   fundPatch,
   memberPatch,
   roleFilledPatch,
   type ApplicationStatus,
   type BoardInterest,
+  type FounderApplication,
+  type FounderStatus,
   type FundInterest,
   type FundStatus,
   type Member,
@@ -16,13 +19,14 @@ import {
   type Stats,
 } from '../../shared/api'
 import { bostonToday } from '../lib/dates'
+import { QUEUE_WAITING_TOTAL_SQL } from '../lib/queue'
 import { ApiError, idParam, readBody } from '../lib/http'
 import { owners } from '../lib/session'
 import { blobBytes, deleteResumes, resumeKey } from '../lib/uploads'
 import type { AppEnv } from '../types'
 
-// Members, fund interest, board interest, role applications and the dashboard numbers. Everything here sits under /api/admin, so
-// requireAdmin has already run.
+// Members, fund interest, board interest, role applications, Founders Circle applications and the
+// dashboard numbers. Everything here sits under /api/admin, so requireAdmin has already run.
 
 const app = new Hono<AppEnv>()
 
@@ -30,8 +34,12 @@ interface MemberRow {
   id: number
   name: string
   email: string
+  school: string
+  field: string
   year: string
   track: string
+  building: string
+  skill: string
   notes: string
   unsubscribed: number
   created_at: string
@@ -63,15 +71,19 @@ interface RsvpRow {
 }
 
 // Listed explicitly so unsubscribe_token never leaves the database.
-const MEMBER_COLUMNS = 'id, name, email, year, track, notes, unsubscribed, created_at, updated_at'
+const MEMBER_COLUMNS = 'id, name, email, school, field, year, track, building, skill, notes, unsubscribed, created_at, updated_at'
 const FUND_COLUMNS = 'id, name, email, year, target, spend, amount, status, notes, created_at, updated_at'
 
 const toMember = (row: MemberRow): Member => ({
   id: row.id,
   name: row.name,
   email: row.email,
+  school: row.school,
+  field: row.field,
   year: row.year,
   track: row.track,
+  building: row.building,
+  skill: row.skill,
   notes: row.notes,
   unsubscribed: row.unsubscribed === 1,
   createdAt: row.created_at,
@@ -93,8 +105,8 @@ const toFund = (row: FundRow): FundInterest => ({
 })
 
 /** SET clause and values for a partial patch whose keys are column names. Empty patch → 400. */
-function setClause(patch: Record<string, string | boolean | undefined>): { sql: string; values: (string | number)[] } {
-  const entries = Object.entries(patch).filter(([, value]) => value !== undefined) as [string, string | boolean][]
+function setClause(patch: Record<string, string | boolean | null | undefined>): { sql: string; values: (string | number | null)[] } {
+  const entries = Object.entries(patch).filter(([, value]) => value !== undefined) as [string, string | boolean | null][]
   if (entries.length === 0) throw new ApiError(400, 'Nothing to change.')
   return {
     sql: [...entries.map(([key]) => `${key} = ?`), "updated_at = datetime('now')"].join(', '),
@@ -170,8 +182,9 @@ app.patch('/api/admin/members/:id', async (c) => {
   return c.json({ item: toMember(row) })
 })
 
-// Deleting a member deletes everything we hold under their email: RSVPs, fund sign-ups and role
-// applications too, as the privacy policy promises. One batch, so it all goes or none of it does.
+// Deleting a member deletes everything we hold under their email: RSVPs, fund sign-ups, role
+// applications and Founders Circle applications too, as the privacy policy promises. One batch, so
+// it all goes or none of it does.
 app.delete('/api/admin/members/:id', async (c) => {
   const id = idParam(c)
   const member = await c.env.DB.prepare('SELECT email FROM members WHERE id = ?').bind(id).first<{ email: string }>()
@@ -181,6 +194,7 @@ app.delete('/api/admin/members/:id', async (c) => {
     c.env.DB.prepare('DELETE FROM rsvps WHERE email = ?').bind(member.email),
     c.env.DB.prepare('DELETE FROM fund_interest WHERE email = ?').bind(member.email),
     c.env.DB.prepare('DELETE FROM role_applications WHERE email = ?').bind(member.email),
+    c.env.DB.prepare('DELETE FROM founder_applications WHERE email = ?').bind(member.email),
     c.env.DB.prepare('DELETE FROM members WHERE id = ?').bind(id),
   ])
   // Their résumés live in R2, outside the batch.
@@ -359,6 +373,73 @@ app.delete('/api/admin/applications/:id', async (c) => {
   return c.body(null, 204)
 })
 
+// ---- Founders Circle applications: who applied, and where each one stands -------------------------
+
+interface FounderRow {
+  id: number
+  name: string
+  email: string
+  school: string
+  company: string
+  link: string
+  stage: string
+  commitment: string
+  building: string
+  progress: string
+  team: string
+  help: string
+  status: FounderStatus
+  notes: string
+  interview_on: string | null
+  created_at: string
+  updated_at: string
+}
+
+const FOUNDER_COLUMNS =
+  'id, name, email, school, company, link, stage, commitment, building, progress, team, help, status, notes, interview_on, created_at, updated_at'
+
+const toFounder = (row: FounderRow): FounderApplication => ({
+  id: row.id,
+  name: row.name,
+  email: row.email,
+  school: row.school,
+  company: row.company,
+  link: row.link,
+  stage: row.stage,
+  commitment: row.commitment,
+  building: row.building,
+  progress: row.progress,
+  team: row.team,
+  help: row.help,
+  status: row.status,
+  notes: row.notes,
+  interviewOn: row.interview_on || null,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+})
+
+app.get('/api/admin/founders', async (c) => {
+  const { results } = await c.env.DB.prepare(`SELECT ${FOUNDER_COLUMNS} FROM founder_applications ORDER BY created_at DESC, id DESC`).all<FounderRow>()
+  return c.json({ items: results.map(toFounder) })
+})
+
+app.patch('/api/admin/founders/:id', async (c) => {
+  const id = idParam(c)
+  const { interviewOn, ...rest } = await readBody(c, founderApplicationPatch)
+  const { sql, values } = setClause({ ...rest, interview_on: interviewOn })
+  const row = await c.env.DB.prepare(`UPDATE founder_applications SET ${sql} WHERE id = ? RETURNING ${FOUNDER_COLUMNS}`)
+    .bind(...values, id)
+    .first<FounderRow>()
+  if (!row) throw new ApiError(404, 'No such application.')
+  return c.json({ item: toFounder(row) })
+})
+
+app.delete('/api/admin/founders/:id', async (c) => {
+  const { meta } = await c.env.DB.prepare('DELETE FROM founder_applications WHERE id = ?').bind(idParam(c)).run()
+  if (meta.changes === 0) throw new ApiError(404, 'No such application.')
+  return c.body(null, 204)
+})
+
 // ---- Dashboard --------------------------------------------------------------------------------
 
 app.get('/api/admin/stats', async (c) => {
@@ -377,10 +458,15 @@ app.get('/api/admin/stats', async (c) => {
            (SELECT COUNT(*) FROM fund_interest) AS fundTotal,
            (SELECT COUNT(*) FROM role_applications WHERE status = 'new') AS applicationsNew,
            (SELECT COUNT(*) FROM role_applications) AS applicationsTotal,
+           (SELECT COUNT(*) FROM founder_applications WHERE status = 'new') AS foundersNew,
+           (SELECT COUNT(*) FROM founder_applications) AS foundersTotal,
+           (SELECT COUNT(*) FROM mail_threads WHERE unread > 0 AND status != 'done') AS inboxUnread,
            (SELECT COUNT(*) FROM wins WHERE published = 1 AND placeholder = 0) AS wins,
-           (SELECT COUNT(*) FROM wins WHERE published = 1 AND placeholder = 1) AS sampleWins`,
+           (SELECT COUNT(*) FROM wins WHERE published = 1 AND placeholder = 1) AS sampleWins,
+           (${QUEUE_WAITING_TOTAL_SQL}) AS queueWaiting,
+           (SELECT COUNT(*) FROM follow_ups WHERE done_at IS NULL AND due_on <= ?1 AND owner_email = ?2) AS followUpsDueMine`,
       )
-      .bind(today),
+      .bind(today, c.var.admin.email),
     db.prepare('SELECT email FROM admins'),
   ])
   // Owners may also have a row in admins; emails are case-insensitive.
@@ -396,9 +482,14 @@ app.get('/api/admin/stats', async (c) => {
     fundTotal: row.fundTotal,
     applicationsNew: row.applicationsNew,
     applicationsTotal: row.applicationsTotal,
+    foundersNew: row.foundersNew ?? 0,
+    foundersTotal: row.foundersTotal ?? 0,
+    inboxUnread: row.inboxUnread ?? 0,
     admins: emails.size,
     wins: row.wins,
     sampleWins: row.sampleWins,
+    queueWaiting: row.queueWaiting ?? 0,
+    followUpsDueMine: row.followUpsDueMine ?? 0,
   }
   return c.json(stats)
 })

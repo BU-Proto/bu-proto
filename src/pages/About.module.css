@@ -1,108 +1,72 @@
 /*
- * The about page, on the reading ground: the statement on the field, everything after it on
- * harbor. What, why and who are set as rows, their name small on the left and the words large on
- * the right, so they read as one sheet. The offers break out of that as a directory of the site,
- * the page's one big moment: each offer's name, what it is, and the page it lives on.
+ * The about page. Its title and lede stand on the field; after them each section is one line of the
+ * page, its title at the left and its words at the right, and the nights have a picture beside them.
  */
 
 .page {
+  /* Between a title and its words: everything at the right starts at the page's middle. */
+  --gap: clamp(32px, 6vw, 120px);
   gap: 0;
-  /* Only the title and lede stand on the field, so only they clear it and carry its shadow. */
-  padding-bottom: clamp(48px, 8vh, 96px);
 }
 
-/* The landing's title and lede, so the two pages read as one voice. */
-.title {
-  margin: 0;
-  font-size: clamp(40px, 6.4vw, 84px);
-  font-weight: 300;
-  letter-spacing: -0.035em;
-  line-height: 0.98;
-  text-wrap: balance;
-}
+/* ---- A title at the left, its words at the right -------------------------------------------- */
 
-.lede {
-  max-width: 46ch;
-  margin: 0;
-  color: var(--ink-soft, rgb(246 251 255 / 0.78));
-  font-size: 17px;
-  line-height: 1.55;
-  text-wrap: pretty;
-}
-
-/* ---- On the field ---------------------------------------------------------------------------- */
-
-.intro {
-  display: grid;
-  gap: 22px;
-  max-width: 980px;
-  /* Room for the field to drain away under it before harbor starts. */
-  padding-bottom: clamp(72px, 14vh, 150px);
-}
-
-.intro .title {
-  max-width: 16ch;
-  text-shadow: 0 2px 30px rgb(var(--harbor-rgb, 0 0 0) / 0.4);
-}
-
-.intro .lede {
-  color: var(--ink, #f6fbff);
-  text-shadow: var(--on-field-shadow);
-}
-
-/* ---- What, why and who: a name on the left, the words on the right --------------------------- */
-
-/* The directory's own three columns, so a row's words start where an offer's line does. */
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 5fr) minmax(120px, 2fr);
-  gap: 20px clamp(20px, 3vw, 48px);
-  padding: clamp(40px, 7vh, 72px) 0;
-  border-top: 1px solid var(--rule, rgb(246 251 255 / 0.16));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px var(--gap);
+  padding-block: calc(var(--section-y) * 0.6);
+  border-top: 1px solid var(--rule);
 }
 
-.rowTitle {
-  margin: 0;
-  /* On the statement's first line, not floating above it. */
-  padding-top: 0.32em;
-  color: var(--ink-soft, rgb(246 251 255 / 0.78));
-  font-size: 17px;
-  font-weight: 500;
-  letter-spacing: -0.005em;
+/* The first stands in the foot of the field, where a rule would cross its light. */
+.row:first-child {
+  border-top: 0;
 }
 
 .rowBody {
-  grid-column: 2 / -1;
   display: grid;
   justify-items: start;
-  gap: 20px;
+  align-content: start;
+  gap: 28px;
 }
 
 .statement {
-  max-width: 30ch;
+  max-width: 26em;
   margin: 0;
-  font-size: clamp(24px, 2.6vw, 34px);
-  font-weight: 300;
-  letter-spacing: -0.022em;
-  line-height: 1.24;
+  font-family: var(--font-print);
+  font-size: var(--name-size);
+  letter-spacing: -0.015em;
+  line-height: 1.3;
   text-wrap: pretty;
 }
 
-.note {
-  max-width: 46ch;
-  margin: 12px 0 0;
-  color: var(--ink-soft, rgb(246 251 255 / 0.78));
-  font-size: 17px;
-  line-height: 1.55;
+.ask {
+  max-width: 54ch;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--lede-size);
   text-wrap: pretty;
 }
 
-/* The tracks in order, each with the glyph it carries on the landing. */
+/* ---- The three tracks, the width of the page ------------------------------------------------- */
+
+.ways {
+  display: grid;
+  gap: 24px;
+  padding-bottom: calc(var(--section-y) * 0.6);
+}
+
+.waysLead {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--lede-size);
+}
+
 .tracks {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px clamp(20px, 3vw, 40px);
-  justify-self: stretch;
+  gap: 0 clamp(20px, 3vw, 64px);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -111,155 +75,177 @@
 .track {
   display: grid;
   align-content: start;
-  gap: 6px;
-  padding-top: 16px;
-  border-top: 1px solid var(--rule-strong, rgb(246 251 255 / 0.32));
+  gap: 10px;
+  padding-block: 20px;
+  border-top: 1px solid var(--rule);
 }
 
-/* Each track in its own light, as on the landing's stair: Start sky, Build iris, Launch rose. */
-.glyph {
-  color: var(--hue, var(--accent, #9df0a8));
-  font-size: 22px;
-  line-height: 1;
-}
-
-.trackName {
-  margin-top: 8px;
-  font-size: clamp(26px, 2.4vw, 32px);
-  font-weight: 300;
-  letter-spacing: -0.03em;
-  line-height: 1.05;
-}
-
-.trackWho {
-  color: var(--ink-soft, rgb(246 251 255 / 0.78));
-  font-size: 15px;
-  line-height: 1.45;
-}
-
-/* ---- What we offer: the directory ------------------------------------------------------------ */
-
-.offer {
-  display: grid;
-  gap: clamp(36px, 6vh, 64px);
-  /* No room below: the next row's rule closes the directory. */
-  padding: clamp(72px, 12vh, 140px) 0 0;
-  border-top: 1px solid var(--rule, rgb(246 251 255 / 0.16));
-  scroll-margin-top: 24px;
-}
-
-.offerHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: 16px 48px;
-}
-
-.offerLede {
-  max-width: 34ch;
+.track p {
+  max-width: 44ch;
   margin: 0;
-  color: var(--ink-soft, rgb(246 251 255 / 0.78));
-  font-size: 17px;
-  line-height: 1.55;
+  color: var(--ink-soft);
+  font-size: var(--text-size);
+  line-height: 1.5;
   text-wrap: pretty;
 }
 
-.directory {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.glyph {
+  display: inline-block;
+  min-width: 1.2em;
+  color: var(--hue);
 }
 
-/* One offer: its name large, what it is beside it, and the page it lives on at the far edge. */
+/* ---- What we offer ---------------------------------------------------------------------------- */
+
+.offer {
+  padding-block: calc(var(--section-y) * 0.6);
+  border-top: 1px solid var(--rule);
+  scroll-margin-top: calc(var(--bar-clear) - 24px);
+}
+
+.offerHead {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px var(--gap);
+  align-items: end;
+  margin-bottom: var(--head-gap);
+}
+
+.nights {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px var(--gap);
+  align-items: start;
+}
+
+.night {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 6px 24px;
+}
+
+.night > * {
+  opacity: 0.68;
+  transition: opacity 0.35s ease;
+}
+
+.night[data-on] > * {
+  opacity: 1;
+}
+
+.night .entryText {
+  grid-column: 1 / -1;
+}
+
+.nightName {
+  margin: 0;
+  font-family: var(--font-print);
+  font-size: var(--heading-size);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.05;
+}
+
+.show {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+.frame {
+  display: grid;
+}
+
+.frame > div {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+.frame > div[data-on] {
+  opacity: 1;
+}
+
+.show a {
+  text-decoration: underline;
+  text-decoration-color: var(--rule-strong);
+  text-underline-offset: 0.2em;
+}
+
+.show a:hover {
+  text-decoration-color: currentcolor;
+}
+
+.show a:focus-visible {
+  outline: 2px solid var(--frost);
+  outline-offset: 2px;
+}
+
+.rest {
+  margin-top: calc(var(--section-y) * 0.6);
+}
+
+/* What it is, what it's for, and the page it lives on at the right margin. */
 .entry {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 5fr) minmax(120px, 2fr);
+  grid-template-columns: calc(50% - var(--gap) / 2) minmax(0, 1fr) auto;
   align-items: baseline;
-  gap: 8px clamp(20px, 3vw, 48px);
-  padding: clamp(22px, 3.6vh, 32px) 0;
-  border-top: 1px solid var(--rule, rgb(246 251 255 / 0.16));
-}
-
-/* The rhythm's beats carry their colour as a short length of their rule, like the landing's
-   score: hack night sky, the trip iris, demo night rose. */
-.entry[data-hue]::before {
-  content: '';
-  position: absolute;
-  top: -1px;
-  left: 0;
-  width: 56px;
-  height: 2px;
-  background: var(--hue, transparent);
-}
-
-.entryName {
-  margin: 0;
-  font-size: clamp(26px, 2.8vw, 40px);
-  font-weight: 300;
-  letter-spacing: -0.03em;
-  line-height: 1.08;
-  text-wrap: balance;
+  gap: 8px var(--gap);
 }
 
 .entryText {
-  max-width: 42ch;
+  max-width: 60ch;
   margin: 0;
-  color: var(--ink-soft, rgb(246 251 255 / 0.78));
-  font-size: 16px;
+  color: var(--ink-soft);
+  font-size: var(--text-size);
   line-height: 1.5;
   text-wrap: pretty;
 }
 
 .where {
   justify-self: end;
-  color: var(--ink-soft, rgb(246 251 255 / 0.78));
-  font-size: 15px;
+  font-size: var(--small-size);
   font-weight: 500;
-  white-space: nowrap;
-  border-bottom: 1px solid transparent;
 }
 
-/* Not running yet: the name steps back, and the "not yet" colour says so first. */
-.entry[data-soon] .entryName {
-  color: var(--ink-soft, rgb(246 251 255 / 0.78));
+/* In the night's own colour, as its line is on the landing, once the night is the one shown: faded
+   with the others, the colours would be too dark to read. */
+.night .where {
+  color: var(--ink-soft);
+}
+
+.night[data-on] .where {
+  color: var(--hue);
 }
 
 .soon {
-  color: var(--amber, #ffd38a);
+  color: var(--amber);
   font-weight: 500;
 }
 
-/* Each offer is one link: its name, stretched over the row. */
+/* Each row is one link: its name, stretched over it. */
 .stretch::after {
   content: '';
   position: absolute;
   inset: 0;
-  z-index: 1;
 }
 
 .stretch:focus-visible {
   outline: none;
 }
 
-.entry:has(.stretch:focus-visible) {
-  outline: 2px solid var(--frost, #f6fbff);
+:is(.night, .entry):has(.stretch:focus-visible) {
+  outline: 2px solid var(--frost);
   outline-offset: 4px;
-  border-radius: 6px;
 }
 
-.entry:has(.stretch:hover) .entryName a {
+:is(.night, .entry):hover :is(.stretch, .where) {
   text-decoration: underline;
   text-decoration-thickness: 1px;
-  text-underline-offset: 6px;
-}
-
-/* The page it lives on, underlined like a link once the row is pointed at. */
-.entry:has(.stretch:hover) .where,
-.entry:has(.stretch:focus-visible) .where {
-  color: var(--ink, #f6fbff);
-  border-bottom-color: currentColor;
+  text-underline-offset: 0.16em;
 }
 
 /* ---- Who runs it ------------------------------------------------------------------------------ */
@@ -267,113 +253,77 @@
 .seats {
   display: grid;
   gap: 10px;
-  margin-top: 8px;
 }
 
-.seatsLead {
+.seats h3 {
   margin: 0;
-  color: var(--accent, #9df0a8);
-  font-size: 15px;
-  font-weight: 500;
-}
-
-.seatList {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 28px;
-  margin: 0;
-  padding: 0;
-  font-size: 17px;
-  list-style: none;
+  font-weight: 400;
 }
 
 .links {
   display: flex;
   flex-wrap: wrap;
   gap: 12px 28px;
-  margin: 10px 0 0;
-  font-size: 15px;
-}
-
-/* ---- The ask ---------------------------------------------------------------------------------- */
-
-.join {
-  display: grid;
-  justify-items: start;
-  gap: 22px;
-  padding: clamp(64px, 11vh, 120px) 0 0;
-  border-top: 1px solid var(--rule, rgb(246 251 255 / 0.16));
-}
-
-.joinButton {
-  margin-top: 8px;
-  padding: 15px 26px;
-  font-size: 15px;
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-size);
+  list-style: none;
 }
 
 /* ---- Narrow screens --------------------------------------------------------------------------- */
 
 @media (max-width: 900px) {
+  .row,
+  .offerHead,
+  .nights {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The picture, then the names, which all read at full strength: nothing points at them. */
+  .show {
+    order: -1;
+  }
+
+  .night > * {
+    opacity: 1;
+  }
+
+  .night .where {
+    color: var(--hue);
+  }
+
   .entry {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .entryText {
-    grid-column: 1;
+    grid-column: 1 / -1;
   }
 
-  .where {
-    grid-column: 2;
-    grid-row: 1;
+  .entry .where {
+    grid-area: 1 / 2;
   }
 }
 
 @media (max-width: 720px) {
-  .row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-  }
-
-  .rowBody {
-    grid-column: 1;
-  }
-
-  .rowTitle {
-    padding-top: 0;
-  }
-
-  .tracks {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
-
-  /* Stacked, each track a line: glyph, name, then who it's for. */
-  .track {
-    grid-template-columns: 28px minmax(0, 1fr);
-    gap: 4px 12px;
-    padding: 14px 0;
-  }
-
-  .glyph {
-    grid-row: span 2;
-    padding-top: 4px;
-  }
-
-  .trackName {
-    margin-top: 0;
-  }
-
-  /* The page it lives on drops under what it is, so the name keeps the full width. */
+  .tracks,
   .entry {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .where {
-    grid-column: 1;
-    grid-row: auto;
+  .entry .where {
+    grid-area: auto;
     justify-self: start;
-    margin-top: 4px;
-    color: var(--ink, #f6fbff);
-    border-bottom-color: rgb(var(--frost-rgb, 246 251 255) / 0.4);
+  }
+
+  .links {
+    row-gap: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .night > *,
+  .frame > div {
+    transition: none;
   }
 }

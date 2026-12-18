@@ -6,12 +6,27 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#0c1d27" />
     <meta
       name="description"
-      content="Proto: weekly hack nights, group hackathon trips and demo nights for Boston University students who make things. Microgrants coming soon."
+      content="Free weekly build nights in Boston for anyone who wants to make something, student or not. We also go to hackathons as a group, host firesides with founders and investors, and hold a demo night each semester."
     />
-    <title>Proto</title>
+    <title>Proto Boston · Build nights, hackathon trips and firesides</title>
+    <!-- What a shared link shows in iMessage, Slack, Discord and LinkedIn, none of which run JavaScript.
+         Every path serves this file, so these are the same on every page, and there's deliberately no
+         canonical or og:url here: one fixed address would claim every page is the home page. -->
+    <meta property="og:site_name" content="Proto Boston" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Proto Boston" />
+    <meta
+      property="og:description"
+      content="Free, for anyone in Boston who wants to build something, student or not. Weekly build nights, group trips to hackathons and firesides with founders."
+    />
+    <meta property="og:image" content="https://proto.boston/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Proto Boston: build nights, hackathon trips and firesides, at any school or none." />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -23,20 +38,22 @@
     <!-- What crawlers (and anyone without JavaScript) read. Hidden whenever JavaScript runs, so it never
          flashes up on a reload before React replaces it. -->
     <script>document.documentElement.classList.add('js')</script>
-    <style>html { background: #000 } .js .static-page { display: none }</style>
+    <style>html { background: #0c1d27 } .js .static-page { display: none }</style>
     <div id="root">
       <main class="static-page" style="max-width: 68ch; margin: 0 auto; padding: 48px 20px; font-family: Inter, system-ui, sans-serif; line-height: 1.6; color: #f6fbff">
-        <h1>Proto</h1>
+        <h1>Proto Boston</h1>
         <p>
-          A student-run home base at Boston University for people who make things: weekly hack nights, group
-          trips to hackathons, demo nights, and microgrants coming soon. Anyone at BU can join, from first-time
-          coders to student founders.
+          For anyone in Boston who wants to build something, at any school or none, whether it's a first project
+          or a company. No experience needed. Weekly build
+          nights, group trips to hackathons, firesides with founders and investors, and a demo night each
+          semester, with a hackathon travel fund coming soon. Started by students at Boston University; free,
+          with no application.
         </p>
         <p>
           <a href="/about" style="color: #9df0a8">About</a> ·
           <a href="/join" style="color: #9df0a8">Join</a> ·
           <a href="/events" style="color: #9df0a8">Events</a> ·
-          <a href="/hackathons" style="color: #9df0a8">Hackathons</a> ·
+          <a href="/compete" style="color: #9df0a8">Compete</a> ·
           <a href="/privacy" style="color: #9df0a8">Privacy Policy</a> ·
           <a href="/terms" style="color: #9df0a8">Terms of Service</a> ·
           <a href="mailto:hello@proto.boston" style="color: #9df0a8">hello@proto.boston</a>

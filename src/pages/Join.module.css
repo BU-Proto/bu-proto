@@ -1,71 +1,328 @@
-.layout {
+/*
+ * The join page, on the landing's dark ground from the top bar down: the title under the logo, its
+ * picture (JoinPiece) under that and the sign-up beside it. Nothing is boxed: the form is ruled
+ * rows, an answer large on each, and choices are words along the row.
+ */
+
+.page {
+  position: relative;
+  /* Up under the top bar and out to the screen's edges, so the whole page is the dark ground. */
+  margin-top: calc(-1 * (var(--bar-top) + var(--bar-h)) - 6px);
+  margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
+  margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+  padding: calc(var(--bar-top) + var(--bar-h) + 6px) var(--edge) 0;
+  background: var(--harbor);
+}
+
+/* A mark with no size at the page's top edge, where the site's background ends (see Layout). */
+.groundEnd {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+
+/* ---- The stage: the title and the picture on the left, the sign-up on the right ---------------- */
+
+.stage {
+  --air: clamp(20px, 4vh, 48px);
+  padding-top: clamp(28px, 6vh, 64px);
+}
+
+.inner {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-  gap: 32px clamp(32px, 5vw, 72px);
+  grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
+  grid-template-rows: auto 1fr;
+  gap: var(--air) clamp(28px, 4vw, 96px);
+}
+
+.head {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-row: 1;
+  grid-template-columns: subgrid;
   align-items: start;
 }
 
-/*
- * Perks go straight on the field as a ruled list, no panel. The top padding matches the sign-up
- * panel's, so "What you get" and "Sign up" share a baseline.
- */
-.perks {
-  display: grid;
-  gap: 10px;
-  padding-top: clamp(18px, 2.6vw, 28px);
+.head:focus {
+  outline: none;
 }
 
-.perkList {
+/* The picture holds the screen while the rows beside it scroll. */
+.picture {
+  position: sticky;
+  top: var(--bar-clear);
+  grid-column: 1;
+  grid-row: 2;
+  align-self: start;
+  /* What the first screen has left under the title. */
+  height: min(calc(100svh - var(--bar-clear) - var(--title-size) - 3 * var(--air)), 900px);
+  min-height: 360px;
+}
+
+.sheet {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+/* ---- Sent: "You're in." where the title was, and what's next beside the picture ---------------- */
+
+.inner[data-sent] .head {
+  grid-row: 1 / span 2;
+  grid-template-rows: subgrid;
+  /* The picture under it can still be pressed. */
+  z-index: 1;
+  pointer-events: none;
+}
+
+.thanks {
   display: grid;
+  grid-row: 2;
+  grid-column: 2;
+  align-self: center;
+  justify-items: start;
+  gap: 24px;
+}
+
+.thanksText {
+  max-width: 24em;
   margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--rule-strong);
+  font-family: var(--font-print);
+  font-size: var(--name-size);
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  text-wrap: pretty;
+}
+
+.more {
+  min-height: 44px;
+  font-size: var(--lede-size);
+  pointer-events: auto;
+}
+
+/* ---- The rows --------------------------------------------------------------------------------- */
+
+/* The form itself (Form.module.css lays it out in two columns): one column of ruled rows. */
+.sheet .fields {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding-bottom: clamp(12px, 1.8vh, 18px);
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+.row + .row {
+  padding-top: clamp(14px, 2.2vh, 22px);
+}
+
+.label {
+  justify-self: start;
+  color: var(--ink-soft);
+  font-size: var(--small-size);
+}
+
+/* The row being answered: its line is the sun's, as under the landing's question. */
+.row:focus-within {
+  border-bottom-color: var(--sun);
+  box-shadow: 0 1px 0 var(--sun);
+}
+
+.row:focus-within .label {
+  color: var(--ink);
+}
+
+.input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  caret-color: var(--sun);
+  color: var(--ink);
+  font-family: var(--font-print);
+  font-size: var(--name-size);
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  outline: none;
+  scroll-margin-block: calc(var(--bar-clear) + 48px) 48px;
+}
+
+textarea.input {
+  display: block;
+  field-sizing: content;
+  overflow-wrap: anywhere;
+  resize: none;
+}
+
+.input::placeholder {
+  color: var(--ink-dim);
+  opacity: 1;
+}
+
+/* A browser's own filling-in keeps to the ground and the ink. */
+.input:-webkit-autofill {
+  -webkit-text-fill-color: var(--ink);
+  transition: background-color 99999s;
+}
+
+/* Only complain once someone has typed something and moved on, or tried to send it. */
+.row:has(:user-invalid),
+.row[aria-invalid='true'],
+.row:has([aria-invalid='true']) {
+  border-bottom-color: var(--coral);
+}
+
+.row:focus-within:is(:has(:user-invalid), [aria-invalid='true'], :has([aria-invalid='true'])) {
+  box-shadow: 0 1px 0 var(--coral);
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 clamp(18px, 1.6vw, 32px);
+  font-family: var(--font-print);
+  font-size: var(--name-size);
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+/* A choice: a word, held back until it's the one picked, which is lit and underlined. Its radio lies
+   over it, unseen. */
+.choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: rgb(var(--frost-rgb) / 0.62);
+  text-underline-offset: 0.24em;
+  cursor: pointer;
+}
+
+.choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  scroll-margin-block: calc(var(--bar-clear) + 48px) 96px;
+}
+
+@media (hover: hover) {
+  .choice:hover {
+    color: var(--ink);
+  }
+}
+
+.choice:has(input:checked) {
+  color: var(--hue, var(--ink));
+  text-decoration: underline 2px var(--hue, var(--sun));
+}
+
+.choice:has(input:focus-visible) {
+  outline: 2px solid var(--frost);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* A line about the choice picked, its room kept so the rows under it don't move when it comes. */
+.note {
+  min-height: 1.45em;
+  color: var(--ink-soft);
+  font-size: var(--small-size);
+  line-height: 1.45;
+}
+
+.issue {
+  color: var(--coral);
+  font-size: var(--small-size);
+  line-height: 1.45;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .row,
+  .label,
+  .choice {
+    transition:
+      color 0.35s var(--ease-out),
+      border-color 0.35s var(--ease-out),
+      box-shadow 0.35s var(--ease-out);
+  }
+}
+
+/* The foot of the form: the button under the answers, the privacy line beside it. Both stand a
+   little off the last row, as does the server's complaint when there is one. */
+.sheet .fields > .row ~ :is(p, div:last-child) {
+  margin-top: clamp(20px, 3.2vh, 32px);
+}
+
+.privacy {
+  flex: 1 1 16em;
+}
+
+/* ---- What you get ----------------------------------------------------------------------------- */
+
+.get {
+  padding-block: var(--section-y);
 }
 
 .perk {
   display: grid;
-  gap: 4px;
-  padding: 18px 0;
-  border-bottom: 1px solid var(--rule-strong);
-  text-shadow: var(--on-field-shadow);
-}
-
-.perkTitle {
-  margin: 0;
-  font-size: clamp(20px, 2.4vw, 26px);
-  font-weight: 300;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px clamp(28px, 4vw, 96px);
+  align-items: baseline;
 }
 
 .perkText {
-  max-width: 52ch;
+  max-width: 54ch;
   margin: 0;
-  color: var(--ink);
-  opacity: 0.88;
+  color: var(--ink-soft);
+  font-size: var(--lede-size);
+  line-height: 1.45;
   text-wrap: pretty;
 }
 
-.side {
-  display: grid;
-  gap: 28px;
-}
+/* ---- Narrow screens: the heading, the picture, then the rows ----------------------------------- */
 
-.formTitle {
-  margin-bottom: 18px;
-}
-
-.privacy {
-  margin-top: 16px;
-}
-
-@media (max-width: 900px) {
-  .layout {
+@media (max-width: 860px) {
+  .inner {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
   }
 
-  .perks {
-    padding-top: 0;
+  .inner > *,
+  .inner[data-sent] .head {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .head,
+  .inner[data-sent] .head {
+    grid-template-rows: none;
+    gap: 16px;
+  }
+
+  .thanks {
+    grid-row: auto;
+    grid-column: 1;
+  }
+
+  .picture {
+    position: relative;
+    top: auto;
+    height: clamp(270px, 40svh, 440px);
+    min-height: 0;
+  }
+
+  .perk {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

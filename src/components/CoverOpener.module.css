@@ -1,0 +1,86 @@
+/* A page that opens on a cover (a guide, a win): the photo edge to edge, the title at its foot. */
+
+.page {
+  --page-edge: max(0px, var(--edge) - 16px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(40px, 8vh, 96px);
+  padding: 12px var(--page-edge) 48px;
+}
+
+/* Kept to the column main's pages have (see ui.column): the text, and the title on the cover. */
+.page[data-column] {
+  --page-edge: max(0px, var(--edge) - 16px, (100% - var(--column)) / 2);
+  --inset: max(var(--edge), (100% - var(--column)) / 2);
+}
+
+/* Out of the page's margins to the edges of the screen, and up under the top bar. */
+.opener {
+  position: relative;
+  display: grid;
+  width: 100vw;
+  min-height: min(76svh, 820px);
+  margin-inline: calc(50% - 50vw);
+}
+
+.opener[data-pictured] {
+  --under-bar: calc(var(--bar-h) + var(--bar-top) + 12px);
+  min-height: min(100svh, 980px);
+  margin-top: calc(-1 * var(--under-bar));
+}
+
+.cover {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--navy);
+  /* The photo goes into the ground instead of ending on a hard edge. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 58%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 58%, transparent 100%);
+}
+
+.cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Harbor pooled under the words, so they hold up over a bright photo. */
+.cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to bottom, rgb(var(--harbor-rgb) / 0.6), transparent 140px),
+    linear-gradient(to top, rgb(var(--harbor-rgb) / 0.9), rgb(var(--harbor-rgb) / 0.5) 50%, transparent 85%),
+    linear-gradient(to right, rgb(var(--harbor-rgb) / 0.68), transparent 70%);
+}
+
+.text {
+  position: relative;
+  align-self: end;
+  padding: 0 var(--inset, var(--edge)) clamp(8px, 3vh, 32px);
+  text-shadow: var(--on-field-shadow);
+}
+
+@media (max-width: 640px) {
+  .opener {
+    min-height: min(64svh, 560px);
+  }
+
+  /* On a phone the words sit under the photo, not over most of it. */
+  .opener[data-pictured] {
+    min-height: 0;
+  }
+
+  .opener[data-pictured] .cover {
+    position: relative;
+    inset: auto;
+    height: calc(56svh + var(--under-bar));
+  }
+
+  .opener[data-pictured] .text {
+    margin-top: -96px;
+  }
+}

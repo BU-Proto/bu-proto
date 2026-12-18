@@ -171,7 +171,7 @@
 .google:focus-visible,
 .back:focus-visible,
 .fine a:focus-visible {
-  outline: 2px solid var(--mint);
+  outline: 2px solid var(--sun);
   outline-offset: 2px;
 }
 

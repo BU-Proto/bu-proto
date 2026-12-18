@@ -1,23 +1,39 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useBlocker, useLoaderData, useNavigate } from 'react-router'
+import { CONTENT_GATES } from '../../../shared/access'
 import { api, ApiError } from '../../lib/api'
 import admin from '../admin.module.css'
 import { RowState } from '../components/bits'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ContentField } from '../components/ContentField'
+import { DiscordRolePicker } from '../components/DiscordRolePicker'
+import { EventGuests } from '../components/EventGuests'
+import { RoleHolders } from '../components/RoleHolders'
 import { ArrowOutIcon, TrashIcon } from '../components/icons'
 import { PageHeader } from '../components/PageHeader'
 import { RsvpPanel } from '../components/RsvpPanel'
+import { useGated } from '../lib/access'
 import { useToast } from '../lib/toast'
 import { SAVE_KEYS, useSaveShortcut } from '../lib/keys'
-import { layoutFor, sectionsFor, sitePathFor, specFor, toForm, toPayload, type ContentRow, type FieldSection, type FormValues } from '../lib/content'
+import {
+  fieldShows,
+  layoutFor,
+  sectionsFor,
+  sitePathFor,
+  specFor,
+  toForm,
+  toPayload,
+  type ContentRow,
+  type FieldSection,
+  type FormValues,
+} from '../lib/content'
 import { formatRelative, formatTimestamp } from '../lib/format'
 import { messageFor, useAuthGuard } from '../lib/session'
 import type { contentEditorLoader } from '../loaders'
 import styles from './ContentEditor.module.css'
 
 // Wide fields take the whole row; short ones pair up on laptops.
-const WIDE_TYPES = new Set(['textarea', 'list', 'links', 'people', 'images', 'image', 'boolean'])
+const WIDE_TYPES = new Set(['textarea', 'list', 'links', 'people', 'images', 'image', 'boolean', 'checks'])
 
 // Where and whether a row shows, as opposed to what it says. These sit in the rail beside the
 // form, the way a publishing box does in every editor people have used.
@@ -38,6 +54,8 @@ function Editor({ resource, item, rsvps }: Loaded) {
   const navigate = useNavigate()
   const guard = useAuthGuard()
   const toast = useToast()
+  // Saving covers publishing too: Published is one of the fields.
+  const locked = useGated()(CONTENT_GATES[resource])
   const formRef = useRef<HTMLFormElement>(null)
   // Set right before navigating away on purpose (after a create or delete), so the blocker lets it through.
   const leaving = useRef(false)
@@ -53,9 +71,7 @@ function Editor({ resource, item, rsvps }: Loaded) {
   const [deleteError, setDeleteError] = useState('')
 
   const dirty = JSON.stringify(values) !== JSON.stringify(baseline)
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname,
-  )
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname)
 
   // Closing the tab or reloading with unsaved changes gets the browser's own prompt.
   useEffect(() => {
@@ -137,26 +153,28 @@ function Editor({ resource, item, rsvps }: Loaded) {
 
   // ⌘S saves what's on screen, through the form, so its own checks still run.
   const submit = useCallback(() => formRef.current?.requestSubmit(), [])
-  useSaveShortcut(submit, (dirty || !row) && !saving)
+  useSaveShortcut(submit, (dirty || !row) && !saving && !locked.disabled)
 
   function renderGrid(section: FieldSection) {
     return (
       <div className={styles.grid}>
-        {section.fields.map((field) => {
-          const layout = layoutFor(resource, field.key)
-          const wide = layout.wide || WIDE_TYPES.has(field.type) || field.key === spec.titleKey
-          return (
-            <div key={field.key} className={wide ? styles.wide : undefined}>
-              <ContentField
-                field={field}
-                value={values[field.key]}
-                issues={issues}
-                rows={layout.rows}
-                onChange={(value) => setValue(field.key, value)}
-              />
-            </div>
-          )
-        })}
+        {section.fields
+          .filter((field) => fieldShows(resource, field.key, values))
+          .map((field) => {
+            const layout = layoutFor(resource, field.key)
+            const wide = layout.wide || WIDE_TYPES.has(field.type) || field.key === spec.titleKey
+            return (
+              <div key={field.key} className={wide ? styles.wide : undefined}>
+                <ContentField
+                  field={field}
+                  value={values[field.key]}
+                  issues={issues}
+                  rows={layout.rows}
+                  onChange={(value) => setValue(field.key, value)}
+                />
+              </div>
+            )
+          })}
       </div>
     )
   }
@@ -171,7 +189,7 @@ function Editor({ resource, item, rsvps }: Loaded) {
           <>
             {/* What the form is waiting on, said next to the button that settles it. */}
             <span className={styles.saveState} role="status">
-              {saving ? 'Saving…' : dirty ? 'Unsaved changes' : ''}
+              {saving ? 'Saving…' : locked.disabled ? 'Read only' : dirty ? 'Unsaved changes' : ''}
             </span>
             {dirty && !saving && (
               <button type="button" className={admin.ghost} onClick={discard}>
@@ -185,7 +203,13 @@ function Editor({ resource, item, rsvps }: Loaded) {
               </a>
             )}
             {/* Outside the form in the DOM (it rides in the bar), tied to it by id. */}
-            <button type="submit" form={FORM_ID} className={admin.primary} disabled={saving || (Boolean(row) && !dirty)} title={`${SAVE_KEYS} saves too`}>
+            <button
+              type="submit"
+              form={FORM_ID}
+              className={admin.primary}
+              disabled={saving || (Boolean(row) && !dirty) || locked.disabled}
+              title={locked.title ?? `${SAVE_KEYS} saves too`}
+            >
               {row ? 'Save changes' : `Create ${lower}`}
             </button>
           </>
@@ -201,17 +225,31 @@ function Editor({ resource, item, rsvps }: Loaded) {
           {sections.map((section, index) => {
             const headingId = `section-${index}`
             return (
-              <section key={section.title ?? index} className={styles.section} aria-labelledby={section.title ? headingId : undefined}>
-                {section.title && (
-                  <div className={styles.sectionHead}>
-                    <h2 id={headingId} className={styles.sectionTitle}>
-                      {section.title}
-                    </h2>
-                    {section.hint && <p className={admin.hint}>{section.hint}</p>}
-                  </div>
+              <Fragment key={section.title ?? index}>
+                <section className={styles.section} aria-labelledby={section.title ? headingId : undefined}>
+                  {section.title && (
+                    <div className={styles.sectionHead}>
+                      <h2 id={headingId} className={styles.sectionTitle}>
+                        {section.title}
+                      </h2>
+                      {section.hint && <p className={admin.hint}>{section.hint}</p>}
+                    </div>
+                  )}
+                  {renderGrid(section)}
+                </section>
+                {/* Who holds the role comes right after what it is: that's what a president opens it for. */}
+                {index === 0 && resource === 'roles' && row && (
+                  <>
+                    <RoleHolders
+                      roleId={row.id}
+                      roleTitle={String(row.title ?? '')}
+                      tier={String(row.tier ?? 'team')}
+                      areas={Array.isArray(row.areas) ? row.areas.map(String) : []}
+                    />
+                    <DiscordRolePicker roleId={row.id} roleTitle={String(row.title ?? '')} />
+                  </>
                 )}
-                {renderGrid(section)}
-              </section>
+              </Fragment>
             )
           })}
         </div>
@@ -243,6 +281,13 @@ function Editor({ resource, item, rsvps }: Loaded) {
                   <dt>Created</dt>
                   <dd className={admin.figure}>{formatTimestamp(row.createdAt)}</dd>
                 </div>
+                {typeof row.sentInBy === 'string' && row.sentInBy && (
+                  // A win someone sent in themselves (/win in Discord), not imported by the team.
+                  <div>
+                    <dt>Sent in by</dt>
+                    <dd>{row.sentInBy}</dd>
+                  </div>
+                )}
               </dl>
             )}
           </section>
@@ -252,6 +297,7 @@ function Editor({ resource, item, rsvps }: Loaded) {
             <button
               type="button"
               className={admin.dangerGhost}
+              {...locked}
               onClick={() => {
                 setDeleteError('')
                 setConfirmDelete(true)
@@ -262,6 +308,12 @@ function Editor({ resource, item, rsvps }: Loaded) {
           )}
         </aside>
       </form>
+
+      {resource === 'events' && row && (
+        <div className={styles.below}>
+          <EventGuests eventId={row.id} inviteOnly={row.inviteOnly === true} />
+        </div>
+      )}
 
       {resource === 'events' && row && rsvps && (
         <div className={styles.below}>

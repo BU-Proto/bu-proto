@@ -1,13 +1,5 @@
-/* The resources hub: three cards on one plain navy sheet, a picture over each title, the way the
-   playbook sets its guides. No glow, no coloured edges: just the sheet and a hairline rule. */
-
-.sheet {
-  padding: clamp(20px, 3vw, 36px);
-  border: 1px solid var(--slab-edge);
-  border-radius: 22px;
-  background: var(--navy);
-  box-shadow: var(--slab-shadow);
-}
+/* The resources hub: three cards in a row, a picture over each title, the way the playbook sets its
+   guides. Under them, other people's programs (around Boston, at other schools) as ruled rows. */
 
 .cards {
   display: grid;
@@ -29,7 +21,7 @@
   display: block;
   overflow: hidden;
   margin-bottom: 8px;
-  border-radius: 14px;
+  border-radius: var(--radius-media);
   background: var(--harbor);
 }
 
@@ -43,21 +35,22 @@
 }
 
 .kicker {
-  color: var(--ink-dim);
-  font-size: 13px;
+  color: var(--ink-soft);
+  font-size: var(--small-size);
   font-weight: 500;
 }
 
 .title {
-  font-size: clamp(24px, 2.4vw, 32px);
+  font-size: var(--name-size);
   font-weight: 400;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.015em;
   line-height: 1.1;
+  font-family: var(--font-print);
 }
 
 .line {
   color: var(--ink-soft);
-  font-size: 15px;
+  font-size: var(--text-size);
   line-height: 1.5;
   text-wrap: pretty;
 }
@@ -66,7 +59,7 @@
   margin-top: auto;
   padding-top: 6px;
   color: var(--ink-soft);
-  font-size: 14px;
+  font-size: var(--small-size);
   font-weight: 500;
 }
 
@@ -83,7 +76,7 @@ a.card:hover .title {
 a.card:focus-visible {
   outline: 2px solid var(--frost);
   outline-offset: 6px;
-  border-radius: 14px;
+  border-radius: var(--radius-media);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -92,13 +85,69 @@ a.card:focus-visible {
   }
 }
 
+/* Other people's programs: a heading and a line, then ruled rows straight on the ground. */
+.outside {
+  display: grid;
+  scroll-margin-top: 96px;
+}
+
+.heading {
+  margin-bottom: 8px;
+}
+
+.lede {
+  max-width: 54ch;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--lede-size);
+  line-height: 1.45;
+}
+
+.rows {
+  display: grid;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 18px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.rowName {
+  margin: 0;
+  font-size: var(--name-size);
+  font-weight: 400;
+  font-family: var(--font-print);
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+}
+
+.who,
+.rowText {
+  max-width: 64ch;
+  margin: 0;
+  line-height: 1.55;
+}
+
+.who {
+  color: var(--ink);
+}
+
+.rowText {
+  color: var(--ink-soft);
+}
+
 .note {
   max-width: 72ch;
   margin: 0;
-  color: var(--ink-dim);
-  font-size: 13.5px;
+  color: var(--ink-soft);
+  font-size: var(--small-size);
   line-height: 1.5;
-  text-shadow: var(--on-field-shadow);
 }
 
 @media (max-width: 860px) {

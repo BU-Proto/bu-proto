@@ -1,21 +1,53 @@
-/* The showcase itself is in components/Accolades.module.css; this paces it on the page. */
+/* The wall itself is in components/WinPrints.module.css; this paces it on the page. */
 
-.showcase {
-  display: grid;
-  gap: clamp(96px, 16vh, 180px);
-  padding-top: clamp(24px, 6vh, 64px);
+.page {
+  gap: var(--section-y);
 }
 
-.more {
+.wall {
   display: grid;
-  gap: clamp(36px, 6vh, 64px);
+  gap: clamp(40px, 5vw, 80px);
 }
 
-.moreTitle {
+/* One win on its own in a row isn't blown up to the width of the screen. */
+.wall li:only-child {
+  max-width: 900px;
+}
+
+.schools {
+  display: grid;
+  gap: var(--head-gap);
+}
+
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px clamp(28px, 3vw, 64px);
   margin: 0;
-  font-size: clamp(36px, 5vw, 64px);
-  font-weight: 300;
-  letter-spacing: -0.035em;
-  line-height: 1;
-  text-shadow: var(--on-field-shadow);
+  padding: 0;
+  list-style: none;
+}
+
+/* All seven in a line on a laptop; they're set for a band that runs past the screen. */
+.marks li > span {
+  height: clamp(36px, 3.4vw, 64px);
+}
+
+.empty {
+  max-width: 24em;
+  margin: 0;
+  color: var(--ink-soft);
+  font-family: var(--font-print);
+  font-size: var(--heading-size);
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+}
+
+/* A phone, two by two: one left over takes the width. */
+@media (max-width: 720px) {
+  .wall li:nth-child(odd):last-child {
+    grid-column: 1 / -1;
+  }
 }

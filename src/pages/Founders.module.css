@@ -1,0 +1,100 @@
+/*
+ * The Founders Circle page: the field (components/FieldScene), the whole first screen, with the
+ * name, a line and the status over its dark sky at the left. Everyone as a living floor of points,
+ * and the Circle as a ring rising at its center in yellow, the site's colour for what's yours.
+ */
+
+/* The whole screen, edge to edge: up under the top bar (which floats over it) and out past the
+   page's side margins, so nothing of the site's own background shows around it. */
+.hero {
+  position: relative;
+  height: clamp(600px, 100svh, 1100px);
+  /* A few pixels past the bar's height, for buttons in it that run a little taller than --bar-h. */
+  margin-top: calc(-1 * (var(--bar-top) + var(--bar-h)) - 6px);
+  margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
+  margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+  /* Room under the field before the footer. */
+  margin-bottom: var(--run-out);
+  --run-out: clamp(64px, 11vh, 120px);
+}
+
+/* A mark with no size at the field's top edge, where the site's background ends (see Layout). */
+.groundEnd {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+
+/* The words sit over the field's dark sky at the left, lined up with the top bar's name (--edge).
+   Only the link takes the pointer, so the field under the rest still answers it. */
+.heroText {
+  position: absolute;
+  top: calc(var(--bar-clear) + clamp(16px, 8vh, 96px));
+  left: var(--edge);
+  z-index: 1;
+  display: grid;
+  gap: clamp(16px, 1.6vw, 28px);
+  max-width: min(40rem, calc(100% - 2 * var(--edge)));
+  pointer-events: none;
+}
+
+.heroText a {
+  pointer-events: auto;
+}
+
+.heroTitle {
+  text-shadow: 0 2px 30px rgb(var(--harbor-rgb) / 0.8);
+}
+
+.heroLede {
+  text-shadow: 0 1px 12px rgb(var(--harbor-rgb) / 0.9);
+}
+
+/* The status: the way to the application, in the Circle's yellow at the size of a name, then the
+   line about everything else. */
+.status {
+  display: grid;
+  justify-items: start;
+  margin: 0;
+  font-size: var(--lede-size);
+  line-height: 1.45;
+  text-shadow: 0 1px 12px rgb(var(--harbor-rgb) / 0.9);
+}
+
+.wayIn {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  color: var(--sun);
+  font-family: var(--font-print);
+  font-size: var(--name-size);
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+}
+
+.wayInWord {
+  padding-bottom: 0.18em;
+  border-bottom: 2px solid var(--sun);
+}
+
+.wayIn:hover {
+  color: var(--ink);
+}
+
+.wayIn:focus-visible {
+  outline: 2px solid var(--frost);
+  outline-offset: 4px;
+  border-radius: var(--radius-sm);
+}
+
+.rest {
+  color: var(--ink-soft);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wayIn {
+    transition: color 0.35s var(--ease-out);
+  }
+}

@@ -1,76 +1,73 @@
-// Smoother scrolling, kept out of the way of everything the browser already does well. Only a
-// notched mouse wheel is eased: trackpads, touch, keys, the scrollbar, find-in-page and focus all
-// scroll natively, and the page is still scrolled with window.scrollTo, so scroll listeners (the
-// field's) and sticky elements see an ordinary scroll.
+// Smooth scrolling for the public site, with Lenis (lenis.dev). It eases the wheel, and glides the
+// page to in-page links and to wherever a page asks to go (scrollPageTo). Touch, keys, the
+// scrollbar and find-in-page stay native. Lenis moves the window with window.scrollTo, so
+// everything that listens for ordinary scroll events and reads boxes (the hero, the journey, the
+// field) works as it would without it, and sticky elements stay sticky. Under reduced motion
+// there's no Lenis at all.
 
-import { useEffect } from 'react'
+import Lenis from 'lenis'
+import 'lenis/dist/lenis.css'
+import { useEffect, useLayoutEffect } from 'react'
+import { useLocation } from 'react-router'
 import { reducedMotion } from './useInView'
 
-/** Share of the remaining distance covered per 60Hz frame: about 450ms to settle. */
-const EASE = 0.14
-/** A trackpad's events within this long mark the device as a trackpad, so a stray big delta from
-    one doesn't get eased. */
-const TRACKPAD_HOLD_MS = 400
+/** One frame at 60Hz, in ms. */
+const FRAME_MS = 1000 / 60
+/** A gap between frames longer than this means the loop was idle, not that one frame ran long. */
+const IDLE_MS = 100
+/** How much of the way to where the wheel has been turned the page moves each 60th of a second. */
+const WHEEL_LERP = 0.2
+/** How far, in px, a glide's target may move before it's re-aimed, or a glide land off it. */
+const SLACK_PX = 2
+/** Glides at a target that keeps moving after landing (pictures loading above it) before giving up. */
+const TRIES = 3
 
-type LegacyWheel = WheelEvent & { wheelDeltaY?: number }
+/** A page opened at a #hash: how long to wait for the place it names, how long to hold it there, and
+    what says the person is steering now. */
+const OPEN_MS = 10_000
+const SETTLE_MS = 1200
+const STEERING = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
 
-/**
- * A wheel with notches reports whole lines (Firefox) or the legacy ±120 per notch (Chromium and
- * Safari). Trackpads and Magic Mice send small, uneven pixel deltas with their own momentum.
- */
-function isNotchedWheel(event: LegacyWheel): boolean {
-  if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) return true
-  if (event.deltaMode !== WheelEvent.DOM_DELTA_PIXEL) return false
-  const legacy = event.wheelDeltaY
-  return typeof legacy === 'number' && legacy !== 0 && legacy % 120 === 0 && Math.abs(event.deltaY) >= 40
+/** Where to scroll: an element (to its top, less its scroll-margin), a spot, or a spot worked out
+    again every frame for one that moves. */
+export type ScrollTarget = Element | number | (() => number)
+
+interface Glide {
+  to: ScrollTarget
+  /** Where the page is headed now. */
+  aim: number
+  tries: number
+  /** The in-page link it's for, whose route change belongs to the glide (see useSmoothScroll). */
+  anchor?: { pathname: string; hash: string }
 }
 
-/** Whether something between the target and the page would scroll this wheel itself. */
-function scrollsInside(target: EventTarget | null, deltaY: number): boolean {
-  let node = target instanceof Element ? target : null
-  while (node && node !== document.body && node !== document.documentElement) {
-    if (node.closest('[data-native-scroll]')) return true
-    const { overflowY } = getComputedStyle(node)
-    if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight + 1) {
-      const atTop = node.scrollTop <= 0
-      const atBottom = node.scrollTop + node.clientHeight >= node.scrollHeight - 1
-      if ((deltaY < 0 && !atTop) || (deltaY > 0 && !atBottom)) return true
-    }
-    node = node.parentElement
-  }
-  return false
-}
-
-/** Page scroll is locked (an open dialog): leave the wheel alone. */
-const scrollLocked = () =>
-  getComputedStyle(document.documentElement).overflowY === 'hidden' || getComputedStyle(document.body).overflowY === 'hidden'
+const page: { lenis: Lenis | null; glide: Glide | null } = { lenis: null, glide: null }
 
 /*
- * One frame loop for everything drawn from the page's position. The wheel's glide moves the page
- * first in each frame, then the `onFrame` callbacks run, so they always see where the page is now
- * rather than where it was a frame ago.
+ * One frame loop for everything drawn from the page's position. Lenis moves the page first in each
+ * frame, then the `onFrame` callbacks run, so they always see where the page is now rather than
+ * where it was a frame ago. It runs only while Lenis is gliding or something is drawing.
  */
 const frames = new Set<(time: number) => void>()
-const loop: { id: number; glide: ((time: number) => void) | null } = { id: 0, glide: null }
+const loop = { id: 0, last: -Infinity }
 
 function tick(time: number) {
   loop.id = 0
-  const glide = loop.glide
-  loop.glide = null
-  glide?.(time)
+  const lenis = page.lenis
+  if (lenis) {
+    // Lenis steps by the time since its last frame. After an idle spell that's the whole spell,
+    // and the first step would leap most of the way there, so count it as one frame.
+    if (time - loop.last > IDLE_MS) lenis.time = time - FRAME_MS
+    lenis.raf(time)
+    reaim(lenis)
+  }
+  loop.last = time
   frames.forEach((frame) => frame(time))
-  if (!loop.id && (loop.glide || frames.size > 0)) loop.id = requestAnimationFrame(tick)
+  if (!loop.id && (frames.size > 0 || lenis?.isScrolling === 'smooth')) loop.id = requestAnimationFrame(tick)
 }
 
 const startLoop = () => {
   if (!loop.id) loop.id = requestAnimationFrame(tick)
-}
-
-/** Queues the glide's next step (or drops it, with null). Returns whether one is queued. */
-function glideFrame(step: ((time: number) => void) | null): number {
-  loop.glide = step
-  if (step) startLoop()
-  return step ? 1 : 0
 }
 
 /**
@@ -86,108 +83,197 @@ export function onFrame(frame: (time: number) => void) {
 }
 
 /**
- * Eases a notched mouse wheel into a short glide, on fine pointers only, and never under reduced
- * motion. Anything else that moves the page mid-glide (a key, the scrollbar, find, focus, a link)
- * wins: the glide notices the page wasn't where it left it and lets go.
+ * How far the page is scrolled, CSS px: where Lenis has put it this frame, which needs no read of
+ * the page's layout, or the window's own scrollY without Lenis.
  */
-export function useWheelEasing() {
-  useEffect(() => {
-    if (reducedMotion() || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return
+export function pageScrollTop(): number {
+  return page.lenis ? page.lenis.animatedScroll : window.scrollY
+}
 
-    let target = 0
-    let current = 0
-    let frame = 0
-    let last = 0
-    let trackpadUntil = 0
-
-    const stop = () => {
-      if (frame) glideFrame(null)
-      frame = 0
-    }
-
-    const step = (now: number) => {
-      // Someone else scrolled since the last frame: hand the page back to them.
-      if (Math.abs(window.scrollY - current) > 2) return stop()
-      // A frame's timestamp is when it began, which can be before the wheel event that started the
-      // glide in that same frame. Never a negative step: it would push the page the wrong way, and
-      // at the very top that reads as the page being held, which drops the notch.
-      const dt = Math.max(0, Math.min(64, now - last))
-      last = now
-      current += (target - current) * (1 - (1 - EASE) ** (dt / 16.67))
-      if (Math.abs(target - current) < 0.5) current = target
-      window.scrollTo({ top: current, behavior: 'instant' })
-      // The browser snaps to device pixels; anything further off means the page got shorter
-      // under the glide, or something held it, so stop rather than chase an unreachable target.
-      if (Math.abs(window.scrollY - current) > 2) return stop()
-      frame = current === target ? 0 : glideFrame(step)
-    }
-
-    const onWheel = (event: LegacyWheel) => {
-      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
-      if (!isNotchedWheel(event)) {
-        trackpadUntil = event.timeStamp + TRACKPAD_HOLD_MS
-        return stop()
-      }
-      if (event.timeStamp < trackpadUntil) return
-      if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return
-      if (scrollLocked() || scrollsInside(event.target, event.deltaY)) return
-
-      const max = document.documentElement.scrollHeight - window.innerHeight
-      const delta = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? event.deltaY * 40 : event.deltaY
-      if (!frame) {
-        current = window.scrollY
-        target = current
-        last = performance.now()
-      }
-      const next = Math.max(0, Math.min(max, target + delta))
-      // At either end there's nothing to ease, and the browser's own overscroll should show.
-      if (next === target) return
-      event.preventDefault()
-      target = next
-      if (!frame) frame = glideFrame(step)
-    }
-
-    window.addEventListener('wheel', onWheel, { passive: false })
-    // Any of these means the person is steering some other way now.
-    window.addEventListener('keydown', stop, { passive: true })
-    window.addEventListener('pointerdown', stop, { passive: true })
-    window.addEventListener('touchstart', stop, { passive: true })
-    return () => {
-      stop()
-      window.removeEventListener('wheel', onWheel)
-      window.removeEventListener('keydown', stop)
-      window.removeEventListener('pointerdown', stop)
-      window.removeEventListener('touchstart', stop)
-    }
-  }, [])
+/** The scroll that puts `to` at the top of the screen, as scrollIntoView would. */
+function aimOf(to: ScrollTarget): number {
+  if (typeof to === 'number') return to
+  if (typeof to === 'function') return to()
+  const margin = Number.parseFloat(getComputedStyle(to).scrollMarginTop) || 0
+  const padding = Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0
+  return window.scrollY + to.getBoundingClientRect().top - margin - padding
 }
 
 /**
- * In-page links (#section on the same page) glide to their target. Only those: route changes
- * reset the scroll with window.scrollTo too, and a page that slid up to its top on every
- * navigation would be worse, so the CSS only switches smooth scrolling on around such a click.
+ * Glides the page to `to`. The target is measured now, not when the link was made, and Lenis
+ * re-measures the page first, so a page that grew since (pictures, fonts) isn't cut short at its
+ * old end.
  */
-export function useSmoothAnchors() {
+function glide(lenis: Lenis, to: ScrollTarget, tries: number, anchor?: Glide['anchor']) {
+  lenis.dimensions.resize()
+  const current: Glide = { to, aim: aimOf(to), tries, anchor }
+  page.glide = current
+  lenis.scrollTo(current.aim, {
+    onComplete: () => {
+      if (page.glide !== current) return
+      page.glide = null
+      // Something above it can still move the target after the last frame; go again if it did.
+      const end = document.documentElement.scrollHeight - window.innerHeight
+      const off = Math.max(0, Math.min(aimOf(to), end)) - window.scrollY
+      if (tries > 1 && Math.abs(off) > SLACK_PX) glide(lenis, to, tries - 1, anchor)
+    },
+  })
+  startLoop()
+}
+
+/**
+ * Keeps a glide on its target while it moves: a section under a sticky stage, or below pictures
+ * still loading, lands where it is when the page gets there, not where it was when the glide set
+ * off. Lenis eases toward a new aim from where the page is, so re-aiming doesn't jolt.
+ */
+function reaim(lenis: Lenis) {
+  const current = page.glide
+  if (!current) return
+  // Stopped, reset, or taken over by a native scroll: it's not ours any more.
+  if (lenis.isScrolling !== 'smooth') {
+    page.glide = null
+    return
+  }
+  const aim = aimOf(current.to)
+  if (Math.abs(aim - current.aim) > SLACK_PX) glide(lenis, current.to, current.tries, current.anchor)
+}
+
+/**
+ * Moves the page to `to`: a glide with Lenis, or without it (reduced motion) the browser's own
+ * scroll, which jumps under reduced motion. `instant` jumps either way, and stops any glide under
+ * way so it can't carry the page back off the spot.
+ */
+export function scrollPageTo(to: ScrollTarget, { instant = false } = {}) {
+  if (page.lenis && instant) {
+    page.glide = null
+    page.lenis.scrollTo(aimOf(to), { immediate: true, force: true })
+    return
+  }
+  if (page.lenis) return glide(page.lenis, to, TRIES)
+  const behavior = instant ? 'instant' : reducedMotion() ? 'auto' : 'smooth'
+  if (to instanceof Element) to.scrollIntoView({ behavior, block: 'start' })
+  else window.scrollTo({ top: aimOf(to), behavior })
+}
+
+/** The element a link's #hash names, if there is one (a hash that isn't valid escaping names none). */
+function elementFor(hash: string) {
+  try {
+    return document.getElementById(decodeURIComponent(hash.slice(1)))
+  } catch {
+    return null
+  }
+}
+
+function mount() {
+  if (page.lenis) return
+  // Lenis's defaults otherwise: the window scrolls, touch is native.
+  const lenis = new Lenis({
+    // Wheels ease toward where they've been turned to, closing a fifth of the way each 60th of a
+    // second (Lenis's default is a tenth): the page keeps to the wheel within about 80 ms instead of
+    // trailing it by 170, while a mouse's notches still glide rather than jump.
+    lerp: WHEEL_LERP,
+    // The frame loop above drives it, so the page moves before anything drawn from it each frame.
+    autoRaf: false,
+    // In-page links glide through glide() instead, which follows a target that moves under it.
+    anchors: false,
+    // Scrollers inside the page (a dropdown's list, a sideways strip) scroll natively until their
+    // end, and past it if their overscroll-behavior lets the scroll carry on to the page.
+    allowNestedScroll: true,
+    // So does everything in a dialog: a wheel over a modal or its backdrop never moves the page.
+    prevent: (node) => node.matches('dialog, [role="dialog"]'),
+    // A wheel something on the page has already used (the gallery turns it sideways) isn't the page's.
+    virtualScroll: ({ event }) => !event.defaultPrevented,
+  })
+  // A wheel or a touch: the person is steering now. Run the loop for the wheel's glide, and stop
+  // re-aiming any glide of ours.
+  lenis.on('virtual-scroll', () => {
+    page.glide = null
+    startLoop()
+  })
+  page.lenis = lenis
+}
+
+function unmount() {
+  page.lenis?.destroy()
+  page.lenis = null
+  page.glide = null
+}
+
+/**
+ * Lenis on the window for as long as the public layout is up, never under reduced motion (it comes
+ * and goes as the setting does). In-page links glide to their target, and a new page starts where
+ * the router puts it (its top, or where you were on back and forward) rather than Lenis carrying
+ * on toward a spot on the page before.
+ */
+export function useSmoothScroll() {
   useEffect(() => {
-    if (reducedMotion()) return
-    const root = document.documentElement
-    let timer = 0
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const follow = () => (query.matches ? unmount() : mount())
+    follow()
+    query.addEventListener('change', follow)
+
     const onClick = (event: MouseEvent) => {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return
+      const lenis = page.lenis
+      if (!lenis || event.defaultPrevented || event.button !== 0) return
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
       const link = event.target instanceof Element ? event.target.closest('a[href*="#"]') : null
-      if (!(link instanceof HTMLAnchorElement)) return
+      if (!(link instanceof HTMLAnchorElement) || (link.target && link.target !== '_self')) return
       const url = new URL(link.href, window.location.href)
-      if (url.pathname !== window.location.pathname || url.origin !== window.location.origin || !url.hash) return
-      root.setAttribute('data-smooth-scroll', '')
-      window.clearTimeout(timer)
-      timer = window.setTimeout(() => root.removeAttribute('data-smooth-scroll'), 1200)
+      if (url.origin !== window.location.origin || url.pathname !== window.location.pathname || !url.hash) return
+      const target = elementFor(url.hash)
+      if (!target) return
+      // The link still goes through: the router (or the browser) updates the address and jumps
+      // there, and the glide, already under way, overrides the jump on its next frame.
+      glide(lenis, target, TRIES, { pathname: url.pathname, hash: url.hash })
     }
-    // Capture, so the attribute is on before the router (or the browser) scrolls to the target.
+    // Capture, so the glide sets off from where the page is, before the router jumps.
     document.addEventListener('click', onClick, { capture: true })
+
     return () => {
+      query.removeEventListener('change', follow)
       document.removeEventListener('click', onClick, { capture: true })
-      window.clearTimeout(timer)
-      root.removeAttribute('data-smooth-scroll')
+      unmount()
     }
   }, [])
+
+  // A page opened straight at a #hash (a shared link to /board#roles) loads its data before the place
+  // the hash names exists, after the router has looked for it: go there once it does, and stay on it
+  // while what's above settles, unless the person has started to scroll or the page came back to
+  // where they were on a reload.
+  useEffect(() => {
+    const { hash } = window.location
+    if (!hash) return
+    const open = { frame: 0, began: performance.now(), landed: 0 }
+    const stop = () => {
+      cancelAnimationFrame(open.frame)
+      for (const type of STEERING) window.removeEventListener(type, stop)
+    }
+    const look = (now: number) => {
+      const target = elementFor(hash)
+      if (target) {
+        if (!open.landed && window.scrollY > SLACK_PX) return stop()
+        open.landed ||= now
+        if (Math.abs(aimOf(target) - window.scrollY) > SLACK_PX) scrollPageTo(target, { instant: true })
+      }
+      if (open.landed ? now - open.landed > SETTLE_MS : now - open.began > OPEN_MS) return stop()
+      open.frame = requestAnimationFrame(look)
+    }
+    for (const type of STEERING) window.addEventListener(type, stop, { passive: true })
+    open.frame = requestAnimationFrame(look)
+    return stop
+  }, [])
+
+  // The router has just scrolled the new page into place (ScrollRestoration's layout effect runs
+  // before this one, its parent's). Stop any glide on the old page there and re-measure, so the
+  // next wheel starts from here on this page.
+  const location = useLocation()
+  useLayoutEffect(() => {
+    const lenis = page.lenis
+    if (!lenis) return
+    const anchor = page.glide?.anchor
+    if (anchor && anchor.pathname === location.pathname && anchor.hash === location.hash) return
+    page.glide = null
+    lenis.reset()
+    lenis.dimensions.resize()
+  }, [location])
 }

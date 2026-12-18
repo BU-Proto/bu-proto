@@ -2,11 +2,13 @@ import { Hono, type Context } from 'hono'
 import { CONTENT_INPUTS, type ResourceSpec, type Rsvp } from '../../shared/api'
 import { NAME_FIELDS, slugOf, type NamedResource } from '../../shared/slug'
 import { adminSelect, inputToColumns, PUBLIC_ROWS, rowToItem, specFor, type DbRow, type Item } from '../lib/content'
+import { eventsFeed } from '../lib/eventsFeed'
 import { ApiError, idParam, readBody } from '../lib/http'
 import type { AppEnv } from '../types'
+import { guardRoleChange } from './team'
 
-// Content the portal edits (events, hackathons, wins, board, roles), driven by RESOURCE_SPECS, plus
-// the admin view of event RSVPs.
+// Content the portal edits (events, hackathons, wins, roles), driven by RESOURCE_SPECS, plus the
+// admin view of event RSVPs. Who holds a role is routes/team.ts.
 
 const app = new Hono<AppEnv>()
 
@@ -22,6 +24,8 @@ async function readContent(c: Context<AppEnv>, spec: ResourceSpec, id?: number):
     throw new ApiError(400, 'Check the highlighted fields.', { ends: 'Ends before it starts' })
   }
   if (spec.resource in NAME_FIELDS) await assertOwnName(c, spec.resource as NamedResource, input, id)
+  // Only a board role's areas count (shared/access.ts); keep the others from carrying stale ones.
+  if (spec.resource === 'roles' && input.tier !== 'board') input.areas = []
   return input
 }
 
@@ -43,6 +47,16 @@ async function assertOwnName(c: Context<AppEnv>, resource: NamedResource, input:
     })
   }
 }
+
+// Every public event as one iCalendar feed, for calendars to subscribe to. Same rows as /events.
+app.get('/api/events.ics', async (c) => {
+  const body = await eventsFeed(c.env.DB, new URL(c.req.url).origin, PUBLIC_ROWS)
+  return c.body(body, 200, {
+    'Content-Type': 'text/calendar; charset=utf-8',
+    'Content-Disposition': 'inline; filename="proto-events.ics"',
+    'Cache-Control': 'public, max-age=300',
+  })
+})
 
 // Public site: published rows only. no-store so an edit in the portal shows up on the next load.
 app.get('/api/content/:resource', async (c) => {
@@ -87,7 +101,9 @@ app.post('/api/admin/content/:resource', async (c) => {
 app.put('/api/admin/content/:resource/:id', async (c) => {
   const spec = specFor(c.req.param('resource'))
   const id = idParam(c)
-  const { columns, values } = inputToColumns(spec, await readContent(c, spec, id))
+  const input = await readContent(c, spec, id)
+  if (spec.resource === 'roles') await guardRoleChange(c, id, { tier: String(input.tier) })
+  const { columns, values } = inputToColumns(spec, input)
   const row = await c.env.DB.prepare(
     `UPDATE ${spec.table} SET ${columns.map((column) => `${column} = ?`).join(', ')}, updated_at = datetime('now')
      WHERE id = ? RETURNING ${adminSelect(spec)}`,
@@ -101,6 +117,7 @@ app.put('/api/admin/content/:resource/:id', async (c) => {
 app.delete('/api/admin/content/:resource/:id', async (c) => {
   const spec = specFor(c.req.param('resource'))
   const id = idParam(c)
+  if (spec.resource === 'roles') await guardRoleChange(c, id, null)
   const { meta } = await c.env.DB.prepare(`DELETE FROM ${spec.table} WHERE id = ?`).bind(id).run()
   if (!meta.changes) throw new ApiError(404, 'Not found.')
   return c.body(null, 204)

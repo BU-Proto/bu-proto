@@ -173,7 +173,7 @@ const dayAfter = (iso: string) => {
 
 /**
  * "6:30–8:30 PM", "11:00 AM–1:00 PM", "7:00 PM" with no end. An end on a later day is noted
- * after the clock, "10:00 PM–2:00 AM (ends Nov 12)", which src/lib/calendar.ts still reads.
+ * after the clock, "10:00 PM–2:00 AM (ends Nov 12)", which shared/calendar.ts still reads.
  * Midnight exactly counts as the same night.
  */
 export function formatTime(start: Moment, end: Moment | null): string {
@@ -297,7 +297,7 @@ function summaryOf(description: string): string {
 const KIND_RULES: [RegExp, EventKind][] = [
   [/\bwhy hackathons?\b|\b(intro|introduction) to hackathons?\b|\bfirst hackathon\b/i, 'Why hackathons'],
   [/\bworkshop\b|\btutorial\b|\bhands-on\b|\bbootcamp\b|\bcrash course\b|\blearn to\b/i, 'Workshop'],
-  [/\bhack ?nights?\b|\bhacknight\b|\bbuild nights?\b|\bco-?working\b|\bhack(ing)? session\b|\b(project|collaboration) night\b|\bhackathon\b/i, 'Hack night'],
+  [/\bhack ?nights?\b|\bhacknight\b|\bbuild nights?\b|\bco-?working\b|\bhack(ing)? session\b|\b(project|collaboration) night\b|\bhackathon\b/i, 'Build night'],
   [/\bdemo(s| day| night)?\b|\bshowcase\b|\bpitch(es| night)?\b|\bshow and tell\b/i, 'Demo night'],
   [/\bprep\b|\binfo session\b|\binterview\b|\brésumé|\bresume\b|\bteam formation\b/i, 'Prep night'],
   [/\bpanel\b|\bfireside\b|\bin conversation\b|\bq ?& ?a\b|\bspeaker series\b|\bdiscussion\b/i, 'Panel'],

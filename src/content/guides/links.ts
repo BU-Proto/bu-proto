@@ -15,8 +15,8 @@ export const SLUGS = {
   breakdowns: 'winning-projects',
 } as const
 
-/** The playbook's own page, under the resources hub. Each guide is a page below it. */
-export const PLAYBOOK_HREF = '/resources/playbook'
+/** The hackathon playbook's own page, on the playbooks shelf. Each guide is a page below it. */
+export const PLAYBOOK_HREF = '/playbooks/hackathons'
 
 export function guideHref(slug: string): string {
   return `${PLAYBOOK_HREF}/${slug}`

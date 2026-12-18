@@ -42,7 +42,7 @@
 .preview[data-dragging] {
   border-color: var(--focus);
   border-style: solid;
-  background: rgb(var(--mint-rgb) / 0.06);
+  background: rgb(var(--sun-rgb) / 0.06);
 }
 
 .preview img {
@@ -246,5 +246,27 @@
 }
 
 .personBu input {
-  accent-color: var(--mint);
+  accent-color: var(--sun);
+}
+
+/* A few options to tick (a role's areas): a wrapping row of checkboxes under the label. */
+.checks {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.checkRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 2px 0 6px;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
 }

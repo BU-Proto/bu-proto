@@ -1,0 +1,11 @@
+# Everything public is open to crawlers. The portal's API and the sign-in endpoints aren't pages.
+#
+# /admin is left out on purpose: the Worker sends it with "X-Robots-Tag: noindex", and a crawler
+# only sees that header if it's allowed to fetch the page. /api/content/ stays open too, because
+# the pages load their events, wins and hackathons from it when a crawler renders them.
+#
+# No Sitemap line yet: there's no sitemap, and /sitemap.xml would return the app's HTML.
+
+User-agent: *
+Disallow: /api/admin/
+Disallow: /api/auth/

@@ -12,12 +12,13 @@
   "observability": { "enabled": true },
 
   // The site is the Vite build. Every unknown path serves index.html for the client router;
-  // only /api/* reaches the Worker.
+  // only /api/* and the few pages below reach the Worker.
   "assets": {
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
     // /privacy and /terms also reach the Worker, which renders their text into the HTML for crawlers.
-    "run_worker_first": ["/api/*", "/privacy", "/terms"]
+    // So does the portal (/admin), which the Worker sends with a header that keeps it out of search.
+    "run_worker_first": ["/api/*", "/privacy", "/terms", "/admin", "/admin/*"]
   },
 
   // The production database. Local dev uses its own copy in .wrangler/state.
@@ -44,7 +45,7 @@
   ],
 
   // Daily at 09:17 UTC (4–5 AM in Boston): import upcoming hackathons from MLH and Devpost into
-  // the portal's review queue.
+  // the portal's review queue, and draft follow-ups for asks nobody has answered.
   "triggers": { "crons": ["17 9 * * *"] },
 
   // Branch previews (`wrangler preview`, run by Workers Builds on every non-main push). They get
@@ -79,7 +80,12 @@
     // Sender for every email. proto.boston has to be verified in Resend before this sends.
     "EMAIL_FROM": "Proto <hello@proto.boston>",
     // Optional reply-to address for every email.
-    "EMAIL_REPLY_TO": ""
+    "EMAIL_REPLY_TO": "",
+    // The Proto Discord server's id and the bot's application id (Developer Portal → the app →
+    // General Information). Ids, not secrets. Empty until the bot is set up: the portal then says
+    // Discord isn't connected yet. See README, Setting up the Discord bot.
+    "DISCORD_GUILD_ID": "1573118875837403267",
+    "DISCORD_APP_ID": "1581578638766252156"
   }
 
   // Secrets: `wrangler secret put <NAME>` in production, .dev.vars locally (see .dev.vars.example).
@@ -87,6 +93,13 @@
   //   ADMIN_EMAILS                             owners: always admins, can't be removed in the
   //                                            portal. Comma-separated; a secret so personal
   //                                            emails stay out of this public repo
-  //   RESEND_API_KEY                           leave unset locally to log emails instead of sending
+  //   RESEND_API_KEY                           leave unset locally to log emails instead of sending.
+  //                                            Full access, so the inbox can read the email it receives
+  //   RESEND_WEBHOOK_SECRET                    the signing secret of Resend's email.received webhook (the inbox)
   //   TURNSTILE_SECRET_KEY                     the proto.boston widget's secret; empty locally uses the test key
+  //   ANTHROPIC_API_KEY                        Claude, for drafts, forms and reading the inbox; without it nothing is drafted
+  //   DISCORD_BOT_TOKEN                        the Proto bot's token (Developer Portal → Bot); without it the
+  //                                            portal's Discord pages say it isn't connected
+  //   DISCORD_PUBLIC_KEY                       the app's public key (General Information), to check that
+  //                                            slash commands really come from Discord
 }

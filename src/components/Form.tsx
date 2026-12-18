@@ -3,12 +3,14 @@ import {
   createContext,
   isValidElement,
   use,
+  useEffect,
   useId,
   useRef,
   useState,
   type FormEvent,
   type ReactElement,
   type ReactNode,
+  type SyntheticEvent,
 } from 'react'
 import { ApiError } from '../lib/api'
 import { Turnstile, type TurnstileHandle } from './Turnstile'
@@ -19,6 +21,7 @@ import styles from './Form.module.css'
 const IssuesContext = createContext<{ issues: Record<string, string>; idPrefix: string }>({ issues: {}, idPrefix: '' })
 
 interface ControlProps {
+  id?: string
   name?: string
   'aria-invalid'?: boolean
   'aria-describedby'?: string
@@ -33,21 +36,33 @@ interface FieldProps {
   children: ReactNode
 }
 
-/** A label above its control, and the server's message for it under it. */
+/**
+ * A label, its control, and what's said about it: the server's message if there is one, and the
+ * hint. The label names the control and the rest describes it, so a screen reader hears the name
+ * alone first and the others after.
+ */
 export function Field({ label, hint, wide, children }: FieldProps) {
   const { issues, idPrefix } = use(IssuesContext)
+  const ownId = useId()
   const control = isValidElement<ControlProps>(children) ? (children as ReactElement<ControlProps>) : null
   const name = control?.props.name
   const issue = name ? issues[name] : undefined
+  const controlId = control?.props.id ?? `${ownId}-control`
   const issueId = `${idPrefix}-${name}-issue`
+  const hintId = `${ownId}-hint`
+  const said = [control?.props['aria-describedby'], issue && issueId, hint && hintId].filter(Boolean).join(' ')
 
   return (
-    <label className={styles.field} data-wide={wide || undefined}>
-      <span className={styles.label} data-fog-clear>
+    <div className={styles.field} data-wide={wide || undefined}>
+      <label className={styles.label} htmlFor={controlId} data-fog-clear>
         {label}
-      </span>
-      {control && issue
-        ? cloneElement(control, { 'aria-invalid': true, 'aria-describedby': issueId })
+      </label>
+      {control
+        ? cloneElement(control, {
+            id: controlId,
+            'aria-invalid': issue ? true : control.props['aria-invalid'],
+            'aria-describedby': said || undefined,
+          })
         : children}
       {issue && (
         <span id={issueId} className={styles.issue} data-fog-clear>
@@ -55,12 +70,28 @@ export function Field({ label, hint, wide, children }: FieldProps) {
         </span>
       )}
       {hint && (
-        <span className={styles.hint} data-fog-clear>
+        <span id={hintId} className={styles.hint} data-fog-clear>
           {hint}
         </span>
       )}
-    </label>
+    </div>
   )
+}
+
+/**
+ * For a control that isn't one input in a <Field> (a row of choices, a field with its own look):
+ * hands its children the server's message for `name`, if there is one, and the id to describe the
+ * control by.
+ */
+export function FieldIssue({
+  name,
+  children,
+}: {
+  name: string
+  children: (issue: string | undefined, issueId: string) => ReactNode
+}) {
+  const { issues, idPrefix } = use(IssuesContext)
+  return children(issues[name], `${idPrefix}-${name}-issue`)
 }
 
 export type FormValues = Record<string, string>
@@ -89,6 +120,16 @@ const TOKEN_FIELD = 'cf-turnstile-response'
 const NETWORK_ERROR = 'Couldn’t reach the server. Check your connection and try again.'
 
 /**
+ * Keeps a long answer's box as tall as the answer. Browsers with `field-sizing` do it by
+ * themselves (Form.module.css); this is for the rest.
+ */
+const sizesItself = typeof CSS !== 'undefined' && CSS.supports('field-sizing', 'content')
+function fitAnswer(area: HTMLTextAreaElement) {
+  area.style.height = 'auto'
+  area.style.height = `${area.scrollHeight}px`
+}
+
+/**
  * A two-column form that sends its values with `onSubmit` and swaps to a thank-you note once
  * that resolves. The browser checks the fields first; the server's per-field messages show under
  * the matching field.
@@ -111,13 +152,16 @@ export function Form({
   const thanksRef = useRef<HTMLDivElement>(null)
   const errorRef = useRef<HTMLParagraphElement>(null)
   const human = useRef<TurnstileHandle>(null)
+  const formRef = useRef<HTMLFormElement>(null)
+
+  // An answer that's there from the start (an idea typed on the landing) can be more than a line.
+  useEffect(() => {
+    if (!sizesItself) formRef.current?.querySelectorAll('textarea').forEach(fitAnswer)
+  }, [])
 
   if (sent && thanks) {
     return (
       <div ref={thanksRef} className={styles.thanks} role="status" tabIndex={-1}>
-        <span className={styles.check} aria-hidden="true">
-          ✓
-        </span>
         <p className={styles.thanksTitle} data-fog-clear>
           {thanks.title}
         </p>
@@ -163,6 +207,8 @@ export function Form({
       requestAnimationFrame(() => {
         const first = Object.keys(found)
           .map((name) => form.elements.namedItem(name))
+          // A row of choices is several controls under one name.
+          .map((found) => (found instanceof RadioNodeList ? found[0] : found))
           .find((element): element is HTMLElement => element instanceof HTMLElement)
         ;(first ?? errorRef.current)?.focus()
       })
@@ -170,7 +216,8 @@ export function Form({
   }
 
   // Editing a field retires the server's complaint about it.
-  const clearIssue = (event: FormEvent<HTMLFormElement>) => {
+  const onInput = (event: SyntheticEvent<HTMLFormElement>) => {
+    if (!sizesItself && event.target instanceof HTMLTextAreaElement) fitAnswer(event.target)
     const name = (event.target as HTMLInputElement).name
     if (!name || !issues[name]) return
     setIssues((current) => {
@@ -183,9 +230,10 @@ export function Form({
   return (
     <IssuesContext value={{ issues, idPrefix }}>
       <form
+        ref={formRef}
         className={[styles.form, className].filter(Boolean).join(' ')}
         onSubmit={submit}
-        onInput={clearIssue}
+        onInput={onInput}
         aria-busy={pending || undefined}
         data-fog-ignore
       >

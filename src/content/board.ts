@@ -1,6 +1,6 @@
-// Copy for the board page. The members live in D1 and are edited in the portal at /admin. The
-// open seats are roles too: every published role with the team Board that isn't filled yet, each
-// linking to its own page on /roles, where the application is.
+// Copy for the board page (the open roles at its foot have theirs in roles.ts). Who's on it comes from the roles in the portal: every president and
+// board role, with whoever holds it. Names
+// and titles are never typed here, so renaming a role or adding someone changes the page.
 
 import { CONTACT_EMAIL } from './legal'
 import type { PageIntro } from './types'
@@ -8,7 +8,7 @@ import type { PageIntro } from './types'
 export const BOARD_INTRO: PageIntro = {
   path: '~/proto/board',
   title: 'The board',
-  lede: 'Proto is run by BU students who build things themselves. They plan the hack nights, book the trips and find the sponsors, and they read every message.',
+  lede: 'Proto is run by BU students who build things themselves, for anyone in Boston who wants to build, at a school or not. They plan the build nights, book the hackathon trips and find the sponsors, and they read every message.',
 }
 
 export const BOARD_CONTACT = {
@@ -17,21 +17,5 @@ export const BOARD_CONTACT = {
   linkedin: 'Follow Proto on LinkedIn',
 } as const
 
-const SEAT_COUNTS: Record<number, string> = { 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six' }
-
-/** Shown above the seats while any are open. */
-export const BOARD_FORMING = {
-  title: 'The first board is forming',
-  /** `open` is how many seats are still open, at least one. */
-  text: (open: number) =>
-    open === 1
-      ? 'Andres and Jose are in place as co-presidents. We’re now choosing the person for the last seat. If it fits what you already do, we’d like to hear from you.'
-      : `Andres and Jose are in place as co-presidents. We’re now choosing the people for ${SEAT_COUNTS[open] ?? open} seats. If one fits what you already do, we’d like to hear from you.`,
-  /** Read out in place of the title once every seat is filled. */
-  filledTitle: 'Who’s on the board',
-} as const
-
-export const OPEN_SEAT = {
-  status: 'Seat open',
-  cta: 'Apply for this seat',
-} as const
+/** Read out above the portraits (screen readers only). */
+export const BOARD_HEADING = 'Who’s on the board'

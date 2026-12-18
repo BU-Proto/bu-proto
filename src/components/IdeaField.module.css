@@ -1,0 +1,125 @@
+/*
+ * The reader's idea, typed straight onto the page (see IdeaField): no box, only a rule in the sun
+ * under it and the caret. The words, the example standing in for them and the input lie in one
+ * cell in one type, so what's typed lands exactly on what was there, and the field is as tall as
+ * its words. Its type is sized by the page it's on (--term) and by how much is typed (--fit).
+ */
+
+.field {
+  position: relative;
+  display: grid;
+  font-family: var(--font-print);
+  font-size: calc(var(--term) * var(--fit, 1));
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.05;
+  cursor: text;
+}
+
+.words,
+.input {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* What's there until something is typed: an example as it types itself, or the sum's own words. */
+.words {
+  min-height: 1.05em;
+  color: rgb(var(--frost-rgb) / 0.5);
+  pointer-events: none;
+  transition: color 0.9s ease;
+}
+
+/* In the sum, untouched, it is a line of it like the others. */
+.field[data-settled] .words {
+  color: rgb(var(--frost-rgb) / 0.56);
+}
+
+.field[data-settled][data-lit] .words {
+  color: var(--ink);
+}
+
+/* Its line of the sum, under it, takes the press. */
+.field[data-passed]:not(:focus-within),
+.field[data-passed]:not(:focus-within) .input {
+  pointer-events: none;
+}
+
+/* Typed, the input has the words; these only hold its height. */
+.field[data-typed] .words {
+  visibility: hidden;
+}
+
+/* What's typed is the reader's, so it's the sun's, all the way down the page. An input clips what
+   hangs out of it, so it's a little taller than its words, for the tails of its letters. */
+.input {
+  width: 100%;
+  height: calc(100% + 0.4em);
+  margin: -0.2em 0;
+  padding: 0.2em 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--sun);
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  text-shadow: 0 2px 30px rgb(var(--harbor-rgb) / 0.4);
+  caret-color: var(--sun);
+  resize: none;
+  outline: none;
+}
+
+/* The example's caret: the name's own cursor, a block on the baseline. The input's takes over once it's in. */
+.caret {
+  display: inline-block;
+  width: 0.46em;
+  height: 0.07em;
+  /* No room of its own, so it never goes over onto a line by itself. */
+  margin: 0 -0.52em 0 0.06em;
+  background: var(--sun);
+}
+
+.field:focus-within .caret,
+.field[data-settled] .caret {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .caret {
+    animation: blink 1.1s steps(1) infinite;
+  }
+}
+
+@keyframes blink {
+  55% {
+    opacity: 0;
+  }
+}
+
+/* The rule under it. It draws back as the line settles into the sum (--settled, 0 to 1), and is
+   there again, whole, whenever the field has the focus. */
+.rule {
+  position: absolute;
+  top: calc(100% + 0.16em / var(--fit, 1));
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: var(--sun);
+  transform: scaleX(calc(1 - var(--settled, 0)));
+  transform-origin: left;
+  transition: transform 0.5s var(--ease-out);
+}
+
+.field:focus-within .rule {
+  height: 4px;
+  transform: none;
+}
+
+.field[data-settled]:focus-within .rule {
+  top: calc(100% + 0.02em);
+  height: 3px;
+}

@@ -1,0 +1,131 @@
+/*
+ * The Founders Circle's application: a smaller band of its 3D field under the top bar beside the
+ * title, then the form straight on the ground. What you act on keeps the Circle's yellow.
+ */
+
+/* ---- The top: a band of the field, up under the top bar, the title over its sky --------------- */
+
+.top {
+  position: relative;
+  height: clamp(380px, 56svh, 560px);
+  /* Up under the top bar, a few pixels past it for bar buttons a little taller than --bar-h. */
+  margin-top: calc(-1 * (var(--bar-top) + var(--bar-h)) - 6px);
+  margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
+  margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+  overflow: hidden;
+  background: var(--harbor);
+}
+
+/* A mark with no size at the band's top edge, where the site's background ends (see Layout). */
+.groundEnd {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+
+/* The Circle's 3D field, smaller: the band is shorter than a screen, so what it builds is too.
+   The floor fades out before the band's foot. On a wide screen the field takes the right of the
+   band, fading in from its left edge, so what it builds stands clear of the words; on a narrow
+   one the band starts below them. */
+.band {
+  position: absolute;
+  inset: 0;
+  -webkit-mask-image: linear-gradient(#000 62%, transparent);
+  mask-image: linear-gradient(#000 62%, transparent);
+}
+
+.band > * {
+  height: 100%;
+}
+
+@media (min-width: 900px) {
+  .band {
+    left: 32%;
+    -webkit-mask-image: linear-gradient(#000 62%, transparent), linear-gradient(to right, transparent, #000 26%);
+    -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(#000 62%, transparent), linear-gradient(to right, transparent, #000 26%);
+    mask-composite: intersect;
+  }
+}
+
+/* Its top fades in, so it never starts on a line under the words. */
+@media (max-width: 899px) {
+  .band {
+    top: 30%;
+    -webkit-mask-image: linear-gradient(transparent, #000 38%, #000 66%, transparent);
+    mask-image: linear-gradient(transparent, #000 38%, #000 66%, transparent);
+  }
+}
+
+.topText {
+  position: absolute;
+  top: calc(var(--bar-clear) + clamp(8px, 4vh, 48px));
+  right: var(--edge);
+  left: var(--edge);
+  z-index: 1;
+  display: grid;
+  justify-items: start;
+  gap: clamp(16px, 1.6vw, 28px);
+  /* The words let the pointer through to the field under them. */
+  pointer-events: none;
+}
+
+.topText > * {
+  max-width: 30rem;
+}
+
+.title {
+  text-shadow: 0 2px 30px rgb(var(--harbor-rgb) / 0.8);
+}
+
+.lede {
+  text-shadow: 0 1px 12px rgb(var(--harbor-rgb) / 0.9);
+}
+
+/* ---- Below: the form --------------------------------------------------------------------------- */
+
+.page {
+  padding: clamp(40px, 7vh, 72px) max(0px, var(--edge) - 16px) var(--section-y);
+}
+
+.sheet {
+  display: grid;
+  gap: 24px;
+}
+
+.form {
+  row-gap: clamp(32px, 5vh, 52px);
+}
+
+/* A question that takes some writing: asked on the left in the print's face, answered on the right,
+   with a hairline over it like any row of the site's. */
+@media (min-width: 900px) {
+  .form > [data-wide] {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    column-gap: clamp(24px, 3vw, 56px);
+    padding-top: clamp(24px, 3.6vh, 40px);
+    border-top: 1px solid var(--rule);
+  }
+
+  .form > [data-wide] > label {
+    grid-row: 1 / span 3;
+    max-width: 18em;
+    color: var(--ink);
+    font-family: var(--font-print);
+    font-size: var(--name-size);
+    letter-spacing: -0.015em;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+
+  .form > [data-wide] > :not(label) {
+    grid-column: 2;
+  }
+}
+
+/* Sent, there's nothing more to say about what's done with the answers. */
+.sheet:has(> [role='status']) .privacy {
+  display: none;
+}

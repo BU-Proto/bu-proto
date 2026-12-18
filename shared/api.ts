@@ -11,21 +11,35 @@
 // - Lists come back as { items: T[] }, single records as { item: T }.
 
 import { z } from 'zod'
+// Local imports carry their .ts extension so `npm test` can load this file straight from Node.
+import { ADMIN_LEVELS, AREA_LABELS, AREAS, ROLE_TIER_LABELS, ROLE_TIERS, type AccessLevel, type AdminLevel, type Area, type RoleTier } from './access.ts'
 import {
   APPLICATION_STATUSES,
-  BOARD_SEATS,
+  ASK_STATUSES,
   EVENT_KINDS,
+  FIELDS,
+  FOUNDER_COMMITMENTS,
+  FOUNDER_STAGES,
+  FOUNDER_STATUSES,
   FUND_AMOUNTS,
   FUND_STATUSES,
   MAX_ROLE_QUESTIONS,
+  SKILLS,
   TRACKS,
+  WIN_KINDS,
   YEARS,
   type ApplicationStatus,
+  type AskStatus,
   type ContentResource,
+  type FounderStatus,
   type FundStatus,
-} from './constants'
+} from './constants.ts'
+import { parseGithubUsername } from './discord.ts'
 
-export * from './constants'
+export * from './constants.ts'
+export * from './access.ts'
+export * from './crm.ts'
+export * from './discord.ts'
 
 // ---- Content the portal edits ---------------------------------------------------------------
 
@@ -73,6 +87,11 @@ export const eventInput = z.object({
   hosts: z.array(personInput).max(16),
   /** Photos from the night, for a recap once it's happened. */
   gallery: z.array(galleryImage).max(24),
+  /**
+   * For Founders Circle members and the people we invite (the event's guests). It still shows on
+   * the calendar, but the site takes no RSVPs for it.
+   */
+  inviteOnly: z.boolean().default(false),
   ...flags,
 })
 
@@ -106,6 +125,8 @@ export const hackathonInput = z.object({
 })
 
 export const winInput = z.object({
+  /** A hackathon prize, a pitch competition, a launch, first customers or money raised. */
+  kind: z.enum(WIN_KINDS).default('Hackathon'),
   project: text(80),
   blurb: optionalText(300),
   event: text(80),
@@ -123,7 +144,7 @@ export const winInput = z.object({
   stack: z.array(text(40)).max(24),
   github: optionalUrl,
   devpost: optionalUrl,
-  /** Any funding the project got, e.g. a Proto microgrant or a Spark! award. Optional. */
+  /** Any funding the project got, e.g. a Spark! award or a pitch prize. Optional. */
   funding: optionalText(200),
   /** Where the team is taking it next. Optional. */
   nextSteps: optionalText(4000),
@@ -133,19 +154,18 @@ export const winInput = z.object({
 
 export const linkInput = z.object({ label: text(40), href: z.url('Must be a full URL') })
 
-export const boardMemberInput = z.object({
-  name: text(80),
-  role: text(80),
-  photo: optionalImage,
-  links: z.array(linkInput).max(6),
-  position: z.number().int(),
-  ...flags,
-})
-
-/** A piece of Proto that needs someone: listed on /roles, applied for on its own page. */
+/**
+ * A position in Proto: the one place its name lives. Its tier says how senior it is and what its
+ * holders can change (shared/access.ts); president and board roles make up /board. Open ones are
+ * listed on /roles and applied for on their own page.
+ */
 export const roleInput = z.object({
   title: text(80),
-  /** The part of Proto it belongs to, e.g. Events or Design. Optional. */
+  /** President, board or team: what holding it lets someone change, and whether it's on /board. */
+  tier: z.enum(ROLE_TIERS).default('team'),
+  /** For a board role, the parts of the portal its holders look after. Ignored for other tiers. */
+  areas: z.array(z.enum(AREAS)).max(AREAS.length).default([]),
+  /** The part of Proto it belongs to, e.g. Events or Scouting, shown as a label. Optional. */
   team: optionalText(40),
   /** One or two lines for the list. */
   summary: optionalText(300),
@@ -157,6 +177,16 @@ export const roleInput = z.object({
   description: optionalText(8000),
   /** Questions of its own the application asks, on top of the usual ones. */
   questions: z.array(text(200)).max(MAX_ROLE_QUESTIONS, `Up to ${MAX_ROLE_QUESTIONS} questions`),
+  /** The pitch on the role's page, for seats that have one: the line under the title… */
+  headline: optionalText(160).default(''),
+  /** …what the seat is in charge of… */
+  own: z.array(text(160)).max(8).default([]),
+  /** …what the person in it walks away with… */
+  gets: z.array(text(160)).max(8).default([]),
+  /** …what they'll have done in their first month… */
+  firstMonth: z.array(text(160)).max(8).default([]),
+  /** …and who it suits, finishing "Good fit if …". */
+  fit: optionalText(200).default(''),
   /** Someone has taken it: it leaves the list, and its page stays up without the form. */
   filled: z.boolean(),
   position: z.number().int(),
@@ -166,7 +196,6 @@ export const roleInput = z.object({
 export type EventInput = z.input<typeof eventInput>
 export type HackathonInput = z.input<typeof hackathonInput>
 export type WinInput = z.input<typeof winInput>
-export type BoardMemberInput = z.input<typeof boardMemberInput>
 export type RoleInput = z.input<typeof roleInput>
 
 interface Row {
@@ -178,7 +207,6 @@ interface Row {
 export type ProtoEvent = z.output<typeof eventInput> & Row
 export type Hackathon = z.output<typeof hackathonInput> & Row
 export type Win = z.output<typeof winInput> & Row
-export type BoardMember = z.output<typeof boardMemberInput> & Row
 export type Role = z.output<typeof roleInput> & Row
 
 /** GET /api/content/:resource/:id → { item }: one published row, or 404. */
@@ -186,7 +214,6 @@ export interface ContentTypes {
   events: ProtoEvent
   hackathons: Hackathon
   wins: Win
-  board: BoardMember
   roles: Role
 }
 
@@ -194,7 +221,6 @@ export const CONTENT_INPUTS = {
   events: eventInput,
   hackathons: hackathonInput,
   wins: winInput,
-  board: boardMemberInput,
   roles: roleInput,
 } as const
 
@@ -217,6 +243,8 @@ export type FieldType =
   | 'people'
   /** string[] of image URLs or /paths, stored as JSON, shown with previews */
   | 'images'
+  /** string[] picked from `options`, stored comma-joined, shown as checkboxes */
+  | 'checks'
 
 export interface FieldSpec {
   /** Key in the API object. */
@@ -226,6 +254,8 @@ export interface FieldSpec {
   label: string
   type: FieldType
   options?: readonly string[]
+  /** What to call each option in the portal, when its stored value isn't readable on its own. */
+  optionLabels?: Readonly<Record<string, string>>
   hint?: string
 }
 
@@ -302,6 +332,13 @@ export const RESOURCE_SPECS: Record<ContentResource, ResourceSpec> = {
       { key: 'agenda', column: 'agenda', label: 'Schedule', type: 'list', hint: 'One line each, e.g. 7:00 Food, then 7:30 Kickoff.' },
       { key: 'hosts', column: 'hosts', label: 'Hosts and speakers', type: 'people', hint: 'People or orgs running it; each can link out.' },
       { key: 'gallery', column: 'gallery', label: 'Photos', type: 'images', hint: 'For a recap after the event.' },
+      {
+        key: 'inviteOnly',
+        column: 'invite_only',
+        label: 'Invite only',
+        type: 'boolean',
+        hint: "Only Founders Circle members and people you invite. The event shows on the calendar, but nobody can RSVP on the site. Once it's saved, add the people you invite as guests below the form.",
+      },
       ...FLAG_FIELDS,
     ],
   },
@@ -342,11 +379,12 @@ export const RESOURCE_SPECS: Record<ContentResource, ResourceSpec> = {
     // Newest first; an undated win ('') sorts after every dated one, then the portal's order.
     orderBy: 'date DESC, position ASC, id DESC',
     fields: [
+      { key: 'kind', column: 'kind', label: 'Kind of win', type: 'select', options: WIN_KINDS, hint: 'Hackathon prizes, pitch competitions, launches, first customers or money raised.' },
       { key: 'project', column: 'project', label: 'Project', type: 'text' },
       { key: 'blurb', column: 'blurb', label: 'One line', type: 'textarea', hint: 'Shown on the card and under the title.' },
-      { key: 'event', column: 'event', label: 'Hackathon', type: 'text' },
+      { key: 'event', column: 'event', label: 'Hackathon or competition', type: 'text', hint: 'e.g. HackMIT, the MIT $100K pitch' },
       { key: 'date', column: 'date', label: 'Date', type: 'date', hint: 'When the hackathon ended. Wins show newest first.' },
-      { key: 'placement', column: 'placement', label: 'Placement', type: 'text', hint: 'e.g. 1st overall, 2nd place, Best hardware hack' },
+      { key: 'placement', column: 'placement', label: 'Placement', type: 'text', hint: 'e.g. 1st overall, finalist, Best hardware hack' },
       { key: 'track', column: 'track', label: 'Track or prize category', type: 'text', hint: 'Optional, e.g. Healthcare track, Best use of AI' },
       { key: 'team', column: 'team', label: 'Team', type: 'people', hint: 'Each name can link to a LinkedIn, personal site or GitHub.' },
       { key: 'photo', column: 'photo', label: 'Cover photo', type: 'image', hint: 'Upload one, or paste a full URL or a path under public/, e.g. /photos/pantry-pal.jpg' },
@@ -355,32 +393,9 @@ export const RESOURCE_SPECS: Record<ContentResource, ResourceSpec> = {
       { key: 'stack', column: 'stack', label: 'Built with', type: 'list', hint: 'One technology per line, e.g. React, Python, Arduino.' },
       { key: 'github', column: 'github', label: 'GitHub link', type: 'url' },
       { key: 'devpost', column: 'devpost', label: 'Devpost link', type: 'url' },
-      { key: 'funding', column: 'funding', label: 'Funding', type: 'text', hint: 'Optional, e.g. Proto microgrant ($250) or Spark! Ignite award.' },
+      { key: 'funding', column: 'funding', label: 'Funding', type: 'text', hint: 'Optional, e.g. a Spark! Ignite award or a $1,000 pitch prize.' },
       { key: 'nextSteps', column: 'next_steps', label: 'Where it’s going', type: 'textarea', hint: 'Optional: what the team is doing with it next.' },
       { key: 'position', column: 'position', label: 'Order', type: 'number', hint: 'Breaks ties between wins on the same date; lower shows first.' },
-      ...FLAG_FIELDS,
-    ],
-  },
-  board: {
-    resource: 'board',
-    table: 'board_members',
-    label: 'Board',
-    singular: 'Board member',
-    titleKey: 'name',
-    summaryKeys: ['role'],
-    orderBy: 'position ASC, id ASC',
-    fields: [
-      { key: 'name', column: 'name', label: 'Name', type: 'text' },
-      { key: 'role', column: 'role', label: 'Role', type: 'text' },
-      {
-        key: 'photo',
-        column: 'photo',
-        label: 'Photo',
-        type: 'image',
-        hint: 'Upload a portrait, or paste a full URL. It shows cropped to a 4:5 portrait, so keep the face near the middle.',
-      },
-      { key: 'links', column: 'links', label: 'Links', type: 'links', hint: 'GitHub, LinkedIn, a personal site…' },
-      { key: 'position', column: 'position', label: 'Order', type: 'number', hint: 'Lower shows first.' },
       ...FLAG_FIELDS,
     ],
   },
@@ -390,16 +405,35 @@ export const RESOURCE_SPECS: Record<ContentResource, ResourceSpec> = {
     label: 'Roles',
     singular: 'Role',
     titleKey: 'title',
-    summaryKeys: ['team', 'applyBy'],
-    orderBy: 'position ASC, id ASC',
+    summaryKeys: ['tier', 'team', 'applyBy'],
+    // Presidents, then the board, then the team; the portal's order inside each.
+    orderBy: "CASE tier WHEN 'president' THEN 0 WHEN 'board' THEN 1 ELSE 2 END, position ASC, id ASC",
     fields: [
-      { key: 'title', column: 'title', label: 'Title', type: 'text', hint: 'What the person would be, e.g. Head of Partnerships.' },
+      { key: 'title', column: 'title', label: 'Title', type: 'text', hint: 'What the person is called, everywhere: the board page, the portal, emails. Rename it here and it changes everywhere.' },
+      {
+        key: 'tier',
+        column: 'tier',
+        label: 'Tier',
+        type: 'select',
+        options: ROLE_TIERS,
+        optionLabels: ROLE_TIER_LABELS,
+        hint: 'What holding it gives. President: everything, including roles. Board: a seat on /board and the areas ticked below. Team: shared work only.',
+      },
+      {
+        key: 'areas',
+        column: 'areas',
+        label: 'Looks after',
+        type: 'checks',
+        options: AREAS,
+        optionLabels: AREA_LABELS,
+        hint: 'The parts of the portal whoever holds this role can change.',
+      },
       {
         key: 'team',
         column: 'team',
-        label: 'Team',
+        label: 'Part of Proto',
         type: 'text',
-        hint: 'Optional: the part of Proto it belongs to, e.g. Events. A Board role is also an open seat on the board page until it’s filled.',
+        hint: 'Optional label, e.g. Scouting or Events.',
       },
       { key: 'summary', column: 'summary', label: 'One or two lines', type: 'textarea', hint: 'Shown on the list of roles and under the title on the role’s page.' },
       { key: 'commitment', column: 'commitment', label: 'Time it takes', type: 'text', hint: 'In words, e.g. About 3 hours a week, or One trip a semester.' },
@@ -429,8 +463,13 @@ export const RESOURCE_SPECS: Record<ContentResource, ResourceSpec> = {
         column: 'filled',
         label: 'Filled',
         type: 'boolean',
-        hint: 'Someone’s taken it. It leaves the list of roles (and the board page, for a Board role), and its page stays up saying it’s filled, without the form. Accepting an application offers to tick this for you.',
+        hint: 'Not taking applications. It leaves the list of roles (and the open seats on the board page), and its page stays up saying it’s filled, without the form. Adding the first person to it ticks this for you.',
       },
+      { key: 'headline', column: 'headline', label: 'Headline', type: 'text', hint: 'One line under the title on /roles and the role’s page. Leave empty to use the summary.' },
+      { key: 'own', column: 'own', label: 'What you own', type: 'list' },
+      { key: 'gets', column: 'gets', label: 'What you get', type: 'list' },
+      { key: 'firstMonth', column: 'first_month', label: 'First 30 days', type: 'list', hint: 'One per line: what they’ll have shipped by the end of their first month.' },
+      { key: 'fit', column: 'fit', label: 'Good fit if…', type: 'text', hint: 'Finishes the sentence, e.g. “you already DM founders for fun.”' },
       { key: 'position', column: 'position', label: 'Order', type: 'number', hint: 'Lower shows first.' },
       ...FLAG_FIELDS,
     ],
@@ -445,25 +484,35 @@ const buEmail = z
   .toLowerCase()
   .regex(/^[^@\s]+@bu\.edu$/, 'Use your @bu.edu address')
 
-/** Any student can join, from BU or not, so joining takes any email. */
+/** Anyone can join, from BU or not, so joining takes any email. */
 const anyEmail = z.string().trim().toLowerCase().pipe(z.email('Enter an email').max(254))
 
 /** Bots fill every field; people never see this one. Must be empty. */
 const honeypot = { website: z.literal('').optional() }
 
-/** POST /api/join → 201 { ok: true }. Joining again with the same email updates the row (200). */
+/**
+ * POST /api/join → 201 { ok: true }. Joining again with the same email updates the row (200).
+ * Anyone in Boston can join: any email, any school or none, any field.
+ */
 export const joinInput = z.object({
   name: text(80),
   email: anyEmail,
+  /** Where they study, or nothing. */
+  school: optionalText(120).default(''),
+  field: z.enum(FIELDS),
   year: z.enum(YEARS),
   track: z.enum(TRACKS),
+  /** What they're building, or want to. Optional. */
+  building: optionalText(500).default(''),
+  /** Optional so a join form cached from before the question still goes through. */
+  skill: z.enum(SKILLS).optional(),
   ...honeypot,
 })
 
-/** POST /api/fund-interest → 201 { ok: true } */
+/** POST /api/fund-interest → 201 { ok: true }. Open to anyone, like joining. */
 export const fundInterestInput = z.object({
   name: text(80),
-  email: buEmail,
+  email: anyEmail,
   year: z.enum(YEARS),
   target: text(200),
   spend: text(1000),
@@ -476,7 +525,8 @@ export const boardInterestInput = z.object({
   name: text(80),
   email: buEmail,
   year: z.enum(YEARS),
-  role: z.enum(BOARD_SEATS),
+  /** A role's title, or "Not sure yet". Free text: the seats are rows in `roles`, not a fixed list. */
+  role: text(80),
   /** What they'd take on. Optional. */
   note: optionalText(1000).default(''),
   ...honeypot,
@@ -563,7 +613,80 @@ export const applicationPatch = z.object({ status: z.enum(APPLICATION_STATUSES),
 /** PATCH /api/admin/roles/:id/filled → { filled }: mark a role filled, or open again, from an application. */
 export const roleFilledPatch = z.object({ filled: z.boolean() })
 
-/** POST /api/events/:id/rsvp → 201 { ok: true, count } (200 if already RSVP'd). Any email, not just BU. */
+// ---- Founders Circle ----------------------------------------------------------------------------
+// A small, invite-only group inside Proto for founders already building something real. People
+// apply on /founders, we read every application and ask some of them to a call, and members get
+// invite-only events.
+
+/**
+ * POST /api/founders/apply → 201 { ok: true }. Open to anyone, like joining. Each one is its own
+ * application: applying again adds another row rather than replacing the first.
+ */
+export const founderApplicationInput = z.object({
+  name: text(80),
+  email: anyEmail,
+  /** Where they study, or nothing. */
+  school: optionalText(120).default(''),
+  /** The company or project's name. */
+  company: text(120),
+  /** The product, a site or a profile. Optional; typed by hand, so it's given its https://. */
+  link: typedLink.default(''),
+  stage: z.enum(FOUNDER_STAGES),
+  commitment: z.enum(FOUNDER_COMMITMENTS),
+  /** What they're building, and for whom. */
+  building: text(1000),
+  /** What they've done in the last three months. */
+  progress: text(1000),
+  /** Who else is on it. Optional. */
+  team: optionalText(500).default(''),
+  /** What would help most right now. Optional. */
+  help: optionalText(600).default(''),
+  ...honeypot,
+})
+export type FounderApplicationInput = z.input<typeof founderApplicationInput>
+/** A Founders Circle application once parsed: the optional answers are always strings. */
+export type FounderApplicationValues = z.output<typeof founderApplicationInput>
+
+/**
+ * GET /api/admin/founders → { items }: newest first.
+ * PATCH /api/admin/founders/:id → { item }. DELETE /api/admin/founders/:id → 204.
+ */
+export interface FounderApplication {
+  id: number
+  name: string
+  email: string
+  school: string
+  company: string
+  link: string
+  stage: string
+  commitment: string
+  building: string
+  progress: string
+  team: string
+  help: string
+  status: FounderStatus
+  /** Ours alone: the applicant never sees them. */
+  notes: string
+  /** The day of their call (yyyy-mm-dd), once one is set. */
+  interviewOn: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+/** A status, notes, or the call's day ('' or null clears it). */
+export const founderApplicationPatch = z
+  .object({
+    status: z.enum(FOUNDER_STATUSES),
+    notes: optionalText(2000),
+    interviewOn: z.union([isoDay, z.literal(''), z.null()]).transform((value) => value || null),
+  })
+  .partial()
+export type FounderApplicationPatch = z.input<typeof founderApplicationPatch>
+
+/**
+ * POST /api/events/:id/rsvp → 201 { ok: true, count } (200 if already RSVP'd). Any email, not just
+ * BU. An invite-only event takes no RSVPs: 403.
+ */
 export const rsvpInput = z.object({
   name: text(80),
   email: z.string().trim().toLowerCase().pipe(z.email('Enter an email')),
@@ -590,12 +713,32 @@ export interface Me {
   avatarUrl: string | null
   /** Listed in the ADMIN_EMAILS secret: can't be removed in the portal. */
   isOwner: boolean
+  /** What they can change (see shared/access.ts). Owners are 'owner'. */
+  level: AccessLevel
+  /** On the board, the areas their roles look after. Empty for everyone else. */
+  areas: Area[]
+  /** The titles of the roles they hold, joined ("Co-President"), or ''. */
+  seat: string
 }
 
 /** GET /api/admin/admins → { items: Admin[] }  (owners first, then added admins) */
 export interface Admin {
   email: string
   isOwner: boolean
+  /** What they can change now, from the Access page and their roles together (see shared/access.ts). Owners are 'owner'. */
+  level: AccessLevel
+  /** On the board, the areas they can change now. Empty for everyone else. */
+  areas: Area[]
+  /** What the Access page sets by hand, before their roles add to it. Null for owners. */
+  baseLevel: AdminLevel | null
+  baseAreas: Area[]
+  /** The roles they hold. Their titles joined are `seat`. */
+  roles: HeldRoleRef[]
+  /** The titles of the roles they hold, joined, or ''. */
+  seat: string
+  /** Name and picture: their profile's, else their latest Google sign-in's; null until they've signed in. */
+  name: string | null
+  avatarUrl: string | null
   /** Email of the admin who added them; null for owners. */
   addedBy: string | null
   createdAt: string | null
@@ -608,15 +751,227 @@ export interface Admin {
  */
 export type InviteEmail = 'sent' | 'logged' | 'failed'
 
+const adminLevel = z.enum(ADMIN_LEVELS, 'Pick admin, board or team')
+const adminAreas = z.array(z.enum(AREAS, 'Unknown area')).max(AREAS.length)
 /**
- * POST /api/admin/admins { email } → 201 { item: Admin, emailed: InviteEmail }, and emails them.
+ * POST /api/admin/admins { email, level?, areas? } → 201 { item: Admin, emailed: InviteEmail },
+ * and emails them. Level defaults to team: what someone can change mostly comes from the roles
+ * they hold (Roles in the portal); this is the floor under that. Areas only count for the board.
  * POST /api/admin/admins/:email/invite → 200 { emailed: InviteEmail }: sends that email again,
  * at most once every 10 minutes per admin (429 sooner). Not for owners.
  * DELETE /api/admin/admins/:email → 204.
+ * All three need full access (owners and admins).
  */
 export const addAdminInput = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email('Not an email address').max(254)),
+  level: adminLevel.optional(),
+  areas: adminAreas.optional(),
 })
+
+export type AddAdminInput = z.input<typeof addAdminInput>
+
+/**
+ * PATCH /api/admin/admins/:email { level?, areas? } → 200 { item: Admin }. Owners can't be
+ * changed, and nobody changes their own level or areas (so nobody locks themselves out). Areas are
+ * kept only while they're on the board.
+ */
+export const updateAdminInput = z
+  .object({ level: adminLevel.optional(), areas: adminAreas.optional() })
+  .refine((input) => input.level !== undefined || input.areas !== undefined, 'Nothing to change')
+
+export type UpdateAdminInput = z.input<typeof updateAdminInput>
+
+// ---- Portal: roles, the people in them, and profiles ------------------------------------------
+// Roles are site content (RESOURCE_SPECS.roles). Who holds each one lives in role_holders, and
+// everyone in the portal has a profile: the public half (name, photo, headline, links) is what
+// /board shows, the rest (emails, phone, Discord) only the team sees, on the Team page.
+
+/** A role someone holds, in a line. */
+export interface HeldRoleRef {
+  id: number
+  title: string
+  tier: RoleTier
+}
+
+const optionalEmail = z.union([z.literal(''), z.string().trim().toLowerCase().pipe(z.email('Not an email address').max(254))])
+
+/** The half of a profile the public site may show. */
+export const publicProfileInput = z.object({
+  /** What they go by. Empty uses their Google name. */
+  displayName: z.string().trim().max(80),
+  /** A portrait: an upload, a full URL or a /path. Empty uses their Google picture in the portal and initials on the site. */
+  photo: optionalImage,
+  /** One line under their name, e.g. "CS ’28 · building Sapling". */
+  headline: z.string().trim().max(120),
+  links: z.array(linkInput).max(6),
+})
+
+/** PATCH /api/admin/profile → { item: Profile }: your own, any fields. */
+export const profileInput = publicProfileInput.extend({
+  buEmail: optionalEmail,
+  personalEmail: optionalEmail,
+  phone: z.string().trim().max(40),
+  /** Their Discord username. */
+  discord: z.string().trim().max(40),
+  /** Their GitHub username (a github.com link is fine: only the name is kept), or empty. */
+  github: z
+    .string()
+    .trim()
+    .max(100)
+    .transform((value, ctx) => {
+      if (!value) return ''
+      const username = parseGithubUsername(value)
+      if (username) return username
+      ctx.addIssue({ code: 'custom', message: 'A GitHub username, like octocat' })
+      return z.NEVER
+    }),
+})
+export const profilePatch = profileInput.partial().refine((input) => Object.keys(input).length > 0, 'Nothing to change')
+export type ProfileInput = z.input<typeof profilePatch>
+
+/** PATCH /api/admin/profiles/:email → { item: Profile }: someone else's public fields. Presidents and admins only. */
+export const publicProfilePatch = publicProfileInput.partial().refine((input) => Object.keys(input).length > 0, 'Nothing to change')
+export type PublicProfileInput = z.input<typeof publicProfilePatch>
+
+/** GET /api/admin/profile → { item: Profile }: the signed-in teammate's, filled from Google until they save it. */
+export interface Profile {
+  email: string
+  displayName: string
+  photo: string | null
+  headline: string
+  links: { label: string; href: string }[]
+  buEmail: string
+  personalEmail: string
+  phone: string
+  discord: string
+  /** GitHub username, without the URL. */
+  github: string
+  /** Google's name and picture, for placeholders and the fallback. */
+  googleName: string | null
+  googleAvatar: string | null
+  updatedAt: string | null
+}
+
+/**
+ * Someone in a role. Linked holders (with an email) take their name, photo and links from their
+ * profile; a holder without one (a board card from before profiles) keeps its own.
+ */
+export interface RoleHolder {
+  id: number
+  roleId: number
+  /** Their portal email, or null while nobody has linked them to an account. */
+  email: string | null
+  /** What shows: the profile's, else the holder row's own. */
+  name: string
+  photo: string | null
+  links: { label: string; href: string }[]
+  headline: string
+  position: number
+}
+
+/**
+ * POST /api/admin/roles/:id/holders → 201 { item: RoleHolder }. With an email, that teammate holds
+ * it (and is added to the portal as team if they weren't in it). Without one, a name: someone
+ * not linked to an account yet. The first holder ticks the role's Filled.
+ * GET /api/admin/roles/:id/holders → { items: RoleHolder[] }. Presidents and admins change these.
+ */
+export const roleHolderInput = z
+  .object({
+    email: optionalEmail.optional(),
+    name: z.string().trim().max(80).optional(),
+    position: z.number().int().optional(),
+  })
+  .refine((input) => Boolean(input.email) || Boolean(input.name), { message: 'Pick someone, or type a name.', path: ['email'] })
+export type RoleHolderInput = z.input<typeof roleHolderInput>
+
+/**
+ * PATCH /api/admin/roles/:id/holders/:holderId → { item: RoleHolder }: link them to an account
+ * (email), or change what an unlinked holder shows. DELETE → 204.
+ */
+export const roleHolderPatch = z
+  .object({
+    email: optionalEmail,
+    name: z.string().trim().max(80),
+    photo: optionalImage,
+    links: z.array(linkInput).max(6),
+    position: z.number().int(),
+  })
+  .partial()
+  .refine((input) => Object.keys(input).length > 0, 'Nothing to change')
+export type RoleHolderPatch = z.input<typeof roleHolderPatch>
+
+/** One row of the Team page: everyone in the portal and everyone holding a role, with how to reach them. */
+export interface TeamMember {
+  /** Their portal email; null for a role holder not linked to an account yet. */
+  email: string | null
+  name: string
+  photo: string | null
+  headline: string
+  /** What they can change now. Null for an unlinked holder, who can't sign in. */
+  level: AccessLevel | null
+  roles: HeldRoleRef[]
+  buEmail: string
+  personalEmail: string
+  phone: string
+  discord: string
+  /** GitHub username, without the URL. */
+  github: string
+  links: { label: string; href: string }[]
+  /** For an unlinked holder: which holder row, so a president can link it. */
+  holderId: number | null
+}
+
+/** GET /api/admin/team → { items: TeamMember[] }: the contact sheet. Anyone in the portal can read it. */
+export interface TeamList {
+  items: TeamMember[]
+}
+
+/** Someone on /board, as the public site sees them: never an email or a phone number. */
+export interface BoardPerson {
+  /** The holder row's id, stable for React keys. */
+  id: number
+  name: string
+  photo: string | null
+  headline: string
+  links: { label: string; href: string }[]
+}
+
+/** A president or board role on /board, with whoever holds it. */
+export interface BoardSeat {
+  role: Role
+  people: BoardPerson[]
+}
+
+/** GET /api/board → { seats }: president and board roles, presidents first, published only. */
+export interface BoardData {
+  seats: BoardSeat[]
+}
+
+// ---- Portal: MCP tokens -----------------------------------------------------------------------
+// Personal tokens for the portal's MCP server at /api/mcp (worker/routes/mcp.ts), so Claude Code,
+// Claude Desktop or another MCP client can use the portal as the teammate who made the token.
+
+/** How long a new token lasts, in days. */
+export const MCP_TOKEN_DAYS = [30, 90, 365] as const
+
+/** POST /api/admin/mcp-tokens → 201 { item: McpToken, token }: the token is shown this once. */
+export const mcpTokenInput = z.object({
+  label: z.string().trim().min(1, 'Say what it’s for').max(80, 'Keep it under 80 characters'),
+  /** Read-only tokens see only the tools that change nothing. */
+  readOnly: z.boolean().default(false),
+  days: z.literal(MCP_TOKEN_DAYS, 'Pick 30, 90 or 365 days').default(90),
+})
+export type McpTokenInput = z.input<typeof mcpTokenInput>
+
+/** GET /api/admin/mcp-tokens → { items: McpToken[] }: the signed-in teammate's own tokens. DELETE /api/admin/mcp-tokens/:id → 204. */
+export interface McpToken {
+  id: number
+  label: string
+  readOnly: boolean
+  createdAt: string
+  expiresAt: string
+  lastUsedAt: string | null
+}
 
 // ---- Portal: members, RSVPs, fund interest --------------------------------------------------
 
@@ -625,8 +980,13 @@ export interface Member {
   id: number
   name: string
   email: string
+  school: string
+  field: string
   year: string
   track: string
+  building: string
+  /** What they bring (SKILLS), or '' for someone who joined before we asked. */
+  skill: string
   notes: string
   unsubscribed: boolean
   createdAt: string
@@ -654,6 +1014,7 @@ export const memberPatch = z
     name: text(80),
     year: z.enum(YEARS),
     track: z.enum(TRACKS),
+    skill: z.enum(SKILLS),
     notes: optionalText(2000),
     unsubscribed: z.boolean(),
   })
@@ -695,10 +1056,19 @@ export interface Stats {
   /** Applications for a role nobody has looked at yet, and all of them. */
   applicationsNew: number
   applicationsTotal: number
+  /** Founders Circle applications nobody has looked at yet, and all of them. */
+  foundersNew: number
+  foundersTotal: number
+  /** Conversations with an email nobody has opened yet. */
+  inboxUnread: number
   admins: number
   /** Published wins that aren't samples: the number the site's record shows. */
   wins: number
   sampleWins: number
+  /** Everything waiting in the Inbox, across its queues (see worker/lib/queue.ts). */
+  queueWaiting: number
+  /** The signed-in admin's open follow-ups due today or earlier. */
+  followUpsDueMine: number
 }
 
 // ---- Portal: email ----------------------------------------------------------------------------
@@ -739,6 +1109,30 @@ export const testEmailInput = z.object({
 
 export type SendEmailInput = z.input<typeof sendEmailInput>
 export type TestEmailInput = z.input<typeof testEmailInput>
+
+/**
+ * POST /api/admin/email/draft → ListDraftResult: Claude writes (or rewrites) the composer's email
+ * for this audience, with its {{variables}}, in plain human writing. Nothing is sent or saved.
+ */
+export const listDraftInput = z.object({
+  audience: emailAudience,
+  /** What the email is about, in the teammate's words. */
+  brief: text(4000),
+  notes: optionalText(4000),
+  /** What's in the composer now, to rewrite. */
+  subject: optionalText(150),
+  body: optionalText(20000),
+})
+export type ListDraftInput = z.input<typeof listDraftInput>
+
+export interface ListDraftResult {
+  subject: string
+  body: string
+  /** What the teammate should fill in or double-check before sending. */
+  check: string[]
+  /** Set when the draft is the local stand-in, or still breaks a writing rule. */
+  notice?: string
+}
 
 /**
  * Placeholders the composer can insert into the subject or body; the Worker fills them in for
@@ -806,6 +1200,281 @@ export interface EmailCampaign {
   sentBy: string
   createdAt: string
 }
+
+// ---- Portal: asks -----------------------------------------------------------------------------
+// Emails to people we need something from. A teammate says what they need, Claude drafts the
+// email, a teammate checks it and presses Send. Replies go to whoever
+// made the ask (Reply-To and Cc), so they mark it answered here.
+
+/** POST /api/admin/contacts, PATCH /api/admin/contacts/:id → { item: Contact } */
+export const contactInput = z.object({
+  name: text(120),
+  email: z.email('Enter an email'),
+  organization: optionalText(120),
+  /** What we know about them: what they handle, how they like to be asked. Claude reads it. */
+  notes: optionalText(2000),
+})
+export type ContactInput = z.input<typeof contactInput>
+
+/** GET /api/admin/contacts → { items: Contact[] } (by name) */
+export interface Contact {
+  id: number
+  name: string
+  email: string
+  organization: string
+  notes: string
+  createdBy: string
+  createdAt: string
+  updatedAt: string
+  /** How many asks went (or are going) to them. */
+  askCount: number
+}
+
+/** POST /api/admin/facts, PATCH /api/admin/facts/:id → { item: Fact } */
+export const factInput = z.object({
+  label: text(80),
+  value: text(2000),
+  /** Where it came from, so anyone can check it. */
+  source: optionalText(200),
+})
+export type FactInput = z.input<typeof factInput>
+
+/** GET /api/admin/facts → { items: Fact[] }: what Proto is, for Claude to write from. */
+export interface Fact {
+  id: number
+  label: string
+  value: string
+  source: string
+  updatedBy: string
+  updatedAt: string
+}
+
+/** Who an ask goes to: a saved contact, or someone new (saved as a contact on the way). */
+export const askRecipient = z.union([z.object({ contactId: z.number().int().positive() }), contactInput])
+
+/** POST /api/admin/asks → 201 { item: AskDetail }. The draft is asked for next. */
+export const newAskInput = z.object({
+  to: askRecipient,
+  /** What's needed, in the teammate's own words. */
+  request: text(4000),
+  /** Draft a follow-up when this many days pass with no reply (0 = never). */
+  followUpDays: z.number().int().min(0).max(60).default(5),
+})
+export type NewAskInput = z.input<typeof newAskInput>
+
+/**
+ * A question Claude needs answered. `remember`: the answer is a lasting fact about Proto, kept for
+ * next time under `factLabel` (an existing fact's name updates that fact; empty uses factLabelFor).
+ */
+export interface AskQuestion {
+  question: string
+  remember: boolean
+}
+
+/** What a teammate told Claude for an ask. */
+export interface AskAnswer {
+  question: string
+  answer: string
+  by: string
+  at: string
+}
+
+/**
+ * POST /api/admin/asks/:id/draft → { item: AskDetail, notice?: string }: Claude writes (or rewrites)
+ * the waiting email. Answers marked `remember` are kept as Proto facts.
+ */
+export const draftAskInput = z.object({
+  notes: optionalText(4000),
+  answers: z
+    .array(z.object({ question: text(500), answer: text(2000), remember: z.boolean(), factLabel: optionalText(80).optional() }))
+    .max(30)
+    .default([]),
+})
+export type DraftAskInput = z.input<typeof draftAskInput>
+
+/** PATCH /api/admin/asks/:id → { item: AskDetail }: a teammate's own changes. */
+export const askPatch = z
+  .object({
+    subject: optionalText(200),
+    body: optionalText(20000),
+    status: z.enum(ASK_STATUSES),
+    followUpDays: z.number().int().min(0).max(60),
+  })
+  .partial()
+export type AskPatch = z.input<typeof askPatch>
+
+/** POST /api/admin/asks/:id/send → { item: AskDetail, logged: boolean }: sends exactly this. */
+export const sendAskInput = z.object({ subject: text(200), body: text(20000) })
+export type SendAskInput = z.input<typeof sendAskInput>
+
+/** GET /api/admin/asks → { items: Ask[], setup: AskSetup } (newest first) */
+export interface Ask {
+  id: number
+  contactId: number | null
+  toName: string
+  toEmail: string
+  toOrganization: string
+  request: string
+  notes: string
+  /** The email waiting to go; empty when nothing is waiting. */
+  subject: string
+  body: string
+  draftKind: 'ask' | 'follow-up'
+  questions: AskQuestion[]
+  answers: AskAnswer[]
+  status: AskStatus
+  followUpDays: number
+  /** yyyy-mm-dd, while waiting for a reply. */
+  followUpDue: string | null
+  /** The latest reply, once one has come in, with Claude's reading of it (null until it has read it). */
+  lastReply: { at: string; threadId: number; reading: MailReading | null } | null
+  ownerEmail: string
+  ownerName: string
+  draftedAt: string | null
+  sentAt: string | null
+  closedAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+/** GET /api/admin/asks/:id → { item: AskDetail } */
+export interface AskDetail extends Ask {
+  /** Its conversation once the first email has gone, replies included. */
+  threadId: number | null
+  messages: MailMessage[]
+}
+
+/** Whether the keys are in: without Claude's there are no drafts, without Resend's nothing leaves. */
+export interface AskSetup {
+  claude: boolean
+  resend: boolean
+  /** RESEND_WEBHOOK_SECRET is set: mail to proto.boston arrives in the inbox, so replies come back here. */
+  inbox: boolean
+}
+
+// ---- Portal: inbox ----------------------------------------------------------------------------
+// Every conversation by email. Mail to any address at proto.boston arrives through Resend's webhook;
+// each thread has its own reply address, so answers to what we sent come back onto it. Claude reads
+// every email that arrives and drafts replies on request; a teammate always presses Send.
+
+export const MAIL_STATUSES = ['open', 'waiting', 'done'] as const
+export type MailStatus = (typeof MAIL_STATUSES)[number]
+
+/** Claude's reading of an email that arrived. */
+export interface MailReading {
+  /** What it says and asks, in a sentence or two. */
+  summary: string
+  /** A person writing to us, an automatic email (receipts, notices), or spam. */
+  category: 'person' | 'automated' | 'spam'
+  needsReply: boolean
+  /** For a reply to an ask: does it give us what we asked for? null when it isn't one. */
+  answersAsk: 'yes' | 'partly' | 'no' | null
+  /** What they still need from us, or what's still missing for the ask, one line each. */
+  stillNeeded: string[]
+}
+
+export interface MailAttachment {
+  /** A received file's id at Resend (download through the portal); empty for a sent one. */
+  id: string
+  filename: string
+  contentType: string
+}
+
+export interface MailMessage {
+  id: number
+  threadId: number
+  direction: 'in' | 'out'
+  kind: 'message' | 'ask' | 'follow-up' | 'reply'
+  fromName: string
+  fromEmail: string
+  to: string[]
+  cc: string[]
+  subject: string
+  text: string
+  /** A received email's HTML (render it only in a sandboxed iframe), or empty. */
+  html: string
+  attachments: MailAttachment[]
+  status: 'received' | 'sent' | 'failed' | 'logged'
+  sentBy: string
+  reading: MailReading | null
+  createdAt: string
+}
+
+/** GET /api/admin/inbox?status=… → { items: MailThread[], setup: AskSetup } (latest first) */
+export interface MailThread {
+  id: number
+  subject: string
+  status: MailStatus
+  unread: number
+  contactId: number | null
+  askId: number | null
+  /** Who it's with: the other side's name and address, from the latest email. */
+  withName: string
+  withEmail: string
+  messageCount: number
+  /** The latest email, for the list. */
+  latest: { direction: 'in' | 'out'; snippet: string; at: string; reading: MailReading | null } | null
+  /** A reply is being written. */
+  hasDraft: boolean
+  lastMessageAt: string
+}
+
+/** GET /api/admin/inbox/:id → { item: MailThreadDetail, setup: AskSetup } */
+export interface MailThreadDetail extends MailThread {
+  messages: MailMessage[]
+  draftBody: string
+  draftNotes: string
+  draftQuestions: string[]
+  draftedAt: string | null
+  /** Who a reply goes to by default: the latest sender, and the others on that email. */
+  replyTo: string[]
+  replyCc: string[]
+  ask: { id: number; request: string; status: AskStatus } | null
+}
+
+/** PATCH /api/admin/inbox/:id → { item }: status, or the draft as a teammate edited it. */
+export const threadPatch = z
+  .object({ status: z.enum(MAIL_STATUSES), draftBody: optionalText(20000), read: z.literal(true) })
+  .partial()
+export type ThreadPatch = z.input<typeof threadPatch>
+
+/** POST /api/admin/inbox/:id/draft → { item, notice? }: Claude writes the reply to the latest email. */
+export const replyDraftInput = z.object({
+  notes: optionalText(4000),
+  /** Answers to the questions Claude asked last time. */
+  answers: z
+    .array(z.object({ question: text(500), answer: text(2000), remember: z.boolean(), factLabel: optionalText(80).optional() }))
+    .max(20)
+    .default([]),
+})
+export type ReplyDraftInput = z.input<typeof replyDraftInput>
+
+const addressList = z.array(z.email('Not an email address')).max(20)
+
+/** POST /api/admin/inbox/:id/send → { item, logged }: sends the reply in the same conversation. */
+export const replySendInput = z.object({
+  to: addressList.min(1, 'Add who it goes to'),
+  cc: addressList.default([]),
+  subject: text(200),
+  body: text(20000),
+})
+export type ReplySendInput = z.input<typeof replySendInput>
+
+/** GET /api/admin/inbox/sent → { items: SentMail[] } (newest first): every one-to-one email sent, for the Email page's history. */
+export interface SentMail extends MailMessage {
+  askId: number | null
+  withName: string
+}
+
+/** POST /api/admin/inbox/dev-receive (local dev only): an email as if it had arrived, to try the inbox without Resend. */
+export const devReceiveInput = z.object({
+  fromName: optionalText(120),
+  fromEmail: z.email(),
+  to: z.email().optional(),
+  subject: text(200),
+  text: text(20000),
+})
+export type DevReceiveInput = z.input<typeof devReceiveInput>
 
 // ---- Errors -----------------------------------------------------------------------------------
 
@@ -996,8 +1665,11 @@ export interface EventImportPreview {
 
 // ---- Portal: automatic emails -------------------------------------------------------------------
 
-/** The emails the public forms send on their own: a welcome, and an RSVP, fund, board and role application confirmation. */
-export const AUTOMATIC_EMAIL_KEYS = ['welcome', 'rsvp', 'fund', 'board', 'application'] as const
+/**
+ * The emails the public forms send on their own: a welcome, and an RSVP, fund, board, role
+ * application and Founders Circle application confirmation.
+ */
+export const AUTOMATIC_EMAIL_KEYS = ['welcome', 'rsvp', 'fund', 'board', 'application', 'founders'] as const
 export type AutomaticEmailKey = (typeof AUTOMATIC_EMAIL_KEYS)[number]
 
 /**

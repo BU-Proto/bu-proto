@@ -127,6 +127,17 @@ export function SheetIcon(props: IconProps) {
   )
 }
 
+/** A rocket: founders, and the Founders Circle they apply to. */
+export function RocketIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 3.5c2.8 1.9 4.3 5 4.3 8.3V16H7.7v-4.2c0-3.3 1.5-6.4 4.3-8.3z" />
+      <circle cx="12" cy="10" r="1.7" />
+      <path d="M7.7 12.8L5 15.5v3l2.7-1.5M16.3 12.8l2.7 2.7v3l-2.7-1.5M10.3 18.5L12 21l1.7-2.5" />
+    </Svg>
+  )
+}
+
 export function PeopleIcon(props: IconProps) {
   return (
     <Svg {...props}>
@@ -269,6 +280,63 @@ export function ReturnIcon(props: IconProps) {
   return (
     <Svg {...props}>
       <path d="M19 6v5a3 3 0 0 1-3 3H6M10 10l-4 4 4 4" />
+    </Svg>
+  )
+}
+
+/** A tray with something in it: everything waiting on us. */
+export function InboxIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M4 13.5l2.1-6.6A2 2 0 0 1 8 5.5h8a2 2 0 0 1 1.9 1.4l2.1 6.6v4.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" />
+      <path d="M4 13.5h4.5l1 2h5l1-2H20" />
+    </Svg>
+  )
+}
+
+/** A building: an org. */
+export function OrgIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M5 20V6.5A1.5 1.5 0 0 1 6.5 5h6A1.5 1.5 0 0 1 14 6.5V20M14 10h3.5a1.5 1.5 0 0 1 1.5 1.5V20M3.5 20h17M8 9h3M8 12.5h3M8 16h3" />
+    </Svg>
+  )
+}
+
+/** Three columns of falling height: deals moving through stages. */
+export function PipelineIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="4" y="4.5" width="4.5" height="15" rx="1.5" />
+      <rect x="9.75" y="4.5" width="4.5" height="10" rx="1.5" />
+      <rect x="15.5" y="4.5" width="4.5" height="6" rx="1.5" />
+    </Svg>
+  )
+}
+
+/** A pulse: what's been happening. */
+export function ActivityIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M3.5 12h3.5l2.5-6 5 12 2.5-6h3.5" />
+    </Svg>
+  )
+}
+
+export function PersonIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="12" cy="8" r="3.6" />
+      <path d="M5 20a7 7 0 0 1 14 0" />
+    </Svg>
+  )
+}
+
+export function CopyIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="8.5" y="8.5" width="11" height="11" rx="2" />
+      <path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2" />
     </Svg>
   )
 }

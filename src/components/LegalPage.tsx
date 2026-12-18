@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { EFFECTIVE_DATE, type Block, type LegalDoc, type LegalLink, type Rich } from '../content/legal'
 import { PageIntro } from './PageIntro'
@@ -49,8 +49,35 @@ function BlockView({ block }: { block: Block }) {
   )
 }
 
+/** The section being read, for the contents: the last whose heading has come above a third of the screen. */
+function useSectionRead(doc: LegalDoc): string | undefined {
+  const [read, setRead] = useState<string>()
+  useEffect(() => {
+    const pending = { frame: 0 }
+    const look = () => {
+      pending.frame = 0
+      const line = window.innerHeight / 3
+      const passed = doc.sections.filter(({ id }) => (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) <= line)
+      setRead(passed.at(-1)?.id)
+    }
+    const schedule = () => {
+      pending.frame ||= requestAnimationFrame(look)
+    }
+    schedule()
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule)
+    return () => {
+      cancelAnimationFrame(pending.frame)
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+    }
+  }, [doc])
+  return read
+}
+
 /** Privacy and Terms: a contents list beside the long text, both straight on the ground. */
 export function LegalPage({ doc }: { doc: LegalDoc }) {
+  const read = useSectionRead(doc)
   return (
     <div className={ui.page}>
       <PageIntro intro={doc.intro}>
@@ -67,7 +94,7 @@ export function LegalPage({ doc }: { doc: LegalDoc }) {
           <ol className={styles.contentsList}>
             {doc.sections.map((section) => (
               <li key={section.id}>
-                <a href={`#${section.id}`} data-fog-clear>
+                <a href={`#${section.id}`} aria-current={read === section.id ? 'location' : undefined} data-fog-clear>
                   {section.title}
                 </a>
               </li>
@@ -78,7 +105,7 @@ export function LegalPage({ doc }: { doc: LegalDoc }) {
         <article className={styles.doc}>
           {doc.sections.map((section) => (
             <section key={section.id} id={section.id} className={styles.section} aria-labelledby={`${section.id}-title`}>
-              <h2 id={`${section.id}-title`} className={styles.heading} data-fog-clear>
+              <h2 id={`${section.id}-title`} className={ui.name} data-fog-clear>
                 {section.title}
               </h2>
               {section.body.map((block, index) => (

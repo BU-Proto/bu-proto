@@ -1,43 +1,94 @@
 // Copy for the events page. The events themselves live in D1 and are edited in the portal at
 // /admin; the kinds of event (shared/constants.ts) are from the concept.
 
-import type { EventKind } from '../../shared/constants'
-import type { Hue, PageIntro } from './types'
+import type { EventKind } from '../../shared/constants.ts'
+import type { TimelineTag } from '../lib/timeline.ts'
+import type { Hue, PageIntro } from './types.ts'
 
 export const EVENTS_INTRO: PageIntro = {
   path: '~/proto/events',
   title: 'Events',
-  lede: 'Talks, workshops, prep nights and demo nights at BU. Everything is open to every track.',
+  lede: 'Build nights, firesides, workshops and demo nights. Build nights are open to everyone. Some other events need you to sign up first.',
 }
 
-/** The weekly beat beside the intro. No day or time: hack night's slot isn't booked yet. */
-export const HACK_NIGHT = {
-  title: 'Hack night is every week',
-  text: 'Open to everyone, with food. Bring something you’re building, or find a team there.',
+/** The weekly beat beside the intro. Build night is Thursdays, 6 to 8 PM at Spark!, from January 21, 2027. */
+export const BUILD_NIGHT = {
+  title: 'Build night is every Thursday',
+  text: '6 to 8 PM at Spark!, starting January 21. Open to everyone, with food. It starts with a quick round: what you’re working on, and what you need. Bring code, a deck, a design or just an idea.',
   next: 'The next one is',
+} as const
+
+/**
+ * Firesides, beside the timeline: a founder or investor and an hour of questions. The ones in the
+ * calendar so far may be filed as panels with "Fireside" in the title, and count too. Other pages
+ * link here by its id.
+ */
+export const FIRESIDES = {
+  id: 'firesides',
+  title: 'Firesides',
+  lede: 'A founder or investor talks about how companies get built, then takes questions. Ask one or just listen. You don’t need to be building anything yet.',
+  next: 'The next one is',
+  empty: 'The next fireside is being booked now.',
 } as const
 
 /** The next event, set large at the top of the page. */
 export const NEXT_EVENT = {
   details: 'Details',
+  /** The live countdown's units, and what it says once the night has started. */
+  units: { days: 'd', hours: 'h', minutes: 'm', seconds: 's' },
+  starts: 'Starts in',
+  started: 'On now',
   /** How far off it is, in words: the one line that says "this is the next one". */
   when: (days: number) => (days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`),
 } as const
 
-export const EVENTS_LATER = 'Also coming up'
+/**
+ * The timeline on the events page (components/EventTimeline): everything coming up by month, then
+ * what's already happened, down one line that lights as it's read.
+ */
+export const EVENT_TIMELINE = {
+  upcoming: 'Coming up',
+  past: 'Already happened',
+  /** The one word of state beside an event's name (lib/timeline's timelineTag). */
+  tags: {
+    today: 'Today',
+    next: 'Next',
+    inviteOnly: 'Invite only',
+    thisWeek: 'This week',
+    photos: 'Photos',
+  } satisfies Record<TimelineTag, string>,
+  /** The nights over the timeline that come round again, for a screen reader. */
+  beats: 'Nights that come round again',
+  /** Past events show the latest few; this opens the rest. */
+  earlier: (n: number) => (n === 1 ? 'Show 1 more' : `Show ${n} more`),
+  /** The way to every event in your own calendar: the feed at /api/events.ics, kept up to date. */
+  subscribe: {
+    label: 'Subscribe in your calendar',
+    google: 'Google Calendar',
+    feed: '/api/events.ics',
+  },
+} as const
 
-/** The landing's events section: the giant words behind it, and its heading. */
-export const EVENT_LEDGER = {
+/** The landing's events: the next few nights on the events page's timeline (components/EventTimeline). */
+export const EVENT_LINE = {
   title: 'Events',
-  words: ['Hack', 'Build', 'Ship', 'Demo', 'Repeat'],
-  empty: 'This semester’s nights are being planned now.',
+  /** The way to the rest, at the timeline's foot, and how many more are coming. */
+  allEvents: 'All events',
+  more: (n: number) => `${n} more coming up`,
+  /** How far off a night is, in words, from today: 0 is today. */
+  when: (days: number) =>
+    days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days < 14 ? `In ${days} days` : `In ${Math.round(days / 7)} weeks`,
 } as const
 
 /**
- * Each kind of night in the field's colours, by its size in the rhythm: the weekly hack night
+ * Each kind of night in the field's colours, by its size in the rhythm: the weekly build night
  * sky, the month's one-offs iris (as the hackathon trips are), the semester's demo night rose.
  */
 export const KIND_HUE: Record<EventKind, Hue> = {
+  'Build night': 'sky',
+  Social: 'sky',
+  Fireside: 'iris',
+  'Pitch night': 'iris',
   'Hack night': 'sky',
   'Why hackathons': 'iris',
   'Prep night': 'iris',
@@ -49,9 +100,9 @@ export const KIND_HUE: Record<EventKind, Hue> = {
 /** Nothing scheduled: say what's coming and how to hear about it first. */
 export const EVENTS_EMPTY = {
   title: 'Nothing on the calendar yet',
-  text: 'This semester’s hack nights, talks and demo night are being planned now. Join Proto and we’ll email you before the first one.',
+  text: 'This semester’s build nights, firesides and demo night are being planned now. Join Proto and we’ll email you before the first one.',
   join: { label: 'Join Proto', href: '/join' },
-  hackathons: { label: 'See upcoming hackathons', href: '/hackathons' },
+  hackathons: { label: 'See upcoming hackathons', href: '/compete/hackathons' },
 } as const
 
 export const RSVP = {

@@ -1,11 +1,12 @@
 import { useId, useState } from 'react'
 import { Link, useRevalidator, useSearchParams } from 'react-router'
-import type { ApplicationStatus, RoleApplication } from '../../../shared/api'
+import type { ApplicationStatus, InviteEmail, RoleApplication } from '../../../shared/api'
 import { APPLICATION_STATUSES } from '../../../shared/constants'
 import { api } from '../../lib/api'
 import ui from '../admin.module.css'
 import { ArrowOutIcon, DownloadIcon, TrashIcon } from '../components/icons'
 import { PageHeader } from '../components/PageHeader'
+import { useGated } from '../lib/access'
 import { useToast } from '../lib/toast'
 import { ConfirmDialog } from './people/ConfirmDialog'
 import { downloadFile, formatStampDate, stampToIso, toCsv } from './people/format'
@@ -13,6 +14,7 @@ import { toApiError, useApi } from './people/useApi'
 import shared from './people/people.module.css'
 import entries from './Fund.module.css'
 import styles from './Applications.module.css'
+import { SegmentGroup } from '../components/SegmentGroup'
 
 const isStatus = (value: string | null): value is ApplicationStatus => (APPLICATION_STATUSES as readonly string[]).includes(value ?? '')
 
@@ -217,6 +219,8 @@ interface EntryProps {
 function Entry({ entry, onSaved, onRoleFilled, onDelete }: EntryProps) {
   const id = useId()
   const toast = useToast()
+  // Roles and who gets them are for owners and admins.
+  const locked = useGated()('admin')
   const [notes, setNotes] = useState(entry.notes)
   const [saving, setSaving] = useState<'status' | 'notes' | 'role' | null>(null)
   const [error, setError] = useState('')
@@ -245,6 +249,30 @@ function Entry({ entry, onSaved, onRoleFilled, onDelete }: EntryProps) {
     } catch (failure) {
       const apiError = toApiError(failure)
       setError(apiError.issues.notes ?? apiError.issues.status ?? apiError.message)
+    } finally {
+      setSaving(null)
+    }
+  }
+
+  // Puts them in the role: they get its access (and the portal, if they weren't in it), they show
+  // on the board page for a board role, and the role is marked filled. Undone on the role's page.
+  const giveRole = async () => {
+    if (saving || entry.roleId === null) return
+    const roleId = entry.roleId
+    setSaving('role')
+    setError('')
+    try {
+      const { emailed } = await api<{ emailed: InviteEmail | null; filled: boolean }>(`/admin/roles/${roleId}/holders`, { body: { email: entry.email } })
+      onRoleFilled(roleId, true)
+      toast({
+        text: `${first} holds ${entry.roleTitle} now`,
+        detail:
+          emailed === 'sent'
+            ? `They weren’t in the portal, so they’re added and we emailed them the sign-in link for ${entry.email}.`
+            : 'The role is marked filled. Change who holds it on the role’s page.',
+      })
+    } catch (failure) {
+      setError(toApiError(failure).message)
     } finally {
       setSaving(null)
     }
@@ -288,7 +316,7 @@ function Entry({ entry, onSaved, onRoleFilled, onDelete }: EntryProps) {
           </p>
         </div>
         {/* One click sets it, as a switch would; the toast carries the undo. */}
-        <div className={`${ui.tabs} ${entries.status}`} role="group" aria-label={`Status for ${entry.name}`}>
+        <SegmentGroup className={entries.status} label={`Status for ${entry.name}`}>
           {APPLICATION_STATUSES.map((value) => (
             <button
               key={value}
@@ -296,23 +324,30 @@ function Entry({ entry, onSaved, onRoleFilled, onDelete }: EntryProps) {
               className={ui.tab}
               data-tone={value}
               aria-pressed={entry.status === value}
-              disabled={saving !== null}
+              disabled={saving !== null || locked.disabled}
+              title={locked.title}
               onClick={() => entry.status !== value && patch('status', { status: value })}
             >
               {STATUS_LABELS[value]}
             </button>
           ))}
-        </div>
+        </SegmentGroup>
       </div>
 
       {entry.status === 'accepted' && entry.roleFilled === false && (
         <div className={styles.fill}>
           <p>
-            <strong>{entry.roleTitle}</strong> is still open on the site. Mark it filled to take it off the roles list and the board page.
+            <strong>{entry.roleTitle}</strong> is still open on the site. Put {first} in it to give them its access and take it off the roles list,
+            or just mark it filled.
           </p>
-          <button type="button" className={`${ui.button} ${ui.small}`} disabled={saving !== null} onClick={() => fillRole(true)}>
-            {saving === 'role' ? 'Saving…' : 'Mark role filled'}
-          </button>
+          <span className={styles.fillActions}>
+            <button type="button" className={`${ui.ghost} ${ui.small}`} disabled={saving !== null || locked.disabled} title={locked.title} onClick={() => fillRole(true)}>
+              Just mark filled
+            </button>
+            <button type="button" className={`${ui.primary} ${ui.small}`} disabled={saving !== null || locked.disabled} title={locked.title} onClick={giveRole}>
+              {saving === 'role' ? 'Saving…' : `Put ${first} in the role`}
+            </button>
+          </span>
         </div>
       )}
 
@@ -382,11 +417,11 @@ function Entry({ entry, onSaved, onRoleFilled, onDelete }: EntryProps) {
           onChange={(event) => setNotes(event.target.value)}
         />
         {notes !== entry.notes && (
-          <button type="button" className={`${ui.button} ${entries.saveNotes}`} disabled={saving !== null} onClick={() => patch('notes', { notes })}>
+          <button type="button" className={`${ui.button} ${entries.saveNotes}`} disabled={saving !== null || locked.disabled} title={locked.title} onClick={() => patch('notes', { notes })}>
             {saving === 'notes' ? 'Saving…' : 'Save notes'}
           </button>
         )}
-        <button type="button" className={`${ui.dangerGhost} ${entries.delete}`} aria-label={`Delete ${entry.name}’s application`} onClick={onDelete}>
+        <button type="button" className={`${ui.dangerGhost} ${entries.delete}`} aria-label={`Delete ${entry.name}’s application`} {...locked} onClick={onDelete}>
           <TrashIcon />
         </button>
       </div>

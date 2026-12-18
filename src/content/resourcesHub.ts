@@ -1,16 +1,19 @@
 // The resources hub at /resources, and a page each for the BU programs it points to.
 //
-// The hub stays short: a card each for the playbook, Spark! and Innovate@BU, and nothing else.
-// The detail lives on each program's own page (/resources/spark, /resources/innovate).
+// The hub: a card each for the playbook, Spark! and Innovate@BU, whose detail lives on each
+// program's own page (/resources/spark, /resources/innovate); then what's open to anyone around
+// Boston (BOSTON_WIDE) and what other schools run for their own students (AT_SCHOOLS), as plain
+// lists that link out. Those describe other people's programs: every line was checked against
+// the page it links to in CHECKED, and says no more than that page does.
 //
-// Spark! and Innovate@BU are BU's, not ours, and nothing is official with either yet, so these
-// pages describe them and point at them, never speak for them. Every fact about them below was
-// checked against their own sites (bu.edu/spark and bu.edu/innovate) in CHECKED. Dates, amounts
-// and deadlines change every year: when you touch this file, check their pages again and move
-// CHECKED. Never add a fact you haven't read there.
+// Spark! and Innovate@BU are BU's, not ours. We're affiliated with Spark!, and nothing is official
+// with Innovate@BU yet. Either way these pages describe them and point at them, never speak for
+// them. Every fact about them below was checked against their own sites (bu.edu/spark and
+// bu.edu/innovate) in CHECKED. Dates, amounts and deadlines change every year: when you touch
+// this file, check their pages again and move CHECKED. Never add a fact you haven't read there.
 
 import { EVENT_COVERS, type CoverPhoto } from './covers'
-import { PLAYBOOK_HREF } from './guides/links'
+import { PLAYBOOKS_HREF } from './playbooks'
 import { SAPLING, winHref } from './guides/wins'
 import type { Link, PageIntro, TrackName } from './types'
 
@@ -21,8 +24,85 @@ export const HUB_PATH = '/resources'
 export const HUB_INTRO: PageIntro = {
   path: '~/proto/resources',
   title: 'Resources',
-  lede: 'Our playbook for hackathons, and the two places at BU we send people when a project needs more.',
+  lede: 'Our playbooks, the two places at BU we send people when a project needs more, and what’s open to anyone around Boston, at any school or none.',
 }
+
+/** Someone else's program or event, described from its own page. */
+export interface OutsideLink {
+  name: string
+  /** Who runs it, or whose students it's for. */
+  who: string
+  text: string
+  href: string
+}
+
+/** Open to anyone in Boston, student or not. */
+export const BOSTON_WIDE: readonly OutsideLink[] = [
+  {
+    name: 'Thursday Gathering',
+    who: 'Venture Café Cambridge',
+    text: 'A free evening at CIC Cambridge, 1 Broadway, every Thursday. Founders and investors come to meet, and it takes talks and pitches from the community.',
+    href: 'https://venturecafecambridge.org/programs/thursday-gathering/',
+  },
+  {
+    name: 'Precision Pitch Practice',
+    who: 'Boston New Technology',
+    text: 'Pitch your startup online and get feedback, with no scores and no competition. Its meetup also runs events where startups show what they make.',
+    href: 'https://www.meetup.com/boston_new_technology/',
+  },
+  {
+    name: 'Boston Tech Week',
+    who: 'Across the city',
+    text: 'A week of tech and startup events all over Boston. The first ran May 26 to 31, 2026; next year’s dates aren’t out yet.',
+    href: 'https://professional.mit.edu/events/boston-tech-week',
+  },
+  {
+    name: 'The Boston Tech Scene',
+    who: 'A Luma calendar',
+    text: 'Founder and tech events across Boston on one calendar, run by their organizers. Luma Boston lists more.',
+    href: 'https://luma.com/thebostontechscene',
+  },
+]
+
+/** Programs other schools run for their own students. BU's two have pages of their own (ORGS). */
+export const AT_SCHOOLS: readonly OutsideLink[] = [
+  {
+    name: 'Student i-lab',
+    who: 'Harvard',
+    text: 'Open to degree-seeking students from all 13 Harvard schools.',
+    href: 'https://innovationlabs.harvard.edu/labs/student-i-lab',
+  },
+  {
+    name: 'Sandbox',
+    who: 'MIT',
+    text: 'Funding of up to $25,000 for MIT student teams, without taking a stake.',
+    href: 'https://sandbox.mit.edu/',
+  },
+  {
+    name: 'IDEA',
+    who: 'Northeastern',
+    text: 'Northeastern’s venture accelerator, run by students.',
+    href: 'https://ideaneu.com/',
+  },
+  {
+    name: 'Blank Center',
+    who: 'Babson',
+    text: 'Runs Rocket Pitch and the B.E.T.A. Challenge for Babson founders.',
+    href: 'https://www.babson.edu/entrepreneurship-center',
+  },
+  {
+    name: 'Derby Entrepreneurship Center',
+    who: 'Tufts',
+    text: 'A speaker series and Innovation Month.',
+    href: 'https://derbyecenter.tufts.edu/programs/',
+  },
+  {
+    name: 'Shea Center',
+    who: 'Boston College',
+    text: 'An Entrepreneurship Summit each October.',
+    href: 'https://www.bc.edu/bc-web/schools/carroll-school/sites/shea-center/flagship-events.html',
+  },
+]
 
 export type OrgId = 'spark' | 'innovate'
 
@@ -246,7 +326,7 @@ export const ORGS: readonly Org[] = [
       source: 'https://www.bu.edu/spark/resources/space/',
     },
     site: { label: 'bu.edu/spark', href: 'https://www.bu.edu/spark/' },
-    photo: EVENT_COVERS['Hack night'],
+    photo: EVENT_COVERS['Build night'],
   },
   {
     id: 'innovate',
@@ -392,16 +472,19 @@ export interface HubCard {
 
 export const PLAYBOOK_CARD: HubCard = {
   kicker: 'Ours',
-  title: 'The playbook',
-  line: 'Everything we wish we’d known before our first hackathon, written down.',
-  href: PLAYBOOK_HREF,
+  title: 'Our playbooks',
+  line: 'What we’ve learned building things, written down: hackathons, and starting a company.',
+  href: PLAYBOOKS_HREF,
 }
 
 export const HUB_COPY = {
   cardsLabel: 'Resources',
   atBu: 'At BU',
   open: 'Open',
-  note: `Spark! and Innovate@BU are run by BU, not by us, and nothing is official with either yet.`,
+  boston: { id: 'boston-wide', title: 'Around Boston', line: 'Open to anyone in the city, at a school or not.' },
+  schools: { id: 'other-schools', title: 'At other schools', line: 'Each is for that school’s own students. If you’re at one, it’s worth a look.' },
+  newTab: '(opens in a new tab)',
+  note: `Spark!, Innovate@BU and everything listed here are run by others, not by us. We're affiliated with Spark!, and not with the rest; they're just good places to go. Checked against their own pages in ${CHECKED}; dates change, so check theirs before you go.`,
 } as const
 
 /** Copy around a program's page. */
@@ -428,7 +511,11 @@ export const ORG_PAGE = {
   playbook: 'Back to the playbook',
   photoBy: 'Photo by',
   viaCommons: 'via Wikimedia Commons',
-  checked: `Run by BU, not by us, and nothing is official with them yet. Checked against their own site in ${CHECKED}. Dates and amounts change, so check theirs before you apply.`,
+  /** The note at the foot of each program's page: who runs it, where we stand with it, when we checked. */
+  checked: {
+    spark: `Run by BU, not by us. We’re affiliated with it. Checked against their own site in ${CHECKED}. Dates and amounts change, so check theirs before you apply.`,
+    innovate: `Run by BU, not by us, and nothing is official with them yet. Checked against their own site in ${CHECKED}. Dates and amounts change, so check theirs before you apply.`,
+  } satisfies Record<OrgId, string>,
   /** A Proto project that's been through Spark!. Shown on that page only. */
   example: {
     org: 'spark' as OrgId,

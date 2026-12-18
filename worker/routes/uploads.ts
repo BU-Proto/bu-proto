@@ -1,7 +1,8 @@
 import { Hono } from 'hono'
 import { UPLOAD_MAX_BYTES } from '../../shared/constants'
 import { ApiError, bodyFields } from '../lib/http'
-import { blobBytes, movePicture, PICTURE_TYPES, pictureKey, type PictureExtension } from '../lib/uploads'
+import { sniffPicture } from '../lib/pictures'
+import { blobBytes, movePicture, pictureKey, UPLOAD_TYPES, type UploadExtension } from '../lib/uploads'
 import type { AppEnv } from '../types'
 
 // Pictures uploaded from the portal: board portraits, event covers, win photos. The portal
@@ -19,15 +20,6 @@ const PICTURE_HEADERS = {
   'Cache-Control': 'public, max-age=31536000, immutable',
   'X-Content-Type-Options': 'nosniff',
   'Content-Security-Policy': "default-src 'none'; sandbox",
-}
-
-/** What the file is by its first bytes, never by its name or the type it claims. */
-function sniff(bytes: Uint8Array): PictureExtension | null {
-  const at = (offset: number, ...values: number[]) => values.every((value, index) => bytes[offset + index] === value)
-  if (at(0, 0xff, 0xd8, 0xff)) return 'jpg'
-  if (at(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return 'png'
-  if (at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50)) return 'webp'
-  return null
 }
 
 /** A random key for the address: 16 bytes as hex. */
@@ -48,14 +40,15 @@ app.post('/api/admin/uploads', async (c) => {
   if (file.size > UPLOAD_MAX_BYTES) throw new ApiError(413, TOO_BIG, { file: TOO_BIG })
 
   const buffer = await file.arrayBuffer()
-  const extension = sniff(new Uint8Array(buffer, 0, Math.min(16, buffer.byteLength)))
+  const kind = sniffPicture(new Uint8Array(buffer, 0, Math.min(16, buffer.byteLength)))
+  const extension = kind && kind in UPLOAD_TYPES ? (kind as UploadExtension) : null
   if (!extension) throw new ApiError(415, NOT_A_PICTURE, { file: NOT_A_PICTURE })
 
   const key = newKey()
-  await c.env.UPLOADS.put(pictureKey(key, extension), buffer, { httpMetadata: { contentType: PICTURE_TYPES[extension] } })
+  await c.env.UPLOADS.put(pictureKey(key, extension), buffer, { httpMetadata: { contentType: UPLOAD_TYPES[extension] } })
   // The record only: the bytes are in R2.
   await c.env.DB.prepare("INSERT INTO uploads (key, content_type, bytes, size, name, uploaded_by) VALUES (?, ?, X'', ?, ?, ?)")
-    .bind(key, PICTURE_TYPES[extension], buffer.byteLength, file.name.slice(0, 200), c.var.admin.email)
+    .bind(key, UPLOAD_TYPES[extension], buffer.byteLength, file.name.slice(0, 200), c.var.admin.email)
     .run()
   return c.json({ url: `/api/uploads/${key}.${extension}` }, 201)
 })
@@ -65,8 +58,8 @@ app.get('/api/uploads/:name', async (c) => {
   const match = /^([0-9a-f]{32})\.(jpg|png|webp)$/.exec(c.req.param('name'))
   if (!match) throw new ApiError(404, 'Not found.')
   const key = match[1]!
-  const extension = match[2] as PictureExtension
-  const contentType = PICTURE_TYPES[extension]
+  const extension = match[2] as UploadExtension
+  const contentType = UPLOAD_TYPES[extension]
 
   const object = await c.env.UPLOADS.get(pictureKey(key, extension))
   if (object) {

@@ -44,6 +44,8 @@ export function ContentField({ field, value, issues, onChange, rows }: ContentFi
       return <PeopleField field={field} people={value as PersonValue[]} issues={issues} onChange={onChange} />
     case 'images':
       return <ImagesField field={field} images={value as string[]} issues={issues} onChange={onChange} />
+    case 'checks':
+      return <ChecksField field={field} picked={value as string[]} error={error} onChange={onChange} />
   }
 
   const text = String(value)
@@ -65,7 +67,7 @@ export function ContentField({ field, value, issues, onChange, rows }: ContentFi
                 {!options.includes(text) && <option value={text}>{text || 'Choose…'}</option>}
                 {options.map((option) => (
                   <option key={option} value={option}>
-                    {option}
+                    {field.optionLabels?.[option] ?? option}
                   </option>
                 ))}
               </select>
@@ -103,6 +105,31 @@ export function ContentField({ field, value, issues, onChange, rows }: ContentFi
         }
       }}
     </Field>
+  )
+}
+
+/** A few options to tick, any number of them, stored as a list. */
+function ChecksField({ field, picked, error, onChange }: { field: FieldSpec; picked: string[]; error?: string; onChange: (value: string[]) => void }) {
+  const id = useId()
+  const options = field.options ?? []
+  const toggle = (option: string) =>
+    onChange(picked.includes(option) ? picked.filter((value) => value !== option) : options.filter((value) => value === option || picked.includes(value)))
+  return (
+    <fieldset className={`${admin.field} ${styles.checks}`} aria-describedby={field.hint || error ? `${id}-text` : undefined}>
+      <legend className={admin.label}>{field.label}</legend>
+      <div className={styles.checkRow}>
+        {options.map((option) => (
+          <label key={option} className={styles.check}>
+            <input type="checkbox" checked={picked.includes(option)} onChange={() => toggle(option)} />
+            <span>{field.optionLabels?.[option] ?? option}</span>
+          </label>
+        ))}
+      </div>
+      <span id={`${id}-text`} className={admin.hint}>
+        {error ? <span className={admin.error}>{error} </span> : null}
+        {field.hint}
+      </span>
+    </fieldset>
   )
 }
 

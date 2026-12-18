@@ -1,52 +1,56 @@
+/* Privacy and Terms: the contents at the left margin, the text at a reading measure beside it, both
+   straight on the ground. */
+
 .effective {
   margin: 0;
-  color: var(--ink);
-  font-size: 14px;
+  font-size: var(--small-size);
   text-shadow: var(--on-field-shadow);
 }
 
-/* Contents at the left, the text at a reading measure beside it, both straight on the ground. */
 .layout {
   display: grid;
-  grid-template-columns: minmax(180px, 240px) minmax(0, 820px);
-  gap: 32px clamp(28px, 4vw, 56px);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--head-gap) var(--col-gap);
   align-items: start;
+  padding-bottom: var(--section-y);
 }
 
 .contents {
   position: sticky;
-  top: var(--bar-clear);
+  top: calc(var(--bar-clear) + 16px);
+  grid-column: 1 / span 4;
   display: grid;
-  gap: 12px;
-  padding-top: clamp(18px, 2.6vw, 28px);
-  text-shadow: var(--on-field-shadow);
+  gap: 10px;
 }
 
 .contentsTitle {
   margin: 0;
   color: var(--ink-soft);
-  font-size: 14px;
-  font-weight: 500;
+  font-size: var(--small-size);
+  font-weight: 400;
 }
 
 .contentsList {
-  display: grid;
-  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* Set apart by space alone, as in a guide's contents. */
+/* Set apart by space alone, as in a guide's contents. The section being read is in full ink. */
 .contentsList a {
   display: block;
-  padding: 6px 0;
-  color: var(--ink);
-  font-size: 14px;
+  padding: 5px 0;
+  color: var(--ink-soft);
+  font-size: var(--small-size);
+  line-height: 1.45;
 }
 
-.contentsList a:hover {
-  color: var(--accent);
+.contentsList a:is(:hover, [aria-current]) {
+  color: var(--ink);
+}
+
+.contentsList a[aria-current] {
+  font-weight: 500;
 }
 
 .contentsList a:focus-visible {
@@ -54,40 +58,29 @@
   outline-offset: 2px;
 }
 
-/* Not in a panel: the text stands on the harbor at the column's own left edge, like a guide. */
 .doc {
   display: grid;
-  gap: clamp(28px, 3.4vw, 40px);
-  min-width: 0;
-  padding: clamp(18px, 2.6vw, 28px) 0 0;
-  font-size: 16px;
-  line-height: 1.7;
+  grid-column: 5 / -1;
+  gap: clamp(40px, 6vh, 64px);
+  font-size: 17px;
+  line-height: 1.65;
 }
 
 .section {
   display: grid;
-  gap: 14px;
+  gap: 16px;
   max-width: 68ch;
-  /* Lands a contents jump with a little air above the heading. */
-  scroll-margin-top: 24px;
+  /* A contents jump lands with the heading clear of the top bar. */
+  scroll-margin-top: calc(var(--bar-clear) + 24px);
 }
 
 .section p {
   margin: 0;
-  color: var(--ink);
   text-wrap: pretty;
 }
 
-.heading {
-  margin: 0;
-  font-size: clamp(21px, 2.3vw, 26px);
-  font-weight: 400;
-  letter-spacing: -0.015em;
-  line-height: 1.2;
-}
-
 .section strong {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .list {
@@ -103,17 +96,17 @@
 }
 
 .list li::marker {
-  color: var(--accent);
+  color: var(--ink-soft);
 }
 
 .link {
-  border-bottom: 1px solid rgb(var(--frost-rgb) / 0.45);
+  border-bottom: 1px solid rgb(var(--act-rgb) / 0.62);
   font-weight: 500;
   overflow-wrap: anywhere;
 }
 
 .link:hover {
-  border-bottom-color: var(--frost);
+  border-bottom-color: var(--act);
 }
 
 .link:focus-visible {
@@ -125,28 +118,27 @@
   max-width: 68ch;
   margin: 0;
   padding-top: 24px;
-  border-top: 1px solid rgb(var(--frost-rgb) / 0.18);
+  border-top: 1px solid var(--rule);
 }
 
+/* Above the text on narrow screens, so it doesn't stick over it. */
 @media (max-width: 860px) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* Above the text on narrow screens, so it doesn't stick over it. */
   .contents {
     position: static;
-    padding-top: 0;
+    grid-column: 1 / -1;
   }
 
   .contentsList {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 20px;
+    columns: 2;
+    column-gap: var(--col-gap);
   }
-}
 
-@media (max-width: 480px) {
-  .contentsList {
-    grid-template-columns: minmax(0, 1fr);
+  .contentsList a {
+    padding: 11px 0;
+    line-height: 22px;
+  }
+
+  .doc {
+    grid-column: 1 / -1;
   }
 }
