@@ -59,6 +59,8 @@ interface TextRowProps {
   maxLength: number
   /** The answer may run past a line: the row grows with it. */
   grows?: boolean
+  /** Half a row, beside the next: for short answers that go together, like name and email. */
+  pair?: boolean
   defaultValue?: string
 }
 
@@ -66,7 +68,7 @@ interface TextRowProps {
  * A row to type in: its label, and the answer large on the row's own hairline, with a line under it
  * for an optional row to say so.
  */
-function TextRow({ name, label, note, grows, ...input }: TextRowProps & Omit<InputHTMLAttributes<HTMLInputElement>, keyof TextRowProps>) {
+function TextRow({ name, label, note, grows, pair, ...input }: TextRowProps & Omit<InputHTMLAttributes<HTMLInputElement>, keyof TextRowProps>) {
   const id = useId()
   return (
     <FieldIssue name={name}>
@@ -79,7 +81,7 @@ function TextRow({ name, label, note, grows, ...input }: TextRowProps & Omit<Inp
           'aria-describedby': [issue && issueId, note && `${id}-note`].filter(Boolean).join(' ') || undefined,
         }
         return (
-          <div className={styles.row}>
+          <div className={pair ? `${styles.row} ${styles.pair}` : styles.row}>
             <label className={styles.label} htmlFor={id}>
               {label}
             </label>
@@ -261,7 +263,6 @@ export function Join() {
           ) : (
             <div className={styles.head}>
               <h1 className={ui.introTitle}>{JOIN_PAGE.title}</h1>
-              <p className={ui.introLede}>{JOIN_PAGE.lede}</p>
             </div>
           )}
 
@@ -286,6 +287,7 @@ export function Join() {
                   label={JOIN_FORM.name.label}
                   placeholder={JOIN_FORM.name.placeholder}
                   autoComplete="name"
+                  pair
                   maxLength={80}
                   required
                 />
@@ -295,6 +297,7 @@ export function Join() {
                   placeholder={JOIN_FORM.email.placeholder}
                   type="email"
                   autoComplete="email"
+                  pair
                   autoCapitalize="none"
                   spellCheck={false}
                   maxLength={254}
