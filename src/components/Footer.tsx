@@ -7,7 +7,7 @@ import styles from './Footer.module.css'
 
 /**
  * Over the horizon: the page goes out into the night and the landing's planet rises in it
- * (FooterHorizon), and on its dark face, centred, who we are, every page of the site in one run,
+ * (FooterHorizon), and on its dark face, centred, our name, every page of the site in one run,
  * and the ways to reach us under it. Each link to a page of the site marks itself current on that
  * page (exactly that page, not the pages under it).
  *
@@ -32,7 +32,6 @@ export function Footer({
               <img src={BRAND.seal} alt="" width={24} height={24} />
               {BRAND.name}
             </p>
-            <p className={styles.line}>{FOOTER.line}</p>
           </div>
         )}
 

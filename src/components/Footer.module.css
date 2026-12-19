@@ -56,13 +56,6 @@
   font-weight: 500;
 }
 
-.line {
-  max-width: 52ch;
-  margin: 0;
-  line-height: 1.5;
-  text-wrap: balance;
-}
-
 .pages,
 .contact {
   display: flex;
