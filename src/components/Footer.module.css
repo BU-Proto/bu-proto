@@ -69,12 +69,17 @@
 .nav {
   display: grid;
   justify-items: center;
-  gap: 8px;
+  gap: 14px;
 }
 
 .pages {
   gap: 8px 30px;
   max-width: 980px;
+}
+
+/* The ways to reach us sit closer under the pages than the pages sit under the name. */
+.footer .foot {
+  margin-top: calc(16px - clamp(18px, 2vw, 28px));
 }
 
 .foot {
