@@ -1,122 +1,214 @@
-// Copy for the about page: what Proto is, why it exists, what it offers and who runs it. Every
-// fact here is one the rest of the site already states (the landing, join, board, fund and
-// playbook copy); say nothing new about Proto here that isn't true there first.
+// Copy for the about page: what Proto is, said straight, for someone new. The headline and lede on
+// the field, the idea in four lines, what makes it different as four figures, everything it runs,
+// who runs it, how to get more involved, and the ask. Every fact here is one the rest of the site
+// already states (the landing, join, events, compete, playbooks, resources, founders and board
+// copy); say nothing new about Proto here that isn't true there first.
 
-import { BUILD_NIGHT_COVERS, EVENT_COVERS, HACKATHON_COVER, type CoverPhoto } from './covers'
-import type { Hue, Link } from './types'
+import type { Hue, Link } from './types.ts'
 
 export const ABOUT_INTRO = {
   /** The browser tab's title. */
   tab: 'About Proto',
-  title: 'A weekly build night for anyone in Boston',
-  lede: 'Thursdays, 6 to 8 PM at Spark! It’s free, and you don’t have to be a student. We also go to hackathons as a group and hold a demo night each semester.',
+  title: 'A home in Boston for people who build things',
+  /** Who it is, then who it's for: the footer's and the board's words, and the landing's ask. */
+  lede: 'Started at BU and run by students. Bring an idea, or what you’re already building.',
 } as const
 
-/** The tracks themselves come from the landing's TRACKS, so the two never disagree. */
-export const WHAT = {
-  title: 'What Proto is',
-  text: 'People in Boston who are making something, or want to start, working on it in the same room every week. It’s for engineers, designers and business people. You don’t need an idea, a team or any experience, and there’s no application.',
-  tracksLead: 'There are three tracks, and you can switch any time.',
-} as const
+/** A run of a line's words, in a colour when it's one of the words the line turns on. */
+export type Phrase = readonly [text: string, hue?: Hue]
 
-export const WHY = {
-  title: 'Why it exists',
-  text: 'It’s easier to build something when there are people around to ask. Proto is there so anyone in Boston has that every week.',
-} as const
+/**
+ * The idea, in four lines, set large. The words they turn on take the tracks' colours: the idea
+ * sky, the building iris, the start rose.
+ */
+export const MANIFESTO: { label: string; lines: readonly (readonly Phrase[])[] } = {
+  label: 'What Proto is for',
+  lines: [
+    [['You have an '], ['idea.', 'sky']],
+    [['You don’t have to know how to '], ['build', 'iris'], [' it yet.']],
+    [['You need a room, people to ask and a reason to '], ['start.', 'rose']],
+    [['That’s Proto.']],
+  ],
+}
 
-export interface Offer {
+export interface Figure {
+  /** Set very large, in its colour: a number or a word. */
+  figure: string
+  /** What the figure is of, read straight on from it: "$0" "to join, with no application". */
+  label: string
+  hue: Hue
+}
+
+/**
+ * What makes Proto different, as four figures to take in at a glance, not sentences to read: what
+ * it costs, what it asks you to know, who can come, and how often it's there. Each is the join
+ * page's and the landing's own facts.
+ */
+export const DIFFERENT: { title: string; figures: readonly Figure[] } = {
+  title: 'What makes Proto different',
+  figures: [
+    { figure: '$0', label: 'to join, with no application', hue: 'sky' },
+    { figure: '0', label: 'experience needed. You can come without knowing how to code', hue: 'iris' },
+    { figure: 'Any', label: 'school, or none. It’s for anyone in Boston', hue: 'rose' },
+    { figure: '1×', label: 'a week, a room to work in, with food and people to ask', hue: 'sky' },
+  ],
+}
+
+export interface Program {
   name: string
+  /** How often, or how you get in. For the three nights it's set large, in the night's colour. */
+  when: string
+  /** What it is, in a sentence or two. */
   text: string
+  /** What's in it: a line or two. */
+  points: readonly string[]
   /** The page it lives on. */
   where: Link
-  /** Not running yet: said first, in the "not yet" colour. */
+  hue: Hue
+  /** Not running yet: said after what it is, in the "not yet" colour. */
   soon?: string
 }
 
-/** One of the nights: in the colour it has on the landing, with a credited picture of campus. */
-export interface Night extends Offer {
-  hue: Hue
-  photo: CoverPhoto
-}
-
-export const OFFER = {
-  id: 'offer',
-  title: 'What we offer',
-  lede: 'Each of these has a page of its own. Here’s what it is and where to find it.',
-  /** The nights: the bigger, the warmer. */
+/**
+ * Everything Proto runs, in two tiers so it reads as a few things and not a list. The three kinds
+ * of night come first, a row each, how often set large at the left and what it is beside it. Then
+ * what's there in between, four across. Each line is said on the part's own page first (events,
+ * founders, compete, playbooks, resources); keep them in step. Each has its picture
+ * (lib/programPictures), by name.
+ */
+export const PROGRAMS: { title: string; lede: string; nextUp: string; nights: readonly Program[]; betweenTitle: string; between: readonly Program[] } = {
+  title: 'Everything we run',
+  lede: 'Three kinds of night, and what’s there in between.',
+  /** Before when a night's next one is: "Next up: Thursday, January 21 · 6:00–8:00 PM". */
+  nextUp: 'Next up',
   nights: [
     {
-      name: 'Build nights',
-      text: 'Thursdays, 6 to 8 PM at Spark!, open to everyone, with food. It opens with a quick round of what everyone’s working on and what they need, and a pitch deck or a round of customer calls counts as much as code. Bring a project or just come.',
-      where: { label: 'Events', href: '/events' },
+      name: 'Build night',
+      when: 'Every week',
+      text: 'Thursdays, 6 to 8 PM at Spark!, with food. It starts with a quick round: what you’re working on, and what you need. Bring code, a deck, a design or just an idea.',
+      points: ['You can come without knowing how to code', 'Learn each part as you get to it'],
+      where: { label: 'See what’s on', href: '/events' },
       hue: 'sky',
-      photo: BUILD_NIGHT_COVERS[1]!,
     },
     {
-      name: 'Hackathon trips and teams',
-      text: 'About once a month we go to a hackathon as a group, with team matching and a veteran for your first one.',
-      where: { label: 'Upcoming hackathons', href: '/compete/hackathons' },
+      name: 'Fireside',
+      when: 'Every two weeks',
+      text: 'A founder or investor talks about how companies get built, then takes questions.',
+      points: ['Ask a question or just listen', 'You don’t need to be building anything yet'],
+      where: { label: 'See the firesides', href: '/events#firesides' },
       hue: 'iris',
-      photo: HACKATHON_COVER,
-    },
-    {
-      name: 'Firesides',
-      text: 'Every two weeks. A founder or investor talks, and you can ask them questions.',
-      where: { label: 'Firesides', href: '/events#firesides' },
-      hue: 'iris',
-      photo: EVENT_COVERS.Fireside,
     },
     {
       name: 'Demo night',
-      text: 'Each semester. Show a prototype, a startup idea or a pitch, finished or not.',
-      where: { label: 'Events', href: '/events' },
+      when: 'Each semester',
+      text: 'Anyone can show anything: a prototype, a pitch or an idea, finished or not.',
+      points: [],
+      where: { label: 'See what’s on', href: '/events' },
       hue: 'rose',
-      photo: EVENT_COVERS['Demo night'],
     },
-  ] satisfies Night[],
-  /** Everything else, each with a page of its own. */
-  rest: [
+  ],
+  betweenTitle: 'And in between',
+  between: [
     {
-      name: 'Pitch nights',
-      text: 'Practice a pitch in front of people who build, then take it to a competition. Our startup playbook covers customers, pitching and money.',
-      where: { label: 'Startup playbook', href: '/playbooks/startups' },
-    },
-    {
-      name: 'The playbook',
-      text: 'Ten guides to hackathons, from Proto teams that have won them.',
-      where: { label: 'Hackathon playbook', href: '/playbooks/hackathons' },
+      name: 'Playbooks',
+      when: 'Any time',
+      text: 'Guides to hackathons from Proto teams that have won them, and to the company side: pitching, customers, co-founders and money.',
+      points: [],
+      where: { label: 'Read the playbooks', href: '/playbooks' },
+      hue: 'sky',
     },
     {
-      name: 'Wins and track record',
-      text: 'What people built and took home, from hackathon prizes to pitch competitions, launches and funding, and where Proto people have worked.',
-      where: { label: 'Wins', href: '/compete/wins' },
+      name: 'Founders Circle',
+      when: 'By application',
+      text: 'A small group inside Proto for founders who are already building. Everything else at Proto stays open to everyone.',
+      points: [],
+      where: { label: 'Founders Circle', href: '/founders' },
+      hue: 'iris',
     },
     {
-      name: 'Startup programs',
-      text: 'What’s open to people building a company across Boston, and for BU students a path into Spark! and Innovate@BU. We’re affiliated with Spark!; nothing is official with Innovate@BU yet.',
-      where: { label: 'What each one does', href: '/resources' },
+      name: 'Compete',
+      when: 'About once a month',
+      text: 'We go to hackathons as a group, with team matching and a veteran for your first one. See where we’re headed and what Proto teams have won.',
+      points: [],
+      soon: 'Coming soon: a travel fund.',
+      where: { label: 'Compete', href: '/compete' },
+      hue: 'rose',
     },
     {
-      name: 'Hackathon travel fund',
-      soon: 'Coming soon.',
-      text: 'Small travel grants to help pay for getting to a hackathon. It isn’t funded yet, so nobody can apply.',
-      where: { label: 'About the fund', href: '/compete/travel-fund' },
+      name: 'Beyond Proto',
+      when: 'Run by others, not by us',
+      text: 'Spark! and Innovate@BU, the two places at BU we send people when a project needs more, and what’s open to anyone around Boston.',
+      points: [],
+      where: { label: 'Resources', href: '/resources' },
+      hue: 'sky',
     },
-  ] satisfies Offer[],
+  ],
+}
+
+/**
+ * Who runs it and how it stands with BU, said once (the privacy page's words), and the way to
+ * reach us for whoever wants to work with us: to speak, to partner, to ask (the board page's
+ * words). The people themselves come from the portal (components/AboutTeam).
+ */
+export const TEAM = {
+  title: 'Who runs it',
+  standing: 'Started and run by students at BU. Affiliated with Spark!, and not an official part of BU or Innovate@BU.',
+  board: { label: 'Meet the board', href: '/board' } satisfies Link,
+  /** Before the address: who should write. */
+  contact: 'Questions, sponsorships or a project you want to pitch:',
 } as const
 
-export const WHO = {
-  title: 'Who runs it',
-  /** `leaders` is who holds the president roles in the portal, or null before anyone does. */
-  text: (leaders: { names: string; title: string } | null) =>
-    [
-      'Proto is run by BU students who build things themselves.',
-      leaders && `${leaders.names} ${leaders.names.includes(' and ') ? 'are' : 'is'} ${leaders.title}.`,
-    ]
-      .filter(Boolean)
-      .join(' '),
-  /** Before the seats still open, which come from the board page's own list. */
-  openLead: 'Seats still open',
-  board: { label: 'Meet the board', href: '/board' } satisfies Link,
-  apply: { label: 'Apply for a seat', href: '/board#roles' } satisfies Link,
-} as const
+export interface Step {
+  name: string
+  text: string
+  /** The way on from it, where it has one page to go to. */
+  where?: Link
+  hue: Hue
+}
+
+/**
+ * For someone the page has landed with: how to get more involved, as three steps, each a little
+ * more than the last. Come to a night, join, then help run it, where the open roles are named,
+ * each a link to its own page and its application. What each step says is the events, join and
+ * board pages' own words; the roles themselves, and who runs it now, come from the portal.
+ */
+export const INVOLVED: {
+  id: string
+  title: string
+  lede: string
+  steps: readonly [Step, Step, Step]
+  rolesLabel: string
+  all: (count: number) => string
+  none: string
+  roles: Link
+} = {
+  id: 'involved',
+  title: 'Want to get more involved?',
+  lede: 'Each a little more than the last. Stop at whichever one suits you.',
+  steps: [
+    {
+      name: 'Come to a night',
+      text: 'Every event is open to everyone, whatever you’re building.',
+      where: { label: 'See what’s on', href: '/events' },
+      hue: 'sky',
+    },
+    {
+      name: 'Join',
+      text: 'Tell us who you are and where you are with what you’re making. Any email works, and we’ll email you before the next build night.',
+      where: { label: 'Join Proto', href: '/join' },
+      hue: 'iris',
+    },
+    {
+      name: 'Help run it',
+      text: 'A head for each division and not much hierarchy. We don’t ask for experience. We look for drive.',
+      hue: 'rose',
+    },
+  ],
+  /** Over the open roles, under the steps. */
+  rolesLabel: 'Roles open now',
+  /** "All 5 open roles", the way to the whole list. */
+  all: (count) => (count === 1 ? 'The open role' : `All ${count} open roles`),
+  /** With nothing open: what's said, over the way to the list. */
+  none: 'Every role is taken for now. Tell us what you’d run.',
+  roles: { label: 'See the roles', href: '/board#roles' },
+}

@@ -7,8 +7,8 @@ import styles from './Footer.module.css'
 
 /**
  * Over the horizon: the page goes out into the night and the landing's planet rises in it
- * (FooterHorizon), and on its dark face, at the page's two margins, who we are and the site's pages,
- * then the ways to reach us and the legal pages under a hairline. Each link to a page of the site marks itself current on that
+ * (FooterHorizon), and on its dark face, centred, our name, every page of the site in one run,
+ * and the ways to reach us under it. Each link to a page of the site marks itself current on that
  * page (exactly that page, not the pages under it).
  *
  * `simple` (the landing): the last screen is the ask on its own dawn, so the footer is only its
@@ -32,20 +32,23 @@ export function Footer({
               <img src={BRAND.seal} alt="" width={24} height={24} />
               {BRAND.name}
             </p>
-            <p className={styles.line}>{FOOTER.line}</p>
           </div>
         )}
 
-        <nav aria-label="Footer">
-          <ul className={styles.pages}>
-            {pages.map((item) => (
-              <li key={item.to}>
-                <NavLink to={item.to} end>
-                  {item.label}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
+        {/* Under the horizon the pages run in two lines, the second short, so the words sit in
+            under the planet's curve; on the landing they're one run. */}
+        <nav className={styles.nav} aria-label="Footer">
+          {(simple ? [pages] : [pages.slice(0, -2), pages.slice(-2)]).map((line, index) => (
+            <ul key={index} className={styles.pages}>
+              {line.map((item) => (
+                <li key={item.to}>
+                  <NavLink to={item.to} end>
+                    {item.label}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          ))}
         </nav>
 
         <div className={styles.foot}>
@@ -68,7 +71,7 @@ export function Footer({
               </li>
             )}
             {LEGAL_LINKS.map((item) => (
-              <li key={item.href} className={styles.legal}>
+              <li key={item.href}>
                 <NavLink to={item.href} end>
                   {item.label}
                 </NavLink>

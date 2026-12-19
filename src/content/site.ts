@@ -59,7 +59,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     inPill: true,
     feature: { eyebrow: 'Hi, we’re Proto', label: 'About us', to: '/about', image: '/nav/about.webp' },
     children: [
-      { label: 'What we offer', to: '/about#offer', line: 'Build nights, hackathon trips and firesides' },
+      { label: 'About Proto', to: '/about', line: 'What we do, who we are and how to help run it' },
       { label: 'The board and roles', to: '/board', line: 'Who runs Proto, and the roles open now' },
       { label: 'Founders Circle', to: '/founders', line: 'By application, for founders already building' },
     ],
@@ -140,7 +140,6 @@ export interface FooterGroup {
 }
 
 export const FOOTER = {
-  line: 'Build nights, hackathon trips and demo nights for anyone in Boston who makes things. Started at BU, open to everyone.',
   /** The site, sorted into columns. Legal links come from LEGAL_LINKS, the email from CONTACT_EMAIL. */
   groups: [
     {

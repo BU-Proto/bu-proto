@@ -27,6 +27,8 @@
 
 .stage {
   --air: clamp(20px, 4vh, 48px);
+  /* The answers: a step under a name, so the whole form sits beside the picture. */
+  --answer-size: clamp(19px, 1.45vw, 30px);
   padding-top: clamp(28px, 6vh, 64px);
 }
 
@@ -49,21 +51,19 @@
   outline: none;
 }
 
-/* The picture holds the screen while the rows beside it scroll. */
+/* The picture fills what the first screen has left under the title, and the sign-up beside it runs
+   from the title's top to the picture's foot: whichever is taller sets the height, and the other
+   stretches to it (the picture grows, or the rows spread out), so the two end level. */
 .picture {
-  position: sticky;
-  top: var(--bar-clear);
   grid-column: 1;
   grid-row: 2;
-  align-self: start;
-  /* What the first screen has left under the title. */
-  height: min(calc(100svh - var(--bar-clear) - var(--title-size) - 3 * var(--air)), 900px);
-  min-height: 360px;
+  min-height: max(360px, min(calc(100svh - var(--bar-clear) - var(--title-size) - 3 * var(--air)), 900px));
 }
 
 .sheet {
+  display: grid;
   grid-column: 2;
-  grid-row: 2;
+  grid-row: 1 / span 2;
 }
 
 /* ---- Sent: "You're in." where the title was, and what's next beside the picture ---------------- */
@@ -103,21 +103,31 @@
 
 /* ---- The rows --------------------------------------------------------------------------------- */
 
-/* The form itself (Form.module.css lays it out in two columns): one column of ruled rows. */
+/* The form itself: ruled rows, name and email side by side, everything else across. Any room the
+   picture leaves is shared out over the rows, each keeping its answer down on its line. */
 .sheet .fields {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0;
+  gap: 0 clamp(20px, 2.4vw, 40px);
+}
+
+.sheet .fields > * {
+  grid-column: 1 / -1;
+}
+
+.sheet .fields > .pair {
+  grid-column: auto;
 }
 
 .row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  padding-bottom: clamp(12px, 1.8vh, 18px);
+  align-content: end;
+  padding-block: clamp(10px, 1.6vh, 16px) clamp(6px, 1vh, 10px);
   border-bottom: 1px solid var(--rule-strong);
 }
 
-.row + .row {
-  padding-top: clamp(14px, 2.2vh, 22px);
+.sheet .fields > .row:first-child,
+.sheet .fields > .pair {
+  padding-top: 0;
 }
 
 .label {
@@ -147,7 +157,7 @@
   caret-color: var(--sun);
   color: var(--ink);
   font-family: var(--font-print);
-  font-size: var(--name-size);
+  font-size: var(--answer-size);
   letter-spacing: -0.015em;
   line-height: 1.2;
   outline: none;
@@ -186,9 +196,9 @@ textarea.input {
 .choices {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 clamp(18px, 1.6vw, 32px);
+  gap: 0 clamp(16px, 1.4vw, 28px);
   font-family: var(--font-print);
-  font-size: var(--name-size);
+  font-size: var(--answer-size);
   letter-spacing: -0.015em;
   line-height: 1.2;
 }
@@ -261,7 +271,19 @@ textarea.input {
 /* The foot of the form: the button under the answers, the privacy line beside it. Both stand a
    little off the last row, as does the server's complaint when there is one. */
 .sheet .fields > .row ~ :is(p, div:last-child) {
-  margin-top: clamp(20px, 3.2vh, 32px);
+  margin-top: clamp(16px, 2.4vh, 28px);
+}
+
+/* With a mouse, a choice needs less height than a thumb's 44px. */
+@media (pointer: fine) {
+  .choice {
+    min-height: 36px;
+  }
+
+  .input {
+    min-height: 40px;
+    padding-block: 4px;
+  }
 }
 
 .privacy {
@@ -304,6 +326,14 @@ textarea.input {
     grid-row: auto;
   }
 
+  .sheet .fields > .pair {
+    grid-column: 1 / -1;
+  }
+
+  .sheet .fields > .pair + .pair {
+    padding-top: clamp(10px, 1.6vh, 16px);
+  }
+
   .head,
   .inner[data-sent] .head {
     grid-template-rows: none;
@@ -316,8 +346,6 @@ textarea.input {
   }
 
   .picture {
-    position: relative;
-    top: auto;
     height: clamp(270px, 40svh, 440px);
     min-height: 0;
   }
