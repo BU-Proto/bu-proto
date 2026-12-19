@@ -32,7 +32,7 @@
 .face {
   display: grid;
   justify-items: center;
-  gap: clamp(40px, 5vw, 64px);
+  gap: clamp(18px, 2vw, 28px);
   max-width: 1080px;
   margin: 0 auto;
   padding: calc(var(--rim) + clamp(150px, 13vw, 200px)) max(24px, env(safe-area-inset-right, 0px)) max(36px, calc(env(safe-area-inset-bottom, 0px) + 20px));
@@ -66,8 +66,14 @@
   list-style: none;
 }
 
+.nav {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
 .pages {
-  gap: 12px 30px;
+  gap: 8px 30px;
   max-width: 980px;
 }
 
@@ -192,6 +198,6 @@
   }
 
   .pages {
-    gap: 10px 22px;
+    gap: 8px 22px;
   }
 }

@@ -35,16 +35,20 @@ export function Footer({
           </div>
         )}
 
-        <nav aria-label="Footer">
-          <ul className={styles.pages}>
-            {pages.map((item) => (
-              <li key={item.to}>
-                <NavLink to={item.to} end>
-                  {item.label}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
+        {/* Under the horizon the pages run in two lines, the second short, so the words sit in
+            under the planet's curve; on the landing they're one run. */}
+        <nav className={styles.nav} aria-label="Footer">
+          {(simple ? [pages] : [pages.slice(0, -2), pages.slice(-2)]).map((line, index) => (
+            <ul key={index} className={styles.pages}>
+              {line.map((item) => (
+                <li key={item.to}>
+                  <NavLink to={item.to} end>
+                    {item.label}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          ))}
         </nav>
 
         <div className={styles.foot}>
